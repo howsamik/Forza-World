@@ -20,7 +20,7 @@
     <table class="tbl">
       <thead><tr>
         <th>#</th><th>Team</th><th class="t-right">Principal</th><th class="t-right">Interest</th>
-        <th class="t-right">Total Due</th><th>Type</th><th>Status</th><th class="t-right">Actions</th>
+        <th class="t-right">Total Due</th><th>Type</th><th>Taken</th><th>Status</th><th class="t-right">Actions</th>
       </tr></thead>
       <tbody>
         {% for l in loans %}
@@ -31,10 +31,12 @@
           <td class="t-right"><span class="money">{{ l.principal_amount | money }}</span></td>
           <td class="t-right t-num">{{ (l.interest_rate * 100) | round | int }}%</td>
           <td class="t-right"><span class="money {{ 'neg-val' if not l.is_paid }}">{{ due | money }}</span></td>
-          <td>{% if l.interest_rate >= 0.2 %}<span class="pill pill-red">Emergency</span>{% else %}<span class="pill pill-cyan">Voluntary</span>{% endif %}</td>
+          <td>{% if l.loan_type == 'emergency' %}<span class="pill pill-red">Emergency</span>{% else %}<span class="pill pill-cyan">Voluntary</span>{% endif %}</td>
+          <td>{% if l.taken_cycle_name %}{{ l.taken_cycle_name }}{% if l.taken_quarter %} Q{{ l.taken_quarter }}{% endif %}{% else %}<span style="color:var(--text-3)">date unknown</span>{% endif %}</td>
           <td>{% if l.is_paid %}<span class="pill pill-green"><svg style="width:11px;height:11px"><use href="#i-check"/></svg>Repaid</span>{% else %}<span class="pill pill-amber"><span class="dot"></span>Open</span>{% endif %}</td>
           <td>
             <div class="t-actions">
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_loan', lid=l.id) }}"><svg><use href="#i-edit"/></svg></a>
               {% if not l.is_paid %}
               <form method="post" action="{{ url_for('terminate_loan', lid=l.id) }}"
                     data-confirm="Terminate loan #{{ l.id }}? {{ '%0.0f'|format(due) }} will be deducted from {{ l.team_name }} immediately (current budget {{ '%0.0f'|format(l.current_budget) }}).">

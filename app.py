@@ -80,6 +80,7 @@ DIFFICULTY_LABELS = {1: "Easy 1/5", 2: "Medium 2/5", 3: "Medium+ 3/5",
 CIRCUIT_TYPES = ["open outdoor", "closed outdoor", "street", "semi-street", "stadium"]
 PITLANE_TYPES = ["trackside", "dedicated-lane", "open pitlane", "no pitlane", "TBD"]
 CONTRACT_ROLES = ["Lead", "Second", "Reserve", "Test"]
+LOAN_TYPES = ["voluntary", "emergency"]
 DRIVER_STATUSES = ["active", "benched", "retired"]
 STAFF_ROLES = ["ceo", "engineer"]
 STAFF_STATUSES = ["active", "retired"]
@@ -120,6 +121,7 @@ app.jinja_env.globals.update(
     PITLANE_TYPES=PITLANE_TYPES, CONTRACT_ROLES=CONTRACT_ROLES,
     DRIVER_STATUSES=DRIVER_STATUSES, QUARTERS=QUARTERS,
     SPONSOR_TIERS=SPONSOR_TIERS, COUNTRIES=COUNTRIES, flag_emoji=flag_emoji,
+    LOAN_TYPES=LOAN_TYPES,
     STAFF_ROLES=STAFF_ROLES, STAFF_STATUSES=STAFF_STATUSES,
 )
 app.jinja_env.filters["flag"] = flag_emoji
@@ -764,9 +766,11 @@ def process_season_end(season_id):
             # Forced emergency loan to clear the debt
             loan_amount = abs(budget)
             db.execute(
-                "INSERT INTO loan (team_entry_id, principal_amount, interest_rate, is_paid) "
-                "VALUES (?, ?, ?, 0)",
-                (te_id, loan_amount, EMERGENCY_LOAN_RATE),
+                "INSERT INTO loan (team_entry_id, principal_amount, interest_rate, "
+                "is_paid, loan_type, taken_cycle_id, taken_quarter) "
+                "VALUES (?, ?, ?, 0, 'emergency', ?, ?)",
+                (te_id, loan_amount, EMERGENCY_LOAN_RATE,
+                 cycle_id, season["end_quarter"]),
             )
             budget += loan_amount  # clears to zero
             db.execute(
@@ -935,10 +939,17 @@ def take_voluntary_loan(team_entry_id, amount):
     if te["current_budget"] < 0:
         return "Team is in debt -- voluntary loans are not available (emergency loan required)."
 
+    when = db.execute("""
+        SELECT s.cycle_id, s.start_quarter FROM team_entry te
+        JOIN season s ON te.season_id = s.id WHERE te.id = ?
+    """, (team_entry_id,)).fetchone()
     db.execute(
-        "INSERT INTO loan (team_entry_id, principal_amount, interest_rate, is_paid) "
-        "VALUES (?, ?, ?, 0)",
-        (team_entry_id, amount, VOLUNTARY_LOAN_RATE),
+        "INSERT INTO loan (team_entry_id, principal_amount, interest_rate, "
+        "is_paid, loan_type, taken_cycle_id, taken_quarter) "
+        "VALUES (?, ?, ?, 0, 'voluntary', ?, ?)",
+        (team_entry_id, amount, VOLUNTARY_LOAN_RATE,
+         when["cycle_id"] if when else None,
+         when["start_quarter"] if when else None),
     )
     db.execute(
         "UPDATE team_entry SET current_budget = current_budget + ? WHERE id = ?",
@@ -1465,13 +1476,17 @@ def end_season(sid):
 def list_circuits():
     db = get_flask_db()
     rows = db.execute("""
-        SELECT circuit.*, driver.full_name AS record_holder
+        SELECT circuit.*, driver.full_name AS record_holder,
+               cycle.name AS record_cycle_name
         FROM circuit
         LEFT JOIN driver ON circuit.lap_record_driver_id = driver.id
+        LEFT JOIN cycle ON circuit.lap_record_cycle_id = cycle.id
         ORDER BY circuit.name
     """).fetchall()
     drivers = db.execute("SELECT id, full_name FROM driver ORDER BY full_name").fetchall()
-    return render_template("circuits.html", circuits=rows, drivers=drivers)
+    return render_template(
+        "circuits.html", circuits=rows, drivers=drivers,
+        cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall())
 
 
 @app.route("/circuits/add", methods=["POST"])
@@ -1485,7 +1500,8 @@ def add_circuit():
     db.execute(
         "INSERT INTO circuit (name, length_km, circuit_type, pitlane_type, "
         "complexity_score, difficulty_score, lap_record_time, lap_record_driver_id, "
-        "rating, layout_image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "rating, layout_image, lap_record_cycle_id, lap_record_quarter) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             name,
             request.form.get("length_km", type=float),
@@ -1497,6 +1513,8 @@ def add_circuit():
             request.form.get("lap_record_driver_id", type=int) or None,
             request.form.get("rating", type=float),
             layout,
+            request.form.get("lap_record_cycle_id", type=int) or None,
+            request.form.get("lap_record_quarter", type=int) or None,
         ),
     )
     db.commit()
@@ -1520,7 +1538,8 @@ def edit_circuit(cid):
         db.execute(
             "UPDATE circuit SET name=?, length_km=?, circuit_type=?, pitlane_type=?, "
             "complexity_score=?, difficulty_score=?, lap_record_time=?, "
-            "lap_record_driver_id=?, rating=?, layout_image=? WHERE id=?",
+            "lap_record_driver_id=?, rating=?, layout_image=?, "
+            "lap_record_cycle_id=?, lap_record_quarter=? WHERE id=?",
             (
                 request.form.get("name", "").strip(),
                 request.form.get("length_km", type=float),
@@ -1532,6 +1551,8 @@ def edit_circuit(cid):
                 request.form.get("lap_record_driver_id", type=int) or None,
                 request.form.get("rating", type=float),
                 layout,
+                request.form.get("lap_record_cycle_id", type=int) or None,
+                request.form.get("lap_record_quarter", type=int) or None,
                 cid,
             ),
         )
@@ -1543,7 +1564,9 @@ def edit_circuit(cid):
         flash("Circuit not found.")
         return redirect(url_for("list_circuits"))
     drivers = db.execute("SELECT id, full_name FROM driver ORDER BY full_name").fetchall()
-    return render_template("edit_circuit.html", circuit=row, drivers=drivers)
+    return render_template(
+        "edit_circuit.html", circuit=row, drivers=drivers,
+        cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall())
 
 
 @app.route("/circuits/<int:cid>/delete", methods=["POST"])
@@ -2189,8 +2212,10 @@ def add_franchise():
     parent_id = request.form.get("parent_franchise_id", type=int) or None
     db = get_flask_db()
     db.execute(
-        "INSERT INTO franchise (original_name, parent_franchise_id, status) VALUES (?, ?, ?)",
-        (name, parent_id, request.form.get("status", "active")),
+        "INSERT INTO franchise (original_name, parent_franchise_id, status, "
+        "country) VALUES (?, ?, ?, ?)",
+        (name, parent_id, request.form.get("status", "active"),
+         request.form.get("country", "").strip() or None),
     )
     db.commit()
     flash(f"Franchise '{name}' created.")
@@ -2254,11 +2279,13 @@ def edit_franchise(fid):
     db = get_flask_db()
     if request.method == "POST":
         db.execute(
-            "UPDATE franchise SET original_name=?, parent_franchise_id=?, status=? WHERE id=?",
+            "UPDATE franchise SET original_name=?, parent_franchise_id=?, "
+            "status=?, country=? WHERE id=?",
             (
                 request.form.get("original_name", "").strip(),
                 request.form.get("parent_franchise_id", type=int) or None,
                 request.form.get("status", "active"),
+                request.form.get("country", "").strip() or None,
                 fid,
             ),
         )
@@ -3118,12 +3145,49 @@ def delete_result(rid):
 def list_loans():
     db = get_flask_db()
     rows = db.execute("""
-        SELECT loan.*, te.team_name, te.current_budget
+        SELECT loan.*, te.team_name, te.current_budget,
+               cycle.name AS taken_cycle_name
         FROM loan
         JOIN team_entry te ON loan.team_entry_id = te.id
+        LEFT JOIN cycle ON loan.taken_cycle_id = cycle.id
         ORDER BY loan.is_paid, loan.id DESC
     """).fetchall()
     return render_template("loans.html", loans=rows)
+
+
+@app.route("/loans/<int:lid>/edit", methods=["GET", "POST"])
+def edit_loan(lid):
+    """Correct a loan's type or the date it was taken.
+
+    Both are set automatically when a loan is created — emergency loans by
+    process_season_end, voluntary ones by the team credit form — so this
+    exists to fix a record, not to enter one."""
+    db = get_flask_db()
+    loan = db.execute("SELECT * FROM loan WHERE id = ?", (lid,)).fetchone()
+    if loan is None:
+        flash("Loan not found.")
+        return redirect(url_for("list_loans"))
+
+    if request.method == "POST":
+        loan_type = request.form.get("loan_type", "voluntary")
+        db.execute(
+            "UPDATE loan SET loan_type=?, taken_cycle_id=?, taken_quarter=? "
+            "WHERE id=?",
+            (loan_type if loan_type in LOAN_TYPES else "voluntary",
+             request.form.get("taken_cycle_id", type=int) or None,
+             request.form.get("taken_quarter", type=int) or None,
+             lid),
+        )
+        db.commit()
+        flash("Loan updated.")
+        return redirect(url_for("list_loans"))
+
+    return render_template(
+        "edit_loan.html", loan=loan,
+        team=db.execute("SELECT team_name FROM team_entry WHERE id = ?",
+                        (loan["team_entry_id"],)).fetchone(),
+        cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall(),
+    )
 
 
 @app.route("/loans/<int:lid>/terminate", methods=["POST"])

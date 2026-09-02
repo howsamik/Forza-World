@@ -63,6 +63,20 @@
             </select>
           </div>
           <div class="field">
+            <label for="ci-reccy">Record set in</label>
+            <select id="ci-reccy" name="lap_record_cycle_id">
+              <option value="">— date unknown —</option>
+              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="ci-recq">Record quarter</label>
+            <select id="ci-recq" name="lap_record_quarter">
+              <option value="">—</option>
+              {% for q in QUARTERS %}<option value="{{ q }}">Q{{ q }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
             <label>Prestige rating</label>
             <div style="display:flex; align-items:center">
               <span class="stars-wrap star-input" data-target="#ci-rating-add"><span class="fill">★★★★★</span>★★★★★</span>
@@ -102,7 +116,11 @@
           <td>{{ c.pitlane_type or '—' }}</td>
           <td>{% if c.complexity_score %}<span style="white-space:nowrap">{{ COMPLEXITY_EMOJI.get(c.complexity_score,'') }} {{ COMPLEXITY_LABELS.get(c.complexity_score, '—') }}</span>{% else %}—{% endif %}</td>
           <td>{% if c.difficulty_score %}<span style="white-space:nowrap">{{ COMPLEXITY_EMOJI.get(c.difficulty_score,'') }} {{ DIFFICULTY_LABELS.get(c.difficulty_score, '—') }}</span>{% else %}—{% endif %}</td>
-          <td>{% if c.lap_record_time %}<span class="t-strong t-num">{{ c.lap_record_time }}</span>{% if c.record_holder %}<span style="color:var(--text-3)"> · {{ c.record_holder }}</span>{% endif %}{% else %}—{% endif %}</td>
+          <td>
+            {% if c.lap_record_time %}<span class="t-strong t-num">{{ c.lap_record_time }}</span>{% if c.record_holder %}<span style="color:var(--text-3)"> · {{ c.record_holder }}</span>{% endif %}
+              <div class="sort-note">{% if c.record_cycle_name %}{{ c.record_cycle_name }}{% if c.lap_record_quarter %} Q{{ c.lap_record_quarter }}{% endif %}{% else %}date unknown{% endif %}</div>
+            {% else %}—{% endif %}
+          </td>
           <td>{% if c.rating %}<span class="stars-wrap small"><span class="fill" style="width: {{ c.rating / 5 * 100 }}%">★★★★★</span>★★★★★</span>{% else %}—{% endif %}</td>
           <td>
             <div class="t-actions">

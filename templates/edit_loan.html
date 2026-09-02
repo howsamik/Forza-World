@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Edit Loan{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_loans') }}"><svg><use href="#i-back"/></svg>Back to Loans</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Paddock · Loan #{{ loan.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Loan</span></h1>
+    <p class="page-sub">
+      {{ team.team_name if team else 'Unknown team' }} —
+      {{ loan.principal_amount | money }} at {{ (loan.interest_rate * 100) | round | int }}%.
+    </p>
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field">
+        <label for="l-type">Loan type</label>
+        <select id="l-type" name="loan_type">
+          {% for t in LOAN_TYPES %}
+          <option value="{{ t }}" {{ 'selected' if loan.loan_type == t }}>{{ t | capitalize }}</option>
+          {% endfor %}
+        </select>
+        <div class="hint">Emergency loans are the forced ones taken at season end to clear a negative budget; voluntary loans are the ones granted on request.</div>
+      </div>
+      <div class="field">
+        <label for="l-cycle">Taken in cycle</label>
+        <select id="l-cycle" name="taken_cycle_id">
+          <option value="">— date unknown —</option>
+          {% for c in cycles %}
+          <option value="{{ c.id }}" {{ 'selected' if loan.taken_cycle_id == c.id }}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="l-quarter">Quarter</label>
+        <select id="l-quarter" name="taken_quarter">
+          <option value="">—</option>
+          {% for q in QUARTERS %}
+          <option value="{{ q }}" {{ 'selected' if loan.taken_quarter == q }}>Q{{ q }}</option>
+          {% endfor %}
+        </select>
+        <div class="hint">Cycle plus quarter, the same dating seasons and appointments use.</div>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('list_loans') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

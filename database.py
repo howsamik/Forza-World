@@ -392,15 +392,47 @@ def _migrate(conn, cur):
         ("contract",   "race_number",      "INTEGER"),
         ("news_log",   "season_id",        "INTEGER"),
         ("circuit",    "layout_image",     "TEXT"),
+        # A team's country belongs to the lineage, not to one season's entry.
+        ("franchise",  "country",          "TEXT"),
+        ("loan",       "loan_type",        "TEXT NOT NULL DEFAULT 'voluntary'"),
+        ("loan",       "taken_cycle_id",   "INTEGER"),
+        ("loan",       "taken_quarter",    "INTEGER"),
+        ("circuit",    "lap_record_cycle_id", "INTEGER"),
+        ("circuit",    "lap_record_quarter",  "INTEGER"),
     ] + [
         # Marks a row as part of the invented test fill, so it can be found
         # and removed before real data arrives. Rows created through the app
         # take the default and stay 0.
         (t, "is_seed", "INTEGER NOT NULL DEFAULT 0") for t in SEEDABLE_TABLES
     ]
+    # Run once, at the moment a column is created, so a value the user has
+    # since edited is never overwritten on a later launch.
+    backfills = {
+        # 20% was the emergency rate; anything else was voluntary.
+        ("loan", "loan_type"): [
+            "UPDATE loan SET loan_type = 'emergency' "
+            "WHERE ROUND(interest_rate, 3) = 0.2",
+        ],
+        # The loan belongs to a team entry, which belongs to a season.
+        ("loan", "taken_cycle_id"): [
+            "UPDATE loan SET taken_cycle_id = ("
+            "  SELECT s.cycle_id FROM team_entry te"
+            "  JOIN season s ON te.season_id = s.id"
+            "  WHERE te.id = loan.team_entry_id)",
+        ],
+        ("loan", "taken_quarter"): [
+            "UPDATE loan SET taken_quarter = ("
+            "  SELECT s.start_quarter FROM team_entry te"
+            "  JOIN season s ON te.season_id = s.id"
+            "  WHERE te.id = loan.team_entry_id)",
+        ],
+    }
+
     for table, col, decl in additions:
         if col not in cols(table):
             cur.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+            for stmt in backfills.get((table, col), ()):
+                cur.execute(stmt)
 
     # contract.priority_order must be nullable so reserve contracts can exist.
     prio = next((r for r in cur.execute("PRAGMA table_info(contract)").fetchall()

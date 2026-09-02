@@ -1015,5 +1015,160 @@ class TestSeedRemoval(IsolatedDBTestCase):
         self.assertLess(order.index("season"), order.index("cycle"))
 
 
+# ======================================================================
+#  The four fields added in the cleanup spec
+# ======================================================================
+class TestNewFields(IsolatedDBTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+
+    def _base(self):
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (2, 'Cycle 2')")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'F1', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Era')")
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Ferrari')")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number, "
+                        "start_quarter) VALUES (1, 1, 2, 1, 3)")
+        self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, "
+                        "manufacturer_id, team_name, current_budget) "
+                        "VALUES (1, 1, 1, 1, 'Ferrari', 50000000)")
+        self.db.commit()
+
+    # -- loan type + date backfill -------------------------------------
+
+    def test_loan_backfill_from_a_pre_cleanup_database(self):
+        """A loan table without the new columns gains them, correctly filled."""
+        self._base()
+        # Rebuild `loan` in its old shape, then let _migrate upgrade it.
+        self.db.execute("DROP TABLE loan")
+        self.db.execute("""
+            CREATE TABLE loan (
+                id               INTEGER PRIMARY KEY AUTOINCREMENT,
+                team_entry_id    INTEGER NOT NULL,
+                principal_amount REAL NOT NULL,
+                interest_rate    REAL NOT NULL DEFAULT 0.1,
+                is_paid          INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        self.db.execute("INSERT INTO loan (id, team_entry_id, principal_amount, "
+                        "interest_rate) VALUES (1, 1, 5000000, 0.20)")
+        self.db.execute("INSERT INTO loan (id, team_entry_id, principal_amount, "
+                        "interest_rate) VALUES (2, 1, 3000000, 0.10)")
+        self.db.commit()
+
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(loan)")}
+        self.assertNotIn("loan_type", cols, "precondition: old shape")
+
+        init_db()   # runs _migrate, which adds the columns and backfills
+
+        rows = {r["id"]: r for r in self.db.execute("SELECT * FROM loan")}
+        self.assertEqual(rows[1]["loan_type"], "emergency", "20% is emergency")
+        self.assertEqual(rows[2]["loan_type"], "voluntary", "10% is voluntary")
+        # Dated from the season the team entry belongs to.
+        self.assertEqual(rows[1]["taken_cycle_id"], 2)
+        self.assertEqual(rows[1]["taken_quarter"], 3)
+        self.assertEqual(rows[2]["taken_cycle_id"], 2)
+
+    def test_backfill_does_not_rerun_and_overwrite_edits(self):
+        """It runs when the column appears, not on every launch."""
+        self._base()
+        self.db.execute("INSERT INTO loan (id, team_entry_id, principal_amount, "
+                        "interest_rate, loan_type) VALUES (1, 1, 5000000, 0.20, "
+                        "'voluntary')")
+        self.db.commit()
+        init_db()
+        row = self.db.execute("SELECT * FROM loan WHERE id = 1").fetchone()
+        self.assertEqual(row["loan_type"], "voluntary",
+                         "a hand-corrected type must survive the next launch")
+
+    def test_emergency_loan_records_its_type_and_date(self):
+        self._base()
+        self.db.execute("INSERT INTO driver (id, full_name, base_value) "
+                        "VALUES (1, 'Pricey', 1500000)")
+        self.db.execute("INSERT INTO contract (driver_id, team_entry_id, "
+                        "priority_order, salary) VALUES (1, 1, 1, 90000000)")
+        self.db.execute("UPDATE team_entry SET current_budget = 1000000 WHERE id = 1")
+        self.db.commit()
+
+        ifma_app.process_season_end(1)
+        loan = self.db.execute("SELECT * FROM loan").fetchone()
+        self.assertEqual(loan["loan_type"], "emergency")
+        self.assertEqual(loan["taken_cycle_id"], 2)
+
+    def test_voluntary_loan_records_its_type_and_date(self):
+        self._base()
+        ifma_app.take_voluntary_loan(1, 4000000)
+        loan = self.db.execute("SELECT * FROM loan").fetchone()
+        self.assertEqual(loan["loan_type"], "voluntary")
+        self.assertEqual(loan["taken_cycle_id"], 2)
+        self.assertEqual(loan["taken_quarter"], 3)
+
+    def test_loan_can_be_corrected(self):
+        self._base()
+        ifma_app.take_voluntary_loan(1, 4000000)
+        lid = self.db.execute("SELECT id FROM loan").fetchone()["id"]
+        r = self.client.post(f"/loans/{lid}/edit", data={
+            "loan_type": "emergency", "taken_cycle_id": 1, "taken_quarter": 4})
+        self.assertEqual(r.status_code, 302)
+        row = self.db.execute("SELECT * FROM loan WHERE id = ?", (lid,)).fetchone()
+        self.assertEqual((row["loan_type"], row["taken_cycle_id"],
+                          row["taken_quarter"]), ("emergency", 1, 4))
+
+    def test_loan_type_is_validated(self):
+        self._base()
+        ifma_app.take_voluntary_loan(1, 4000000)
+        lid = self.db.execute("SELECT id FROM loan").fetchone()["id"]
+        self.client.post(f"/loans/{lid}/edit", data={"loan_type": "nonsense"})
+        row = self.db.execute("SELECT * FROM loan WHERE id = ?", (lid,)).fetchone()
+        self.assertEqual(row["loan_type"], "voluntary")
+
+    # -- franchise country ---------------------------------------------
+
+    def test_franchise_country_saves_and_shows(self):
+        self.client.post("/franchises/add", data={
+            "original_name": "Monaco Racing", "country": "mc", "status": "active"})
+        row = self.db.execute("SELECT * FROM franchise "
+                              "WHERE original_name = 'Monaco Racing'").fetchone()
+        self.assertEqual(row["country"], "mc")
+        page = self.client.get(f"/franchises/{row['id']}")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(ifma_app.flag_emoji("mc").encode("utf8"), page.data)
+
+    def test_franchise_country_is_optional(self):
+        self.client.post("/franchises/add", data={
+            "original_name": "Stateless GP", "country": "", "status": "active"})
+        row = self.db.execute("SELECT * FROM franchise "
+                              "WHERE original_name = 'Stateless GP'").fetchone()
+        self.assertIsNone(row["country"])
+
+    # -- circuit lap record date ---------------------------------------
+
+    def test_lap_record_date_is_optional_and_shows_unknown(self):
+        self._base()
+        self.db.execute("INSERT INTO circuit (id, name, lap_record_time) "
+                        "VALUES (1, 'Undated Ring', '1:20.000')")
+        self.db.commit()
+        page = self.client.get("/circuits")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"date unknown", page.data)
+
+    def test_lap_record_date_saves(self):
+        self._base()
+        self.db.execute("INSERT INTO circuit (id, name) VALUES (1, 'Dated Ring')")
+        self.db.commit()
+        self.client.post("/circuits/1/edit", data={
+            "name": "Dated Ring", "lap_record_time": "1:19.500",
+            "lap_record_cycle_id": 2, "lap_record_quarter": 3})
+        row = self.db.execute("SELECT * FROM circuit WHERE id = 1").fetchone()
+        self.assertEqual((row["lap_record_cycle_id"], row["lap_record_quarter"]),
+                         (2, 3))
+        page = self.client.get("/circuits")
+        self.assertIn(b"Cycle 2 Q3", page.data)
+
+
 if __name__ == "__main__":
     unittest.main()

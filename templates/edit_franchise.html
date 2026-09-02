@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Edit Franchise{% endblock %}
 {% block page %}
 
@@ -27,6 +28,11 @@
           <option value="{{ f.id }}" {{ 'selected' if f.id == franchise.parent_franchise_id }}>{{ f.original_name }}</option>
           {% endfor %}
         </select>
+      </div>
+      <div class="field">
+        <label>Country</label>
+        {{ ui.flag_picker('country', franchise.country) }}
+        <div class="hint">The team's country belongs to the lineage, so it carries across every season.</div>
       </div>
       <div class="field">
         <label for="f-status">Status</label>

@@ -8,11 +8,14 @@
   <div class="hero-strip"></div>
   <div class="card-pad" style="display:flex; gap:20px; align-items:center; flex-wrap:wrap">
     <div style="flex:1; min-width:220px">
-      <h1 class="page-title" style="font-size:30px">{{ franchise.original_name }}</h1>
+      <h1 class="page-title" style="font-size:30px">
+        {% if franchise.country %}<span style="font-size:26px">{{ franchise.country | flag }}</span> {% endif %}{{ franchise.original_name }}
+      </h1>
       <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap">
         {% if franchise.status == 'active' %}<span class="pill pill-green"><span class="dot"></span>Active</span>
         {% elif franchise.status == 'defunct' %}<span class="pill pill-red">Defunct</span>
         {% else %}<span class="pill pill-grey">{{ franchise.status }}</span>{% endif %}
+        {% if franchise.country %}<span class="pill pill-cyan">{{ COUNTRIES.get(franchise.country, franchise.country) }}</span>{% endif %}
         {% if franchise.parent_name %}<span class="pill pill-cyan">Derived from {{ franchise.parent_name }}</span>{% endif %}
         <span class="league-badge" style="color:{{ rank_color }}; border-color:{{ rank_color }}66; background:{{ rank_color }}1a">★ {{ rank_label }} · {{ prestige }} PP</span>
       </div>

@@ -58,6 +58,20 @@
         </select>
       </div>
       <div class="field">
+        <label for="ci-reccy">Record set in</label>
+        <select id="ci-reccy" name="lap_record_cycle_id">
+          <option value="">— date unknown —</option>
+          {% for c in cycles %}<option value="{{ c.id }}" {{ 'selected' if c.id == circuit.lap_record_cycle_id }}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="ci-recq">Record quarter</label>
+        <select id="ci-recq" name="lap_record_quarter">
+          <option value="">—</option>
+          {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if q == circuit.lap_record_quarter }}>Q{{ q }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
         <label>Prestige rating</label>
         <div style="display:flex; align-items:center">
           <span class="stars-wrap star-input" data-target="#ci-rating-edit"><span class="fill">★★★★★</span>★★★★★</span>
