@@ -28,10 +28,7 @@
       </div>
     </div>
     <div style="display:flex; gap:22px; flex-wrap:wrap">
-      {% set wins = covered | sum(attribute='stats.wins') %}
-      {% set podiums = covered | sum(attribute='stats.podiums') %}
-      {% set titles = covered | selectattr('title') | list | length %}
-      {% for label, val in [('Titles', titles), ('Wins', wins), ('Podiums', podiums), ('Seasons', covered | length)] %}
+      {% for label, val in [("WCC", record.wcc), ("WDC", record.wdc), ('Wins', record.wins), ('Podiums', record.podiums), ('Seasons', record.seasons)] %}
       <div style="text-align:center"><div class="stat-num" style="font-size:24px">{{ val }}</div><div class="stat-label">{{ label }}</div></div>
       {% endfor %}
       {% if person.experience_rating is not none %}
@@ -166,7 +163,7 @@
     {% if covered %}
     <div class="table-wrap"><table class="tbl">
       <thead><tr><th>Season</th><th>Team</th><th>Role</th><th class="t-right">Wins</th>
-        <th class="t-right">Podiums</th><th>Title</th></tr></thead>
+        <th class="t-right">Podiums</th><th>Titles</th></tr></thead>
       <tbody>
         {% for c in covered %}
         {% set lg = LEAGUES.get(c.entry.champ_tier, LEAGUES[3]) %}
@@ -178,7 +175,11 @@
           <td>{{ c.role | capitalize }}</td>
           <td class="t-right t-num t-strong">{{ c.stats.wins }}</td>
           <td class="t-right t-num">{{ c.stats.podiums }}</td>
-          <td>{% if c.title %}<span class="pill pill-amber">🏆 Teams' title</span>{% else %}—{% endif %}</td>
+          <td>
+            {% if c.wcc %}<span class="pill pill-amber">🏆 WCC</span>{% endif %}
+            {% if c.wdc %}<span class="pill pill-violet">🏅 WDC</span>{% endif %}
+            {% if not c.wcc and not c.wdc %}—{% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>

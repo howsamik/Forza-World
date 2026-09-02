@@ -489,7 +489,7 @@ class TestStaffPrestige(IsolatedDBTestCase):
         self.assertEqual(ifma_app.staff_prestige(1), 0)
 
     def test_results_feed_the_score(self):
-        """A win in a covered season adds wins, podiums and the teams' title."""
+        """A win in a covered season adds wins, podiums and both titles."""
         self._seed()
         self._season(1, cycle_id=1, number=1)
         self._appoint(start_cycle_id=1, start_q=1)
@@ -505,9 +505,73 @@ class TestStaffPrestige(IsolatedDBTestCase):
             "finish_position, status) VALUES (1, 1, 1, 1, 'classified')")
         self.db.commit()
 
-        # 1 title (only scoring team) * 100 + 1 win * 10 + 1 podium * 3
-        # + 1 season * 5 = 118
-        self.assertEqual(ifma_app.staff_prestige(1), 118)
+        rec = ifma_app.staff_record(1)
+        self.assertEqual((rec["wcc"], rec["wdc"]), (1, 1))
+        # (WCC + WDC) * 100 + 1 win * 10 + 1 podium * 3 + 1 season * 5 = 218
+        self.assertEqual(ifma_app.staff_prestige(1), 218)
+
+    def test_wcc_without_wdc(self):
+        """Team tops the standings while a rival's driver takes the WDC."""
+        self._seed()
+        self._season(1, cycle_id=1, number=1)
+        self._appoint(start_cycle_id=1, start_q=1)
+
+        # A second team, so the two titles can split.
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (2, 'Rivals')")
+        self.db.execute(
+            "INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+            "team_name, current_budget) VALUES (9, 2, 1, 1, 'Rivals', 1000000)")
+        self.db.execute("INSERT INTO circuit (name) VALUES ('Monza')")
+        for rnd in (1, 2):
+            self.db.execute(
+                "INSERT INTO race (id, season_id, circuit_id, round_number) "
+                "VALUES (?, 1, 1, ?)", (rnd, rnd))
+        self.db.execute("INSERT INTO driver (id, full_name, base_value) VALUES (1, 'Ace', 5000000)")
+        self.db.execute("INSERT INTO driver (id, full_name, base_value) VALUES (2, 'Pair A', 5000000)")
+        self.db.execute("INSERT INTO driver (id, full_name, base_value) VALUES (3, 'Pair B', 5000000)")
+
+        # Rivals' single driver wins both races -> WDC.
+        for rnd in (1, 2):
+            self.db.execute(
+                "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                "finish_position, status) VALUES (?, 1, 9, 1, 'classified')", (rnd,))
+        # Our team scores 2nd + 3rd in both races -> more team points -> WCC.
+        for rnd in (1, 2):
+            self.db.execute(
+                "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                "finish_position, status) VALUES (?, 2, 1, 2, 'classified')", (rnd,))
+            self.db.execute(
+                "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                "finish_position, status) VALUES (?, 3, 1, 3, 'classified')", (rnd,))
+        self.db.commit()
+
+        rec = ifma_app.staff_record(1)
+        self.assertEqual(rec["wcc"], 1, "our entry should take the constructors' title")
+        self.assertEqual(rec["wdc"], 0, "the drivers' title went to the rival")
+
+    def test_tier_names_follow_settings(self):
+        """Renaming a tier in Settings changes the label, not the threshold."""
+        self._seed()
+        self.assertEqual(ifma_app.staff_prestige_rank(600)[0], "Diamond")
+        self.db.execute(
+            "INSERT INTO app_setting (key, value) VALUES ('staff_tier1_name', 'Platinum')")
+        self.db.commit()
+        ifma_app.g.pop("_tier_names", None)
+        self.assertEqual(ifma_app.staff_prestige_rank(600)[0], "Platinum")
+        self.assertEqual(ifma_app.staff_prestige_rank(599)[0], "Gold")
+
+    def test_override_survives_a_rename(self):
+        """An override is stored by slot, so renaming keeps it attached."""
+        self._seed()
+        self.db.execute("UPDATE staff SET prestige_override = 'tier1' WHERE id = 1")
+        self.db.execute(
+            "INSERT INTO app_setting (key, value) VALUES ('staff_tier1_name', 'Platinum')")
+        self.db.commit()
+        ifma_app.g.pop("_tier_names", None)
+        row = self.db.execute("SELECT * FROM staff WHERE id = 1").fetchone()
+        label, _color, overridden = ifma_app.staff_tier(row)
+        self.assertEqual(label, "Platinum")
+        self.assertTrue(overridden)
 
     def test_two_appointments_at_one_franchise_do_not_double_count(self):
         self._seed()
@@ -536,6 +600,7 @@ class TestStaffPrestige(IsolatedDBTestCase):
         self.assertEqual(label, "White")
         self.assertFalse(overridden)
 
+        # A legacy row holding the literal name still resolves.
         self.db.execute("UPDATE staff SET prestige_override = 'Diamond' WHERE id = 1")
         self.db.commit()
         row = self.db.execute("SELECT * FROM staff WHERE id = 1").fetchone()

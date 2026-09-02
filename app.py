@@ -192,15 +192,58 @@ def manufacturer_prestige(row, supplied=0):
                + supplied * 5)
 
 
-def prestige_rank(score):
-    """Map a prestige score to a label + colour tier."""
-    for threshold, label, color in [
-        (600, "Legendary", "#ffd166"), (300, "Elite", "#8b5cf6"),
-        (120, "Established", "#00d4ff"), (30, "Rising", "#2fe6a8"),
-    ]:
+# Prestige tiers. Thresholds and colours live here; the five NAMES are
+# settings, so each vocabulary can be renamed without touching code.
+# Franchises and staff keep separate names on purpose - they measure
+# different things.
+FRANCHISE_TIERS = [
+    (600, "franchise_tier1_name", "Legendary",   "#ffd166"),
+    (300, "franchise_tier2_name", "Elite",       "#8b5cf6"),
+    (120, "franchise_tier3_name", "Established", "#00d4ff"),
+    (30,  "franchise_tier4_name", "Rising",      "#2fe6a8"),
+    (0,   "franchise_tier5_name", "Newcomer",    "#9ba1b6"),
+]
+
+STAFF_TIERS = [
+    (600, "staff_tier1_name", "Diamond", "#b9f2ff"),
+    (300, "staff_tier2_name", "Gold",    "#ffd166"),
+    (120, "staff_tier3_name", "Silver",  "#c0c8d8"),
+    (30,  "staff_tier4_name", "Bronze",  "#cd7f32"),
+    (0,   "staff_tier5_name", "White",   "#eef1f6"),
+]
+
+
+def _tier_name(key, fallback):
+    """The configured name for one tier, cached for the request.
+
+    prestige_rank runs once per row on list pages, so the settings table is
+    read once per request rather than once per call."""
+    cache = None
+    try:
+        cache = getattr(g, "_tier_names", None)
+        if cache is None:
+            cache = {}
+            for row in get_flask_db().execute(
+                    "SELECT key, value FROM app_setting").fetchall():
+                cache[row["key"]] = row["value"]
+            g._tier_names = cache
+    except Exception:
+        # No app context, or no settings table yet: fall back to built-ins.
+        cache = cache or {}
+    return (cache.get(key) or "").strip() or fallback
+
+
+def _rank_from(table, score):
+    for threshold, key, fallback, color in table:
         if score >= threshold:
-            return label, color
-    return "Newcomer", "#9ba1b6"
+            return _tier_name(key, fallback), color
+    last = table[-1]
+    return _tier_name(last[1], last[2]), last[3]
+
+
+def prestige_rank(score):
+    """Map a prestige score to a label + colour tier (franchises, makers)."""
+    return _rank_from(FRANCHISE_TIERS, score)
 
 
 def team_entry_stats(te_id, season_id=None):
@@ -259,20 +302,14 @@ def team_entry_stats(te_id, season_id=None):
 # Same score formula and thresholds as franchises, so equal scores mean equal
 # standing; only the tier vocabulary differs (see FEATURES.md 7).
 # ---------------------------------------------------------------------------
-STAFF_PRESTIGE_TIERS = [
-    (600, "Diamond", "#b9f2ff"),
-    (300, "Gold",    "#ffd166"),
-    (120, "Silver",  "#c0c8d8"),
-    (30,  "Bronze",  "#cd7f32"),
-]
-
-
 def staff_prestige_rank(score):
     """Map a staff prestige score to a tier label + colour."""
-    for threshold, label, color in STAFF_PRESTIGE_TIERS:
-        if score >= threshold:
-            return label, color
-    return "White", "#eef1f6"
+    return _rank_from(STAFF_TIERS, score)
+
+
+def staff_tier_names():
+    """The five staff tier names as currently configured, best first."""
+    return [_tier_name(key, fallback) for _t, key, fallback, _c in STAFF_TIERS]
 
 
 def ranges_overlap(a_start, a_end, b_start, b_end):
@@ -311,13 +348,39 @@ def appointment_span(appt):
     return start, end
 
 
-def team_entry_won_title(te_id, season_id):
-    """Did this entry top the team standings that season?
+def team_entry_titles(te_id, season_id):
+    """(won_wcc, won_wdc) for one team entry in one season.
 
-    Same definition process_season_end uses when it increments
-    franchise.stat_championships."""
-    _, team_standings, _, _ = compute_standings(season_id, 1.0)
-    return bool(team_standings) and team_standings[0]["id"] == te_id
+    WCC - the entry topped the team standings. Same test process_season_end
+    uses when it increments franchise.stat_championships.
+
+    WDC - the drivers' champion that season raced for this entry. Resolved
+    through race_result rather than compute_standings' driver rows, which
+    carry a driver id and a team NAME but no team_entry id."""
+    driver_standings, team_standings, _, _ = compute_standings(season_id, 1.0)
+
+    wcc = bool(team_standings) and team_standings[0]["id"] == te_id
+
+    wdc = False
+    if driver_standings:
+        champ_driver = driver_standings[0]["id"]
+        row = get_flask_db().execute("""
+            SELECT rr.team_entry_id, COUNT(*) AS starts
+            FROM race_result rr
+            JOIN race r ON rr.race_id = r.id
+            WHERE r.season_id = ? AND rr.driver_id = ?
+            GROUP BY rr.team_entry_id
+            ORDER BY starts DESC
+            LIMIT 1
+        """, (season_id, champ_driver)).fetchone()
+        wdc = bool(row) and row["team_entry_id"] == te_id
+
+    return wcc, wdc
+
+
+def team_entry_won_title(te_id, season_id):
+    """Back-compat shim: the constructors' title alone."""
+    return team_entry_titles(te_id, season_id)[0]
 
 
 def staff_season_entries(staff_id):
@@ -349,27 +412,46 @@ def staff_season_entries(staff_id):
     return out
 
 
+def staff_record(staff_id):
+    """Career totals from the seasons a staff member's posts cover.
+
+    WCC and WDC are tracked separately - a team can win one without the
+    other - and both count toward the score at the same weight."""
+    rec = {"wcc": 0, "wdc": 0, "wins": 0, "podiums": 0, "seasons": 0}
+    for _appt, s in staff_season_entries(staff_id):
+        stats = team_entry_stats(s["te_id"])
+        rec["wins"] += stats["wins"]
+        rec["podiums"] += stats["podiums"]
+        rec["seasons"] += 1
+        wcc, wdc = team_entry_titles(s["te_id"], s["id"])
+        rec["wcc"] += 1 if wcc else 0
+        rec["wdc"] += 1 if wdc else 0
+    rec["titles"] = rec["wcc"] + rec["wdc"]
+    return rec
+
+
 def staff_prestige(staff_id):
     """Prestige score from results earned while the staff member was in post."""
-    champs = wins = podiums = 0
-    covered = staff_season_entries(staff_id)
-    for _appt, s in covered:
-        stats = team_entry_stats(s["te_id"])
-        wins += stats["wins"]
-        podiums += stats["podiums"]
-        if team_entry_won_title(s["te_id"], s["id"]):
-            champs += 1
-    return int(champs * 100 + wins * 10 + podiums * 3 + len(covered) * 5)
+    r = staff_record(staff_id)
+    return int(r["titles"] * 100 + r["wins"] * 10
+               + r["podiums"] * 3 + r["seasons"] * 5)
 
 
 def staff_tier(staff_row):
-    """(label, colour, is_override) for a staff row, honouring the override."""
-    override = staff_row["prestige_override"]
+    """(label, colour, is_override) for a staff row, honouring the override.
+
+    An override is stored as the tier's slot key (tier1..tier5) so renaming
+    a tier in Settings does not orphan it. Older rows holding a literal
+    name are still matched by name."""
+    override = (staff_row["prestige_override"] or "").strip()
     if override:
-        for _t, label, color in STAFF_PRESTIGE_TIERS:
-            if label.lower() == override.lower():
-                return label, color, True
-        return "White", "#eef1f6", True
+        for idx, (_t, key, fallback, color) in enumerate(STAFF_TIERS, start=1):
+            slot = "tier%d" % idx
+            if override.lower() in (slot, fallback.lower(),
+                                    _tier_name(key, fallback).lower()):
+                return _tier_name(key, fallback), color, True
+        # Unrecognised value: show it as-is rather than silently downgrading.
+        return override, STAFF_TIERS[-1][3], True
     label, color = staff_prestige_rank(staff_prestige(staff_row["id"]))
     return label, color, False
 
@@ -394,6 +476,9 @@ SETTING_DEFAULTS = {
        zip(range(1, 6), ["100", "80", "60", "40", "20"])},
     **{f"tier{t}_prize": v for t, v in
        zip(range(1, 6), ["10000000", "5000000", "2500000", "1000000", "500000"])},
+    # Prestige tier names. Two separate vocabularies on purpose.
+    **{key: fallback for _t, key, fallback, _c in FRANCHISE_TIERS},
+    **{key: fallback for _t, key, fallback, _c in STAFF_TIERS},
 }
 
 
@@ -1639,6 +1724,13 @@ def delete_driver(did):
 #  STAFF  (CEOs, engineers and custom roles)
 # ===========================================================================
 
+def _clamp_experience(value):
+    """Experience is a manual 1-10 rating. Keep it in range whatever is posted."""
+    if value is None:
+        return None
+    return max(1, min(10, value))
+
+
 def _staff_role_from_form():
     """Role dropdown + custom text, the same pattern contracts use."""
     role_sel = request.form.get("role_select", "").strip()
@@ -1785,7 +1877,7 @@ def add_staff():
             name,
             _staff_role_from_form() or "engineer",
             request.form.get("nationality", "").strip() or None,
-            request.form.get("experience_rating", type=int),
+            _clamp_experience(request.form.get("experience_rating", type=int)),
             request.form.get("achievements", "").strip() or None,
             request.form.get("founded_franchise_id", type=int) or None,
             request.form.get("status", "active"),
@@ -1828,9 +1920,9 @@ def staff_profile(sid):
         if te is None:
             continue
         stats = team_entry_stats(s["te_id"])
+        wcc, wdc = team_entry_titles(s["te_id"], s["id"])
         covered.append({
-            "entry": te, "stats": stats,
-            "title": team_entry_won_title(s["te_id"], s["id"]),
+            "entry": te, "stats": stats, "wcc": wcc, "wdc": wdc,
             "role": appt["role"] or person["role"],
         })
     covered.sort(key=lambda c: (c["entry"]["cycle_name"],
@@ -1840,6 +1932,7 @@ def staff_profile(sid):
         "staff_profile.html", person=person, appointments=_appointment_rows(sid),
         covered=covered, tier_label=label, tier_color=color,
         tier_overridden=overridden, score=staff_prestige(sid), founded=founded,
+        record=staff_record(sid),
         franchises=db.execute(
             "SELECT * FROM franchise ORDER BY original_name").fetchall(),
         cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall(),
@@ -1859,7 +1952,7 @@ def edit_staff(sid):
                 request.form.get("full_name", "").strip(),
                 _staff_role_from_form() or "engineer",
                 request.form.get("nationality", "").strip() or None,
-                request.form.get("experience_rating", type=int),
+                _clamp_experience(request.form.get("experience_rating", type=int)),
                 request.form.get("achievements", "").strip() or None,
                 request.form.get("founded_franchise_id", type=int) or None,
                 override or None,
@@ -1877,7 +1970,7 @@ def edit_staff(sid):
         return redirect(url_for("list_staff"))
     return render_template(
         "edit_staff.html", person=row,
-        tiers=[t[1] for t in STAFF_PRESTIGE_TIERS] + ["White"],
+        tiers=list(enumerate(staff_tier_names(), start=1)),
         franchises=db.execute(
             "SELECT * FROM franchise ORDER BY original_name").fetchall(),
     )
@@ -3169,12 +3262,18 @@ def settings():
                 set_setting(f"tier{tier}_champion_points", pts)
             if prize is not None:
                 set_setting(f"tier{tier}_prize", prize)
+        # Prestige tier names. A blank box falls back to the built-in name
+        # rather than leaving a tier unlabelled.
+        for _t, key, fallback, _c in FRANCHISE_TIERS + STAFF_TIERS:
+            set_setting(key, (request.form.get(key, "") or "").strip() or fallback)
         nav = request.form.get("nav_position", "side")
         set_setting("nav_position", "top" if nav == "top" else "side")
         db.commit()
         flash("Settings saved.")
         return redirect(url_for("settings"))
-    return render_template("settings.html", values=get_all_settings())
+    return render_template("settings.html", values=get_all_settings(),
+                           franchise_tiers=FRANCHISE_TIERS,
+                           staff_tiers=STAFF_TIERS)
 
 
 # ===========================================================================

@@ -60,9 +60,11 @@
         <label for="s-override">Prestige override</label>
         <select id="s-override" name="prestige_override">
           <option value="">Computed from results</option>
-          {% for t in tiers %}<option value="{{ t }}" {{ 'selected' if person.prestige_override == t }}>{{ t }}</option>{% endfor %}
+          {% for idx, name in tiers %}
+          <option value="tier{{ idx }}" {{ 'selected' if person.prestige_override in ['tier' ~ idx, name] }}>{{ name }}</option>
+          {% endfor %}
         </select>
-        <div class="hint">Leave on "Computed" to let results drive the tier. Pick one to pin it — the profile then marks it as manually set.</div>
+        <div class="hint">Leave on "Computed" to let results drive the tier. Pick one to pin it — the profile then marks it as manually set. Stored by tier slot, so renaming a tier in Settings keeps it attached.</div>
       </div>
       <div class="field" style="grid-column:1/-1">
         <label for="s-ach">Achievements</label>

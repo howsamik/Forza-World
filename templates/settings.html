@@ -40,6 +40,42 @@
     </div>
   </div>
 
+  <div class="card form-card reveal" style="margin-bottom:18px">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Prestige Level Names</div>
+      <span class="sort-note">Same five thresholds, two vocabularies</span></div>
+    <div class="card-pad" style="padding-top:6px">
+      <div class="hint" style="margin-bottom:12px">
+        Franchises and staff are scored differently and keep separate names on purpose.
+        Only the labels change here — the score thresholds (600 / 300 / 120 / 30 / below)
+        and colours stay as they are. Blank a box to restore its built-in name.
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:22px">
+        <div>
+          <div class="nav-label" style="padding-left:0">Franchises &amp; manufacturers</div>
+          {% for threshold, key, fallback, color in franchise_tiers %}
+          <div class="field" style="margin-bottom:8px">
+            <label for="{{ key }}">
+              <span class="league-badge" style="color:{{ color }}; border-color:{{ color }}66; background:{{ color }}1a">{{ threshold }}+ PP</span>
+            </label>
+            <input id="{{ key }}" type="text" name="{{ key }}" value="{{ values[key] }}" placeholder="{{ fallback }}">
+          </div>
+          {% endfor %}
+        </div>
+        <div>
+          <div class="nav-label" style="padding-left:0">Staff</div>
+          {% for threshold, key, fallback, color in staff_tiers %}
+          <div class="field" style="margin-bottom:8px">
+            <label for="{{ key }}">
+              <span class="league-badge" style="color:{{ color }}; border-color:{{ color }}66; background:{{ color }}1a">{{ threshold }}+ PP</span>
+            </label>
+            <input id="{{ key }}" type="text" name="{{ key }}" value="{{ values[key] }}" placeholder="{{ fallback }}">
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="card reveal">
     <div class="card-head"><div class="card-title"><svg><use href="#i-trophy"/></svg>Champion Rewards by League Level</div></div>
     <div class="card-pad" style="padding-top:6px">
