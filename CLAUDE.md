@@ -64,12 +64,30 @@ frontend framework. Plain Flask, plain Jinja2, plain SQL.
 
 **Money is euros.** Budgets, fees and loans are all in the same currency.
 
-## Working with specs
+**Nothing outside the project folder without asking first.** Installing
+software, changing PATH or other system settings, and touching files elsewhere
+on the machine are out of scope for every spec, whether or not that spec says
+so. Report what is needed and stop.
 
-Task briefs live in `specs/`. They describe one task and are disposable — when
-a spec is implemented and confirmed, it can be deleted. This file is the
-opposite: permanent, and it should be updated when something in it stops
-being true.
+**A guard you have not seen working is not a guard.** When redirecting a
+destructive operation — a seed, a migration, a test run — verify the redirect
+actually took effect before running it, and abort if it did not. A patch that
+silently matches nothing is the common case, not the rare one.
+
+## The three documents
+
+- **`CLAUDE.md`** — this file. How to work on the code. Permanent; update it
+  when something in it stops being true.
+- **`FEATURES.md`** — what IFMA is meant to do, in full, with each feature
+  marked Built, Partial or Missing, and the agreed build order at the end.
+  Read it before planning any work. Update the status markers when a feature
+  lands.
+- **`specs/*.md`** — one task each, disposable. When a spec is implemented and
+  confirmed, it can be deleted.
+
+Where a spec and `FEATURES.md` disagree, `FEATURES.md` describes the intent
+and the spec describes one slice of work toward it. Neither overrides this
+file on questions of *how* to write the code.
 
 ## Known problems — do not "fix" these unasked
 

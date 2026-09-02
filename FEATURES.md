@@ -1,0 +1,334 @@
+# IFMA — Feature Specification
+
+What IFMA is meant to be, in full. This is the reference: when a spec in
+`specs/` and this file disagree, this file describes the intent and the spec
+describes one slice of work toward it.
+
+- `CLAUDE.md` — how to work on the code. Read every session.
+- `FEATURES.md` — this file. What the app should do. Read when planning work.
+- `specs/*.md` — one task each, disposable once implemented.
+
+**Status** is marked per feature: **Built** (working today), **Partial** (some
+of it exists), **Missing** (no code yet). Last measured 2026-09-02 against the
+1.4 schema and its 80 routes.
+
+---
+
+## 1. Structure
+
+The spine everything else hangs from.
+
+**Cycles** — the top-level unit of time. Each cycle divides into quarters Q1–Q4.
+Cycles order by `cycle.id`; there is no explicit ordering column. — **Built**
+
+**Championships** — name, its own rulesets, and a league level. — **Built**
+
+Five league levels: **Masterclass**, **Professional**, **Extra**, **4th League**
+(minor league), **Experimental**. The level drives two payout systems:
+Super Licence points awarded, and manufacturer payouts. — **Built**
+
+A championship must also state whether it supports an academy, and which other
+championship serves as its feeder. — **Missing** (see §8)
+
+**Eras** — named groups of seasons inside one championship where a specific
+ruleset applies. An era runs for however long it needs to, names the cycles it
+covers, and points at the rulesets that apply during it. — **Built**
+
+**Seasons** — belong to an era. Each carries:
+
+- season number — **Built**
+- start and end position: cycle plus quarter, and optionally a later end cycle — **Built**
+- **showcar specs** — weight, power, engine. The showcar is what the
+  association presents as the rules-compliant car for that season; it is
+  representative, not raced. — **Built**
+- **specific rules** — small rules that change season to season, each an
+  individual toggle. Currently one freeform text field instead. — **Partial**
+- race calendar — round number, circuit, and the top three drivers and teams
+  per race — **Built**
+
+**Races** — season, circuit, round number in the calendar, lap count, weather,
+time of day, and results. — **Built**
+
+**Results** — per driver per race: finishing position, status, fastest lap,
+penalty, Super Licence points gained. Entered on a pre-built grid where every
+contracted driver already has a row. — **Built**
+
+---
+
+## 2. Drivers
+
+A cumulative database — a driver persists across championships, teams and
+seasons, accumulating history. — **Built**
+
+Each driver carries:
+
+- full stats: races, wins, podiums, DNFs — **Built**
+- where and when they raced, and for whom — derived from contracts and
+  results, shown on the profile — **Built**
+- nationality, with a country flag — **Built**
+- racing number, with a clash warning when two drivers in one season share
+  one, and an optional per-contract override — **Built**
+- sign fee (driver value) — **Built**
+- Super Licence points gained, and the resulting tier — **Built**
+- status: active, benched, retired — **Built**
+
+---
+
+## 3. Teams
+
+**Franchises are lineages.** A franchise can descend from another, so a team's
+ancestry is traceable. — **Built**
+
+A team's presence in one season is a **team entry**, which carries that
+season's own budget, colours, manufacturer and logo. A team changing engine
+supplier or livery between seasons creates a new entry rather than editing
+history.
+
+Each team carries:
+
+- full stats: crown titles (both championships in one season), SuperWins (a win
+  with the fastest lap), wins, podiums with a P1/P2/P3 breakdown, 1-2 finishes,
+  double podiums — **Built**
+- where and when they raced, and their results — **Built**
+- distinct colours: one primary plus one or two accents — **Built**
+- manufacturer — **Built**
+- logo image — **Built**
+- budget — **Built**
+- **country** — **Missing**. Drivers have a nationality; teams have no
+  equivalent field.
+- who they employ: CEO, Engineers, Drivers — drivers **Built** via contracts,
+  staff **Built** (see §7)
+
+**Full team driver allocation timeline** — who drove for the team, when, in
+which seat. — **Partial**: the profile shows lineup and a franchise-lineage
+timeline; the driver-allocation timeline itself needs confirming against what
+is actually wanted.
+
+---
+
+## 4. Manufacturers
+
+Usually the engine makers, sometimes the majority constructor. The distinction
+matters: an Aston Martin Racing team running a Mercedes engine has **Mercedes**
+as its manufacturer and **Aston Martin** as its constructor — the team itself.
+
+Each manufacturer carries name, base fee, status, prestige, full stats, and a
+list of the teams it supplies with a timeline of who and when. — **Built**
+
+---
+
+## 5. Circuits
+
+Name, length, circuit type, pitlane type, complexity, difficulty, prestige
+rating as five half-stars, and a track layout image. — **Built**
+
+Lap record: the time and the driver who set it. — **Built**
+**When** the record was set. — **Missing**
+
+---
+
+## 6. Contracts
+
+Bind a driver to a team entry:
+
+- seat priority — driver number 1 or number 2 within the team — **Built**
+- duration in years — **Built**
+- which team — **Built**
+- role: lead, second, reserve, test, or a custom role. Reserve greys out seat
+  priority. — **Built**
+
+---
+
+## 7. Staff — CEOs and Engineers
+
+**Built.** Implemented 2026-09-02 from `specs/staff.md`, which can now be
+retired. "Head of Engineering" is another name for Engineer, not a separate
+role.
+
+One `staff` table with a **role** column — `ceo`, `engineer`, or a custom
+string, following the pattern contracts already use for driver roles.
+
+Each staff member carries:
+
+- full name, nationality, status (active / retired)
+- **experience rating** 1–10 — used for engineers
+- **achievements** — free text
+- **prestige**: diamond, gold, silver, bronze, white — computed from results
+  earned while employed, with a manual override
+- **founded franchise** — optional, for CEOs who founded a team
+
+**Employment is an appointment**: one staff member, one franchise, a start and
+an optional end, both expressed as cycle plus quarter. No end means still in
+post, and an open appointment covers every future season without re-entry.
+Appointments attach to the **franchise**, not to a single season's team entry,
+because staff belong to the team lineage across seasons.
+
+Prestige score is `WCC × 100 + WDC × 60 + wins × 10 + podiums × 3 + seasons × 5`
+over the seasons an appointment overlaps. A constructors' title is the team's
+own achievement; a drivers' title belongs to the driver, so it counts for less.
+Tier thresholds match the ones franchises and manufacturers use, so equal
+scores mean equal standing.
+
+An appointment requires a start (cycle plus quarter) and may not end before it
+starts. An empty end is still legal and still means "in post".
+
+**Two vocabularies, on purpose.** Staff tiers default to
+Diamond/Gold/Silver/Bronze/White; franchises and manufacturers to
+Legendary/Elite/Established/Rising/Newcomer. Same five thresholds, different
+names, because the two measure different things. Both sets are renameable in
+Settings — the names are labels over the thresholds, not the thresholds
+themselves. Overrides are stored by tier slot, so a rename keeps them attached.
+
+---
+
+## 8. Team academy
+
+**Missing.** The largest single feature and the most rule-heavy. Nothing is
+built; the rules below are the design.
+
+**Record per academy driver:** driver, when signed, whether graduated, and
+whether they still hold a contract with the academy team.
+
+**Sign-fee benefit**
+
+- A team with a driver in its academy pays **no sign fee** for that driver, for
+  up to **2 seasons** from the driver joining the sport the team competes in.
+- If the driver had already raced for another team while still holding academy
+  ties to this team, the benefit shrinks to **one year at −75%** of the sign
+  fee.
+
+**Running cost**
+
+- The academy team pays **€2M per cycle** for each academy driver signed, until
+  that driver starts racing for the team.
+- If the driver races for a **rival** team instead, the rival pays **€1M per
+  cycle** to the academy contract holder. The holder still pays its €2M, so the
+  cost is effectively halved.
+
+**Expiry**
+
+- **3 cycles** outside the contract-holding team, or
+- **4 cycles** racing for the team.
+
+**Extension** — only by the team, and only where the driver has not yet had the
+chance to race for them and the team believes in the driver.
+
+**Termination** — by either driver or team, when relations sour. The driver
+loses any sign priority for that team; the team loses a driver it trained.
+
+**Championship fields** — a championship states whether it supports an academy,
+and which other championship serves as its feeder.
+
+**Open questions before this can be built**
+
+1. "Up to 2 seasons of him joining the sport" — counted from the driver's debut
+   season, or from the signing?
+2. What counts as "had the chance to race for the team"? A vacant seat they
+   were passed over for, or something the user judges case by case?
+3. Does the €2M stop on expiry, or on the driver joining any team?
+4. Are the €2M / €1M figures fixed, or should they be settings like the points
+   scheme is?
+
+---
+
+## 9. Money
+
+**Loans** — **Partial**
+
+Recorded: which team, the amount, the interest rate, and whether it is repaid.
+**Missing:** the loan **type** and **when** it was taken. Type is currently only
+implied by the rate.
+
+- **Voluntary credit** — 10% interest.
+- **Emergency bailout** — 20% interest, taken automatically when a team cannot
+  cover its obligations.
+- Terminating a loan repays it instantly: the full amount plus interest comes
+  straight out of the team's budget.
+
+**Sponsorships** — **Built**
+
+Four tiers: **Title**, **Main**, **Driver**, **Minor**. Each deal records an
+amount per season, a duration, a condition, and an optional linked driver.
+Income is paid at season end. Deals can be terminated or deleted.
+
+**Driver value (sign fee) calculation** — **Partial**
+
+Recalculated at season end. **Missing:** recalculation per race result — and
+the per-race formula has not been written down, so this is a design question
+before it is a build task.
+
+**Team prize money** — paid per league level at season end, configurable in
+settings. — **Built**
+
+---
+
+## 10. Newsroom
+
+Stories about the sport, in categories, filtered and ranked.
+
+**Built:** categories with colours, shown as selectable buttons; user-created
+custom categories (name plus colour, manual stories only); separation by cycle;
+championship tag and a worldwide view; optional season tag; an archive in
+publishing order that can be dragged into a custom order; a main feed showing
+hot stories ranked by prestige and topic; filtering in the feed; editing any
+story.
+
+**Categories:** WCC win, WDC win, record, transfer, new entry (driver, track,
+team), leave sport (driver, track, team), engine change, rule or regulation
+change, info, tech, season end, driver ban, loans, scandal.
+
+**Automatic generation** — **Partial**. Stories are written automatically only
+inside season-end processing. Missing triggers:
+
+- a driver changes teams
+- a team changes something (engine, colours, name, ownership)
+- a season **starts**
+- a record is set, and where
+- a new driver, team or track enters; any of them leaves
+- a rule or regulation change
+- a driver ban
+- a scandal
+- a loan taken or repaid
+
+Season end, WDC and WCC winners are already automatic.
+
+---
+
+## 11. Timeline
+
+A horizontal, left-to-right timeline split by cycles, each cycle divided into
+Q1–Q4. Every season of every championship is drawn as a bar spanning its start
+and end quarter; overlapping seasons stack in layers, earliest at the bottom.
+Clicking a bar opens that season. Horizontally scrollable, fading at both ends.
+— **Built**
+
+---
+
+## 12. Settings
+
+Points-per-position scheme, champion Super Licence bonus, and team prize money
+per league level. — **Built**
+
+Customisable dashboards: every view is an 8-column widget grid where widgets
+can be dragged, resized and removed, remembered per view. Optional top
+navigation. — **Built**
+
+---
+
+## Build order
+
+Agreed 2026-09-01, in order:
+
+1. **Small columns** — team country, loan type, loan date, lap record date.
+2. **Season rule toggles** — replaces the freeform text field.
+3. ~~**Staff**~~ — done 2026-09-02.
+4. **Newsroom triggers** — the missing automatic stories.
+5. **Academy** — last: most rules, and it depends on contracts, franchises and
+   money being stable.
+
+**Driver value per race** is not in the order because the formula does not
+exist yet.
+
+**Ahead of all of it:** the database currently holds no real data. If the
+Excel file is still the only real copy of the racing history, an import path
+matters more than any feature here.
