@@ -111,5 +111,5 @@ DATABASE
 --------
 - All data lives in "ifma.db" next to the executable. Back it up by copying
   that file. Deleting it resets the database.
-- NOTE: test_rules.py wipes and re-seeds the database it points at. Don't run
-  it inside this folder unless you intend to reset ifma.db.
+- test_rules.py is safe to run: it builds its own throwaway database in a
+  temp folder and never touches ifma.db.

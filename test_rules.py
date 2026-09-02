@@ -5,23 +5,64 @@ prior loan repayment, double-processing guard, and duplicate loan dedup.
 """
 
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 import sqlite3
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from database import init_db, get_db, DATABASE_PATH
+import database
 import app as ifma_app
+from database import init_db
 
 
 class TestIFMALogic(unittest.TestCase):
 
+    # ------------------------------------------------------------------
+    # Database isolation
+    #
+    # These tests wipe and rebuild the database between cases, so they must
+    # never be pointed at ifma.db - that file is the user's real racing
+    # history and is not in version control.
+    #
+    # DATABASE_PATH lives in two places: database.py defines it, and app.py
+    # took its own copy via `from database import ... DATABASE_PATH`. Both
+    # get_db() and get_flask_db() read their own module-level name at call
+    # time, so rebinding both here redirects every connection without any
+    # change to production code.
+    #
+    # Each test gets its own file inside one temp directory, so a file that
+    # stays locked (Windows can hold a handle briefly after close) cannot
+    # leak state into the next test.
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmpdir = tempfile.mkdtemp(prefix="ifma-tests-")
+        cls._real_database_path = database.DATABASE_PATH
+        cls._real_app_path = ifma_app.DATABASE_PATH
+
+    @classmethod
+    def tearDownClass(cls):
+        database.DATABASE_PATH = cls._real_database_path
+        ifma_app.DATABASE_PATH = cls._real_app_path
+        shutil.rmtree(cls._tmpdir, ignore_errors=True)
+
     def setUp(self):
-        """Reset database and create a Flask test request context."""
-        if os.path.exists(DATABASE_PATH):
+        """Point the app at a throwaway database, then build it fresh."""
+        self.db_path = os.path.join(self._tmpdir, self._testMethodName + ".db")
+        database.DATABASE_PATH = self.db_path
+        ifma_app.DATABASE_PATH = self.db_path
+
+        # Guard against a future edit reintroducing the live path.
+        assert self.db_path != self._real_database_path
+        assert os.path.basename(self.db_path) != "ifma.db"
+
+        if os.path.exists(self.db_path):
             try:
-                os.remove(DATABASE_PATH)
+                os.remove(self.db_path)
             except PermissionError:
                 pass
         init_db()
