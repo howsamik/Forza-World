@@ -1,5 +1,5 @@
-IFMA v1.2 - Motorsport Management Application (Portable Version)
-================================================================
+IFMA 1.4 - Motorsport Management Application (Portable Version)
+===============================================================
 
 TO RUN THE APPLICATION
 ----------------------
@@ -13,8 +13,22 @@ The database is upgraded automatically on first launch of each version
 Uploaded images (track layouts, team logos) are stored in an "uploads"
 folder created next to IFMA.exe — keep it with the app and the database.
 
-WHAT'S NEW IN v1.2
-------------------
+WHAT'S NEW IN 1.4
+-----------------
+- Staff: CEOs, engineers and custom roles. Each carries a nationality,
+  an experience rating (1-10, for engineers), achievements and an optional
+  founded team. Appointments record a spell at one team as a cycle-plus-
+  quarter range; leaving the end open means "still in post", and the post
+  then covers every future season with nothing to re-enter.
+- Staff appear on their own pages, on each team's profile, across a
+  franchise's whole lineage, and as a per-season check on the season hub
+  so nobody is left in a seat by accident.
+- Staff prestige, scored from results earned while in post. Constructors'
+  and drivers' titles are counted separately, with a drivers' title worth
+  less: it belongs to the driver more than to the staff.
+- Prestige level names are editable in Settings, separately for teams and
+  for staff. The thresholds behind them do not move.
+- Appointments now require a start, and refuse to end before they begin.
 - Customisable dashboards: every view uses an 8-column widget grid.
   Click "Edit layout" to drag, resize (⤢ cycles through sizes) or remove
   widgets; "Add widget" re-adds them. Your layout is remembered per view.
