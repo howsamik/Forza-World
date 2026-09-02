@@ -54,6 +54,36 @@
   </div>
 </div>
 
+<div class="card reveal" style="margin-bottom:18px">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Staff Timeline</div>
+    <span class="sort-note">Across the whole lineage</span></div>
+  <div class="card-pad">
+    {% if staff_timeline %}
+    <div class="vtl">
+      {% for a in staff_timeline %}
+      <div class="vtl-item {{ 'done' if a.end_cycle_id }}">
+        <div class="vtl-head">
+          <span class="vtl-title"><a href="{{ url_for('staff_profile', sid=a.staff_id) }}" style="color:inherit;text-decoration:none">{% if a.nationality %}{{ a.nationality | flag }} {% endif %}{{ a.full_name }}</a></span>
+          <span class="pill pill-violet">{{ (a.role or a.staff_role) | capitalize }}</span>
+          {% if not a.end_cycle_id %}<span class="pill pill-green"><span class="dot"></span>In post</span>{% endif %}
+          {% if a.franchise_id != franchise.id %}
+          <span class="pill pill-cyan"><a href="{{ url_for('franchise_profile', fid=a.franchise_id) }}" style="color:inherit; text-decoration:none">{{ a.franchise_name }}</a></span>
+          {% endif %}
+        </div>
+        <div class="vtl-sub">
+          {{ a.start_cycle_name or 'unknown start' }}{% if a.start_cycle_name %} Q{{ a.start_quarter }}{% endif %}
+          →
+          {% if a.end_cycle_name %}{{ a.end_cycle_name }} Q{{ a.end_quarter or 4 }}{% else %}<strong style="color:var(--text-1)">present</strong>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">No staff recorded against this lineage yet.</div>
+    {% endif %}
+  </div>
+</div>
+
 {% if children %}
 <div class="card reveal">
   <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Successor Franchises</div></div>

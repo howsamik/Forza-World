@@ -163,6 +163,47 @@
     </div>
 
     <div class="card reveal">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Staff</div>
+        <span class="sort-note">Posts follow the franchise, not the season</span></div>
+      <div class="card-pad">
+        {% if staff_current %}
+        <div class="vtl">
+          {% for a in staff_current %}
+          <div class="vtl-item">
+            <div class="vtl-head">
+              <span class="vtl-title"><a href="{{ url_for('staff_profile', sid=a.staff_id) }}" style="color:inherit;text-decoration:none">{% if a.nationality %}{{ a.nationality | flag }} {% endif %}{{ a.full_name }}</a></span>
+              <span class="pill pill-violet">{{ (a.role or a.staff_role) | capitalize }}</span>
+              <span class="pill pill-green"><span class="dot"></span>In post</span>
+            </div>
+            <div class="vtl-sub">Since {{ a.start_cycle_name or 'unknown' }}{% if a.start_cycle_name %} Q{{ a.start_quarter }}{% endif %}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">Nobody currently in post at this franchise.</div>
+        {% endif %}
+
+        {% if staff_past %}
+        <div class="nav-label" style="margin-top:14px">Previously</div>
+        <div class="vtl">
+          {% for a in staff_past %}
+          <div class="vtl-item done">
+            <div class="vtl-head">
+              <span class="vtl-title"><a href="{{ url_for('staff_profile', sid=a.staff_id) }}" style="color:inherit;text-decoration:none">{% if a.nationality %}{{ a.nationality | flag }} {% endif %}{{ a.full_name }}</a></span>
+              <span class="pill pill-violet">{{ (a.role or a.staff_role) | capitalize }}</span>
+            </div>
+            <div class="vtl-sub">
+              {{ a.start_cycle_name or 'unknown' }}{% if a.start_cycle_name %} Q{{ a.start_quarter }}{% endif %}
+              → {{ a.end_cycle_name }} Q{{ a.end_quarter or 4 }}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card reveal">
       <div class="card-head"><div class="card-title"><svg><use href="#i-era"/></svg>Franchise Lineage</div></div>
       <div class="card-pad">
         {% if franchise_timeline %}

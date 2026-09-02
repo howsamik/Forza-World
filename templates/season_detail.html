@@ -166,6 +166,45 @@
       {% endif %}
     </div>
 
+    {% if teams %}
+    <div class="card reveal">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Staff Check</div>
+        <span class="sort-note">Who is in post for this season</span></div>
+      <div class="card-pad">
+        <div class="hint" style="margin-bottom:10px">
+          Open appointments carry forward on their own — nothing here needs copying.
+          This is just a chance to spot someone who should have left.
+        </div>
+        {% for t in teams %}
+        {% set posts = staff_in_post.get(t.franchise_id, []) %}
+        <div class="vtl-item {{ 'done' if not posts }}">
+          <div class="vtl-head">
+            <span class="vtl-title">{{ t.franchise_name }}</span>
+            {% if not posts %}<span class="pill pill-amber">Nobody in post</span>{% endif %}
+          </div>
+          <div class="vtl-sub">
+            {% for a in posts %}
+            <a href="{{ url_for('staff_profile', sid=a.staff_id) }}" style="color:var(--text-1)">{{ a.full_name }}</a>
+            <span class="sort-note">({{ (a.role or a.staff_role) | capitalize }})</span>
+            <form method="post" action="{{ url_for('end_appointment', aid=a.id) }}"
+                  style="display:inline-flex; gap:4px; align-items:center; margin:0 10px 6px 4px">
+              <select name="end_cycle_id" required style="height:26px; padding:0 4px; font-size:12px">
+                <option value="">End at…</option>
+                <option value="{{ season.cycle_id }}">{{ season.cycle_name }}</option>
+              </select>
+              <input type="hidden" name="end_quarter" value="{{ season.end_quarter or 4 }}">
+              <button class="btn btn-ghost btn-sm" type="submit">End</button>
+            </form>
+            {% else %}
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('list_staff') }}"><svg><use href="#i-plus"/></svg>Appoint someone</a>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
   </div>
 </div>
 

@@ -1335,9 +1335,17 @@ def season_detail(sid):
         ORDER BY te.team_name
     """, (sid,)).fetchall()
 
+    # Confirmation checkpoint, not a copy step: open appointments already
+    # carry forward on their own, so nothing here duplicates anything. The
+    # panel exists so a CEO who should have left gets noticed.
+    staff_in_post = {}
+    for t in teams:
+        staff_in_post[t["franchise_id"]] = franchise_appointments(
+            t["franchise_id"], open_only=True)
+
     return render_template("season_detail.html", season=season, races=races,
                            results_by_race=results_by_race, standings=standings,
-                           teams=teams)
+                           teams=teams, staff_in_post=staff_in_post)
 
 
 @app.route("/seasons/<int:sid>/end", methods=["POST"])
@@ -1652,6 +1660,61 @@ def _appointment_rows(staff_id):
         WHERE a.staff_id = ?
         ORDER BY a.start_cycle_id, a.start_quarter
     """, (staff_id,)).fetchall()
+
+
+def franchise_appointments(franchise_ids, open_only=False):
+    """Appointments at one or more franchises, with staff and cycle names.
+
+    Ordered so current posts read first, then most recent history."""
+    ids = [franchise_ids] if isinstance(franchise_ids, int) else list(franchise_ids)
+    if not ids:
+        return []
+    db = get_flask_db()
+    marks = ",".join("?" * len(ids))
+    clause = "AND a.end_cycle_id IS NULL" if open_only else ""
+    return db.execute(f"""
+        SELECT a.*, s.full_name, s.role AS staff_role, s.status AS staff_status,
+               s.nationality, s.prestige_override,
+               f.original_name AS franchise_name,
+               sc.name AS start_cycle_name, ec.name AS end_cycle_name
+        FROM appointment a
+        JOIN staff s ON a.staff_id = s.id
+        JOIN franchise f ON a.franchise_id = f.id
+        LEFT JOIN cycle sc ON a.start_cycle_id = sc.id
+        LEFT JOIN cycle ec ON a.end_cycle_id = ec.id
+        WHERE a.franchise_id IN ({marks}) {clause}
+        ORDER BY (a.end_cycle_id IS NOT NULL), a.start_cycle_id DESC,
+                 a.start_quarter DESC
+    """, ids).fetchall()
+
+
+def franchise_lineage_ids(fid):
+    """Every franchise id in one lineage: ancestors, self and descendants."""
+    db = get_flask_db()
+    ids = {fid}
+
+    node = fid
+    while True:
+        row = db.execute(
+            "SELECT parent_franchise_id FROM franchise WHERE id = ?", (node,)
+        ).fetchone()
+        parent = row["parent_franchise_id"] if row else None
+        if parent is None or parent in ids:
+            break
+        ids.add(parent)
+        node = parent
+
+    frontier = [fid]
+    while frontier:
+        marks = ",".join("?" * len(frontier))
+        kids = [r["id"] for r in db.execute(
+            f"SELECT id FROM franchise WHERE parent_franchise_id IN ({marks})",
+            frontier).fetchall()]
+        kids = [k for k in kids if k not in ids]
+        ids.update(kids)
+        frontier = kids
+
+    return sorted(ids)
 
 
 @app.route("/staff")
@@ -2001,10 +2064,12 @@ def franchise_profile(fid):
 
     prestige = franchise_prestige(franchise, len(timeline))
     rank_label, rank_color = prestige_rank(prestige)
+    staff_timeline = franchise_appointments(franchise_lineage_ids(fid))
     return render_template("franchise_profile.html", franchise=franchise,
                            timeline=timeline, children=children,
                            prestige=prestige, rank_label=rank_label,
-                           rank_color=rank_color)
+                           rank_color=rank_color,
+                           staff_timeline=staff_timeline)
 
 
 @app.route("/franchises/<int:fid>/edit", methods=["GET", "POST"])
@@ -2297,11 +2362,16 @@ def team_profile(tid):
         JOIN driver d ON c.driver_id = d.id WHERE c.team_entry_id = ?
     """, (tid,)).fetchall()
 
+    all_staff = franchise_appointments(team["fr_id"])
+    staff_current = [a for a in all_staff if a["end_cycle_id"] is None]
+    staff_past = [a for a in all_staff if a["end_cycle_id"] is not None]
+
     return render_template("team_profile.html", team=team, roster=roster,
                            results=results, franchise_timeline=franchise_timeline,
                            loans=loans, sponsors=sponsors,
                            sponsor_income=sponsor_income, stats=stats,
-                           drivers=drivers)
+                           drivers=drivers, staff_current=staff_current,
+                           staff_past=staff_past)
 
 
 @app.route("/teams/<int:tid>/edit", methods=["GET", "POST"])
