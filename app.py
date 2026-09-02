@@ -412,11 +412,24 @@ def staff_season_entries(staff_id):
     return out
 
 
+# A constructors' title is the team's own achievement; a drivers' title
+# belongs to the driver, and staff contributed to it less directly. So a WDC
+# counts for less than a WCC.
+WCC_POINTS = 100
+WDC_POINTS = 60
+
+
+def prestige_score(wcc, wdc, wins, podiums, seasons):
+    """The staff prestige formula, kept separate so it can be tested alone."""
+    return int(wcc * WCC_POINTS + wdc * WDC_POINTS
+               + wins * 10 + podiums * 3 + seasons * 5)
+
+
 def staff_record(staff_id):
     """Career totals from the seasons a staff member's posts cover.
 
     WCC and WDC are tracked separately - a team can win one without the
-    other - and both count toward the score at the same weight."""
+    other - and they carry different weights (see prestige_score)."""
     rec = {"wcc": 0, "wdc": 0, "wins": 0, "podiums": 0, "seasons": 0}
     for _appt, s in staff_season_entries(staff_id):
         stats = team_entry_stats(s["te_id"])
@@ -433,8 +446,8 @@ def staff_record(staff_id):
 def staff_prestige(staff_id):
     """Prestige score from results earned while the staff member was in post."""
     r = staff_record(staff_id)
-    return int(r["titles"] * 100 + r["wins"] * 10
-               + r["podiums"] * 3 + r["seasons"] * 5)
+    return prestige_score(r["wcc"], r["wdc"], r["wins"],
+                          r["podiums"], r["seasons"])
 
 
 def staff_tier(staff_row):
@@ -1739,6 +1752,43 @@ def _staff_role_from_form():
     return role_sel or None
 
 
+def _appointment_form_values(form):
+    """Everything the appointment forms post, parsed but not yet judged."""
+    end_cycle = form.get("end_cycle_id", type=int) or None
+    return {
+        "franchise_id":   form.get("franchise_id", type=int),
+        "role_select":    (form.get("role_select") or "").strip(),
+        "role_custom":    (form.get("role_custom") or "").strip(),
+        "start_cycle_id": form.get("start_cycle_id", type=int) or None,
+        "start_quarter":  form.get("start_quarter", type=int),
+        "end_cycle_id":   end_cycle,
+        # A quarter with no end cycle would be a dangling half-date.
+        "end_quarter":    form.get("end_quarter", type=int) if end_cycle else None,
+    }
+
+
+def _validate_appointment(v):
+    """Return a message naming the bad field, or None when the dates hold.
+
+    A missing END stays legal: an open appointment is what carries staff
+    into every future season with nothing to re-enter. Only a missing
+    START is rejected. Positions compare as (cycle order, quarter), the
+    same pairing ranges_overlap uses - cycles order by cycle.id."""
+    if not v["franchise_id"]:
+        return "Pick a team for the appointment."
+    if not v["start_cycle_id"]:
+        return "Start cycle is required."
+    if v["start_quarter"] not in QUARTERS:
+        return "Start quarter must be Q1-Q4."
+    if v["end_cycle_id"]:
+        if v["end_quarter"] not in QUARTERS:
+            return "End quarter must be Q1-Q4."
+        if ((v["end_cycle_id"], v["end_quarter"])
+                < (v["start_cycle_id"], v["start_quarter"])):
+            return "The appointment cannot end before it starts."
+    return None
+
+
 def _appointment_rows(staff_id):
     """A staff member's posts, oldest first, with cycle names resolved."""
     db = get_flask_db()
@@ -1890,6 +1940,12 @@ def add_staff():
 
 @app.route("/staff/<int:sid>")
 def staff_profile(sid):
+    return _staff_profile_page(sid)
+
+
+def _staff_profile_page(sid, appt_form=None, status=200):
+    """Render a staff profile. appt_form carries back a rejected add so the
+    user gets their input returned rather than discarded."""
     db = get_flask_db()
     person = db.execute("SELECT * FROM staff WHERE id = ?", (sid,)).fetchone()
     if person is None:
@@ -1932,11 +1988,11 @@ def staff_profile(sid):
         "staff_profile.html", person=person, appointments=_appointment_rows(sid),
         covered=covered, tier_label=label, tier_color=color,
         tier_overridden=overridden, score=staff_prestige(sid), founded=founded,
-        record=staff_record(sid),
+        record=staff_record(sid), appt_form=appt_form,
         franchises=db.execute(
             "SELECT * FROM franchise ORDER BY original_name").fetchall(),
         cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall(),
-    )
+    ), status
 
 
 @app.route("/staff/<int:sid>/edit", methods=["GET", "POST"])
@@ -1988,20 +2044,22 @@ def delete_staff(sid):
 @app.route("/staff/<int:sid>/appointments/add", methods=["POST"])
 def add_appointment(sid):
     db = get_flask_db()
-    franchise_id = request.form.get("franchise_id", type=int)
-    if not franchise_id:
-        flash("Pick a team for the appointment.")
-        return redirect(url_for("staff_profile", sid=sid))
+    values = _appointment_form_values(request.form)
+    error = _validate_appointment(values)
+    if error:
+        flash(error)
+        # Hand the input back with the panel open, rather than dropping it.
+        return _staff_profile_page(sid, appt_form=values, status=400)
     db.execute(
         "INSERT INTO appointment (staff_id, franchise_id, role, start_cycle_id, "
         "start_quarter, end_cycle_id, end_quarter) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (
-            sid, franchise_id,
+            sid, values["franchise_id"],
             _staff_role_from_form(),
-            request.form.get("start_cycle_id", type=int) or None,
-            request.form.get("start_quarter", 1, type=int),
-            request.form.get("end_cycle_id", type=int) or None,
-            request.form.get("end_quarter", type=int),
+            values["start_cycle_id"],
+            values["start_quarter"],
+            values["end_cycle_id"],
+            values["end_quarter"],
         ),
     )
     db.commit()
@@ -2018,16 +2076,34 @@ def edit_appointment(aid):
         return redirect(url_for("list_staff"))
 
     if request.method == "POST":
+        values = _appointment_form_values(request.form)
+        error = _validate_appointment(values)
+        if error:
+            flash(error)
+            # Re-render with what was typed, not with what is stored.
+            kept = dict(appt)
+            kept.update({k: values[k] for k in
+                         ("franchise_id", "start_cycle_id", "start_quarter",
+                          "end_cycle_id", "end_quarter")})
+            kept["role"] = _staff_role_from_form()
+            return render_template(
+                "edit_appointment.html", appt=kept,
+                person=db.execute("SELECT * FROM staff WHERE id = ?",
+                                  (appt["staff_id"],)).fetchone(),
+                franchises=db.execute(
+                    "SELECT * FROM franchise ORDER BY original_name").fetchall(),
+                cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall(),
+            ), 400
         db.execute(
             "UPDATE appointment SET franchise_id=?, role=?, start_cycle_id=?, "
             "start_quarter=?, end_cycle_id=?, end_quarter=? WHERE id=?",
             (
-                request.form.get("franchise_id", type=int) or appt["franchise_id"],
+                values["franchise_id"],
                 _staff_role_from_form(),
-                request.form.get("start_cycle_id", type=int) or None,
-                request.form.get("start_quarter", 1, type=int),
-                request.form.get("end_cycle_id", type=int) or None,
-                request.form.get("end_quarter", type=int),
+                values["start_cycle_id"],
+                values["start_quarter"],
+                values["end_cycle_id"],
+                values["end_quarter"],
                 aid,
             ),
         )
@@ -2057,9 +2133,18 @@ def end_appointment(aid):
     if not end_cycle:
         flash("Pick the cycle the post ended in.")
         return redirect(url_for("staff_profile", sid=appt["staff_id"]))
+    end_quarter = request.form.get("end_quarter", 4, type=int)
+    if end_quarter not in QUARTERS:
+        flash("End quarter must be Q1-Q4.")
+        return redirect(url_for("staff_profile", sid=appt["staff_id"]))
+    if appt["start_cycle_id"] and ((end_cycle, end_quarter)
+                                   < (appt["start_cycle_id"],
+                                      appt["start_quarter"] or 1)):
+        flash("The appointment cannot end before it starts.")
+        return redirect(url_for("staff_profile", sid=appt["staff_id"]))
     db.execute(
         "UPDATE appointment SET end_cycle_id = ?, end_quarter = ? WHERE id = ?",
-        (end_cycle, request.form.get("end_quarter", 4, type=int), aid),
+        (end_cycle, end_quarter, aid),
     )
     db.commit()
     flash("Appointment ended.")

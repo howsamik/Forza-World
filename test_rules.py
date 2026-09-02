@@ -507,8 +507,8 @@ class TestStaffPrestige(IsolatedDBTestCase):
 
         rec = ifma_app.staff_record(1)
         self.assertEqual((rec["wcc"], rec["wdc"]), (1, 1))
-        # (WCC + WDC) * 100 + 1 win * 10 + 1 podium * 3 + 1 season * 5 = 218
-        self.assertEqual(ifma_app.staff_prestige(1), 218)
+        # WCC 100 + WDC 60 + 1 win * 10 + 1 podium * 3 + 1 season * 5 = 178
+        self.assertEqual(ifma_app.staff_prestige(1), 178)
 
     def test_wcc_without_wdc(self):
         """Team tops the standings while a rival's driver takes the WDC."""
@@ -584,6 +584,26 @@ class TestStaffPrestige(IsolatedDBTestCase):
         self.assertEqual(ifma_app.staff_prestige(1), 5)
 
     # ------------------------------------------------------------------
+    #  Title weighting
+    # ------------------------------------------------------------------
+
+    def test_wcc_alone_scores_100(self):
+        self.assertEqual(ifma_app.prestige_score(1, 0, 0, 0, 0), 100)
+
+    def test_wdc_alone_scores_60(self):
+        self.assertEqual(ifma_app.prestige_score(0, 1, 0, 0, 0), 60)
+
+    def test_a_wdc_is_worth_less_than_a_wcc(self):
+        self.assertLess(ifma_app.prestige_score(0, 1, 0, 0, 0),
+                        ifma_app.prestige_score(1, 0, 0, 0, 0))
+
+    def test_full_formula(self):
+        # 2 WCC + 1 WDC + 3 wins + 7 podiums + 4 seasons
+        self.assertEqual(
+            ifma_app.prestige_score(2, 1, 3, 7, 4),
+            2 * 100 + 1 * 60 + 3 * 10 + 7 * 3 + 4 * 5)
+
+    # ------------------------------------------------------------------
     #  Tiers
     # ------------------------------------------------------------------
 
@@ -607,6 +627,181 @@ class TestStaffPrestige(IsolatedDBTestCase):
         label, _color, overridden = ifma_app.staff_tier(row)
         self.assertEqual(label, "Diamond")
         self.assertTrue(overridden)
+
+
+# ======================================================================
+#  Appointment dates: a start is required, and an end may not precede it
+# ======================================================================
+class TestAppointmentValidation(IsolatedDBTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (2, 'Cycle 2')")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'F1', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Era')")
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Ferrari')")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        self.db.execute(
+            "INSERT INTO staff (id, full_name, role) VALUES (1, 'Jean Todt', 'ceo')")
+        self.db.execute(
+            "INSERT INTO season (id, era_id, cycle_id, season_number) VALUES (1, 1, 1, 1)")
+        self.db.execute(
+            "INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+            "team_name, current_budget) VALUES (1, 1, 1, 1, 'Ferrari', 1000000)")
+        self.db.commit()
+        self.client = ifma_app.app.test_client()
+
+    def _post(self, **overrides):
+        data = {"franchise_id": 1, "role_select": "", "start_cycle_id": 1,
+                "start_quarter": 1, "end_cycle_id": "", "end_quarter": ""}
+        data.update(overrides)
+        return self.client.post("/staff/1/appointments/add", data=data)
+
+    def _count(self):
+        return self.db.execute(
+            "SELECT COUNT(*) AS c FROM appointment").fetchone()["c"]
+
+    # -- rejections ----------------------------------------------------
+
+    def test_missing_start_is_rejected(self):
+        r = self._post(start_cycle_id="")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn(b"Start cycle is required", r.data)
+        self.assertEqual(self._count(), 0)
+
+    def test_end_before_start_is_rejected(self):
+        r = self._post(start_cycle_id=2, start_quarter=3,
+                       end_cycle_id=1, end_quarter=4)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn(b"cannot end before it starts", r.data)
+        self.assertEqual(self._count(), 0)
+
+    def test_end_before_start_within_one_cycle_is_rejected(self):
+        r = self._post(start_cycle_id=1, start_quarter=4,
+                       end_cycle_id=1, end_quarter=2)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self._count(), 0)
+
+    def test_bad_quarter_is_rejected(self):
+        self.assertEqual(self._post(start_quarter=9).status_code, 400)
+        self.assertEqual(self._post(end_cycle_id=2, end_quarter=0).status_code, 400)
+        self.assertEqual(self._count(), 0)
+
+    def test_missing_team_is_rejected(self):
+        r = self._post(franchise_id="")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self._count(), 0)
+
+    def test_rejected_input_comes_back(self):
+        """The form is re-rendered with what was typed, not emptied."""
+        r = self._post(start_cycle_id=2, start_quarter=2,
+                       end_cycle_id=1, end_quarter=1,
+                       role_select="__custom", role_custom="Team Principal")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn(b"Team Principal", r.data)
+        self.assertIn(b'class="collapse open"', r.data)
+
+    # -- acceptances ---------------------------------------------------
+
+    def test_open_end_still_saves(self):
+        """An empty end stays legal - it is what carries a post forward."""
+        r = self._post(end_cycle_id="", end_quarter="")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self._count(), 1)
+        row = self.db.execute("SELECT * FROM appointment").fetchone()
+        self.assertIsNone(row["end_cycle_id"])
+        self.assertIsNone(row["end_quarter"])
+
+    def test_open_end_still_scores(self):
+        self._post(end_cycle_id="", end_quarter="")
+        self.assertEqual(len(ifma_app.staff_season_entries(1)), 1)
+        self.assertEqual(ifma_app.staff_prestige(1), 5)
+
+    def test_end_equal_to_start_is_allowed(self):
+        r = self._post(start_cycle_id=1, start_quarter=2,
+                       end_cycle_id=1, end_quarter=2)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self._count(), 1)
+
+    def test_a_stray_end_quarter_is_not_stored(self):
+        """An end quarter with no end cycle would be half a date."""
+        self._post(end_cycle_id="", end_quarter=3)
+        row = self.db.execute("SELECT * FROM appointment").fetchone()
+        self.assertIsNone(row["end_cycle_id"])
+        self.assertIsNone(row["end_quarter"])
+
+    # -- edit route ----------------------------------------------------
+
+    def test_edit_rejects_end_before_start(self):
+        self._post(start_cycle_id=1, start_quarter=1)
+        aid = self.db.execute("SELECT id FROM appointment").fetchone()["id"]
+        r = self.client.post(f"/appointments/{aid}/edit", data={
+            "franchise_id": 1, "role_select": "", "start_cycle_id": 2,
+            "start_quarter": 4, "end_cycle_id": 1, "end_quarter": 1,
+        })
+        self.assertEqual(r.status_code, 400)
+        self.assertIn(b"cannot end before it starts", r.data)
+        row = self.db.execute("SELECT * FROM appointment WHERE id = ?",
+                              (aid,)).fetchone()
+        self.assertEqual(row["start_cycle_id"], 1, "the stored row is untouched")
+        self.assertIsNone(row["end_cycle_id"])
+
+    def test_edit_rejects_missing_start(self):
+        self._post()
+        aid = self.db.execute("SELECT id FROM appointment").fetchone()["id"]
+        r = self.client.post(f"/appointments/{aid}/edit", data={
+            "franchise_id": 1, "role_select": "", "start_cycle_id": "",
+            "start_quarter": 1, "end_cycle_id": "", "end_quarter": "",
+        })
+        self.assertEqual(r.status_code, 400)
+        self.assertIn(b"Start cycle is required", r.data)
+
+    def test_edit_accepts_a_valid_change(self):
+        self._post()
+        aid = self.db.execute("SELECT id FROM appointment").fetchone()["id"]
+        r = self.client.post(f"/appointments/{aid}/edit", data={
+            "franchise_id": 1, "role_select": "", "start_cycle_id": 1,
+            "start_quarter": 2, "end_cycle_id": 2, "end_quarter": 3,
+        })
+        self.assertEqual(r.status_code, 302)
+        row = self.db.execute("SELECT * FROM appointment WHERE id = ?",
+                              (aid,)).fetchone()
+        self.assertEqual((row["start_quarter"], row["end_cycle_id"],
+                          row["end_quarter"]), (2, 2, 3))
+
+    # -- the /end shortcut obeys the same rule --------------------------
+
+    def test_end_route_rejects_ending_before_the_start(self):
+        self._post(start_cycle_id=2, start_quarter=2)
+        aid = self.db.execute("SELECT id FROM appointment").fetchone()["id"]
+        self.client.post(f"/appointments/{aid}/end",
+                         data={"end_cycle_id": 1, "end_quarter": 1})
+        row = self.db.execute("SELECT * FROM appointment WHERE id = ?",
+                              (aid,)).fetchone()
+        self.assertIsNone(row["end_cycle_id"], "the post should still be open")
+
+    def test_end_route_accepts_a_later_end(self):
+        self._post(start_cycle_id=1, start_quarter=1)
+        aid = self.db.execute("SELECT id FROM appointment").fetchone()["id"]
+        self.client.post(f"/appointments/{aid}/end",
+                         data={"end_cycle_id": 2, "end_quarter": 2})
+        row = self.db.execute("SELECT * FROM appointment WHERE id = ?",
+                              (aid,)).fetchone()
+        self.assertEqual((row["end_cycle_id"], row["end_quarter"]), (2, 2))
+
+    # -- rows that predate the rule are left alone ----------------------
+
+    def test_existing_null_start_row_is_not_touched(self):
+        """_migrate rewrites nothing; a legacy null start still loads."""
+        self.db.execute(
+            "INSERT INTO appointment (staff_id, franchise_id, start_cycle_id, "
+            "start_quarter) VALUES (1, 1, NULL, 1)")
+        self.db.commit()
+        row = self.db.execute("SELECT * FROM appointment").fetchone()
+        self.assertIsNone(row["start_cycle_id"])
+        # and it still renders
+        self.assertEqual(self.client.get("/staff/1").status_code, 200)
 
 
 if __name__ == "__main__":

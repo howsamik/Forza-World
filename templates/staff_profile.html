@@ -48,7 +48,8 @@
     <button class="btn btn-primary btn-sm" data-toggle="#appoint-panel"><svg><use href="#i-plus"/></svg>Add Post</button>
   </div>
 
-  <div class="collapse" id="appoint-panel">
+{% set af = appt_form or {} %}
+  <div class="collapse {{ 'open' if appt_form }}" id="appoint-panel">
     <div class="collapse-inner">
       <form class="card-pad" method="post" action="{{ url_for('add_appointment', sid=person.id) }}">
         <div class="form-grid">
@@ -56,46 +57,47 @@
             <label for="a-fr">Team</label>
             <select id="a-fr" name="franchise_id" required>
               <option value="">— pick a team —</option>
-              {% for f in franchises %}<option value="{{ f.id }}">{{ f.original_name }}</option>{% endfor %}
+              {% for f in franchises %}<option value="{{ f.id }}" {{ 'selected' if af.get('franchise_id') == f.id }}>{{ f.original_name }}</option>{% endfor %}
             </select>
           </div>
           <div class="field">
             <label for="a-role">Role at this team</label>
             <select id="a-role" name="role_select" data-role-select>
               <option value="">Same as profile ({{ person.role }})</option>
-              {% for r in STAFF_ROLES %}<option value="{{ r }}">{{ r | capitalize }}</option>{% endfor %}
-              <option value="__custom">Custom…</option>
+              {% for r in STAFF_ROLES %}<option value="{{ r }}" {{ 'selected' if af.get('role_select') == r }}>{{ r | capitalize }}</option>{% endfor %}
+              <option value="__custom" {{ 'selected' if af.get('role_select') == '__custom' }}>Custom…</option>
             </select>
           </div>
-          <div class="field" data-role-custom style="display:none">
+          <div class="field" data-role-custom {{ 'style=display:none' if af.get('role_select') != '__custom' }}>
             <label for="a-role-custom">Custom role</label>
-            <input id="a-role-custom" type="text" name="role_custom" placeholder="e.g. Technical Director">
+            <input id="a-role-custom" type="text" name="role_custom" value="{{ af.get('role_custom', '') }}" placeholder="e.g. Technical Director">
           </div>
           <div class="field">
             <label for="a-sc">Start cycle</label>
-            <select id="a-sc" name="start_cycle_id">
-              <option value="">— unknown —</option>
-              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            <select id="a-sc" name="start_cycle_id" required>
+              <option value="">— pick a cycle —</option>
+              {% for c in cycles %}<option value="{{ c.id }}" {{ 'selected' if af.get('start_cycle_id') == c.id }}>{{ c.name }}</option>{% endfor %}
             </select>
+            <div class="hint">Required — a post needs a start to know which seasons it covers.</div>
           </div>
           <div class="field">
             <label for="a-sq">Start quarter</label>
             <select id="a-sq" name="start_quarter">
-              {% for q in QUARTERS %}<option value="{{ q }}">Q{{ q }}</option>{% endfor %}
+              {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if af.get('start_quarter', 1) == q }}>Q{{ q }}</option>{% endfor %}
             </select>
           </div>
           <div class="field">
             <label for="a-ec">End cycle</label>
             <select id="a-ec" name="end_cycle_id">
               <option value="">— still in post —</option>
-              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+              {% for c in cycles %}<option value="{{ c.id }}" {{ 'selected' if af.get('end_cycle_id') == c.id }}>{{ c.name }}</option>{% endfor %}
             </select>
             <div class="hint">Leave open and the post covers every future season on its own — nothing to re-enter each year.</div>
           </div>
           <div class="field">
             <label for="a-eq">End quarter</label>
             <select id="a-eq" name="end_quarter">
-              {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if q == 4 }}>Q{{ q }}</option>{% endfor %}
+              {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if (af.get('end_quarter') or 4) == q }}>Q{{ q }}</option>{% endfor %}
             </select>
           </div>
         </div>

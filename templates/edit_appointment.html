@@ -39,10 +39,11 @@
       </div>
       <div class="field">
         <label for="a-sc">Start cycle</label>
-        <select id="a-sc" name="start_cycle_id">
-          <option value="">— unknown —</option>
+        <select id="a-sc" name="start_cycle_id" required>
+          <option value="">— pick a cycle —</option>
           {% for c in cycles %}<option value="{{ c.id }}" {{ 'selected' if appt.start_cycle_id == c.id }}>{{ c.name }}</option>{% endfor %}
         </select>
+        <div class="hint">Required — a post needs a start to know which seasons it covers.</div>
       </div>
       <div class="field">
         <label for="a-sq">Start quarter</label>
