@@ -102,6 +102,74 @@
 </form>
 
 <div class="card reveal" style="margin-top:18px">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-season"/></svg>Season Rules</div>
+    <span class="count-chip">{{ rules | selectattr('is_archived', 'equalto', 0) | list | length }} active</span></div>
+  <div class="card-pad">
+    <div class="hint" style="margin-bottom:12px">
+      The rules that can be switched on for a season. Nothing here is built in —
+      this is your list. Each season then turns them on or off individually, and a
+      new season starts from the previous season's settings in the same era.
+      Archiving keeps a rule out of new seasons without disturbing the ones that used it.
+    </div>
+
+    {% if rules %}
+    <div class="table-wrap"><table class="tbl">
+      <thead><tr><th>Rule</th><th>Description</th><th class="t-right">Seasons</th><th class="t-right">Actions</th></tr></thead>
+      <tbody>
+        {% for r in rules %}
+        <tr>
+          <td class="t-strong">
+            {{ r.name }}
+            {% if r.is_archived %}<span class="pill pill-grey">Archived</span>{% endif %}
+          </td>
+          <td><span class="sort-note">{{ r.description or '—' }}</span></td>
+          <td class="t-right t-num">{{ rule_usage.get(r.id, 0) }}</td>
+          <td>
+            <div class="t-actions">
+              <form method="post" action="{{ url_for('edit_season_rule', rid=r.id) }}"
+                    style="display:flex; gap:6px; align-items:center">
+                <input type="text" name="name" value="{{ r.name }}" required
+                       style="height:30px; padding:0 6px; width:130px">
+                <input type="text" name="description" value="{{ r.description or '' }}"
+                       placeholder="description" style="height:30px; padding:0 6px; width:170px">
+                <button class="btn btn-ghost btn-sm" type="submit"><svg><use href="#i-check"/></svg></button>
+              </form>
+              <form method="post" action="{{ url_for('archive_season_rule', rid=r.id) }}">
+                <button class="btn btn-ghost btn-sm" type="submit">{{ 'Restore' if r.is_archived else 'Archive' }}</button>
+              </form>
+              {% if not rule_usage.get(r.id, 0) %}
+              <form method="post" action="{{ url_for('delete_season_rule', rid=r.id) }}"
+                    data-confirm="Delete the rule '{{ r.name }}'? No season uses it.">
+                <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">No rules yet — add the first one below.</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('add_season_rule') }}"
+          style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-top:14px">
+      <div class="field" style="max-width:220px">
+        <label for="rule-name">New rule</label>
+        <input id="rule-name" type="text" name="name" placeholder="e.g. Refuelling allowed" required>
+      </div>
+      <div class="field" style="max-width:300px; flex:1">
+        <label for="rule-desc">Description</label>
+        <input id="rule-desc" type="text" name="description" placeholder="Optional — what it means">
+      </div>
+      <button class="btn btn-primary" type="submit" style="margin-bottom:2px">
+        <svg><use href="#i-plus"/></svg>Add rule</button>
+    </form>
+  </div>
+</div>
+
+<div class="card reveal" style="margin-top:18px">
   <div class="card-head"><div class="card-title"><svg><use href="#i-trash"/></svg>Test Data</div>
     <span class="count-chip">{{ seed_rows }} seeded rows</span></div>
   <div class="card-pad">

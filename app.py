@@ -1298,6 +1298,68 @@ def delete_era(eid):
 #  SEASONS
 # ===========================================================================
 
+# ---------------------------------------------------------------------------
+# Season rules
+#
+# A season's rules are a set of named toggles the user defines, kept apart
+# from the free-text extra_rules note, which stays exactly as it was.
+# ---------------------------------------------------------------------------
+def season_rules(include_archived=False):
+    """The rule catalogue, archived ones last."""
+    db = get_flask_db()
+    clause = "" if include_archived else "WHERE is_archived = 0"
+    return db.execute(f"""
+        SELECT * FROM season_rule {clause}
+        ORDER BY is_archived, name COLLATE NOCASE
+    """).fetchall()
+
+
+def season_rule_states(season_id):
+    """{rule_id: True} for the rules switched on. A missing row means off."""
+    db = get_flask_db()
+    return {r["season_rule_id"]: bool(r["is_on"]) for r in db.execute(
+        "SELECT season_rule_id, is_on FROM season_rule_state WHERE season_id = ?",
+        (season_id,)).fetchall()}
+
+
+def save_season_rule_states(season_id, form):
+    """Store one row per non-archived rule, on or off.
+
+    Archived rules are left untouched: a season that used one keeps it."""
+    db = get_flask_db()
+    for rule in season_rules():
+        on = 1 if form.get("rule_%d" % rule["id"]) else 0
+        db.execute(
+            "INSERT INTO season_rule_state (season_id, season_rule_id, is_on) "
+            "VALUES (?, ?, ?) ON CONFLICT(season_id, season_rule_id) "
+            "DO UPDATE SET is_on = excluded.is_on",
+            (season_id, rule["id"], on),
+        )
+
+
+def inherit_season_rules(new_season_id, era_id):
+    """Copy the toggles from the most recent earlier season in the same era.
+
+    A starting point, not a rule: the user can change any of them straight
+    away on the season's edit form."""
+    db = get_flask_db()
+    previous = db.execute("""
+        SELECT s.id FROM season s
+        JOIN cycle c ON s.cycle_id = c.id
+        WHERE s.era_id = ? AND s.id != ?
+        ORDER BY c.id DESC, s.season_number DESC
+        LIMIT 1
+    """, (era_id, new_season_id)).fetchone()
+    if previous is None:
+        return 0
+    copied = db.execute("""
+        INSERT INTO season_rule_state (season_id, season_rule_id, is_on)
+        SELECT ?, season_rule_id, is_on FROM season_rule_state
+        WHERE season_id = ?
+    """, (new_season_id, previous["id"])).rowcount
+    return copied
+
+
 @app.route("/seasons")
 def list_seasons():
     db = get_flask_db()
@@ -1316,7 +1378,8 @@ def list_seasons():
         ORDER BY championship.name, era.name
     """).fetchall()
     cycles = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
-    return render_template("seasons.html", seasons=rows, eras=eras, cycles=cycles)
+    return render_template("seasons.html", seasons=rows, eras=eras,
+                           cycles=cycles, rules=season_rules())
 
 
 @app.route("/seasons/add", methods=["POST"])
@@ -1342,6 +1405,15 @@ def add_season():
         (era_id, cycle_id, season_number, extra_rules, spec_kg, spec_hp,
          spec_engine, start_quarter, end_quarter, end_cycle_id),
     )
+    new_id = db.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+
+    # The form posts the toggles it was shown, already pre-filled from the
+    # previous season. If it posted none at all - an older form, or a season
+    # created before any rules existed - fall back to inheriting directly.
+    if request.form.get("rules_present"):
+        save_season_rule_states(new_id, request.form)
+    else:
+        inherit_season_rules(new_id, era_id)
     db.commit()
     flash(f"Season #{season_number} created.")
     return redirect(url_for("list_seasons"))
@@ -1368,6 +1440,7 @@ def edit_season(sid):
             (era_id, cycle_id, season_number, extra_rules, spec_kg, spec_hp,
              spec_engine, start_quarter, end_quarter, end_cycle_id, sid),
         )
+        save_season_rule_states(sid, request.form)
         db.commit()
         flash("Season updated.")
         return redirect(url_for("list_seasons"))
@@ -1381,7 +1454,13 @@ def edit_season(sid):
         ORDER BY championship.name, era.name
     """).fetchall()
     cycles = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
-    return render_template("edit_season.html", season=row, eras=eras, cycles=cycles)
+    states = season_rule_states(sid)
+    # Archived rules stay visible on a season that actually used one.
+    shown = list(season_rules())
+    shown += [r for r in season_rules(include_archived=True)
+              if r["is_archived"] and states.get(r["id"])]
+    return render_template("edit_season.html", season=row, eras=eras,
+                           cycles=cycles, rules=shown, rule_states=states)
 
 
 @app.route("/seasons/<int:sid>/delete", methods=["POST"])
@@ -1451,9 +1530,14 @@ def season_detail(sid):
         staff_in_post[t["franchise_id"]] = franchise_appointments(
             t["franchise_id"], open_only=True)
 
+    states = season_rule_states(sid)
+    active_rules = [r for r in season_rules(include_archived=True)
+                    if states.get(r["id"])]
+
     return render_template("season_detail.html", season=season, races=races,
                            results_by_race=results_by_race, standings=standings,
-                           teams=teams, staff_in_post=staff_in_post)
+                           teams=teams, staff_in_post=staff_in_post,
+                           active_rules=active_rules)
 
 
 @app.route("/seasons/<int:sid>/end", methods=["POST"])
@@ -3390,6 +3474,70 @@ def add_news_category():
 #  SETTINGS
 # ===========================================================================
 
+@app.route("/settings/rules/add", methods=["POST"])
+def add_season_rule():
+    name = request.form.get("name", "").strip()
+    if not name:
+        flash("A rule needs a name.")
+        return redirect(url_for("settings"))
+    db = get_flask_db()
+    db.execute(
+        "INSERT INTO season_rule (name, description) VALUES (?, ?)",
+        (name, request.form.get("description", "").strip() or None),
+    )
+    db.commit()
+    flash(f"Rule '{name}' added.")
+    return redirect(url_for("settings"))
+
+
+@app.route("/rules/<int:rid>/edit", methods=["POST"])
+def edit_season_rule(rid):
+    name = request.form.get("name", "").strip()
+    if not name:
+        flash("A rule needs a name.")
+        return redirect(url_for("settings"))
+    db = get_flask_db()
+    db.execute(
+        "UPDATE season_rule SET name = ?, description = ? WHERE id = ?",
+        (name, request.form.get("description", "").strip() or None, rid),
+    )
+    db.commit()
+    flash("Rule updated.")
+    return redirect(url_for("settings"))
+
+
+@app.route("/rules/<int:rid>/archive", methods=["POST"])
+def archive_season_rule(rid):
+    """Hide a rule from new seasons. History keeps it."""
+    db = get_flask_db()
+    rule = db.execute("SELECT * FROM season_rule WHERE id = ?", (rid,)).fetchone()
+    if rule is None:
+        flash("Rule not found.")
+        return redirect(url_for("settings"))
+    now = 0 if rule["is_archived"] else 1
+    db.execute("UPDATE season_rule SET is_archived = ? WHERE id = ?", (now, rid))
+    db.commit()
+    flash(f"Rule '{rule['name']}' " + ("archived." if now else "restored."))
+    return redirect(url_for("settings"))
+
+
+@app.route("/rules/<int:rid>/delete", methods=["POST"])
+def delete_season_rule(rid):
+    """Only ever possible while no season references the rule."""
+    db = get_flask_db()
+    used = db.execute(
+        "SELECT COUNT(*) AS c FROM season_rule_state WHERE season_rule_id = ?",
+        (rid,)).fetchone()["c"]
+    if used:
+        flash(f"That rule is used by {used} season(s) — archive it instead, "
+              "so the history stays intact.")
+        return redirect(url_for("settings"))
+    db.execute("DELETE FROM season_rule WHERE id = ?", (rid,))
+    db.commit()
+    flash("Rule deleted.")
+    return redirect(url_for("settings"))
+
+
 @app.route("/settings/remove-test-data", methods=["POST"])
 def remove_test_data():
     """Delete every row the test fill created. Unrecoverable, so it needs the
@@ -3458,10 +3606,16 @@ def settings():
             f"SELECT COUNT(*) AS c FROM {table} WHERE is_seed = 1"
         ).fetchone()["c"]
 
+    rules = season_rules(include_archived=True)
+    rule_usage = {r["season_rule_id"]: r["c"] for r in db.execute(
+        "SELECT season_rule_id, COUNT(*) AS c FROM season_rule_state "
+        "WHERE is_on = 1 GROUP BY season_rule_id").fetchall()}
+
     return render_template("settings.html", values=get_all_settings(),
                            franchise_tiers=FRANCHISE_TIERS,
                            staff_tiers=STAFF_TIERS,
-                           seed_rows=seed_rows)
+                           seed_rows=seed_rows,
+                           rules=rules, rule_usage=rule_usage)
 
 
 # ===========================================================================

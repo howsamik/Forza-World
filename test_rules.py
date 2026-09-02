@@ -1170,5 +1170,202 @@ class TestNewFields(IsolatedDBTestCase):
         self.assertIn(b"Cycle 2 Q3", page.data)
 
 
+# ======================================================================
+#  Season rule toggles
+# ======================================================================
+class TestSeasonRules(IsolatedDBTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (2, 'Cycle 2')")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'F1', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Era A')")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (2, 1, 'Era B')")
+        self.db.commit()
+
+    def _rule(self, name, archived=0):
+        self.db.execute("INSERT INTO season_rule (name, is_archived) VALUES (?, ?)",
+                        (name, archived))
+        self.db.commit()
+        return self.db.execute("SELECT id FROM season_rule WHERE name = ?",
+                               (name,)).fetchone()["id"]
+
+    def _season(self, sid, era_id=1, cycle_id=1, number=1):
+        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number) "
+                        "VALUES (?, ?, ?, ?)", (sid, era_id, cycle_id, number))
+        self.db.commit()
+
+    def _set(self, season_id, rule_id, on=1):
+        self.db.execute("INSERT INTO season_rule_state (season_id, season_rule_id, "
+                        "is_on) VALUES (?, ?, ?)", (season_id, rule_id, on))
+        self.db.commit()
+
+    # -- catalogue -----------------------------------------------------
+
+    def test_rule_is_user_defined(self):
+        r = self.client.post("/settings/rules/add",
+                             data={"name": "Refuelling", "description": "Mid-race stops"},
+                             follow_redirects=True)
+        self.assertEqual(r.status_code, 200)
+        row = self.db.execute("SELECT * FROM season_rule").fetchone()
+        self.assertEqual(row["name"], "Refuelling")
+        self.assertEqual(row["is_archived"], 0)
+
+    def test_nameless_rule_is_refused(self):
+        self.client.post("/settings/rules/add", data={"name": "   "})
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) AS c FROM season_rule").fetchone()["c"], 0)
+
+    def test_archiving_hides_from_new_seasons_but_keeps_history(self):
+        rid = self._rule("Tyre war")
+        self._season(1)
+        self._set(1, rid, 1)
+        self.client.post(f"/rules/{rid}/archive")
+
+        # gone from the catalogue offered to a new season
+        self.assertNotIn(rid, [r["id"] for r in ifma_app.season_rules()])
+        # but the season that used it still records it
+        self.assertTrue(ifma_app.season_rule_states(1)[rid])
+        page = self.client.get("/seasons/1/edit")
+        self.assertIn(b"Tyre war", page.data)
+        self.assertIn(b"archived", page.data)
+
+    def test_archive_toggles_back(self):
+        rid = self._rule("Reverse grid")
+        self.client.post(f"/rules/{rid}/archive")
+        self.client.post(f"/rules/{rid}/archive")
+        row = self.db.execute("SELECT * FROM season_rule WHERE id = ?", (rid,)).fetchone()
+        self.assertEqual(row["is_archived"], 0)
+
+    def test_a_referenced_rule_cannot_be_deleted(self):
+        rid = self._rule("Sprint races")
+        self._season(1)
+        self._set(1, rid, 1)
+        r = self.client.post(f"/rules/{rid}/delete", follow_redirects=True)
+        self.assertIn(b"archive it instead", r.data)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) AS c FROM season_rule").fetchone()["c"], 1)
+
+    def test_an_unused_rule_can_be_deleted(self):
+        rid = self._rule("Typo Rul")
+        self.client.post(f"/rules/{rid}/delete")
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) AS c FROM season_rule").fetchone()["c"], 0)
+
+    # -- per-season state ----------------------------------------------
+
+    def test_absent_row_means_off(self):
+        self._rule("Never touched")
+        self._season(1)
+        self.assertEqual(ifma_app.season_rule_states(1), {})
+
+    def test_toggles_save_from_the_edit_form(self):
+        a = self._rule("Refuelling")
+        b = self._rule("Tyre war")
+        self._season(1)
+        self.client.post("/seasons/1/edit", data={
+            "era_id": 1, "cycle_id": 1, "season_number": 1,
+            "rule_%d" % a: "1",     # b left off
+        })
+        states = ifma_app.season_rule_states(1)
+        self.assertTrue(states[a])
+        self.assertFalse(states[b])
+
+    def test_turning_a_rule_off_again_sticks(self):
+        a = self._rule("Refuelling")
+        self._season(1)
+        self.client.post("/seasons/1/edit", data={
+            "era_id": 1, "cycle_id": 1, "season_number": 1, "rule_%d" % a: "1"})
+        self.client.post("/seasons/1/edit", data={
+            "era_id": 1, "cycle_id": 1, "season_number": 1})
+        self.assertFalse(ifma_app.season_rule_states(1)[a])
+
+    def test_free_note_is_kept_untouched(self):
+        self._rule("Refuelling")
+        self._season(1)
+        note = "Anything at all, written by hand.\nSecond line."
+        self.client.post("/seasons/1/edit", data={
+            "era_id": 1, "cycle_id": 1, "season_number": 1, "extra_rules": note})
+        row = self.db.execute("SELECT extra_rules FROM season WHERE id = 1").fetchone()
+        self.assertEqual(row["extra_rules"], note)
+
+    # -- inheritance ---------------------------------------------------
+
+    def test_a_new_season_inherits_the_previous_one_in_its_era(self):
+        a = self._rule("Refuelling")
+        b = self._rule("Tyre war")
+        self._season(1, era_id=1, cycle_id=1, number=1)
+        self._set(1, a, 1)
+        self._set(1, b, 0)
+
+        self.client.post("/seasons/add", data={
+            "era_id": 1, "cycle_id": 2, "season_number": 2})
+        new_id = self.db.execute(
+            "SELECT id FROM season WHERE season_number = 2").fetchone()["id"]
+        states = ifma_app.season_rule_states(new_id)
+        self.assertTrue(states[a], "the rule that was on should carry over")
+        self.assertFalse(states[b], "the rule that was off should stay off")
+
+    def test_inheritance_does_not_cross_eras(self):
+        a = self._rule("Refuelling")
+        self._season(1, era_id=1, cycle_id=1, number=1)
+        self._set(1, a, 1)
+
+        self.client.post("/seasons/add", data={
+            "era_id": 2, "cycle_id": 2, "season_number": 1})
+        new_id = self.db.execute(
+            "SELECT id FROM season WHERE era_id = 2").fetchone()["id"]
+        self.assertEqual(ifma_app.season_rule_states(new_id), {})
+
+    def test_the_first_season_of_an_era_inherits_nothing(self):
+        self._rule("Refuelling")
+        self.client.post("/seasons/add", data={
+            "era_id": 1, "cycle_id": 1, "season_number": 1})
+        new_id = self.db.execute("SELECT id FROM season").fetchone()["id"]
+        self.assertEqual(ifma_app.season_rule_states(new_id), {})
+
+    def test_the_form_wins_over_inheritance(self):
+        """A create form that posted toggles is the user's choice."""
+        a = self._rule("Refuelling")
+        self._season(1, era_id=1, cycle_id=1, number=1)
+        self._set(1, a, 1)
+
+        self.client.post("/seasons/add", data={
+            "era_id": 1, "cycle_id": 2, "season_number": 2,
+            "rules_present": "1",       # form shown, checkbox left off
+        })
+        new_id = self.db.execute(
+            "SELECT id FROM season WHERE season_number = 2").fetchone()["id"]
+        self.assertFalse(ifma_app.season_rule_states(new_id)[a])
+
+    def test_inheritance_takes_the_latest_season_not_the_first(self):
+        a = self._rule("Refuelling")
+        self._season(1, era_id=1, cycle_id=1, number=1)
+        self._set(1, a, 1)
+        self._season(2, era_id=1, cycle_id=2, number=2)
+        self._set(2, a, 0)
+
+        self.client.post("/seasons/add", data={
+            "era_id": 1, "cycle_id": 2, "season_number": 3})
+        new_id = self.db.execute(
+            "SELECT id FROM season WHERE season_number = 3").fetchone()["id"]
+        self.assertFalse(ifma_app.season_rule_states(new_id)[a],
+                         "should follow season 2, not season 1")
+
+    # -- display -------------------------------------------------------
+
+    def test_active_rules_show_on_the_season_page(self):
+        a = self._rule("Refuelling")
+        self._rule("Tyre war")
+        self._season(1)
+        self._set(1, a, 1)
+        page = self.client.get("/seasons/1")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Refuelling", page.data)
+        self.assertNotIn(b"Tyre war", page.data)
+
+
 if __name__ == "__main__":
     unittest.main()

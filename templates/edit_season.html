@@ -69,8 +69,29 @@
         <input id="s-engine" type="text" name="spec_engine" value="{{ season.spec_engine or '' }}">
       </div>
       <div class="field span-2">
-        <label for="s-rules">Extra rules</label>
+        <label for="s-rules">Free note</label>
         <textarea id="s-rules" name="extra_rules">{{ season.extra_rules or '' }}</textarea>
+        <div class="hint">Plain text, kept as written and never parsed. The toggles below are the structured version; this is for anything they do not cover.</div>
+      </div>
+      <div class="field span-2">
+        <label>Season rules</label>
+        {% if rules %}
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px">
+          {% for r in rules %}
+          <label class="tab-btn {{ 'active' if rule_states.get(r.id) }}" style="cursor:pointer; display:flex; gap:8px; align-items:flex-start; text-align:left">
+            <input type="checkbox" name="rule_{{ r.id }}" value="1"
+                   {{ 'checked' if rule_states.get(r.id) }} style="accent-color:var(--a2); margin-top:2px">
+            <span>{{ r.name }}
+              {% if r.is_archived %}<span class="pill pill-grey" style="margin-left:4px">archived</span>{% endif %}
+              {% if r.description %}<span class="hint" style="display:block">{{ r.description }}</span>{% endif %}
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="hint" style="margin-top:8px">Manage the list of rules in Settings. An archived rule still shows here if this season used it.</div>
+        {% else %}
+        <div class="empty">No rules defined yet — add some in Settings.</div>
+        {% endif %}
       </div>
     </div>
     <div class="form-actions">

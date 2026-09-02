@@ -13,6 +13,12 @@
       <span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a">{{ lg[0] }}</span>
       {% if season.is_completed %}<span class="pill pill-grey">Completed</span>
       {% else %}<span class="pill pill-green"><span class="dot"></span>Live</span>{% endif %}
+      {% for r in active_rules %}
+      <span class="pill pill-violet" title="{{ r.description or '' }}">{{ r.name }}</span>
+      {% endfor %}
+      {% if season.extra_rules %}
+      <span class="pill pill-grey" title="{{ season.extra_rules }}">+ free note</span>
+      {% endif %}
       {% if season.spec_hp or season.spec_kg or season.spec_engine %}
       <span class="pill pill-cyan">{{ season.spec_hp ~ ' hp' if season.spec_hp }}{{ ' · ' ~ season.spec_kg ~ ' kg' if season.spec_kg }}{{ ' · ' ~ season.spec_engine if season.spec_engine }}</span>
       {% endif %}

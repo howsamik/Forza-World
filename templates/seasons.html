@@ -70,9 +70,28 @@
             <input id="s-engine" type="text" name="spec_engine" placeholder="e.g. V8 4.0 NA">
           </div>
           <div class="field span-2">
-            <label for="s-rules">Extra rules</label>
-            <textarea id="s-rules" name="extra_rules" placeholder="Season-specific regulations layered on top of the era…"></textarea>
+            <label for="s-rules">Free note</label>
+            <textarea id="s-rules" name="extra_rules" placeholder="Anything the toggles below do not cover…"></textarea>
+            <div class="hint">Plain text, kept as written and never parsed.</div>
           </div>
+          {% if rules %}
+          <div class="field span-2">
+            <label>Season rules</label>
+            <input type="hidden" name="rules_present" value="1">
+            <div class="hint" style="margin-bottom:8px">
+              Leave these as they are and the new season starts with the previous
+              season's settings in the same era. Manage the list in Settings.
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px">
+              {% for r in rules %}
+              <label class="tab-btn" style="cursor:pointer; display:flex; gap:8px; align-items:flex-start; text-align:left">
+                <input type="checkbox" name="rule_{{ r.id }}" value="1" style="accent-color:var(--a2); margin-top:2px">
+                <span>{{ r.name }}{% if r.description %}<span class="hint" style="display:block">{{ r.description }}</span>{% endif %}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
         </div>
         <div class="form-actions">
           <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Create</button>

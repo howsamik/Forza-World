@@ -329,6 +329,33 @@ def init_db():
         )
     """)
 
+    # ── SEASON RULE ───────────────────────────────────────────────────────
+    # The catalogue of rules that can be switched on for a season. The user
+    # defines these in Settings; nothing here is built in. Archiving hides a
+    # rule from new seasons without disturbing the seasons that used it.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS season_rule (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            name        TEXT NOT NULL,
+            description TEXT,
+            is_archived INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+
+    # ── SEASON RULE STATE ─────────────────────────────────────────────────
+    # One row per season per rule that has been touched. No row means off,
+    # so a new rule does not silently apply to every past season.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS season_rule_state (
+            season_id      INTEGER NOT NULL,
+            season_rule_id INTEGER NOT NULL,
+            is_on          INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (season_id, season_rule_id),
+            FOREIGN KEY (season_id)      REFERENCES season(id),
+            FOREIGN KEY (season_rule_id) REFERENCES season_rule(id)
+        )
+    """)
+
     # ── INDEXES ───────────────────────────────────────────────────────────
     index_statements = [
         "CREATE INDEX IF NOT EXISTS idx_era_championship ON era(championship_id)",
@@ -351,6 +378,8 @@ def init_db():
         "CREATE INDEX IF NOT EXISTS idx_appointment_staff ON appointment(staff_id)",
         "CREATE INDEX IF NOT EXISTS idx_appointment_franchise ON appointment(franchise_id)",
         "CREATE INDEX IF NOT EXISTS idx_staff_founded ON staff(founded_franchise_id)",
+        "CREATE INDEX IF NOT EXISTS idx_rule_state_season ON season_rule_state(season_id)",
+        "CREATE INDEX IF NOT EXISTS idx_rule_state_rule ON season_rule_state(season_rule_id)",
     ]
     for stmt in index_statements:
         cur.execute(stmt)
