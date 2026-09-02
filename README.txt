@@ -29,6 +29,9 @@ WHAT'S NEW IN 1.4
 - Prestige level names are editable in Settings, separately for teams and
   for staff. The thresholds behind them do not move.
 - Appointments now require a start, and refuse to end before they begin.
+
+WHAT'S NEW IN v1.2
+------------------
 - Customisable dashboards: every view uses an 8-column widget grid.
   Click "Edit layout" to drag, resize (⤢ cycles through sizes) or remove
   widgets; "Add widget" re-adds them. Your layout is remembered per view.
