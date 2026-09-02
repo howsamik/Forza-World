@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}{{ person.full_name }}{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_staff') }}"><svg><use href="#i-back"/></svg>Back to Staff</a>
+
+<div class="card reveal" style="margin-bottom:18px">
+  <div class="hero-strip"></div>
+  <div class="card-pad" style="display:flex; gap:20px; align-items:center; flex-wrap:wrap">
+    <div style="flex:1; min-width:220px">
+      <h1 class="page-title" style="font-size:30px">
+        {% if person.nationality %}<span style="font-size:26px">{{ person.nationality | flag }}</span> {% endif %}{{ person.full_name }}
+      </h1>
+      <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center">
+        <span class="pill pill-violet">{{ person.role | capitalize }}</span>
+        {% if person.status == 'active' %}<span class="pill pill-green"><span class="dot"></span>Active</span>
+        {% else %}<span class="pill pill-grey">{{ person.status | capitalize }}</span>{% endif %}
+        <span class="league-badge" style="color:{{ tier_color }}; border-color:{{ tier_color }}66; background:{{ tier_color }}1a">
+          ★ {{ tier_label }}{% if not tier_overridden %} · {{ score }} PP{% endif %}</span>
+        {% if tier_overridden %}
+        <span class="pill pill-amber" title="Tier set by hand on the edit page — the computed score is not driving it">
+          📌 Manually set{% if score %} · computed {{ score }} PP{% endif %}</span>
+        {% endif %}
+        {% if founded %}
+        <span class="pill pill-cyan">Founded
+          <a href="{{ url_for('franchise_profile', fid=founded.id) }}" style="color:inherit">{{ founded.original_name }}</a></span>
+        {% endif %}
+      </div>
+    </div>
+    <div style="display:flex; gap:22px; flex-wrap:wrap">
+      {% set wins = covered | sum(attribute='stats.wins') %}
+      {% set podiums = covered | sum(attribute='stats.podiums') %}
+      {% set titles = covered | selectattr('title') | list | length %}
+      {% for label, val in [('Titles', titles), ('Wins', wins), ('Podiums', podiums), ('Seasons', covered | length)] %}
+      <div style="text-align:center"><div class="stat-num" style="font-size:24px">{{ val }}</div><div class="stat-label">{{ label }}</div></div>
+      {% endfor %}
+      {% if person.experience_rating is not none %}
+      <div style="text-align:center"><div class="stat-num" style="font-size:24px">{{ person.experience_rating }}/10</div><div class="stat-label">Experience</div></div>
+      {% endif %}
+    </div>
+    <a class="btn btn-ghost" href="{{ url_for('edit_staff', sid=person.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+  </div>
+</div>
+
+{# ------------------------------------------------------------------ #}
+{# Appointment timeline — who, where, when                             #}
+{# ------------------------------------------------------------------ #}
+<div class="card reveal" style="margin-bottom:18px">
+  <div class="card-head">
+    <div class="card-title"><svg><use href="#i-shield"/></svg>Appointments</div>
+    <button class="btn btn-primary btn-sm" data-toggle="#appoint-panel"><svg><use href="#i-plus"/></svg>Add Post</button>
+  </div>
+
+  <div class="collapse" id="appoint-panel">
+    <div class="collapse-inner">
+      <form class="card-pad" method="post" action="{{ url_for('add_appointment', sid=person.id) }}">
+        <div class="form-grid">
+          <div class="field">
+            <label for="a-fr">Team</label>
+            <select id="a-fr" name="franchise_id" required>
+              <option value="">— pick a team —</option>
+              {% for f in franchises %}<option value="{{ f.id }}">{{ f.original_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="a-role">Role at this team</label>
+            <select id="a-role" name="role_select" data-role-select>
+              <option value="">Same as profile ({{ person.role }})</option>
+              {% for r in STAFF_ROLES %}<option value="{{ r }}">{{ r | capitalize }}</option>{% endfor %}
+              <option value="__custom">Custom…</option>
+            </select>
+          </div>
+          <div class="field" data-role-custom style="display:none">
+            <label for="a-role-custom">Custom role</label>
+            <input id="a-role-custom" type="text" name="role_custom" placeholder="e.g. Technical Director">
+          </div>
+          <div class="field">
+            <label for="a-sc">Start cycle</label>
+            <select id="a-sc" name="start_cycle_id">
+              <option value="">— unknown —</option>
+              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="a-sq">Start quarter</label>
+            <select id="a-sq" name="start_quarter">
+              {% for q in QUARTERS %}<option value="{{ q }}">Q{{ q }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="a-ec">End cycle</label>
+            <select id="a-ec" name="end_cycle_id">
+              <option value="">— still in post —</option>
+              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+            <div class="hint">Leave open and the post covers every future season on its own — nothing to re-enter each year.</div>
+          </div>
+          <div class="field">
+            <label for="a-eq">End quarter</label>
+            <select id="a-eq" name="end_quarter">
+              {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if q == 4 }}>Q{{ q }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Add Post</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#appoint-panel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card-pad">
+    {% if appointments %}
+    <div class="vtl">
+      {% for a in appointments %}
+      <div class="vtl-item {{ 'done' if a.end_cycle_id }}">
+        <div class="vtl-head">
+          <span class="vtl-title">
+            <a href="{{ url_for('franchise_profile', fid=a.franchise_id) }}" style="color:inherit;text-decoration:none">{{ a.franchise_name }}</a>
+          </span>
+          <span class="pill pill-violet">{{ (a.role or person.role) | capitalize }}</span>
+          {% if not a.end_cycle_id %}<span class="pill pill-green"><span class="dot"></span>In post</span>{% endif %}
+        </div>
+        <div class="vtl-sub">
+          {{ a.start_cycle_name or 'unknown start' }}{% if a.start_cycle_name %} Q{{ a.start_quarter }}{% endif %}
+          →
+          {% if a.end_cycle_name %}{{ a.end_cycle_name }} Q{{ a.end_quarter or 4 }}{% else %}<strong style="color:var(--text-1)">present</strong>{% endif %}
+        </div>
+        <div class="t-actions" style="margin-top:8px">
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_appointment', aid=a.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+          {% if not a.end_cycle_id %}
+          <form method="post" action="{{ url_for('end_appointment', aid=a.id) }}" style="display:flex; gap:6px; align-items:center">
+            <select name="end_cycle_id" required style="height:30px; padding:0 6px">
+              <option value="">End at…</option>
+              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+            <select name="end_quarter" style="height:30px; padding:0 6px">
+              {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if q == 4 }}>Q{{ q }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-ghost btn-sm" type="submit">End</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('delete_appointment', aid=a.id) }}" data-confirm="Remove this post at {{ a.franchise_name }}?">
+            <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">No posts yet — add one to start building this record.</div>
+    {% endif %}
+  </div>
+</div>
+
+{# ------------------------------------------------------------------ #}
+{# Seasons the posts cover — what the prestige is built from           #}
+{# ------------------------------------------------------------------ #}
+<div class="card reveal" style="margin-bottom:18px">
+  <div class="card-head">
+    <div class="card-title"><svg><use href="#i-trophy"/></svg>Seasons in Post</div>
+    <span class="sort-note">What the prestige score is built from</span>
+  </div>
+  <div class="card-pad">
+    {% if covered %}
+    <div class="table-wrap"><table class="tbl">
+      <thead><tr><th>Season</th><th>Team</th><th>Role</th><th class="t-right">Wins</th>
+        <th class="t-right">Podiums</th><th>Title</th></tr></thead>
+      <tbody>
+        {% for c in covered %}
+        {% set lg = LEAGUES.get(c.entry.champ_tier, LEAGUES[3]) %}
+        <tr>
+          <td><span class="pill pill-violet">{{ c.entry.champ_name }} S{{ c.entry.season_number }}</span>
+            <span class="sort-note">{{ c.entry.cycle_name }}</span></td>
+          <td class="t-strong"><a href="{{ url_for('team_profile', tid=c.entry.te_id) }}" style="color:inherit; text-decoration:none">{{ c.entry.team_name }}</a>
+            <span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a">{{ lg[0] }}</span></td>
+          <td>{{ c.role | capitalize }}</td>
+          <td class="t-right t-num t-strong">{{ c.stats.wins }}</td>
+          <td class="t-right t-num">{{ c.stats.podiums }}</td>
+          <td>{% if c.title %}<span class="pill pill-amber">🏆 Teams' title</span>{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">No seasons covered yet. Add a post that overlaps a season this team entered.</div>
+    {% endif %}
+  </div>
+</div>
+
+{% if person.achievements %}
+<div class="card reveal">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-trophy"/></svg>Achievements</div></div>
+  <div class="card-pad">
+    {% for line in person.achievements.split('\n') %}
+      {% if line.strip() %}<div class="vtl-sub" style="padding:4px 0">• {{ line.strip() }}</div>{% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

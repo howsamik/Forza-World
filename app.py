@@ -119,6 +119,7 @@ app.jinja_env.globals.update(
     PITLANE_TYPES=PITLANE_TYPES, CONTRACT_ROLES=CONTRACT_ROLES,
     DRIVER_STATUSES=DRIVER_STATUSES, QUARTERS=QUARTERS,
     SPONSOR_TIERS=SPONSOR_TIERS, COUNTRIES=COUNTRIES, flag_emoji=flag_emoji,
+    STAFF_ROLES=STAFF_ROLES, STAFF_STATUSES=STAFF_STATUSES,
 )
 app.jinja_env.filters["flag"] = flag_emoji
 
@@ -1624,6 +1625,302 @@ def edit_driver(did):
 @app.route("/drivers/<int:did>/delete", methods=["POST"])
 def delete_driver(did):
     return _safe_delete("driver", "id", did, "list_drivers")
+
+
+# ===========================================================================
+#  STAFF  (CEOs, engineers and custom roles)
+# ===========================================================================
+
+def _staff_role_from_form():
+    """Role dropdown + custom text, the same pattern contracts use."""
+    role_sel = request.form.get("role_select", "").strip()
+    if role_sel == "__custom":
+        return request.form.get("role_custom", "").strip() or None
+    return role_sel or None
+
+
+def _appointment_rows(staff_id):
+    """A staff member's posts, oldest first, with cycle names resolved."""
+    db = get_flask_db()
+    return db.execute("""
+        SELECT a.*, f.original_name AS franchise_name,
+               sc.name AS start_cycle_name, ec.name AS end_cycle_name
+        FROM appointment a
+        JOIN franchise f ON a.franchise_id = f.id
+        LEFT JOIN cycle sc ON a.start_cycle_id = sc.id
+        LEFT JOIN cycle ec ON a.end_cycle_id = ec.id
+        WHERE a.staff_id = ?
+        ORDER BY a.start_cycle_id, a.start_quarter
+    """, (staff_id,)).fetchall()
+
+
+@app.route("/staff")
+def list_staff():
+    db = get_flask_db()
+    sort = request.args.get("sort", "custom")
+    order = {
+        "custom": "id",
+        "name":   "full_name COLLATE NOCASE",
+        "nat":    "nationality IS NULL, nationality COLLATE NOCASE, full_name",
+        "exp":    "experience_rating IS NULL, experience_rating DESC, full_name",
+        "role":   "role COLLATE NOCASE, full_name",
+    }.get(sort, "id")
+
+    role_filter = request.args.get("role", "")
+    status_filter = request.args.get("status", "")
+    where, params = [], []
+    if role_filter:
+        where.append("role = ?")
+        params.append(role_filter)
+    if status_filter:
+        where.append("status = ?")
+        params.append(status_filter)
+    clause = ("WHERE " + " AND ".join(where)) if where else ""
+
+    rows = db.execute(
+        f"SELECT * FROM staff {clause} ORDER BY {order}", params
+    ).fetchall()
+
+    # Current post + prestige per person, resolved once for the table.
+    meta = {}
+    for s in rows:
+        label, color, overridden = staff_tier(s)
+        current = db.execute("""
+            SELECT f.original_name AS franchise_name, f.id AS franchise_id, a.role
+            FROM appointment a
+            JOIN franchise f ON a.franchise_id = f.id
+            WHERE a.staff_id = ? AND a.end_cycle_id IS NULL
+            ORDER BY a.start_cycle_id DESC, a.start_quarter DESC
+        """, (s["id"],)).fetchone()
+        meta[s["id"]] = {
+            "tier": label, "color": color, "overridden": overridden,
+            "score": staff_prestige(s["id"]), "current": current,
+        }
+
+    roles = [r["role"] for r in db.execute(
+        "SELECT DISTINCT role FROM staff ORDER BY role COLLATE NOCASE").fetchall()]
+
+    return render_template("staff.html", staff=rows, meta=meta, sort=sort,
+                           roles=roles, role_filter=role_filter,
+                           status_filter=status_filter,
+                           franchises=db.execute(
+                               "SELECT * FROM franchise ORDER BY original_name"
+                           ).fetchall())
+
+
+@app.route("/staff/add", methods=["POST"])
+def add_staff():
+    name = request.form.get("full_name", "").strip()
+    if not name:
+        flash("Staff name is required.")
+        return redirect(url_for("list_staff"))
+    db = get_flask_db()
+    db.execute(
+        "INSERT INTO staff (full_name, role, nationality, experience_rating, "
+        "achievements, founded_franchise_id, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            name,
+            _staff_role_from_form() or "engineer",
+            request.form.get("nationality", "").strip() or None,
+            request.form.get("experience_rating", type=int),
+            request.form.get("achievements", "").strip() or None,
+            request.form.get("founded_franchise_id", type=int) or None,
+            request.form.get("status", "active"),
+        ),
+    )
+    db.commit()
+    flash(f"Staff member '{name}' added.")
+    return redirect(url_for("list_staff"))
+
+
+@app.route("/staff/<int:sid>")
+def staff_profile(sid):
+    db = get_flask_db()
+    person = db.execute("SELECT * FROM staff WHERE id = ?", (sid,)).fetchone()
+    if person is None:
+        flash("Staff member not found.")
+        return redirect(url_for("list_staff"))
+
+    label, color, overridden = staff_tier(person)
+    founded = None
+    if person["founded_franchise_id"]:
+        founded = db.execute(
+            "SELECT * FROM franchise WHERE id = ?", (person["founded_franchise_id"],)
+        ).fetchone()
+
+    # Seasons the posts cover, with the results that earned the prestige.
+    covered = []
+    for appt, s in staff_season_entries(sid):
+        te = db.execute("""
+            SELECT te.team_name, te.id AS te_id, cycle.name AS cycle_name,
+                   championship.name AS champ_name, championship.tier AS champ_tier,
+                   season.season_number, season.is_completed
+            FROM team_entry te
+            JOIN season ON te.season_id = season.id
+            JOIN cycle ON season.cycle_id = cycle.id
+            JOIN era ON season.era_id = era.id
+            JOIN championship ON era.championship_id = championship.id
+            WHERE te.id = ?
+        """, (s["te_id"],)).fetchone()
+        if te is None:
+            continue
+        stats = team_entry_stats(s["te_id"])
+        covered.append({
+            "entry": te, "stats": stats,
+            "title": team_entry_won_title(s["te_id"], s["id"]),
+            "role": appt["role"] or person["role"],
+        })
+    covered.sort(key=lambda c: (c["entry"]["cycle_name"],
+                                c["entry"]["season_number"]))
+
+    return render_template(
+        "staff_profile.html", person=person, appointments=_appointment_rows(sid),
+        covered=covered, tier_label=label, tier_color=color,
+        tier_overridden=overridden, score=staff_prestige(sid), founded=founded,
+        franchises=db.execute(
+            "SELECT * FROM franchise ORDER BY original_name").fetchall(),
+        cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall(),
+    )
+
+
+@app.route("/staff/<int:sid>/edit", methods=["GET", "POST"])
+def edit_staff(sid):
+    db = get_flask_db()
+    if request.method == "POST":
+        override = request.form.get("prestige_override", "").strip()
+        db.execute(
+            "UPDATE staff SET full_name=?, role=?, nationality=?, "
+            "experience_rating=?, achievements=?, founded_franchise_id=?, "
+            "prestige_override=?, status=? WHERE id=?",
+            (
+                request.form.get("full_name", "").strip(),
+                _staff_role_from_form() or "engineer",
+                request.form.get("nationality", "").strip() or None,
+                request.form.get("experience_rating", type=int),
+                request.form.get("achievements", "").strip() or None,
+                request.form.get("founded_franchise_id", type=int) or None,
+                override or None,
+                request.form.get("status", "active"),
+                sid,
+            ),
+        )
+        db.commit()
+        flash("Staff member updated.")
+        return redirect(url_for("staff_profile", sid=sid))
+
+    row = db.execute("SELECT * FROM staff WHERE id = ?", (sid,)).fetchone()
+    if row is None:
+        flash("Staff member not found.")
+        return redirect(url_for("list_staff"))
+    return render_template(
+        "edit_staff.html", person=row,
+        tiers=[t[1] for t in STAFF_PRESTIGE_TIERS] + ["White"],
+        franchises=db.execute(
+            "SELECT * FROM franchise ORDER BY original_name").fetchall(),
+    )
+
+
+@app.route("/staff/<int:sid>/delete", methods=["POST"])
+def delete_staff(sid):
+    return _safe_delete("staff", "id", sid, "list_staff")
+
+
+# ---------------------------------------------------------------------------
+#  Appointments — a staff member's spell at one franchise
+# ---------------------------------------------------------------------------
+
+@app.route("/staff/<int:sid>/appointments/add", methods=["POST"])
+def add_appointment(sid):
+    db = get_flask_db()
+    franchise_id = request.form.get("franchise_id", type=int)
+    if not franchise_id:
+        flash("Pick a team for the appointment.")
+        return redirect(url_for("staff_profile", sid=sid))
+    db.execute(
+        "INSERT INTO appointment (staff_id, franchise_id, role, start_cycle_id, "
+        "start_quarter, end_cycle_id, end_quarter) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            sid, franchise_id,
+            _staff_role_from_form(),
+            request.form.get("start_cycle_id", type=int) or None,
+            request.form.get("start_quarter", 1, type=int),
+            request.form.get("end_cycle_id", type=int) or None,
+            request.form.get("end_quarter", type=int),
+        ),
+    )
+    db.commit()
+    flash("Appointment added.")
+    return redirect(url_for("staff_profile", sid=sid))
+
+
+@app.route("/appointments/<int:aid>/edit", methods=["GET", "POST"])
+def edit_appointment(aid):
+    db = get_flask_db()
+    appt = db.execute("SELECT * FROM appointment WHERE id = ?", (aid,)).fetchone()
+    if appt is None:
+        flash("Appointment not found.")
+        return redirect(url_for("list_staff"))
+
+    if request.method == "POST":
+        db.execute(
+            "UPDATE appointment SET franchise_id=?, role=?, start_cycle_id=?, "
+            "start_quarter=?, end_cycle_id=?, end_quarter=? WHERE id=?",
+            (
+                request.form.get("franchise_id", type=int) or appt["franchise_id"],
+                _staff_role_from_form(),
+                request.form.get("start_cycle_id", type=int) or None,
+                request.form.get("start_quarter", 1, type=int),
+                request.form.get("end_cycle_id", type=int) or None,
+                request.form.get("end_quarter", type=int),
+                aid,
+            ),
+        )
+        db.commit()
+        flash("Appointment updated.")
+        return redirect(url_for("staff_profile", sid=appt["staff_id"]))
+
+    return render_template(
+        "edit_appointment.html", appt=appt,
+        person=db.execute("SELECT * FROM staff WHERE id = ?",
+                          (appt["staff_id"],)).fetchone(),
+        franchises=db.execute(
+            "SELECT * FROM franchise ORDER BY original_name").fetchall(),
+        cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall(),
+    )
+
+
+@app.route("/appointments/<int:aid>/end", methods=["POST"])
+def end_appointment(aid):
+    """Close an open post. Mirrors terminating a sponsorship."""
+    db = get_flask_db()
+    appt = db.execute("SELECT * FROM appointment WHERE id = ?", (aid,)).fetchone()
+    if appt is None:
+        flash("Appointment not found.")
+        return redirect(url_for("list_staff"))
+    end_cycle = request.form.get("end_cycle_id", type=int)
+    if not end_cycle:
+        flash("Pick the cycle the post ended in.")
+        return redirect(url_for("staff_profile", sid=appt["staff_id"]))
+    db.execute(
+        "UPDATE appointment SET end_cycle_id = ?, end_quarter = ? WHERE id = ?",
+        (end_cycle, request.form.get("end_quarter", 4, type=int), aid),
+    )
+    db.commit()
+    flash("Appointment ended.")
+    return redirect(url_for("staff_profile", sid=appt["staff_id"]))
+
+
+@app.route("/appointments/<int:aid>/delete", methods=["POST"])
+def delete_appointment(aid):
+    db = get_flask_db()
+    appt = db.execute("SELECT staff_id FROM appointment WHERE id = ?", (aid,)).fetchone()
+    target = appt["staff_id"] if appt else None
+    db.execute("DELETE FROM appointment WHERE id = ?", (aid,))
+    db.commit()
+    flash("Appointment removed.")
+    if target:
+        return redirect(url_for("staff_profile", sid=target))
+    return redirect(url_for("list_staff"))
 
 
 # ===========================================================================

@@ -796,11 +796,12 @@ body.nav-top .topbar { display: flex; }
         </div>
       </div>
       <div class="island-item">
-        <a class="island-link {{ 'active' if request.path.startswith(('/circuits','/drivers','/franchises','/manufacturers')) }}" href="{{ url_for('list_circuits') }}">
+        <a class="island-link {{ 'active' if request.path.startswith(('/circuits','/drivers','/staff','/appointments','/franchises','/manufacturers')) }}" href="{{ url_for('list_circuits') }}">
           <svg><use href="#i-circuit"/></svg><span class="lbl">World</span></a>
         <div class="subgraph">
           <a class="sub-node" href="{{ url_for('list_circuits') }}"><svg><use href="#i-circuit"/></svg>Circuits</a>
           <a class="sub-node" href="{{ url_for('list_drivers') }}"><svg><use href="#i-helmet"/></svg>Drivers</a>
+          <a class="sub-node" href="{{ url_for('list_staff') }}"><svg><use href="#i-shield"/></svg>Staff</a>
           <a class="sub-node" href="{{ url_for('list_franchises') }}"><svg><use href="#i-shield"/></svg>Franchises</a>
           <a class="sub-node" href="{{ url_for('list_manufacturers') }}"><svg><use href="#i-factory"/></svg>Makers</a>
         </div>
@@ -862,6 +863,8 @@ body.nav-top .topbar { display: flex; }
         <svg><use href="#i-circuit"/></svg>Circuits</a>
       <a class="nav-link {{ 'active' if path.startswith('/drivers') }}" href="{{ url_for('list_drivers') }}">
         <svg><use href="#i-helmet"/></svg>Drivers</a>
+      <a class="nav-link {{ 'active' if path.startswith(('/staff','/appointments')) }}" href="{{ url_for('list_staff') }}">
+        <svg><use href="#i-shield"/></svg>Staff</a>
       <a class="nav-link {{ 'active' if path.startswith('/franchises') }}" href="{{ url_for('list_franchises') }}">
         <svg><use href="#i-shield"/></svg>Franchises</a>
       <a class="nav-link {{ 'active' if path.startswith('/manufacturers') }}" href="{{ url_for('list_manufacturers') }}">

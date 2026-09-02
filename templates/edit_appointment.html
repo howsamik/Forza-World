@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Edit Appointment{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('staff_profile', sid=person.id) }}"><svg><use href="#i-back"/></svg>Back to {{ person.full_name }}</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World · Post #{{ appt.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Appointment</span></h1>
+    <p class="page-sub">{{ person.full_name }} — where and when they held this post.</p>
+  </div>
+</div>
+
+{% set is_known = appt.role in STAFF_ROLES %}
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field">
+        <label for="a-fr">Team</label>
+        <select id="a-fr" name="franchise_id" required>
+          {% for f in franchises %}<option value="{{ f.id }}" {{ 'selected' if appt.franchise_id == f.id }}>{{ f.original_name }}</option>{% endfor %}
+        </select>
+        <div class="hint">Posts attach to the team lineage, not one season's entry.</div>
+      </div>
+      <div class="field">
+        <label for="a-role">Role at this team</label>
+        <select id="a-role" name="role_select" data-role-select>
+          <option value="" {{ 'selected' if not appt.role }}>Same as profile ({{ person.role }})</option>
+          {% for r in STAFF_ROLES %}<option value="{{ r }}" {{ 'selected' if appt.role == r }}>{{ r | capitalize }}</option>{% endfor %}
+          <option value="__custom" {{ 'selected' if appt.role and not is_known }}>Custom…</option>
+        </select>
+        <div class="hint">Only set this when the post differs from their usual role.</div>
+      </div>
+      <div class="field" data-role-custom {{ 'style=display:none' if is_known or not appt.role }}>
+        <label for="a-role-custom">Custom role</label>
+        <input id="a-role-custom" type="text" name="role_custom"
+               value="{{ '' if is_known else (appt.role or '') }}" placeholder="e.g. Technical Director">
+      </div>
+      <div class="field">
+        <label for="a-sc">Start cycle</label>
+        <select id="a-sc" name="start_cycle_id">
+          <option value="">— unknown —</option>
+          {% for c in cycles %}<option value="{{ c.id }}" {{ 'selected' if appt.start_cycle_id == c.id }}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="a-sq">Start quarter</label>
+        <select id="a-sq" name="start_quarter">
+          {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if appt.start_quarter == q }}>Q{{ q }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="a-ec">End cycle</label>
+        <select id="a-ec" name="end_cycle_id">
+          <option value="" {{ 'selected' if not appt.end_cycle_id }}>— still in post —</option>
+          {% for c in cycles %}<option value="{{ c.id }}" {{ 'selected' if appt.end_cycle_id == c.id }}>{{ c.name }}</option>{% endfor %}
+        </select>
+        <div class="hint">An open post covers every future season automatically.</div>
+      </div>
+      <div class="field">
+        <label for="a-eq">End quarter</label>
+        <select id="a-eq" name="end_quarter">
+          {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if (appt.end_quarter or 4) == q }}>Q{{ q }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('staff_profile', sid=person.id) }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}
