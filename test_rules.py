@@ -18,7 +18,7 @@ import app as ifma_app
 from database import init_db
 
 
-class TestIFMALogic(unittest.TestCase):
+class IsolatedDBTestCase(unittest.TestCase):
 
     # ------------------------------------------------------------------
     # Database isolation
@@ -73,6 +73,9 @@ class TestIFMALogic(unittest.TestCase):
 
     def tearDown(self):
         self.app_context.pop()
+
+
+class TestIFMALogic(IsolatedDBTestCase):
 
     # ------------------------------------------------------------------
     # Helper: seed base data shared by most tests
@@ -352,6 +355,193 @@ class TestIFMALogic(unittest.TestCase):
         # F2 team budget should be unchanged (30M, no loan to repay)
         te3 = self.db.execute("SELECT * FROM team_entry WHERE id = 3").fetchone()
         self.assertEqual(te3["current_budget"], 30000000)
+
+
+# ======================================================================
+#  Staff: cycle+quarter range overlap
+#
+#  Pure logic, no database. This is the only fiddly rule in the staff
+#  feature: it decides which seasons an appointment covers, and therefore
+#  what a staff member's prestige is built from.
+# ======================================================================
+class TestRangeOverlap(unittest.TestCase):
+
+    def overlap(self, a_start, a_end, b_start, b_end):
+        return ifma_app.ranges_overlap(a_start, a_end, b_start, b_end)
+
+    def test_identical_ranges_overlap(self):
+        self.assertTrue(self.overlap((1, 1), (1, 4), (1, 1), (1, 4)))
+
+    def test_fully_disjoint_cycles_do_not_overlap(self):
+        self.assertFalse(self.overlap((1, 1), (1, 4), (5, 1), (5, 4)))
+        self.assertFalse(self.overlap((5, 1), (5, 4), (1, 1), (1, 4)))
+
+    def test_touching_at_a_single_quarter_overlaps(self):
+        # one ends exactly where the other starts -> they share that quarter
+        self.assertTrue(self.overlap((1, 1), (2, 2), (2, 2), (3, 4)))
+
+    def test_quarter_granularity_within_one_cycle(self):
+        # Q1-Q2 and Q3-Q4 of the same cycle must not overlap
+        self.assertFalse(self.overlap((1, 1), (1, 2), (1, 3), (1, 4)))
+        # Q1-Q3 and Q3-Q4 do
+        self.assertTrue(self.overlap((1, 1), (1, 3), (1, 3), (1, 4)))
+
+    def test_open_ended_appointment_covers_later_seasons(self):
+        self.assertTrue(self.overlap((2, 1), None, (9, 1), (9, 4)))
+
+    def test_open_ended_appointment_does_not_reach_backwards(self):
+        # still open, but started after that season had finished
+        self.assertFalse(self.overlap((5, 1), None, (1, 1), (1, 4)))
+
+    def test_open_start_reaches_back(self):
+        # null start_cycle_id: unbounded in the past
+        self.assertTrue(self.overlap(None, (3, 4), (1, 1), (1, 4)))
+
+    def test_season_spanning_two_cycles(self):
+        # season runs cycle 1 Q3 -> cycle 2 Q2
+        season = ((1, 3), (2, 2))
+        # an appointment living wholly inside cycle 2 Q1 still catches it
+        self.assertTrue(self.overlap((2, 1), (2, 1), *season))
+        # cycle 1 Q1-Q2 ends before it starts
+        self.assertFalse(self.overlap((1, 1), (1, 2), *season))
+        # cycle 2 Q3 onwards begins after it ended
+        self.assertFalse(self.overlap((2, 3), None, *season))
+
+
+# ======================================================================
+#  Staff: prestige score
+# ======================================================================
+class TestStaffPrestige(IsolatedDBTestCase):
+
+    def _seed(self):
+        """Two cycles, one franchise, one staff member."""
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (2, 'Cycle 2')")
+        self.db.execute("INSERT INTO championship (name, tier) VALUES ('Formula 1', 1)")
+        self.db.execute("INSERT INTO era (championship_id, name) VALUES (1, 'Era')")
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Ferrari')")
+        self.db.execute("INSERT INTO manufacturer (name) VALUES ('Ferrari Power')")
+        self.db.execute(
+            "INSERT INTO staff (id, full_name, role) VALUES (1, 'Jean Todt', 'ceo')")
+        self.db.commit()
+
+    def _season(self, sid, cycle_id, number, start_q=1, end_q=4, end_cycle_id=None):
+        self.db.execute(
+            "INSERT INTO season (id, era_id, cycle_id, season_number, "
+            "start_quarter, end_quarter, end_cycle_id) VALUES (?, 1, ?, ?, ?, ?, ?)",
+            (sid, cycle_id, number, start_q, end_q, end_cycle_id),
+        )
+        self.db.execute(
+            "INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+            "team_name, current_budget) VALUES (?, 1, ?, 1, 'Ferrari', 1000000)",
+            (sid, sid),
+        )
+        self.db.commit()
+
+    def _appoint(self, start_cycle_id, start_q=1, end_cycle_id=None, end_q=None):
+        self.db.execute(
+            "INSERT INTO appointment (staff_id, franchise_id, start_cycle_id, "
+            "start_quarter, end_cycle_id, end_quarter) VALUES (1, 1, ?, ?, ?, ?)",
+            (start_cycle_id, start_q, end_cycle_id, end_q),
+        )
+        self.db.commit()
+
+    # ------------------------------------------------------------------
+
+    def test_open_appointment_covers_every_later_season(self):
+        """No end date -> both seasons count, with nothing re-entered."""
+        self._seed()
+        self._season(1, cycle_id=1, number=1)
+        self._season(2, cycle_id=2, number=2)
+        self._appoint(start_cycle_id=1, start_q=1)  # open-ended
+
+        covered = ifma_app.staff_season_entries(1)
+        self.assertEqual(len(covered), 2)
+        # no results anywhere, so the score is seasons_served * 5 only
+        self.assertEqual(ifma_app.staff_prestige(1), 10)
+
+    def test_closed_appointment_covers_only_its_window(self):
+        self._seed()
+        self._season(1, cycle_id=1, number=1)
+        self._season(2, cycle_id=2, number=2)
+        self._appoint(start_cycle_id=1, start_q=1, end_cycle_id=1, end_q=4)
+
+        covered = ifma_app.staff_season_entries(1)
+        self.assertEqual([s["id"] for _a, s in covered], [1])
+        self.assertEqual(ifma_app.staff_prestige(1), 5)
+
+    def test_season_spanning_two_cycles_is_caught(self):
+        """Season runs cycle 1 Q3 -> cycle 2 Q2; the post starts in cycle 2."""
+        self._seed()
+        self._season(1, cycle_id=1, number=1, start_q=3, end_q=2, end_cycle_id=2)
+        self._appoint(start_cycle_id=2, start_q=1)
+
+        covered = ifma_app.staff_season_entries(1)
+        self.assertEqual(len(covered), 1)
+        self.assertEqual(ifma_app.staff_prestige(1), 5)
+
+    def test_appointment_ending_before_the_season_counts_nothing(self):
+        self._seed()
+        self._season(1, cycle_id=2, number=1)
+        self._appoint(start_cycle_id=1, start_q=1, end_cycle_id=1, end_q=4)
+
+        self.assertEqual(ifma_app.staff_season_entries(1), [])
+        self.assertEqual(ifma_app.staff_prestige(1), 0)
+
+    def test_results_feed_the_score(self):
+        """A win in a covered season adds wins, podiums and the teams' title."""
+        self._seed()
+        self._season(1, cycle_id=1, number=1)
+        self._appoint(start_cycle_id=1, start_q=1)
+
+        self.db.execute("INSERT INTO circuit (name) VALUES ('Monza')")
+        self.db.execute(
+            "INSERT INTO race (id, season_id, circuit_id, round_number) "
+            "VALUES (1, 1, 1, 1)")
+        self.db.execute(
+            "INSERT INTO driver (id, full_name, base_value) VALUES (1, 'Michael', 5000000)")
+        self.db.execute(
+            "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+            "finish_position, status) VALUES (1, 1, 1, 1, 'classified')")
+        self.db.commit()
+
+        # 1 title (only scoring team) * 100 + 1 win * 10 + 1 podium * 3
+        # + 1 season * 5 = 118
+        self.assertEqual(ifma_app.staff_prestige(1), 118)
+
+    def test_two_appointments_at_one_franchise_do_not_double_count(self):
+        self._seed()
+        self._season(1, cycle_id=1, number=1)
+        self._appoint(start_cycle_id=1, start_q=1, end_cycle_id=1, end_q=2)
+        self._appoint(start_cycle_id=1, start_q=3, end_cycle_id=1, end_q=4)
+
+        covered = ifma_app.staff_season_entries(1)
+        self.assertEqual(len(covered), 1)
+        self.assertEqual(ifma_app.staff_prestige(1), 5)
+
+    # ------------------------------------------------------------------
+    #  Tiers
+    # ------------------------------------------------------------------
+
+    def test_tier_thresholds_match_franchise_thresholds(self):
+        for score, expected in [(0, "White"), (29, "White"), (30, "Bronze"),
+                                (119, "Bronze"), (120, "Silver"), (299, "Silver"),
+                                (300, "Gold"), (599, "Gold"), (600, "Diamond")]:
+            self.assertEqual(ifma_app.staff_prestige_rank(score)[0], expected, score)
+
+    def test_override_wins_and_is_flagged(self):
+        self._seed()
+        row = self.db.execute("SELECT * FROM staff WHERE id = 1").fetchone()
+        label, _color, overridden = ifma_app.staff_tier(row)
+        self.assertEqual(label, "White")
+        self.assertFalse(overridden)
+
+        self.db.execute("UPDATE staff SET prestige_override = 'Diamond' WHERE id = 1")
+        self.db.commit()
+        row = self.db.execute("SELECT * FROM staff WHERE id = 1").fetchone()
+        label, _color, overridden = ifma_app.staff_tier(row)
+        self.assertEqual(label, "Diamond")
+        self.assertTrue(overridden)
 
 
 if __name__ == "__main__":

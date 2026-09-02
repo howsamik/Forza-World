@@ -80,6 +80,8 @@ CIRCUIT_TYPES = ["open outdoor", "closed outdoor", "street", "semi-street", "sta
 PITLANE_TYPES = ["trackside", "dedicated-lane", "open pitlane", "no pitlane", "TBD"]
 CONTRACT_ROLES = ["Lead", "Second", "Reserve", "Test"]
 DRIVER_STATUSES = ["active", "benched", "retired"]
+STAFF_ROLES = ["ceo", "engineer"]
+STAFF_STATUSES = ["active", "retired"]
 QUARTERS = [1, 2, 3, 4]
 SPONSOR_TIERS = ["Title", "Main", "Driver", "Minor"]
 
@@ -250,11 +252,135 @@ def team_entry_stats(te_id, season_id=None):
     return stats
 
 
+# ---------------------------------------------------------------------------
+# Staff prestige
+#
+# Same score formula and thresholds as franchises, so equal scores mean equal
+# standing; only the tier vocabulary differs (see FEATURES.md 7).
+# ---------------------------------------------------------------------------
+STAFF_PRESTIGE_TIERS = [
+    (600, "Diamond", "#b9f2ff"),
+    (300, "Gold",    "#ffd166"),
+    (120, "Silver",  "#c0c8d8"),
+    (30,  "Bronze",  "#cd7f32"),
+]
+
+
+def staff_prestige_rank(score):
+    """Map a staff prestige score to a tier label + colour."""
+    for threshold, label, color in STAFF_PRESTIGE_TIERS:
+        if score >= threshold:
+            return label, color
+    return "White", "#eef1f6"
+
+
+def ranges_overlap(a_start, a_end, b_start, b_end):
+    """True when two (cycle_id, quarter) ranges share any ground.
+
+    Each bound is a (cycle_id, quarter) tuple, or None for open-ended: a None
+    start reaches back indefinitely, a None end means still running. Cycles
+    order by cycle.id (CLAUDE.md), so the pairs compare directly.
+
+    Two ranges overlap when each starts on or before the other ends.
+    """
+    if a_start is not None and b_end is not None and a_start > b_end:
+        return False
+    if b_start is not None and a_end is not None and b_start > a_end:
+        return False
+    return True
+
+
+def season_span(season):
+    """(start, end) position pair for a season row. A season may run into a
+    later cycle, in which case end_cycle_id carries it."""
+    start = (season["cycle_id"], season["start_quarter"] or 1)
+    end = (season["end_cycle_id"] or season["cycle_id"], season["end_quarter"] or 4)
+    return start, end
+
+
+def appointment_span(appt):
+    """(start, end) position pair for an appointment row.
+
+    A null end_cycle_id means still in post, which is what makes an open
+    appointment cover every future season with nothing to re-enter."""
+    start = (None if appt["start_cycle_id"] is None
+             else (appt["start_cycle_id"], appt["start_quarter"] or 1))
+    end = (None if appt["end_cycle_id"] is None
+           else (appt["end_cycle_id"], appt["end_quarter"] or 4))
+    return start, end
+
+
+def team_entry_won_title(te_id, season_id):
+    """Did this entry top the team standings that season?
+
+    Same definition process_season_end uses when it increments
+    franchise.stat_championships."""
+    _, team_standings, _, _ = compute_standings(season_id, 1.0)
+    return bool(team_standings) and team_standings[0]["id"] == te_id
+
+
+def staff_season_entries(staff_id):
+    """Every team entry a staff member's appointments cover, newest first.
+
+    One row per team entry even when two appointments at the same franchise
+    overlap the same season, so nothing is counted twice."""
+    db = get_flask_db()
+    appts = db.execute(
+        "SELECT * FROM appointment WHERE staff_id = ?", (staff_id,)
+    ).fetchall()
+
+    seen, out = set(), []
+    for appt in appts:
+        a_start, a_end = appointment_span(appt)
+        rows = db.execute("""
+            SELECT te.id AS te_id, s.*
+            FROM team_entry te
+            JOIN season s ON s.id = te.season_id
+            WHERE te.franchise_id = ?
+        """, (appt["franchise_id"],)).fetchall()
+        for s in rows:
+            if s["te_id"] in seen:
+                continue
+            s_start, s_end = season_span(s)
+            if ranges_overlap(a_start, a_end, s_start, s_end):
+                seen.add(s["te_id"])
+                out.append((appt, s))
+    return out
+
+
+def staff_prestige(staff_id):
+    """Prestige score from results earned while the staff member was in post."""
+    champs = wins = podiums = 0
+    covered = staff_season_entries(staff_id)
+    for _appt, s in covered:
+        stats = team_entry_stats(s["te_id"])
+        wins += stats["wins"]
+        podiums += stats["podiums"]
+        if team_entry_won_title(s["te_id"], s["id"]):
+            champs += 1
+    return int(champs * 100 + wins * 10 + podiums * 3 + len(covered) * 5)
+
+
+def staff_tier(staff_row):
+    """(label, colour, is_override) for a staff row, honouring the override."""
+    override = staff_row["prestige_override"]
+    if override:
+        for _t, label, color in STAFF_PRESTIGE_TIERS:
+            if label.lower() == override.lower():
+                return label, color, True
+        return "White", "#eef1f6", True
+    label, color = staff_prestige_rank(staff_prestige(staff_row["id"]))
+    return label, color, False
+
+
 app.jinja_env.globals.update(
     franchise_prestige=franchise_prestige,
     manufacturer_prestige=manufacturer_prestige,
     prestige_rank=prestige_rank,
     team_entry_stats=team_entry_stats,
+    staff_prestige=staff_prestige,
+    staff_prestige_rank=staff_prestige_rank,
+    staff_tier=staff_tier,
 )
 
 

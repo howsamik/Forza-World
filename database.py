@@ -288,6 +288,47 @@ def init_db():
         )
     """)
 
+    # ── STAFF ─────────────────────────────────────────────────────────────
+    # CEOs, engineers and any custom role.  Prestige is computed from the
+    # results earned during their appointments (see staff_prestige in app.py);
+    # prestige_override pins a tier by hand instead.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS staff (
+            id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+            full_name            TEXT NOT NULL,
+            role                 TEXT NOT NULL DEFAULT 'engineer',
+            nationality          TEXT,
+            experience_rating    INTEGER,
+            achievements         TEXT,
+            founded_franchise_id INTEGER,
+            prestige_override    TEXT,
+            status               TEXT NOT NULL DEFAULT 'active',
+            FOREIGN KEY (founded_franchise_id) REFERENCES franchise(id)
+        )
+    """)
+
+    # ── APPOINTMENT ───────────────────────────────────────────────────────
+    # One staff member's spell at one franchise, as a cycle+quarter range.
+    # Attaches to the franchise, not a team_entry: staff belong to the team
+    # lineage across seasons.  end_cycle_id NULL means still in post, and an
+    # open appointment covers every future season with nothing to re-enter.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS appointment (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            staff_id       INTEGER NOT NULL,
+            franchise_id   INTEGER NOT NULL,
+            role           TEXT,
+            start_cycle_id INTEGER,
+            start_quarter  INTEGER NOT NULL DEFAULT 1,
+            end_cycle_id   INTEGER,
+            end_quarter    INTEGER,
+            FOREIGN KEY (staff_id)       REFERENCES staff(id),
+            FOREIGN KEY (franchise_id)   REFERENCES franchise(id),
+            FOREIGN KEY (start_cycle_id) REFERENCES cycle(id),
+            FOREIGN KEY (end_cycle_id)   REFERENCES cycle(id)
+        )
+    """)
+
     # ── INDEXES ───────────────────────────────────────────────────────────
     index_statements = [
         "CREATE INDEX IF NOT EXISTS idx_era_championship ON era(championship_id)",
@@ -307,6 +348,9 @@ def init_db():
         "CREATE INDEX IF NOT EXISTS idx_news_log_cycle ON news_log(cycle_id)",
         "CREATE INDEX IF NOT EXISTS idx_news_log_championship ON news_log(championship_id)",
         "CREATE INDEX IF NOT EXISTS idx_sponsor_team_entry ON sponsor(team_entry_id)",
+        "CREATE INDEX IF NOT EXISTS idx_appointment_staff ON appointment(staff_id)",
+        "CREATE INDEX IF NOT EXISTS idx_appointment_franchise ON appointment(franchise_id)",
+        "CREATE INDEX IF NOT EXISTS idx_staff_founded ON staff(founded_franchise_id)",
     ]
     for stmt in index_statements:
         cur.execute(stmt)
