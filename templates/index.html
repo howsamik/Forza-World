@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Race Control</div>
+    <h1 class="page-title">Command <span class="grad">Centre</span></h1>
+    <p class="page-sub">Your racing universe at a glance. Rearrange, resize, add or remove any widget — your layout is remembered.</p>
+  </div>
+  <div class="head-actions layout-bar" data-wgrid-bar="dashboard">
+    <button class="btn btn-ghost" data-act="edit"><svg><use href="#i-grip"/></svg><span class="lbl">Edit layout</span></button>
+    <button class="btn btn-ghost" data-act="add"><svg><use href="#i-plus"/></svg>Add widget</button>
+    <button class="btn btn-ghost" data-act="reset">Reset</button>
+  </div>
+</div>
+
+<div class="widget-shelf" data-wgrid-shelf="dashboard">
+  {% for wid, wname in [('timeline','Championship Timeline'), ('live','Live Sessions'),
+      ('champs','Championships'), ('news','Newsroom'), ('circuits','Circuits'),
+      ('drivers','Drivers'), ('races','Races'), ('franchises','Franchises'),
+      ('manufacturers','Manufacturers'), ('quick','Quick Links')] %}
+  <div class="shelf-chip" data-id="{{ wid }}">{{ wname }}</div>
+  {% endfor %}
+</div>
+
+<div class="wgrid" data-wgrid="dashboard">
+
+  {# ── Championship timeline (borderless, wide) ── #}
+  <div class="widget borderless" data-id="timeline" style="--w:8; --h:3">
+    <div class="card reveal">
+      <div class="card-head" style="padding-bottom:6px">
+        <div class="card-title"><svg><use href="#i-cycle"/></svg>Championship Timeline</div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('list_cycles') }}">Full timeline</a>
+      </div>
+      <div class="wbody">
+      {% if cycles %}
+      <div class="ctl-scroll">
+        <div class="ctl-inner" style="width:{{ cycles|length * 200 }}px">
+          <div class="ctl-head">
+            {% for c in cycles %}
+            <div class="ctl-cyc {{ 'now' if loop.index0 == current_cycle_i }}">{{ c.name }}{{ ' ●' if loop.index0 == current_cycle_i }}</div>
+            {% endfor %}
+          </div>
+          <div style="position:relative; height:{{ (champ_spans|length * 42) + 8 }}px; margin-top:8px">
+            {% for b in champ_spans %}
+            {% set color = LEAGUES[b.tier][1] %}
+            <a class="ctl-bar" href="{{ url_for('list_championships') }}" title="{{ b.name }} · {{ b.season_count }} seasons"
+               style="left:{{ b.start * 200 + 6 }}px; width:{{ b.span * 200 - 16 }}px; top:{{ loop.index0 * 42 }}px;
+                      background:linear-gradient(120deg, {{ color }}3d, {{ color }}1a); border-color:{{ color }}80; color:{{ color }}">
+              <span class="dot" style="margin-right:8px"></span>{{ b.name }} · {{ b.season_count }}S
+            </a>
+            {% endfor %}
+            {% if not champ_spans %}<div class="empty" style="padding:16px">No championships placed yet — create seasons to populate the timeline.</div>{% endif %}
+          </div>
+        </div>
+      </div>
+      {% else %}<div class="empty"><svg><use href="#i-cycle"/></svg><br>No cycles yet.</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# ── Live sessions ── #}
+  <div class="widget" data-id="live" style="--w:4; --h:4">
+    <div class="card reveal">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-flag"/></svg>Live Sessions</div>
+        <span class="pill pill-green"><span class="dot"></span>{{ live_sessions|length }} live</span></div>
+      <div class="wbody">
+      {% if live_sessions %}
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>Championship</th><th>Season</th><th class="t-right">Teams</th><th class="t-right">Races</th></tr></thead>
+        <tbody>
+          {% for s in live_sessions %}
+          {% set lg = LEAGUES.get(s.champ_tier, LEAGUES[3]) %}
+          <tr>
+            <td class="t-strong"><a href="{{ url_for('season_detail', sid=s.id) }}" style="color:inherit;text-decoration:none">{{ s.champ_name }}</a>
+              <div style="font-size:10px;color:{{ lg[1] }};font-weight:700">{{ lg[0] }}</div></td>
+            <td><span class="pill pill-violet">S{{ s.season_number }}</span></td>
+            <td class="t-right t-num">{{ s.team_count }}</td>
+            <td class="t-right t-num">{{ s.race_count }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<div class="empty"><svg><use href="#i-flag"/></svg><br>No active sessions.</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# ── Newsroom ── #}
+  <div class="widget" data-id="news" style="--w:4; --h:4">
+    <div class="card reveal" data-tabs>
+      <div class="card-head" style="flex-wrap:wrap; gap:8px">
+        <div class="card-title"><svg><use href="#i-news"/></svg>Newsroom</div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('list_news') }}">Desk</a>
+      </div>
+      <div class="wbody">
+      <div style="padding:0 18px 4px"><div class="tabs" style="margin-bottom:6px">
+        <button class="tab-btn active" data-tab="d-latest">🔥 Hot</button>
+        {% for t in champ_tabs %}<button class="tab-btn" data-tab="d-champ-{{ t.id }}">{{ t.name }}</button>{% endfor %}
+        <button class="tab-btn" data-tab="d-world">🌐 World</button>
+      </div></div>
+      {% macro dstory(n) %}
+      <div class="feed-item">
+        <span class="feed-dot" style="background:{{ n.cat_color or '#00d4ff' }}; box-shadow:0 0 10px {{ n.cat_color or '#00d4ff' }}"></span>
+        <div><div class="feed-body">{{ n.description }}</div>
+          <div class="feed-meta">
+            {% if n.category_tag %}<span class="pill" style="color:{{ n.cat_color }}; border-color:{{ n.cat_color }}66; background:{{ n.cat_color }}1a">{{ n.category_tag }}</span>{% endif %}
+            {% if n.champ_name %}<span class="pill pill-violet">{{ n.champ_name }}</span>{% endif %}
+            {% if n.cycle_name %}<span class="pill pill-cyan">{{ n.cycle_name }}</span>{% endif %}
+          </div></div>
+      </div>
+      {% endmacro %}
+      <div class="tab-panel active" data-panel="d-latest">
+        {% if latest_picks %}<div class="feed">{% for n in latest_picks %}{{ dstory(n) }}{% endfor %}</div>
+        {% else %}<div class="empty"><svg><use href="#i-news"/></svg><br>The wire is quiet.</div>{% endif %}
+      </div>
+      {% for t in champ_tabs %}
+      <div class="tab-panel" data-panel="d-champ-{{ t.id }}">
+        {% for season_num, items in t.groups %}
+        <div style="padding:8px 26px 2px"><span class="pill pill-violet">{{ 'Season ' ~ season_num if season_num else 'Unassigned' }}</span></div>
+        <div class="feed">{% for n in items %}{{ dstory(n) }}{% endfor %}</div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <div class="tab-panel" data-panel="d-world">
+        {% if worldwide %}{% for cycle_name, items in worldwide %}
+          <div style="padding:8px 26px 2px"><span class="pill pill-cyan">{{ cycle_name }}</span></div>
+          <div class="feed">{% for n in items %}{{ dstory(n) }}{% endfor %}</div>
+        {% endfor %}{% else %}<div class="empty">No worldwide stories.</div>{% endif %}
+      </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Championships list ── #}
+  <div class="widget" data-id="champs" style="--w:4; --h:3">
+    <div class="card reveal">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-trophy"/></svg>Championships</div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('list_championships') }}">All</a></div>
+      <div class="wbody">
+      {% if championships %}
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>Series</th><th>League</th><th class="t-right">Seasons</th></tr></thead>
+        <tbody>
+          {% for ch in championships %}
+          {% set lg = LEAGUES.get(ch.tier, LEAGUES[3]) %}
+          <tr>
+            <td class="t-strong">{{ ch.name }}{% if ch.founded_cycle %}<div style="font-size:10px;color:var(--text-3)">since {{ ch.founded_cycle }}</div>{% endif %}</td>
+            <td><span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a">{{ lg[0] }}</span></td>
+            <td class="t-right t-num t-strong">{{ ch.season_count }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<div class="empty">No championships yet.</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# ── Stat widgets ── #}
+  {% macro statw(wid, label, value, icon, sub='') %}
+  <div class="widget" data-id="{{ wid }}" style="--w:2; --h:2">
+    <a class="card lift reveal" href="{{ url_for('list_' ~ wid) if wid in ['circuits','drivers','franchises','manufacturers'] else url_for('index') }}" style="text-decoration:none;color:inherit;height:100%">
+      <div class="card-pad" style="display:flex;flex-direction:column;height:100%;justify-content:space-between">
+        <div class="stat-icon"><svg><use href="#{{ icon }}"/></svg></div>
+        <div>
+          <div class="stat-num" data-count="{{ value }}">0</div>
+          <div class="stat-label">{{ label }}</div>
+          {% if sub %}<div style="font-size:11px;color:var(--text-3);margin-top:4px">{{ sub }}</div>{% endif %}
+        </div>
+      </div>
+    </a>
+  </div>
+  {% endmacro %}
+
+  {{ statw('circuits', 'Circuits', counts.circuits, 'i-circuit') }}
+  {{ statw('drivers', 'Drivers', counts.drivers, 'i-helmet') }}
+
+  {# ── Races widget (this cycle + all-time) ── #}
+  <div class="widget" data-id="races" style="--w:2; --h:3">
+    <div class="card reveal" style="height:100%">
+      <div class="card-pad" style="display:flex;flex-direction:column;height:100%;gap:14px;justify-content:center">
+        <div class="stat-icon"><svg><use href="#i-flag"/></svg></div>
+        <div>
+          <div class="stat-num" data-count="{{ counts.races_cycle }}" style="font-size:26px">0</div>
+          <div class="stat-label">Races this cycle</div>
+        </div>
+        <div class="divider" style="margin:2px 0"></div>
+        <div>
+          <div class="stat-num" data-count="{{ counts.races_all }}" style="font-size:26px">0</div>
+          <div class="stat-label">Races all-time</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{ statw('franchises', 'Franchises', counts.franchises, 'i-shield') }}
+  {{ statw('manufacturers', 'Manufacturers', counts.manufacturers, 'i-factory') }}
+
+  {# ── Quick links ── #}
+  <div class="widget hidden" data-id="quick" style="--w:4; --h:2; display:none">
+    <div class="card reveal" style="height:100%">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-bolt"/></svg>Quick Links</div></div>
+      <div class="wbody card-pad" style="display:flex;gap:8px;flex-wrap:wrap">
+        {% for label, ep in [('Timeline','list_cycles'),('Seasons','list_seasons'),('Race Results','list_results'),
+            ('Teams','list_teams'),('Drivers','list_drivers'),('Newsroom','list_news'),('Settings','settings')] %}
+        <a class="btn btn-ghost btn-sm" href="{{ url_for(ep) }}">{{ label }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}

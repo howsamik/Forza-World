@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}{{ team.team_name }}{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_teams') }}"><svg><use href="#i-back"/></svg>Back to Teams</a>
+
+{% set lg = LEAGUES.get(team.champ_tier, LEAGUES[3]) %}
+{% set cp = team.color_primary or '#8b5cf6' %}
+{% set cs = team.color_secondary or '#5d6378' %}
+{% set ca = team.color_accent or '#00d4ff' %}
+
+<div class="card reveal team-hero" style="margin-bottom:18px; overflow:visible; --team-glow: {{ cp }}55;
+     border-color: {{ cp }}55; box-shadow: var(--shadow-1), 0 0 60px -18px {{ cp }}88">
+  <div class="hero-strip" style="background: linear-gradient(90deg, {{ cp }}, {{ cs }}, {{ ca }})"></div>
+  <div class="card-pad" style="display:flex; gap:20px; align-items:center; flex-wrap:wrap; position:relative">
+    {% if team.logo_image %}<img class="team-logo" src="{{ url_for('uploaded_file', filename=team.logo_image) }}" alt="">{% endif %}
+    <div style="flex:1; min-width:220px">
+      <h1 class="page-title" style="font-size:30px; text-shadow:0 0 26px {{ cp }}66">{{ team.team_name }}</h1>
+      <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center">
+        <span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a">{{ lg[0] }}</span>
+        <span class="pill pill-violet">{{ team.champ_name }} S{{ team.season_number }}</span>
+        <span class="pill pill-cyan">{{ team.cycle_name }}</span>
+        {% if team.is_completed %}<span class="pill pill-grey">Completed</span>{% else %}<span class="pill pill-green"><span class="dot"></span>Live</span>{% endif %}
+        <span class="swatch-row" style="margin-left:4px">
+          <span class="swatch" style="background:{{ cp }}"></span>
+          <span class="swatch" style="background:{{ cs }}"></span>
+          <span class="swatch" style="background:{{ ca }}"></span>
+        </span>
+      </div>
+      <div class="sort-note" style="margin-top:10px">
+        <a href="{{ url_for('franchise_profile', fid=team.fr_id) }}" style="color:{{ ca }};text-decoration:none">{{ team.franchise_name }}</a>
+        · powered by {{ team.manufacturer_name }}
+      </div>
+    </div>
+    <div style="display:flex; gap:22px; flex-wrap:wrap">
+      <div style="text-align:center"><div class="stat-num {{ 'neg-val' if team.current_budget < 0 else '' }}" style="font-size:24px">{{ team.current_budget | compact }}</div><div class="stat-label">Budget</div></div>
+      <div style="text-align:center"><div class="stat-num" style="font-size:24px; color:{{ ca }}">{{ sponsor_income | compact }}</div><div class="stat-label">Sponsor / yr</div></div>
+    </div>
+    <a class="btn btn-ghost" href="{{ url_for('edit_team', tid=team.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+  </div>
+</div>
+
+{# ── Team stats row ── #}
+<div class="stat-grid reveal" style="margin-bottom:18px">
+  <div class="card" style="border-color:{{ ca }}44"><div class="card-pad" style="text-align:center">
+    <div class="stat-num" style="font-size:26px; color:{{ '#ffd166' if stats.crowns else 'var(--text-1)' }}">👑 {{ stats.crowns }}</div>
+    <div class="stat-label hover-reveal">Crown Titles<span class="rv">WCC + WDC in one season</span></div>
+  </div></div>
+  <div class="card"><div class="card-pad" style="text-align:center">
+    <div class="stat-num" style="font-size:26px">⚡ {{ stats.super_wins }}</div>
+    <div class="stat-label hover-reveal">SuperWins<span class="rv">Win + fastest lap, same race</span></div>
+  </div></div>
+  <div class="card"><div class="card-pad" style="text-align:center">
+    <div class="stat-num" style="font-size:26px">{{ stats.wins }}</div><div class="stat-label">Wins</div>
+  </div></div>
+  <div class="card"><div class="card-pad" style="text-align:center">
+    <div class="stat-num hover-reveal" style="font-size:26px">{{ stats.podiums }}
+      <span class="rv"><span class="medal-pop">
+        <span class="m">🥇 {{ stats.p1 }}</span><span class="m">🥈 {{ stats.p2 }}</span><span class="m">🥉 {{ stats.p3 }}</span>
+      </span></span></div>
+    <div class="stat-label">Podiums</div>
+  </div></div>
+  <div class="card"><div class="card-pad" style="text-align:center">
+    <div class="stat-num" style="font-size:26px">{{ stats.one_two }}</div><div class="stat-label">1-2 Finishes</div>
+  </div></div>
+  <div class="card"><div class="card-pad" style="text-align:center">
+    <div class="stat-num" style="font-size:26px">{{ stats.double_podium }}</div>
+    <div class="stat-label hover-reveal">Double Podiums<span class="rv">Two cars in the top 3</span></div>
+  </div></div>
+</div>
+
+<div class="grid-2">
+  <div class="stack">
+    <div class="card reveal">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-helmet"/></svg>Lineup</div></div>
+      {% if roster %}
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>No.</th><th>Driver</th><th>Role</th><th>Seat</th><th class="t-right">Salary</th></tr></thead>
+        <tbody>
+          {% for c in roster %}
+          <tr>
+            <td><span class="num-plate" style="min-width:32px;height:32px;font-size:14px;border-color:{{ cp }}66">{{ c.race_number if c.race_number is not none else (c.preferred_number if c.preferred_number is not none else '—') }}</span></td>
+            <td class="t-strong"><a href="{{ url_for('driver_profile', did=c.driver_id) }}" style="color:inherit;text-decoration:none">{% if c.nationality %}{{ c.nationality | flag }} {% endif %}{{ c.full_name }}</a>
+              {% if c.driver_status == 'benched' %}<span class="pill pill-amber" style="margin-left:6px">Benched</span>{% elif c.driver_status == 'retired' %}<span class="pill pill-grey" style="margin-left:6px">Retired</span>{% endif %}</td>
+            <td>{{ c.role or '—' }}</td>
+            <td>{% if c.priority_order %}<span class="pos" style="width:24px;height:24px;font-size:11px">{{ c.priority_order }}</span>{% else %}<span class="pill pill-grey">Reserve</span>{% endif %}</td>
+            <td class="t-right"><span class="money">{{ c.salary | money }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<div class="empty">No drivers contracted this season.</div>{% endif %}
+    </div>
+
+    <div class="card reveal">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-result"/></svg>Season Results</div></div>
+      {% if results %}
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>Rnd</th><th>Circuit</th><th>Driver</th><th>Pos</th><th>Status</th><th class="t-right">SLP</th></tr></thead>
+        <tbody>
+          {% for r in results %}
+          <tr>
+            <td class="t-num">R{{ r.round_number }}</td><td>{{ r.circuit_name }}</td>
+            <td class="t-strong">{{ r.driver_name }}</td>
+            <td>{% if r.finish_position %}<span class="pos {{ 'pos-' ~ r.finish_position if r.finish_position <= 3 }}" style="width:26px;height:26px;font-size:11px">{{ r.finish_position }}</span>{% else %}–{% endif %}{{ ' ⏱' if r.fastest_lap }}</td>
+            <td>{% if r.status == 'classified' %}<span class="pill pill-green">CL</span>{% else %}<span class="pill pill-red">{{ r.status }}</span>{% endif %}</td>
+            <td class="t-right t-num">{{ r.slp_gained }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<div class="empty">No results recorded for this entry.</div>{% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    {# ── Sponsors ── #}
+    <div class="card reveal">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-loan"/></svg>Sponsorships</div>
+        <button class="btn btn-ghost btn-sm" data-toggle="#sp-panel"><svg><use href="#i-plus"/></svg>Sign</button></div>
+      <div class="collapse" id="sp-panel"><div class="collapse-inner">
+        <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_sponsor', tid=team.id) }}">
+          <div class="form-grid">
+            <div class="field"><label for="sp-name">Sponsor name</label><input id="sp-name" type="text" name="name" required></div>
+            <div class="field"><label for="sp-tier">Tier</label>
+              <select id="sp-tier" name="tier">{% for t in SPONSOR_TIERS %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>
+            <div class="field"><label for="sp-amt">Amount / season</label><input id="sp-amt" type="number" step="1000" name="amount_per_season" value="0"></div>
+            <div class="field"><label for="sp-dur">Duration (years)</label><input id="sp-dur" type="number" min="1" name="duration_years" value="1"></div>
+            <div class="field"><label for="sp-drv">Driver (for driver sponsor)</label>
+              <select id="sp-drv" name="driver_id"><option value="">— None —</option>{% for d in drivers %}<option value="{{ d.id }}">{{ d.full_name }}</option>{% endfor %}</select></div>
+            <div class="field span-2"><label for="sp-cond">Condition (optional)</label><input id="sp-cond" type="text" name="condition" placeholder="e.g. bonus on every podium"></div>
+          </div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Sign Sponsor</button>
+            <button class="btn btn-ghost" type="button" data-toggle="#sp-panel">Cancel</button></div>
+        </form>
+      </div></div>
+      {% if sponsors %}
+      <div class="card-pad" style="padding-top:0; display:flex; flex-direction:column; gap:10px">
+        {% for s in sponsors %}
+        {% set tcol = {'Title':'#ffd166','Main':'#8b5cf6','Driver':'#00d4ff','Minor':'#9ba1b6'}.get(s.tier,'#9ba1b6') %}
+        <div style="display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:12px;
+             border:1px solid {{ tcol }}44; background:{{ tcol }}0f; {{ 'opacity:.5' if s.status != 'active' }}">
+          <span class="league-badge" style="color:{{ tcol }}; border-color:{{ tcol }}66; background:{{ tcol }}1a">{{ s.tier }}</span>
+          <div style="flex:1">
+            <div class="t-strong">{{ s.name }}{% if s.status != 'active' %} <span class="pill pill-grey">{{ s.status }}</span>{% endif %}</div>
+            <div style="font-size:11.5px; color:var(--text-3)">
+              {{ s.amount_per_season | money }}/yr · {{ s.duration_years }}y
+              {% if s.driver_name %} · {{ s.driver_name }}{% endif %}{% if s.condition %} · {{ s.condition }}{% endif %}
+            </div>
+          </div>
+          <div class="t-actions">
+            {% if s.status == 'active' %}
+            <form method="post" action="{{ url_for('terminate_sponsor', sid=s.id) }}" data-confirm="Terminate the {{ s.tier }} sponsorship with {{ s.name }}?">
+              <button class="btn btn-danger btn-sm" type="submit">Terminate</button></form>
+            {% endif %}
+            <form method="post" action="{{ url_for('delete_sponsor', sid=s.id) }}" data-confirm="Delete this sponsor record?">
+              <button class="btn btn-ghost btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button></form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<div class="empty"><svg><use href="#i-loan"/></svg><br>No sponsors yet — sign the first deal.</div>{% endif %}
+    </div>
+
+    <div class="card reveal">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-era"/></svg>Franchise Lineage</div></div>
+      <div class="card-pad">
+        {% if franchise_timeline %}
+        <div class="vtl">
+          {% for t in franchise_timeline %}
+          {% set tlg = LEAGUES.get(t.champ_tier, LEAGUES[3]) %}
+          <div class="vtl-item {{ 'done' if t.id != team.id }}">
+            <div class="vtl-head">
+              <span class="vtl-title" style="{{ 'color:var(--a2)' if t.id == team.id }}"><a href="{{ url_for('team_profile', tid=t.id) }}" style="color:inherit;text-decoration:none">{{ t.team_name }}</a></span>
+              <span class="league-badge" style="color:{{ tlg[1] }}; border-color:{{ tlg[1] }}66; background:{{ tlg[1] }}1a">{{ tlg[0] }}</span>
+              <span class="pill pill-violet">{{ t.champ_name }} S{{ t.season_number }}</span>
+              {% if t.id == team.id %}<span class="pill pill-cyan">This entry</span>{% endif %}
+            </div>
+            <div class="vtl-sub">{{ t.cycle_name }} · {{ t.manufacturer_name }} · {{ t.wins }} wins · {{ t.podiums }} podiums{% if t.drivers %}<br>{{ t.drivers }}{% endif %}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}<div class="empty">No lineage history.</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="card reveal">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-loan"/></svg>Credit</div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('list_loans') }}">Ledger</a></div>
+      {% if loans %}
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>#</th><th class="t-right">Principal</th><th class="t-right">Due</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for l in loans %}
+          <tr><td class="t-num">{{ l.id }}</td>
+            <td class="t-right"><span class="money">{{ l.principal_amount | money }}</span></td>
+            <td class="t-right"><span class="money {{ 'neg-val' if not l.is_paid }}">{{ (l.principal_amount * (1 + l.interest_rate)) | money }}</span></td>
+            <td>{% if l.is_paid %}<span class="pill pill-green">Repaid</span>{% else %}<span class="pill pill-amber"><span class="dot"></span>Open</span>{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<div class="empty">No loans on record.</div>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}

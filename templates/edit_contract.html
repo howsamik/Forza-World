@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Edit Contract{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_contracts') }}"><svg><use href="#i-back"/></svg>Back to Contracts</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Paddock · #{{ contract.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Contract</span></h1>
+    <p class="page-sub">{{ contract.driver_name }} × {{ contract.team_name }}</p>
+  </div>
+</div>
+
+{% set is_known = contract.role in CONTRACT_ROLES %}
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field">
+        <label for="co-role">Role</label>
+        <select id="co-role" name="role_select" data-role-select>
+          {% for r in CONTRACT_ROLES %}<option value="{{ r }}" {{ 'selected' if contract.role == r }}>{{ r }}</option>{% endfor %}
+          <option value="__custom" {{ 'selected' if contract.role and not is_known }}>Custom…</option>
+        </select>
+      </div>
+      <div class="field" data-role-custom {{ 'style=display:none' if is_known or not contract.role }}>
+        <label for="co-role-custom">Custom role</label>
+        <input id="co-role-custom" type="text" name="role_custom" value="{{ '' if is_known else (contract.role or '') }}" placeholder="e.g. Development Driver">
+      </div>
+      <div class="field" data-priority-box>
+        <label for="co-prio">Seat priority</label>
+        <select id="co-prio" name="priority_order">
+          <option value="1" {{ 'selected' if contract.priority_order == 1 }}>#1 seat</option>
+          <option value="2" {{ 'selected' if contract.priority_order == 2 }}>#2 seat</option>
+        </select>
+        <span data-reserve-note class="pill pill-grey" style="display:none; align-self:flex-start">Reserve — no seat</span>
+      </div>
+      <div class="field">
+        <label for="co-num">Race number</label>
+        <input id="co-num" type="number" name="race_number" min="0" max="999" value="{{ contract.race_number if contract.race_number is not none else '' }}">
+      </div>
+      <div class="field">
+        <label for="co-salary">Salary</label>
+        <input id="co-salary" type="number" name="salary" step="1000" value="{{ contract.salary }}" required>
+      </div>
+      <div class="field">
+        <label for="co-dur">Duration (years)</label>
+        <input id="co-dur" type="number" name="duration_years" min="1" value="{{ contract.duration_years }}" required>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('list_contracts') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

@@ -1,0 +1,48 @@
+{# Reusable UI components: flag picker, bounce slider, image uploader #}
+
+{% macro flag_picker(name, value) %}
+<div class="flag-field">
+  <input type="hidden" name="{{ name }}" value="{{ value or '' }}">
+  <div class="flag-current">
+    <span class="fg">{{ (value | flag) if value else '🏁' }}</span>
+    <span class="nm">{{ COUNTRIES.get(value, value or 'Select nationality') }}</span>
+    <span style="margin-left:auto; color:var(--text-3)">▾</span>
+  </div>
+  <div class="flag-pop">
+    <input type="text" class="flag-search" placeholder="Search country or type a code…">
+    <div class="flag-grid">
+      {% for code, cname in COUNTRIES.items() %}
+      <div class="flag-cell {{ 'sel' if code == value }}" data-code="{{ code }}" data-name="{{ cname }}">
+        <span class="fg">{{ code | flag }}</span>{{ code | upper }}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro fslider(name, value, labels, emojis, scale=True, minv=1, maxv=5) %}
+<div class="fslider {{ 'scaled' if scale }}" data-target="#sl_{{ name }}" data-value="{{ value or minv }}"
+     data-min="{{ minv }}" data-max="{{ maxv }}" data-scale="{{ '1' if scale }}"
+     data-labels="{{ labels | join('|') }}" data-emojis="{{ emojis | join('|') }}">
+  <div class="fslider-fill"></div>
+  <div class="fslider-label"></div>
+  <div class="fslider-thumb"></div>
+</div>
+<input type="hidden" id="sl_{{ name }}" name="{{ name }}" value="{{ value or '' }}">
+<div class="fslider-ticks">
+  {% for l in labels %}<span>{{ emojis[loop.index0] }}</span>{% endfor %}
+</div>
+{% endmacro %}
+
+{% macro uploader(name, current_url, contain=False, label='Drop an image or click to browse') %}
+<div class="uploader">
+  <img class="up-preview {{ 'contain' if contain }}" src="{{ current_url or '' }}"
+       style="{{ '' if current_url else 'display:none' }}" alt="">
+  <div class="up-text">
+    <b>Upload image</b>
+    <div class="up-hint" style="color:var(--text-3); font-size:12px; margin-top:3px">{{ label }}</div>
+  </div>
+  <input type="file" name="{{ name }}" accept="image/*">
+</div>
+{% endmacro %}

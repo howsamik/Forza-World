@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Edit Season{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_seasons') }}"><svg><use href="#i-back"/></svg>Back to Seasons</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition · #{{ season.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Season {{ season.season_number }}</span></h1>
+    {% if season.is_completed %}<p class="page-sub"><span class="pill pill-grey">Completed</span> — this season has already been settled.</p>{% endif %}
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field">
+        <label for="s-era">Era</label>
+        <select id="s-era" name="era_id" required>
+          {% for e in eras %}
+          <option value="{{ e.id }}" {{ 'selected' if e.id == season.era_id }}>{{ e.champ_name }} · {{ e.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="s-num">Season number</label>
+        <input id="s-num" type="number" name="season_number" min="1" value="{{ season.season_number }}" required>
+      </div>
+      <div class="field">
+        <label for="s-cycle">Starts in cycle</label>
+        <select id="s-cycle" name="cycle_id" required>
+          {% for c in cycles %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == season.cycle_id }}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="s-sq">Start quarter</label>
+        <select id="s-sq" name="start_quarter">
+          {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if q == (season.start_quarter or 1) }}>Q{{ q }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="s-ec">Ends in cycle</label>
+        <select id="s-ec" name="end_cycle_id">
+          <option value="">— Same cycle —</option>
+          {% for c in cycles %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == season.end_cycle_id }}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="s-eq">End quarter</label>
+        <select id="s-eq" name="end_quarter">
+          {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if q == (season.end_quarter or 4) }}>Q{{ q }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="s-kg">Spec weight (kg)</label>
+        <input id="s-kg" type="number" name="spec_kg" value="{{ season.spec_kg or '' }}">
+      </div>
+      <div class="field">
+        <label for="s-hp">Spec power (hp)</label>
+        <input id="s-hp" type="number" name="spec_hp" value="{{ season.spec_hp or '' }}">
+      </div>
+      <div class="field">
+        <label for="s-engine">Spec engine</label>
+        <input id="s-engine" type="text" name="spec_engine" value="{{ season.spec_engine or '' }}">
+      </div>
+      <div class="field span-2">
+        <label for="s-rules">Extra rules</label>
+        <textarea id="s-rules" name="extra_rules">{{ season.extra_rules or '' }}</textarea>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('list_seasons') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

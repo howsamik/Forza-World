@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}Circuits{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World</div>
+    <h1 class="page-title">Cir<span class="grad">cuits</span></h1>
+    <p class="page-sub">Every track in the universe — layouts, difficulty and lap records.</p>
+  </div>
+  <div class="head-actions">
+    <span class="count-chip">{{ circuits | length }} tracks</span>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Circuit</button>
+  </div>
+</div>
+
+<div class="collapse" id="add-panel">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create Circuit</div></div>
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_circuit') }}" enctype="multipart/form-data">
+        <div class="form-grid">
+          <div class="field">
+            <label for="ci-name">Circuit name</label>
+            <input id="ci-name" type="text" name="name" placeholder="e.g. Horizon Festival GP" required>
+          </div>
+          <div class="field">
+            <label for="ci-len">Length (km)</label>
+            <input id="ci-len" type="number" name="length_km" step="0.001" placeholder="e.g. 5.412">
+          </div>
+          <div class="field">
+            <label for="ci-type">Circuit type</label>
+            <select id="ci-type" name="circuit_type">
+              <option value="">— Select —</option>
+              {% for t in CIRCUIT_TYPES %}<option value="{{ t }}">{{ t | capitalize }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="ci-pit">Pitlane type</label>
+            <select id="ci-pit" name="pitlane_type">
+              <option value="">— Select —</option>
+              {% for t in PITLANE_TYPES %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field span-2">
+            <label>Complexity</label>
+            {{ ui.fslider('complexity_score', 3, COMPLEXITY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
+          </div>
+          <div class="field span-2">
+            <label>Difficulty</label>
+            {{ ui.fslider('difficulty_score', 3, DIFFICULTY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
+          </div>
+          <div class="field">
+            <label for="ci-rec">Lap record time</label>
+            <input id="ci-rec" type="text" name="lap_record_time" placeholder="e.g. 1:24.108">
+          </div>
+          <div class="field">
+            <label for="ci-recd">Record holder</label>
+            <select id="ci-recd" name="lap_record_driver_id">
+              <option value="">— None —</option>
+              {% for d in drivers %}<option value="{{ d.id }}">{{ d.full_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label>Prestige rating</label>
+            <div style="display:flex; align-items:center">
+              <span class="stars-wrap star-input" data-target="#ci-rating-add"><span class="fill">★★★★★</span>★★★★★</span>
+              <span class="star-value">—</span>
+            </div>
+            <input type="hidden" id="ci-rating-add" name="rating" value="">
+          </div>
+          <div class="field span-2">
+            <label>Track layout image</label>
+            {{ ui.uploader('layout_image', None, contain=True, label='PNG/JPG/SVG of the circuit map') }}
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Create</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#add-panel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card reveal">
+  {% if circuits %}
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr>
+        <th>Circuit</th><th>Layout</th><th class="t-right">Length</th><th>Type</th><th>Pitlane</th>
+        <th>Complexity</th><th>Difficulty</th><th>Lap Record</th><th>Prestige</th><th class="t-right">Actions</th>
+      </tr></thead>
+      <tbody data-reorder="circuits">
+        {% for c in circuits %}
+        <tr data-id="{{ c.id }}">
+          <td class="t-strong">{{ c.name }}</td>
+          <td>{% if c.layout_image %}<img src="{{ url_for('uploaded_file', filename=c.layout_image) }}" style="height:34px;width:auto;border-radius:6px;background:rgba(0,0,0,.3);padding:2px">{% else %}—{% endif %}</td>
+          <td class="t-right t-num">{{ c.length_km ~ ' km' if c.length_km else '—' }}</td>
+          <td>{% if c.circuit_type %}<span class="pill pill-cyan">{{ c.circuit_type }}</span>{% else %}—{% endif %}</td>
+          <td>{{ c.pitlane_type or '—' }}</td>
+          <td>{% if c.complexity_score %}<span style="white-space:nowrap">{{ COMPLEXITY_EMOJI.get(c.complexity_score,'') }} {{ COMPLEXITY_LABELS.get(c.complexity_score, '—') }}</span>{% else %}—{% endif %}</td>
+          <td>{% if c.difficulty_score %}<span style="white-space:nowrap">{{ COMPLEXITY_EMOJI.get(c.difficulty_score,'') }} {{ DIFFICULTY_LABELS.get(c.difficulty_score, '—') }}</span>{% else %}—{% endif %}</td>
+          <td>{% if c.lap_record_time %}<span class="t-strong t-num">{{ c.lap_record_time }}</span>{% if c.record_holder %}<span style="color:var(--text-3)"> · {{ c.record_holder }}</span>{% endif %}{% else %}—{% endif %}</td>
+          <td>{% if c.rating %}<span class="stars-wrap small"><span class="fill" style="width: {{ c.rating / 5 * 100 }}%">★★★★★</span>★★★★★</span>{% else %}—{% endif %}</td>
+          <td>
+            <div class="t-actions">
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_circuit', cid=c.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+              <form method="post" action="{{ url_for('delete_circuit', cid=c.id) }}" data-confirm="Delete circuit '{{ c.name }}'?">
+                <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><svg><use href="#i-circuit"/></svg><br>No circuits yet — build the first track.</div>
+  {% endif %}
+</div>
+
+{% endblock %}

@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Newsroom{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Media</div>
+    <h1 class="page-title">News<span class="grad">room</span></h1>
+    <p class="page-sub">Latest picks ranked by hotness, plus per-championship and worldwide desks. Drag any story in the archive to reorder.</p>
+  </div>
+  <div class="head-actions">
+    <span class="count-chip">{{ news | length }} stories</span>
+    <button class="btn btn-ghost" data-toggle="#cat-panel"><svg><use href="#i-plus"/></svg>New Category</button>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Story</button>
+  </div>
+</div>
+
+<div class="collapse" id="cat-panel">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create Category</div></div>
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_news_category') }}">
+        <div class="form-grid">
+          <div class="field"><label for="cat-name">Category name</label>
+            <input id="cat-name" type="text" name="name" placeholder="e.g. scandal" required></div>
+          <div class="field"><label>Colour</label>
+            <div class="color-pair">
+              <input type="color" value="#00d4ff">
+              <input type="text" name="color" value="#00d4ff">
+            </div></div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Create</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#cat-panel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="collapse" id="add-panel">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Publish Story</div></div>
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_news') }}">
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="n-desc">Story</label>
+            <textarea id="n-desc" name="description" placeholder="What happened in the racing world…" required></textarea>
+          </div>
+          <div class="field span-2">
+            <label>Category</label>
+            <div class="cat-picker" data-cat-picker="#n-cat">
+              {% for cat in categories %}
+              <button type="button" class="cat-pill" data-cat="{{ cat.name }}" data-color="{{ cat.color }}"
+                      style="color:{{ cat.color }}; border-color:{{ cat.color }}66; --c:{{ cat.color }}">{{ cat.name }}</button>
+              {% endfor %}
+            </div>
+            <input type="hidden" id="n-cat" name="category_tag" value="">
+          </div>
+          <div class="field">
+            <label for="n-cycle">Cycle</label>
+            <select id="n-cycle" name="cycle_id" required>
+              <option value="">— Select —</option>
+              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="n-champ">Championship (blank = worldwide)</label>
+            <select id="n-champ" name="championship_id">
+              <option value="">— Worldwide —</option>
+              {% for ch in championships %}<option value="{{ ch.id }}">{{ ch.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="n-season">Season (optional)</label>
+            <select id="n-season" name="season_id">
+              <option value="">— None —</option>
+              {% for s in seasons %}<option value="{{ s.id }}">{{ s.champ_name }} S{{ s.season_number }} · {{ s.cycle_name }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Publish</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#add-panel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% macro story(n, show_cat=true) %}
+<div class="feed-item" {{ ('data-id=' ~ n.id) if not show_cat }}>
+  <span class="feed-dot" style="background:{{ n.cat_color or '#00d4ff' }}; box-shadow:0 0 10px {{ n.cat_color or '#00d4ff' }}"></span>
+  <div style="flex:1">
+    <div class="feed-body" style="color:var(--text-1)">{{ n.description }}</div>
+    <div class="feed-meta">
+      {% if n.category_tag %}<span class="pill" style="color:{{ n.cat_color }}; border-color:{{ n.cat_color }}66; background:{{ n.cat_color }}1a">{{ n.category_tag }}</span>{% endif %}
+      {% if n.champ_name %}<span class="pill pill-violet">{{ n.champ_name }}</span>{% endif %}
+      {% if n.season_number %}<span class="pill pill-grey">S{{ n.season_number }}</span>{% endif %}
+      {% if n.cycle_name %}<span class="pill pill-cyan">{{ n.cycle_name }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="t-actions" style="align-self:center">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_news', nid=n.id) }}"><svg><use href="#i-edit"/></svg></a>
+    <form method="post" action="{{ url_for('delete_news', nid=n.id) }}" data-confirm="Delete this story?">
+      <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+    </form>
+  </div>
+</div>
+{% endmacro %}
+
+<div class="card reveal" data-tabs>
+  <div class="card-head" style="flex-wrap:wrap; gap:10px">
+    <div class="tabs" style="margin-bottom:0">
+      <button class="tab-btn active" data-tab="latest">🔥 Latest Picks</button>
+      {% for t in champ_tabs %}<button class="tab-btn" data-tab="champ-{{ t.id }}">{{ t.name }}</button>{% endfor %}
+      <button class="tab-btn" data-tab="world">🌐 Worldwide</button>
+    </div>
+  </div>
+
+  <div class="tab-panel active" data-panel="latest">
+    {% if latest_picks %}<div class="feed">{% for n in latest_picks %}{{ story(n) }}{% endfor %}</div>
+    {% else %}<div class="empty">No stories yet.</div>{% endif %}
+  </div>
+
+  {% for t in champ_tabs %}
+  <div class="tab-panel" data-panel="champ-{{ t.id }}">
+    {% for season_num, items in t.groups %}
+    <div class="card-pad" style="padding:12px 26px 4px">
+      <span class="pill pill-violet">{{ 'Season ' ~ season_num if season_num else 'Unassigned' }}</span>
+    </div>
+    <div class="feed">{% for n in items %}{{ story(n) }}{% endfor %}</div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+
+  <div class="tab-panel" data-panel="world">
+    {% if worldwide %}
+      {% for cycle_name, items in worldwide %}
+      <div class="card-pad" style="padding:12px 26px 4px"><span class="pill pill-cyan">{{ cycle_name }}</span></div>
+      <div class="feed">{% for n in items %}{{ story(n) }}{% endfor %}</div>
+      {% endfor %}
+    {% else %}<div class="empty">No worldwide stories — every story so far belongs to a championship.</div>{% endif %}
+  </div>
+</div>
+
+<div class="card reveal" style="margin-top:18px">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-news"/></svg>Full Archive</div>
+    <span class="sort-note">Drag stories to set your own order</span></div>
+  {% if news %}
+  <div class="feed" data-reorder="news">
+    {% for n in news %}{{ story(n, show_cat=false) }}{% endfor %}
+  </div>
+  {% else %}<div class="empty"><svg><use href="#i-news"/></svg><br>The wire is silent — publish the first story.</div>{% endif %}
+</div>
+
+<script>
+document.querySelectorAll('[data-cat-picker]').forEach(function (picker) {
+  var input = document.querySelector(picker.getAttribute('data-cat-picker'));
+  picker.querySelectorAll('.cat-pill').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var active = btn.classList.contains('active');
+      picker.querySelectorAll('.cat-pill').forEach(function (b) {
+        b.classList.remove('active'); b.style.background = 'transparent';
+      });
+      if (active) { input.value = ''; }
+      else {
+        btn.classList.add('active');
+        btn.style.background = btn.getAttribute('data-color');
+        input.value = btn.getAttribute('data-cat');
+      }
+    });
+  });
+});
+</script>
+
+{% endblock %}

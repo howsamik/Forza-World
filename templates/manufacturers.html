@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Manufacturers{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World</div>
+    <h1 class="page-title">Manufac<span class="grad">turers</span></h1>
+    <p class="page-sub">Engine and machinery suppliers. Open one for its full supply timeline.</p>
+  </div>
+  <div class="head-actions">
+    <span class="count-chip">{{ manufacturers | length }} suppliers</span>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Manufacturer</button>
+  </div>
+</div>
+
+<div class="collapse" id="add-panel">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Register Manufacturer</div></div>
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_manufacturer') }}">
+        <div class="form-grid">
+          <div class="field">
+            <label for="m-name">Name</label>
+            <input id="m-name" type="text" name="name" placeholder="e.g. Kessler Automotive" required>
+          </div>
+          <div class="field">
+            <label for="m-fee">Base fee</label>
+            <input id="m-fee" type="number" name="base_fee" step="1000" value="0">
+          </div>
+          <div class="field">
+            <label for="m-status">Status</label>
+            <select id="m-status" name="status">
+              <option value="active">Active</option>
+              <option value="withdrawn">Withdrawn</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Register</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#add-panel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card reveal">
+  {% if manufacturers %}
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr>
+        <th>Manufacturer</th><th class="t-right">Base Fee</th><th>Status</th><th>Prestige</th>
+        <th class="t-right">Wins</th><th class="t-right">Podiums</th><th class="t-right">Points</th><th class="t-right">Actions</th>
+      </tr></thead>
+      <tbody data-reorder="manufacturers">
+        {% for m in manufacturers %}
+        <tr data-id="{{ m.id }}">
+          <td class="t-strong"><a href="{{ url_for('manufacturer_profile', mid=m.id) }}" style="color:inherit; text-decoration:none">{{ m.name }}</a></td>
+          <td class="t-right"><span class="money">{{ m.base_fee | money }}</span></td>
+          <td>
+            {% if m.status == 'active' %}<span class="pill pill-green"><span class="dot"></span>Active</span>
+            {% else %}<span class="pill pill-grey">{{ m.status }}</span>{% endif %}
+          </td>
+          {% set pres = manufacturer_prestige(m, m.supplied) %}{% set rk = prestige_rank(pres) %}
+          <td><span class="league-badge" style="color:{{ rk[1] }}; border-color:{{ rk[1] }}66; background:{{ rk[1] }}1a">{{ rk[0] }} · {{ pres }}</span></td>
+          <td class="t-right t-num t-strong">{{ m.stat_total_wins }}</td>
+          <td class="t-right t-num">{{ m.stat_total_podiums }}</td>
+          <td class="t-right t-num">{{ m.stat_total_points }}</td>
+          <td>
+            <div class="t-actions">
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('manufacturer_profile', mid=m.id) }}"><svg><use href="#i-factory"/></svg></a>
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_manufacturer', mid=m.id) }}"><svg><use href="#i-edit"/></svg></a>
+              <form method="post" action="{{ url_for('delete_manufacturer', mid=m.id) }}" data-confirm="Delete manufacturer '{{ m.name }}'?">
+                <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><svg><use href="#i-factory"/></svg><br>No manufacturers yet — bring the first supplier on board.</div>
+  {% endif %}
+</div>
+
+{% endblock %}

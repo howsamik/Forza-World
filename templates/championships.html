@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Championships{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition</div>
+    <h1 class="page-title">Champion<span class="grad">ships</span></h1>
+    <p class="page-sub">Series definitions across five league levels. The level drives champion points and prize money — tune both in <a href="{{ url_for('settings') }}" style="color:var(--a3)">Settings</a>.</p>
+  </div>
+  <div class="head-actions">
+    <span class="count-chip">{{ championships | length }} series</span>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Championship</button>
+  </div>
+</div>
+
+<div class="collapse" id="add-panel">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create Championship</div></div>
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_championship') }}">
+        <div class="form-grid">
+          <div class="field">
+            <label for="ch-name">Name</label>
+            <input id="ch-name" type="text" name="name" placeholder="e.g. IFMA World Championship" required>
+          </div>
+          <div class="field">
+            <label for="ch-slp">SLP rules preset</label>
+            <input id="ch-slp" type="text" name="slp_rules_preset" placeholder="e.g. standard-25">
+          </div>
+          <div class="field span-2 league-slider">
+            <label for="ch-tier">League level</label>
+            <input id="ch-tier" type="range" name="tier" min="1" max="5" step="1" value="1">
+            <div class="league-ticks">
+              {% for t, (lname, lcolor) in LEAGUES.items() %}<span style="color:{{ lcolor }}">{{ lname }}</span>{% endfor %}
+            </div>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Create</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#add-panel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card reveal">
+  {% if championships %}
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>#</th><th>Name</th><th>League Level</th><th>SLP Preset</th><th class="t-right">Actions</th></tr></thead>
+      <tbody data-reorder="championships">
+        {% for ch in championships %}
+        {% set lg = LEAGUES.get(ch.tier, LEAGUES[3]) %}
+        <tr data-id="{{ ch.id }}">
+          <td class="t-num">{{ ch.id }}</td>
+          <td class="t-strong">{{ ch.name }}</td>
+          <td><span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a"><span class="dot"></span>{{ lg[0] }}</span></td>
+          <td>{{ ch.slp_rules_preset or '—' }}</td>
+          <td>
+            <div class="t-actions">
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_championship', cid=ch.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+              <form method="post" action="{{ url_for('delete_championship', cid=ch.id) }}" data-confirm="Delete championship '{{ ch.name }}'?">
+                <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><svg><use href="#i-trophy"/></svg><br>No championships defined yet.</div>
+  {% endif %}
+</div>
+
+{% endblock %}

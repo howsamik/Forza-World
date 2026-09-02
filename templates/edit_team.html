@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}Edit Team{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('team_profile', tid=team.id) }}"><svg><use href="#i-back"/></svg>Back to Profile</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Paddock · #{{ team.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Team Entry</span></h1>
+    <p class="page-sub">{{ team.team_name }}</p>
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post" enctype="multipart/form-data">
+    <div class="form-grid">
+      <div class="field">
+        <label for="t-name">Team name</label>
+        <input id="t-name" type="text" name="team_name" value="{{ team.team_name }}" required>
+      </div>
+      <div class="field">
+        <label for="t-fr">Franchise</label>
+        <select id="t-fr" name="franchise_id" required>
+          {% for f in franchises %}<option value="{{ f.id }}" {{ 'selected' if f.id == team.franchise_id }}>{{ f.original_name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="t-manu">Manufacturer</label>
+        <select id="t-manu" name="manufacturer_id" required>
+          {% for m in manufacturers %}<option value="{{ m.id }}" {{ 'selected' if m.id == team.manufacturer_id }}>{{ m.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="t-budget">Current budget</label>
+        <input id="t-budget" type="number" name="current_budget" step="0.01" value="{{ team.current_budget }}" required>
+      </div>
+      <div class="field">
+        <label for="t-strikes">Strikes</label>
+        <input id="t-strikes" type="number" name="strikes" min="0" value="{{ team.strikes }}" required>
+      </div>
+      <div class="field">
+        <label>Primary colour</label>
+        <div class="color-pair">
+          <input type="color" value="{{ team.color_primary or '#ff2e63' }}">
+          <input type="text" name="color_primary" placeholder="#ff2e63" value="{{ team.color_primary or '' }}">
+        </div>
+      </div>
+      <div class="field">
+        <label>Secondary colour</label>
+        <div class="color-pair">
+          <input type="color" value="{{ team.color_secondary or '#8b5cf6' }}">
+          <input type="text" name="color_secondary" placeholder="#8b5cf6" value="{{ team.color_secondary or '' }}">
+        </div>
+      </div>
+      <div class="field">
+        <label>Accent colour</label>
+        <div class="color-pair">
+          <input type="color" value="{{ team.color_accent or '#00d4ff' }}">
+          <input type="text" name="color_accent" placeholder="#00d4ff" value="{{ team.color_accent or '' }}">
+        </div>
+      </div>
+      <div class="field span-2">
+        <label>Team logo</label>
+        {{ ui.uploader('logo_image', url_for('uploaded_file', filename=team.logo_image) if team.logo_image else None, contain=True, label='Replace the logo (leave empty to keep current)') }}
+        {% if team.logo_image %}
+        <label class="check-row" style="margin-top:8px"><input type="checkbox" name="remove_logo" value="1"> Remove current logo</label>
+        {% endif %}
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('team_profile', tid=team.id) }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

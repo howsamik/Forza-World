@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Edit Franchise{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_franchises') }}"><svg><use href="#i-back"/></svg>Back to Franchises</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World · #{{ franchise.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Franchise</span></h1>
+    <p class="page-sub">{{ franchise.original_name }} — {{ franchise.stat_total_wins }} wins · {{ franchise.stat_championships }} titles</p>
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field">
+        <label for="f-name">Original name</label>
+        <input id="f-name" type="text" name="original_name" value="{{ franchise.original_name }}" required>
+      </div>
+      <div class="field">
+        <label for="f-parent">Derived from</label>
+        <select id="f-parent" name="parent_franchise_id">
+          <option value="">— None (original) —</option>
+          {% for f in franchises %}
+          <option value="{{ f.id }}" {{ 'selected' if f.id == franchise.parent_franchise_id }}>{{ f.original_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-status">Status</label>
+        <select id="f-status" name="status">
+          {% for st in ['active', 'dormant', 'defunct'] %}
+          <option value="{{ st }}" {{ 'selected' if franchise.status == st }}>{{ st | capitalize }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('list_franchises') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

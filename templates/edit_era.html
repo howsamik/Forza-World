@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Edit Era{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_eras') }}"><svg><use href="#i-back"/></svg>Back to Eras</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition · #{{ era.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Era</span></h1>
+    <p class="page-sub">{{ era.name }}</p>
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field">
+        <label for="e-name">Era name</label>
+        <input id="e-name" type="text" name="name" value="{{ era.name }}" required>
+      </div>
+      <div class="field">
+        <label for="e-champ">Championship</label>
+        <select id="e-champ" name="championship_id" required>
+          {% for ch in championships %}
+          <option value="{{ ch.id }}" {{ 'selected' if ch.id == era.championship_id }}>{{ ch.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="e-start">Covers from cycle</label>
+        <select id="e-start" name="start_cycle_id">
+          <option value="">— Unset —</option>
+          {% for c in cycles %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == era.start_cycle_id }}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="e-end">Until cycle</label>
+        <select id="e-end" name="end_cycle_id">
+          <option value="">— Ongoing —</option>
+          {% for c in cycles %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == era.end_cycle_id }}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+        <div class="hint">Eras run over cycles independently per championship — leave "Ongoing" for the current era.</div>
+      </div>
+      <div class="field span-2">
+        <label for="e-rules">Base rules</label>
+        <textarea id="e-rules" name="base_rules">{{ era.base_rules or '' }}</textarea>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('list_eras') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

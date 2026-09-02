@@ -1,0 +1,38 @@
+# ---------------------------------------------------------------
+# IFMA — files git should ignore.
+# Anything listed here still exists on disk; git just stops
+# tracking it, so it never lands in a snapshot.
+# ---------------------------------------------------------------
+
+# Build output. Every file in here is produced by running
+#   pyinstaller IFMA.spec
+# and is recreated from scratch each time. Nothing is lost by
+# deleting these folders.
+build/
+dist/
+
+# The packaged app. Built from the source in this repo, so
+# tracking it would store a fresh 12 MB copy on every commit.
+*.exe
+
+# Python's compiled bytecode cache. Regenerated automatically
+# whenever the app runs.
+__pycache__/
+*.pyc
+
+# ---------------------------------------------------------------
+# Your data. Deliberately NOT tracked.
+#
+# If ifma.db were in git, rolling the CODE back to an earlier
+# version would roll your RACING HISTORY back with it. Code and
+# data need separate undo buttons. The database's backup is the
+# copy you keep outside the vault.
+# ---------------------------------------------------------------
+ifma.db
+ifma.db-journal
+ifma.db-wal
+ifma.db-shm
+uploads/
+
+# Claude Code's machine-specific settings — not part of the app.
+.claude/settings.local.json

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Edit Result{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_results') }}"><svg><use href="#i-back"/></svg>Back to Results</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition · #{{ result.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Result</span></h1>
+    <p class="page-sub">{{ result.driver_name }} · {{ result.team_name }} — R{{ result.round_number }} at {{ result.circuit_name }}</p>
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field">
+        <label for="rr-pos">Finish position</label>
+        <input id="rr-pos" type="number" name="finish_position" min="1" value="{{ result.finish_position or '' }}">
+      </div>
+      <div class="field">
+        <label for="rr-status">Status</label>
+        <select id="rr-status" name="status">
+          {% for st in ['classified', 'DNF', 'DNS', 'DSQ'] %}
+          <option value="{{ st }}" {{ 'selected' if result.status == st }}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="rr-slp">SLP gained</label>
+        <input id="rr-slp" type="number" name="slp_gained" step="0.1" value="{{ result.slp_gained }}">
+      </div>
+      <div class="field">
+        <label for="rr-pen">Penalty</label>
+        <input id="rr-pen" type="text" name="penalty" value="{{ result.penalty or '' }}">
+      </div>
+      <div class="field check-row">
+        <input id="rr-fl" type="checkbox" name="fastest_lap" value="1" {{ 'checked' if result.fastest_lap }}>
+        <label for="rr-fl">Fastest lap of the race</label>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('list_results') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

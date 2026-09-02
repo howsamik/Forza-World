@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Edit Race{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_races') }}"><svg><use href="#i-back"/></svg>Back to Races</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition · #{{ race.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Round {{ race.round_number }}</span></h1>
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field">
+        <label for="r-circuit">Circuit</label>
+        <select id="r-circuit" name="circuit_id" required>
+          {% for c in circuits %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == race.circuit_id }}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="r-round">Round</label>
+        <input id="r-round" type="number" name="round_number" min="1" value="{{ race.round_number }}" required>
+      </div>
+      <div class="field">
+        <label for="r-laps">Laps</label>
+        <input id="r-laps" type="number" name="laps_count" min="1" value="{{ race.laps_count or '' }}">
+      </div>
+      <div class="field">
+        <label for="r-weather">Weather</label>
+        <input id="r-weather" type="text" name="weather_tag" value="{{ race.weather_tag or '' }}">
+      </div>
+      <div class="field">
+        <label for="r-tod">Time of day</label>
+        <input id="r-tod" type="text" name="time_of_day" value="{{ race.time_of_day or '' }}">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('list_races') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

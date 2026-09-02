@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Seasons{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition</div>
+    <h1 class="page-title">Sea<span class="grad">sons</span></h1>
+    <p class="page-sub">Season specs, timeline placement and settlement. Open a season for its race calendar, result widgets and live standings.</p>
+  </div>
+  <div class="head-actions">
+    <span class="count-chip">{{ seasons | length }} total</span>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Season</button>
+  </div>
+</div>
+
+<div class="collapse" id="add-panel">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create Season</div></div>
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_season') }}">
+        <div class="form-grid">
+          <div class="field">
+            <label for="s-era">Era</label>
+            <select id="s-era" name="era_id" required>
+              <option value="">— Select —</option>
+              {% for e in eras %}<option value="{{ e.id }}">{{ e.champ_name }} · {{ e.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="s-num">Season number</label>
+            <input id="s-num" type="number" name="season_number" min="1" required>
+          </div>
+          <div class="field">
+            <label for="s-cycle">Starts in cycle</label>
+            <select id="s-cycle" name="cycle_id" required>
+              <option value="">— Select —</option>
+              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="s-sq">Start quarter</label>
+            <select id="s-sq" name="start_quarter">
+              {% for q in QUARTERS %}<option value="{{ q }}">Q{{ q }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="s-ec">Ends in cycle</label>
+            <select id="s-ec" name="end_cycle_id">
+              <option value="">— Same cycle —</option>
+              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="s-eq">End quarter</label>
+            <select id="s-eq" name="end_quarter">
+              {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if q == 4 }}>Q{{ q }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="s-kg">Spec weight (kg)</label>
+            <input id="s-kg" type="number" name="spec_kg" placeholder="e.g. 1200">
+          </div>
+          <div class="field">
+            <label for="s-hp">Spec power (hp)</label>
+            <input id="s-hp" type="number" name="spec_hp" placeholder="e.g. 550">
+          </div>
+          <div class="field">
+            <label for="s-engine">Spec engine</label>
+            <input id="s-engine" type="text" name="spec_engine" placeholder="e.g. V8 4.0 NA">
+          </div>
+          <div class="field span-2">
+            <label for="s-rules">Extra rules</label>
+            <textarea id="s-rules" name="extra_rules" placeholder="Season-specific regulations layered on top of the era…"></textarea>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Create</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#add-panel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card reveal">
+  {% if seasons %}
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr>
+        <th>#</th><th>Championship</th><th>Era</th><th>Season</th><th>Timeline</th>
+        <th>Spec</th><th>Status</th><th class="t-right">Actions</th>
+      </tr></thead>
+      <tbody data-reorder="seasons">
+        {% for s in seasons %}
+        <tr data-id="{{ s.id }}">
+          <td class="t-num">{{ s.id }}</td>
+          <td class="t-strong">{{ s.champ_name }}</td>
+          <td>{{ s.era_name }}</td>
+          <td><span class="pill pill-violet">S{{ s.season_number }}</span></td>
+          <td><span class="pill pill-cyan">{{ s.cycle_name }} Q{{ s.start_quarter or 1 }} → Q{{ s.end_quarter or 4 }}</span></td>
+          <td>
+            {{ s.spec_hp ~ ' hp' if s.spec_hp else '' }}{{ ' · ' if s.spec_hp and s.spec_kg }}{{ s.spec_kg ~ ' kg' if s.spec_kg }}
+            {{ '· ' ~ s.spec_engine if s.spec_engine }}{{ '—' if not (s.spec_hp or s.spec_kg or s.spec_engine) }}
+          </td>
+          <td>
+            {% if s.is_completed %}<span class="pill pill-grey">Completed</span>
+            {% else %}<span class="pill pill-green"><span class="dot"></span>Live</span>{% endif %}
+          </td>
+          <td>
+            <div class="t-actions">
+              <a class="btn btn-primary btn-sm" href="{{ url_for('season_detail', sid=s.id) }}"><svg><use href="#i-season"/></svg>Open</a>
+              {% if not s.is_completed %}
+              <form method="post" action="{{ url_for('end_season', sid=s.id) }}"
+                    data-confirm="End Season {{ s.season_number }} of {{ s.champ_name }}? Salaries and loans will be settled, champions crowned and stats locked in. This cannot be undone.">
+                <button class="btn btn-ghost btn-sm" type="submit"><svg><use href="#i-flag"/></svg>End</button>
+              </form>
+              {% endif %}
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_season', sid=s.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+              <form method="post" action="{{ url_for('delete_season', sid=s.id) }}" data-confirm="Delete this season?">
+                <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><svg><use href="#i-season"/></svg><br>No seasons yet — create one to go racing.</div>
+  {% endif %}
+</div>
+
+{% endblock %}

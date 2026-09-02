@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Loans{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Paddock</div>
+    <h1 class="page-title">Loan <span class="grad">Ledger</span></h1>
+    <p class="page-sub">Voluntary credit (10%) and emergency bailouts (20%). Terminate a loan to repay it instantly — the full amount plus interest comes straight out of the team's budget.</p>
+  </div>
+  <div class="head-actions">
+    <span class="count-chip">{{ loans | length }} on record</span>
+    <a class="btn btn-primary" href="{{ url_for('list_teams') }}"><svg><use href="#i-loan"/></svg>Grant via Teams</a>
+  </div>
+</div>
+
+<div class="card reveal">
+  {% if loans %}
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr>
+        <th>#</th><th>Team</th><th class="t-right">Principal</th><th class="t-right">Interest</th>
+        <th class="t-right">Total Due</th><th>Type</th><th>Status</th><th class="t-right">Actions</th>
+      </tr></thead>
+      <tbody>
+        {% for l in loans %}
+        {% set due = l.principal_amount * (1 + l.interest_rate) %}
+        <tr>
+          <td class="t-num">{{ l.id }}</td>
+          <td class="t-strong">{{ l.team_name }}</td>
+          <td class="t-right"><span class="money">{{ l.principal_amount | money }}</span></td>
+          <td class="t-right t-num">{{ (l.interest_rate * 100) | round | int }}%</td>
+          <td class="t-right"><span class="money {{ 'neg-val' if not l.is_paid }}">{{ due | money }}</span></td>
+          <td>{% if l.interest_rate >= 0.2 %}<span class="pill pill-red">Emergency</span>{% else %}<span class="pill pill-cyan">Voluntary</span>{% endif %}</td>
+          <td>{% if l.is_paid %}<span class="pill pill-green"><svg style="width:11px;height:11px"><use href="#i-check"/></svg>Repaid</span>{% else %}<span class="pill pill-amber"><span class="dot"></span>Open</span>{% endif %}</td>
+          <td>
+            <div class="t-actions">
+              {% if not l.is_paid %}
+              <form method="post" action="{{ url_for('terminate_loan', lid=l.id) }}"
+                    data-confirm="Terminate loan #{{ l.id }}? {{ '%0.0f'|format(due) }} will be deducted from {{ l.team_name }} immediately (current budget {{ '%0.0f'|format(l.current_budget) }}).">
+                <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-bolt"/></svg>Terminate</button>
+              </form>
+              {% else %}
+              <span class="sort-note">Settled</span>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><svg><use href="#i-loan"/></svg><br>Clean books — no loans have been taken.</div>
+  {% endif %}
+</div>
+
+{% endblock %}

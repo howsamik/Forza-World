@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ driver.full_name }}{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_drivers') }}"><svg><use href="#i-back"/></svg>Back to Drivers</a>
+
+<div class="card reveal" style="margin-bottom:18px; overflow:visible">
+  <div class="hero-strip"></div>
+  <div class="card-pad" style="display:flex; gap:20px; align-items:center; flex-wrap:wrap">
+    <span class="num-plate" style="min-width:64px; height:64px; font-size:30px">{{ driver.preferred_number if driver.preferred_number is not none else '—' }}</span>
+    <div style="flex:1; min-width:220px">
+      <h1 class="page-title" style="font-size:30px">{{ driver.full_name }}</h1>
+      <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center">
+        {% if driver.nationality %}<span class="pill pill-cyan"><span style="font-size:15px">{{ driver.nationality | flag }}</span> {{ COUNTRIES.get(driver.nationality, driver.nationality) }}</span>{% endif %}
+        {% if driver.status == 'active' %}<span class="pill pill-green"><span class="dot"></span>Active</span>
+        {% elif driver.status == 'benched' %}<span class="pill pill-amber">Benched</span>
+        {% else %}<span class="pill pill-grey">Retired</span>{% endif %}
+        {% if driver.slp_tier %}<span class="pill pill-violet">Tier {{ driver.slp_tier }}</span>{% endif %}
+        {% if conflicts %}<span class="conflict-flag" title="Number clash">!</span><span class="sort-note">Number contested</span>{% endif %}
+      </div>
+    </div>
+    <div style="display:flex; gap:22px; flex-wrap:wrap">
+      {% for label, val in [('Value', driver.base_value | compact), ('SLP', driver.total_slp),
+                            ('Races', driver.stat_races), ('Wins', driver.stat_wins),
+                            ('Podiums', driver.stat_podiums), ('DNF', driver.stat_dnf)] %}
+      <div style="text-align:center">
+        <div class="stat-num" style="font-size:24px">{{ val }}</div>
+        <div class="stat-label">{{ label }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    <a class="btn btn-ghost" href="{{ url_for('edit_driver', did=driver.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card reveal">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-contract"/></svg>Career Timeline</div></div>
+    <div class="card-pad">
+      {% if career %}
+      <div class="vtl">
+        {% for c in career %}
+        {% set lg = LEAGUES.get(c.champ_tier, LEAGUES[3]) %}
+        {% set st = season_stats.get(c.season_id) %}
+        <div class="vtl-item {{ 'done' if c.is_completed }}">
+          <div class="vtl-head">
+            <span class="vtl-title">{{ c.champ_name }} · S{{ c.season_number }}</span>
+            <span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a">{{ lg[0] }}</span>
+            {% if c.role %}<span class="pill pill-grey">{{ c.role }}</span>{% endif %}
+            {% if c.priority_order %}<span class="pos" style="width:24px;height:24px;font-size:11px">{{ c.priority_order }}</span>{% endif %}
+          </div>
+          <div class="vtl-sub">
+            <span class="swatch-row"><span class="swatch" style="background:{{ c.color_primary or '#5d6378' }}"></span>
+              <a href="{{ url_for('team_profile', tid=c.te_id) }}" style="color:var(--a3);text-decoration:none">{{ c.team_name }}</a></span>
+            · {{ c.cycle_name }}{{ ' · #' ~ c.race_number if c.race_number }}
+            {% if st %}<br>{{ st.races }} races · {{ st.wins or 0 }} wins · {{ st.podiums or 0 }} podiums · {{ st.dnfs or 0 }} DNF · {{ (st.slp or 0) | round | int }} SLP{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">No contracts yet — this driver hasn't raced.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card reveal">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-helmet"/></svg>Number #{{ driver.preferred_number if driver.preferred_number is not none else '—' }} Timeline</div></div>
+    <div class="card-pad">
+      {% if number_history %}
+      <div class="vtl">
+        {% for h in number_history %}
+        <div class="vtl-item {{ 'done' if h.driver_id != driver.id }}">
+          <div class="vtl-head">
+            <span class="vtl-title" style="{{ 'color:var(--a2)' if h.driver_id == driver.id }}">{{ h.driver_name }}</span>
+            {% if h.driver_id == driver.id %}<span class="pill pill-violet">This driver</span>{% endif %}
+          </div>
+          <div class="vtl-sub">{{ h.team_name }} · {{ h.champ_name }} S{{ h.season_number }} · {{ h.cycle_name }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">No number history — assign a preferred number to track its lineage.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}

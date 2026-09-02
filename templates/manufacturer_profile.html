@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ manufacturer.name }}{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_manufacturers') }}"><svg><use href="#i-back"/></svg>Back to Manufacturers</a>
+
+<div class="card reveal" style="margin-bottom:18px">
+  <div class="hero-strip"></div>
+  <div class="card-pad" style="display:flex; gap:20px; align-items:center; flex-wrap:wrap">
+    <div style="flex:1; min-width:220px">
+      <h1 class="page-title" style="font-size:30px">{{ manufacturer.name }}</h1>
+      <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap">
+        {% if manufacturer.status == 'active' %}<span class="pill pill-green"><span class="dot"></span>Active</span>
+        {% else %}<span class="pill pill-grey">{{ manufacturer.status }}</span>{% endif %}
+        <span class="pill pill-cyan">Base fee {{ manufacturer.base_fee | compact }}</span>
+        <span class="league-badge" style="color:{{ rank_color }}; border-color:{{ rank_color }}66; background:{{ rank_color }}1a">★ {{ rank_label }} · {{ prestige }} PP</span>
+      </div>
+    </div>
+    <div style="display:flex; gap:22px; flex-wrap:wrap">
+      {% for label, val in [('Wins', manufacturer.stat_total_wins), ('Podiums', manufacturer.stat_total_podiums), ('Points', manufacturer.stat_total_points), ('Supplied', timeline | length)] %}
+      <div style="text-align:center"><div class="stat-num" style="font-size:24px">{{ val }}</div><div class="stat-label">{{ label }}</div></div>
+      {% endfor %}
+    </div>
+    <a class="btn btn-ghost" href="{{ url_for('edit_manufacturer', mid=manufacturer.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+  </div>
+</div>
+
+<div class="card reveal">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-factory"/></svg>Supply Timeline</div>
+    <span class="sort-note">Every team powered, and when</span></div>
+  <div class="card-pad">
+    {% if timeline %}
+    <div class="vtl">
+      {% for t in timeline %}
+      {% set lg = LEAGUES.get(t.champ_tier, LEAGUES[3]) %}
+      <div class="vtl-item {{ 'done' if t.is_completed }}">
+        <div class="vtl-head">
+          <span class="vtl-title"><a href="{{ url_for('team_profile', tid=t.id) }}" style="color:inherit;text-decoration:none">{{ t.team_name }}</a></span>
+          <span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a">{{ lg[0] }}</span>
+          <span class="pill pill-violet">{{ t.champ_name }} S{{ t.season_number }}</span>
+        </div>
+        <div class="vtl-sub">
+          {{ t.cycle_name }} · franchise <strong style="color:var(--text-1)">{{ t.franchise_name }}</strong>
+          · {{ t.wins }} wins · {{ t.podiums }} podiums
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">No supply history yet — this manufacturer hasn't powered a team.</div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

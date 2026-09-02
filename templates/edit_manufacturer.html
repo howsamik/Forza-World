@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Edit Manufacturer{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_manufacturers') }}"><svg><use href="#i-back"/></svg>Back to Manufacturers</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World · #{{ manufacturer.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Manufacturer</span></h1>
+    <p class="page-sub">{{ manufacturer.name }} — {{ manufacturer.stat_total_wins }} wins · {{ manufacturer.stat_total_podiums }} podiums</p>
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field">
+        <label for="m-name">Name</label>
+        <input id="m-name" type="text" name="name" value="{{ manufacturer.name }}" required>
+      </div>
+      <div class="field">
+        <label for="m-fee">Base fee</label>
+        <input id="m-fee" type="number" name="base_fee" step="1000" value="{{ manufacturer.base_fee }}">
+      </div>
+      <div class="field">
+        <label for="m-status">Status</label>
+        <select id="m-status" name="status">
+          {% for st in ['active', 'withdrawn'] %}
+          <option value="{{ st }}" {{ 'selected' if manufacturer.status == st }}>{{ st | capitalize }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('list_manufacturers') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

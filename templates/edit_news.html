@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Edit Story{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_news') }}"><svg><use href="#i-back"/></svg>Back to Newsroom</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Media · #{{ item.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Story</span></h1>
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field span-2">
+        <label for="n-desc">Story</label>
+        <textarea id="n-desc" name="description" required>{{ item.description }}</textarea>
+      </div>
+      <div class="field span-2">
+        <label>Category</label>
+        <div class="cat-picker" data-cat-picker="#n-cat">
+          {% for cat in categories %}
+          <button type="button" class="cat-pill {{ 'active' if cat.name == item.category_tag }}" data-cat="{{ cat.name }}" data-color="{{ cat.color }}"
+                  style="color:{{ cat.color }}; border-color:{{ cat.color }}66; {{ 'background:' ~ cat.color if cat.name == item.category_tag }}">{{ cat.name }}</button>
+          {% endfor %}
+        </div>
+        <input type="hidden" id="n-cat" name="category_tag" value="{{ item.category_tag or '' }}">
+      </div>
+      <div class="field">
+        <label for="n-cycle">Cycle</label>
+        <select id="n-cycle" name="cycle_id" required>
+          {% for c in cycles %}<option value="{{ c.id }}" {{ 'selected' if c.id == item.cycle_id }}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="n-champ">Championship (blank = worldwide)</label>
+        <select id="n-champ" name="championship_id">
+          <option value="">— Worldwide —</option>
+          {% for ch in championships %}<option value="{{ ch.id }}" {{ 'selected' if ch.id == item.championship_id }}>{{ ch.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="n-season">Season (optional)</label>
+        <select id="n-season" name="season_id">
+          <option value="">— None —</option>
+          {% for s in seasons %}<option value="{{ s.id }}" {{ 'selected' if s.id == item.season_id }}>{{ s.champ_name }} S{{ s.season_number }} · {{ s.cycle_name }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('list_news') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<script>
+document.querySelectorAll('[data-cat-picker]').forEach(function (picker) {
+  var input = document.querySelector(picker.getAttribute('data-cat-picker'));
+  picker.querySelectorAll('.cat-pill').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var active = btn.classList.contains('active');
+      picker.querySelectorAll('.cat-pill').forEach(function (b) {
+        b.classList.remove('active'); b.style.background = 'transparent';
+      });
+      if (active) { input.value = ''; }
+      else {
+        btn.classList.add('active');
+        btn.style.background = btn.getAttribute('data-color');
+        input.value = btn.getAttribute('data-cat');
+      }
+    });
+  });
+});
+</script>
+
+{% endblock %}

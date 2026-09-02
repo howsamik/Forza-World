@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> System</div>
+    <h1 class="page-title">Set<span class="grad">tings</span></h1>
+    <p class="page-sub">Points scoring and the champion rewards paid out per league level when a season ends.</p>
+  </div>
+</div>
+
+<form method="post">
+  <div class="card form-card reveal" style="margin-bottom:18px">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-dash"/></svg>Navigation</div></div>
+    <div class="card-pad" style="padding-top:6px">
+      <div class="field">
+        <label>Navigation position</label>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px">
+          <label class="tab-btn {{ 'active' if values.nav_position != 'top' }}" style="cursor:pointer; display:inline-flex; gap:8px; align-items:center">
+            <input type="radio" name="nav_position" value="side" {{ 'checked' if values.nav_position != 'top' }} style="accent-color:var(--a2)"> Side bar (default)
+          </label>
+          <label class="tab-btn {{ 'active' if values.nav_position == 'top' }}" style="cursor:pointer; display:inline-flex; gap:8px; align-items:center">
+            <input type="radio" name="nav_position" value="top" {{ 'checked' if values.nav_position == 'top' }} style="accent-color:var(--a2)"> Top floating island
+          </label>
+        </div>
+        <div class="hint">The top bar shows a floating island of 6 sections; hovering a section fans out its pages as a small graph. Save to apply.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card form-card reveal" style="margin-bottom:18px">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-result"/></svg>Points Scoring</div></div>
+    <div class="card-pad" style="padding-top:6px">
+      <div class="field">
+        <label for="pts">Points per finishing position</label>
+        <input id="pts" type="text" name="points_scheme" value="{{ values.points_scheme }}" required>
+        <div class="hint">Comma-separated, best first — e.g. <code>25,18,15,12,10,8,6,4,2,1</code>. Position 1 gets the first value; anyone beyond the list scores 0. Drives all standings.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card reveal">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-trophy"/></svg>Champion Rewards by League Level</div></div>
+    <div class="card-pad" style="padding-top:6px">
+      <div class="stack">
+        {% for tier, (lname, lcolor) in LEAGUES.items() %}
+        <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap; padding:10px 0; {{ 'border-bottom:1px solid rgba(255,255,255,.05)' if not loop.last }}">
+          <span class="league-badge" style="min-width:130px; color:{{ lcolor }}; border-color:{{ lcolor }}66; background:{{ lcolor }}1a">{{ lname }}</span>
+          <div class="field" style="flex:1; min-width:180px">
+            <label for="cp{{ tier }}">Champion SLP bonus</label>
+            <input id="cp{{ tier }}" type="number" name="tier{{ tier }}_champion_points" value="{{ values['tier' ~ tier ~ '_champion_points'] }}">
+          </div>
+          <div class="field" style="flex:1; min-width:180px">
+            <label for="pz{{ tier }}">Team prize money</label>
+            <input id="pz{{ tier }}" type="number" step="1000" name="tier{{ tier }}_prize" value="{{ values['tier' ~ tier ~ '_prize'] }}">
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Settings</button>
+      </div>
+    </div>
+  </div>
+</form>
+
+{% endblock %}

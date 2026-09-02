@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}Edit Driver{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('driver_profile', did=driver.id) }}"><svg><use href="#i-back"/></svg>Back to Profile</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World · #{{ driver.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Driver</span></h1>
+    <p class="page-sub">{{ driver.full_name }} — {{ driver.stat_wins }} wins · {{ driver.stat_podiums }} podiums · {{ driver.stat_races }} races</p>
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field">
+        <label for="d-name">Full name</label>
+        <input id="d-name" type="text" name="full_name" value="{{ driver.full_name }}" required>
+      </div>
+      <div class="field">
+        <label for="d-num">Preferred number</label>
+        <input id="d-num" type="number" name="preferred_number" min="0" max="999" value="{{ driver.preferred_number if driver.preferred_number is not none else '' }}">
+        <div class="hint">A ! flag appears wherever two drivers claim the same number in one season. Per-seat numbers can be overridden on each contract.</div>
+      </div>
+      <div class="field">
+        <label>Nationality</label>
+        {{ ui.flag_picker('nationality', driver.nationality) }}
+      </div>
+      <div class="field">
+        <label for="d-val">Base value</label>
+        <input id="d-val" type="number" name="base_value" step="1000" value="{{ driver.base_value }}">
+        <div class="hint">Floor is 1.5M — a value below it is topped up by the team at season end; a negative value triggers an OUT-season ban.</div>
+      </div>
+      <div class="field">
+        <label for="d-status">Status</label>
+        <select id="d-status" name="status">
+          {% for s in DRIVER_STATUSES %}<option value="{{ s }}" {{ 'selected' if driver.status == s }}>{{ s | capitalize }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="d-tier">SLP tier</label>
+        <input id="d-tier" type="text" name="slp_tier" value="{{ driver.slp_tier or '' }}">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('driver_profile', did=driver.id) }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

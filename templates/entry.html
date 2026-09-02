@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Quick Entry{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Pit Wall</div>
+    <h1 class="page-title">Quick <span class="grad">Entry</span></h1>
+    <p class="page-sub">Jump straight into any part of the universe — every registry, one tap away.</p>
+  </div>
+</div>
+
+<div class="tile-grid">
+  {% for name, desc, icon, endpoint in [
+      ('Timeline',      'Cycles & quarters',          'i-cycle',    'list_cycles'),
+      ('Championships', 'Series & league levels',     'i-trophy',   'list_championships'),
+      ('Eras',          'Rule templates',             'i-era',      'list_eras'),
+      ('Seasons',       'Specs & standings',          'i-season',   'list_seasons'),
+      ('Races',         'Rounds & conditions',        'i-flag',     'list_races'),
+      ('Race Results',  'Grid entry & SLP',           'i-result',   'list_results'),
+      ('Circuits',      'Tracks & lap records',       'i-circuit',  'list_circuits'),
+      ('Drivers',       'The grid roster',            'i-helmet',   'list_drivers'),
+      ('Franchises',    'Team lineages',              'i-shield',   'list_franchises'),
+      ('Manufacturers', 'Engine suppliers',           'i-factory',  'list_manufacturers'),
+      ('Teams',         'Entries, liveries & budgets','i-team',     'list_teams'),
+      ('Contracts',     'Driver deals',               'i-contract', 'list_contracts'),
+      ('Loans',         'Credit ledger',              'i-loan',     'list_loans'),
+      ('Newsroom',      'The media wire',             'i-news',     'list_news'),
+      ('Settings',      'Points & prizes',            'i-gear',     'settings'),
+  ] %}
+  <a class="tile card lift reveal" href="{{ url_for(endpoint) }}">
+    <div class="card-pad">
+      <div class="stat-icon" style="margin-bottom:0"><svg><use href="#{{ icon }}"/></svg></div>
+      <div>
+        <div class="tile-name">{{ name }}</div>
+        <div class="tile-desc">{{ desc }}</div>
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+{% endblock %}

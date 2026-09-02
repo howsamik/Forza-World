@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}Drivers{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World</div>
+    <h1 class="page-title">Dri<span class="grad">vers</span></h1>
+    <p class="page-sub">The grid roster — numbers, market values, career stats. Click any driver for their full profile.</p>
+  </div>
+  <div class="head-actions">
+    <span class="count-chip">{{ drivers | length }} on the grid</span>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Driver</button>
+  </div>
+</div>
+
+<div class="tabs reveal">
+  <span class="sort-note" style="align-self:center; margin-right:6px">Sort:</span>
+  {% for key, label in [('custom','Custom'), ('number','Number'), ('nat','Nationality'), ('name','Name'), ('champs','Championships')] %}
+  <a class="tab-btn {{ 'active' if sort == key }}" href="{{ url_for('list_drivers', sort=key) }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<div class="collapse" id="add-panel">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Sign Driver</div></div>
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_driver') }}">
+        <div class="form-grid">
+          <div class="field">
+            <label for="d-name">Full name</label>
+            <input id="d-name" type="text" name="full_name" placeholder="e.g. Rex Carrera" required>
+          </div>
+          <div class="field">
+            <label for="d-num">Preferred number</label>
+            <input id="d-num" type="number" name="preferred_number" min="0" max="999" placeholder="e.g. 7">
+          </div>
+          <div class="field">
+            <label>Nationality</label>
+            {{ ui.flag_picker('nationality', '') }}
+          </div>
+          <div class="field">
+            <label for="d-val">Base value</label>
+            <input id="d-val" type="number" name="base_value" step="1000" value="1500000">
+          </div>
+          <div class="field">
+            <label for="d-status">Status</label>
+            <select id="d-status" name="status">
+              {% for s in DRIVER_STATUSES %}<option value="{{ s }}">{{ s | capitalize }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Sign</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#add-panel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% macro driver_row(d) %}
+<tr data-id="{{ d.id }}">
+  <td>
+    <span class="swatch-row">
+      <span class="num-plate" style="min-width:34px;height:34px;font-size:15px">{{ d.preferred_number if d.preferred_number is not none else '—' }}</span>
+      {% if conflicts.get(d.id) %}<span class="conflict-flag" title="Number clash in a shared season">!</span>{% endif %}
+    </span>
+  </td>
+  <td class="t-strong"><a href="{{ url_for('driver_profile', did=d.id) }}" style="color:inherit; text-decoration:none">{{ d.full_name }}</a></td>
+  <td><span style="white-space:nowrap">{% if d.nationality %}<span style="font-size:17px">{{ d.nationality | flag }}</span> {{ COUNTRIES.get(d.nationality, d.nationality) }}{% else %}—{% endif %}</span></td>
+  <td>
+    {% if d.status == 'active' %}<span class="pill pill-green"><span class="dot"></span>Active</span>
+    {% elif d.status == 'benched' %}<span class="pill pill-amber">Benched</span>
+    {% elif d.status == 'retired' %}<span class="pill pill-grey">Retired</span>
+    {% else %}<span class="pill pill-grey">{{ d.status }}</span>{% endif %}
+  </td>
+  <td class="t-right"><span class="money {{ 'neg-val' if d.base_value < 0 else ('pos-val' if d.base_value > 1500000) }}">{{ d.base_value | money }}</span></td>
+  <td class="t-right t-num">{{ d.total_slp }}</td>
+  <td class="t-right t-num">{{ d.stat_races }}</td>
+  <td class="t-right t-num t-strong">{{ d.stat_wins }}</td>
+  <td class="t-right t-num">{{ d.stat_podiums }}</td>
+  <td class="t-right t-num">{{ d.stat_dnf }}</td>
+  <td>
+    <div class="t-actions">
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('driver_profile', did=d.id) }}"><svg><use href="#i-helmet"/></svg></a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_driver', did=d.id) }}"><svg><use href="#i-edit"/></svg></a>
+      <form method="post" action="{{ url_for('delete_driver', did=d.id) }}" data-confirm="Delete driver '{{ d.full_name }}'?">
+        <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+      </form>
+    </div>
+  </td>
+</tr>
+{% endmacro %}
+
+{% set head %}
+<tr><th>No.</th><th>Driver</th><th>Nation</th><th>Status</th><th class="t-right">Value</th>
+  <th class="t-right">SLP</th><th class="t-right">Races</th><th class="t-right">Wins</th>
+  <th class="t-right">Podiums</th><th class="t-right">DNF</th><th class="t-right">Actions</th></tr>
+{% endset %}
+
+{% if groups is not none %}
+  {% for champ_name, ds in groups.items() %}
+  <div class="card reveal" style="margin-bottom:16px">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-trophy"/></svg>{{ champ_name }}</div>
+      <span class="count-chip">{{ ds | length }}</span></div>
+    <div class="table-wrap"><table class="tbl"><thead>{{ head }}</thead>
+      <tbody>{% for d in ds %}{{ driver_row(d) }}{% endfor %}</tbody></table></div>
+  </div>
+  {% endfor %}
+{% elif drivers %}
+  <div class="card reveal">
+    <div class="table-wrap"><table class="tbl"><thead>{{ head }}</thead>
+      <tbody {{ 'data-reorder=drivers' if sort == 'custom' }}>
+        {% for d in drivers %}{{ driver_row(d) }}{% endfor %}
+      </tbody></table></div>
+  </div>
+{% else %}
+  <div class="card reveal"><div class="empty"><svg><use href="#i-helmet"/></svg><br>No drivers yet — sign the first hotshoe.</div></div>
+{% endif %}
+
+{% endblock %}

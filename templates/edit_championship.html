@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Edit Championship{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_championships') }}"><svg><use href="#i-back"/></svg>Back to Championships</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition · #{{ championship.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Championship</span></h1>
+    <p class="page-sub">{{ championship.name }}</p>
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post">
+    <div class="form-grid">
+      <div class="field">
+        <label for="ch-name">Name</label>
+        <input id="ch-name" type="text" name="name" value="{{ championship.name }}" required>
+      </div>
+      <div class="field">
+        <label for="ch-slp">SLP rules preset</label>
+        <input id="ch-slp" type="text" name="slp_rules_preset" value="{{ championship.slp_rules_preset or '' }}">
+      </div>
+      <div class="field span-2 league-slider">
+        <label for="ch-tier">League level</label>
+        <input id="ch-tier" type="range" name="tier" min="1" max="5" step="1"
+               value="{{ championship.tier if championship.tier in LEAGUES else 3 }}">
+        <div class="league-ticks">
+          {% for t, (lname, lcolor) in LEAGUES.items() %}<span style="color:{{ lcolor }}">{{ lname }}</span>{% endfor %}
+        </div>
+        <div class="hint">The league level sets the champion's SLP bonus and the team prize paid out at season end.</div>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('list_championships') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

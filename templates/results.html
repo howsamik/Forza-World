@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Race Results{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition</div>
+    <h1 class="page-title">Race <span class="grad">Results</span></h1>
+    <p class="page-sub">Pick a race and fill in the pre-built grid — every contracted driver already has a row. No manual entry needed.</p>
+  </div>
+</div>
+
+<div class="card reveal" style="margin-bottom:18px">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-flag"/></svg>Select Race</div></div>
+  <form class="card-pad" style="padding-top:6px" method="get" action="{{ url_for('list_results') }}">
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end">
+      <div class="field" style="flex:1; min-width:280px">
+        <label for="pick-race">Race grid</label>
+        <select id="pick-race" name="race_id" onchange="this.form.submit()">
+          <option value="">— Choose a race —</option>
+          {% for r in races %}
+          <option value="{{ r.id }}" {{ 'selected' if grid_race and grid_race.id == r.id }}>{{ r.cycle_name }} · S{{ r.season_number }} · R{{ r.round_number }} — {{ r.circuit_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <noscript><button class="btn btn-primary" type="submit">Load</button></noscript>
+    </div>
+  </form>
+</div>
+
+{% if grid_race %}
+<div class="card reveal" style="margin-bottom:18px">
+  <div class="card-head">
+    <div class="card-title"><svg><use href="#i-result"/></svg>{{ grid_race.champ_name }} · S{{ grid_race.season_number }} · Round {{ grid_race.round_number }} — {{ grid_race.circuit_name }}</div>
+    <span class="count-chip">{{ grid_rows | length }} drivers</span>
+  </div>
+  {% if grid_rows %}
+  <form method="post" action="{{ url_for('bulk_results') }}">
+    <input type="hidden" name="race_id" value="{{ grid_race.id }}">
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead><tr>
+          <th>#</th><th>Driver</th><th>Team</th><th style="width:90px">Position</th>
+          <th style="width:130px">Status</th><th style="width:70px">FL</th>
+          <th style="width:150px">Penalty</th><th style="width:100px">SLP</th>
+        </tr></thead>
+        <tbody>
+          {% for row in grid_rows %}
+          {% set c = row.c %}{% set r = row.r %}
+          <tr>
+            <td><span class="num-plate" style="min-width:34px;height:34px;font-size:15px;border-color:{{ c.color_primary or '#5d6378' }}88">{{ c.number or '—' }}</span></td>
+            <td class="t-strong">{{ c.driver_name }}
+              {% if c.role %}<div style="font-size:11px;color:var(--text-3);font-weight:600">{{ c.role }}</div>{% endif %}
+            </td>
+            <td><span class="swatch-row"><span class="swatch" style="background:{{ c.color_primary or '#5d6378' }}"></span>{{ c.team_name }}</span></td>
+            <td><input type="number" name="pos_{{ c.contract_id }}" min="1" value="{{ r.finish_position if r and r.finish_position }}"
+                  style="width:74px; padding:7px 9px; background:rgba(0,0,0,.28); border:1px solid var(--stroke); border-radius:8px; color:var(--text-1); font-family:var(--font)"></td>
+            <td>
+              <select name="status_{{ c.contract_id }}" style="width:118px; padding:7px 9px; background:rgba(0,0,0,.28); border:1px solid var(--stroke); border-radius:8px; color:var(--text-1); font-family:var(--font)">
+                <option value="-" {{ 'selected' if not r }}>— skip —</option>
+                {% for st in ['classified', 'DNF', 'DNS', 'DSQ'] %}
+                <option value="{{ st }}" {{ 'selected' if r and r.status == st }}>{{ st }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td style="text-align:center"><input type="radio" name="fastest_lap" value="{{ c.contract_id }}" {{ 'checked' if r and r.fastest_lap }}
+                  style="width:17px;height:17px;accent-color:var(--amber)"></td>
+            <td><input type="text" name="pen_{{ c.contract_id }}" value="{{ r.penalty if r and r.penalty else '' }}" placeholder="—"
+                  style="width:138px; padding:7px 9px; background:rgba(0,0,0,.28); border:1px solid var(--stroke); border-radius:8px; color:var(--text-1); font-family:var(--font)"></td>
+            <td><input type="number" name="slp_{{ c.contract_id }}" step="0.1" value="{{ r.slp_gained if r else '' }}" placeholder="0"
+                  style="width:84px; padding:7px 9px; background:rgba(0,0,0,.28); border:1px solid var(--stroke); border-radius:8px; color:var(--text-1); font-family:var(--font)"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-pad" style="padding-top:16px; display:flex; gap:10px; align-items:center">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Grid</button>
+      <span class="sort-note">Leave a row blank to skip it. Pick one fastest-lap radio for the whole race.</span>
+    </div>
+  </form>
+  {% else %}
+  <div class="empty"><svg><use href="#i-contract"/></svg><br>No drivers are contracted to teams in this season yet — sign contracts first.</div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card reveal">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-result"/></svg>All Recorded Results</div>
+    <span class="count-chip">{{ results | length }} entries</span></div>
+  {% if results %}
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr>
+        <th>Pos</th><th>Driver</th><th>Team</th><th>Race</th><th>Season</th>
+        <th>Status</th><th>FL</th><th>Penalty</th><th class="t-right">SLP</th><th class="t-right">Actions</th>
+      </tr></thead>
+      <tbody>
+        {% for r in results %}
+        <tr>
+          <td>{% if r.finish_position %}<span class="pos {{ 'pos-' ~ r.finish_position if r.finish_position <= 3 }}">{{ r.finish_position }}</span>{% else %}<span class="pos">–</span>{% endif %}</td>
+          <td class="t-strong">{{ r.driver_name }}</td>
+          <td>{{ r.team_name }}</td>
+          <td>R{{ r.round_number }} · {{ r.circuit_name }}</td>
+          <td><span class="pill pill-violet">{{ r.cycle_name }} S{{ r.season_number }}</span></td>
+          <td>
+            {% if r.status == 'classified' %}<span class="pill pill-green">Classified</span>
+            {% elif r.status in ('DNF','DSQ') %}<span class="pill pill-red">{{ r.status }}</span>
+            {% else %}<span class="pill pill-grey">{{ r.status }}</span>{% endif %}
+          </td>
+          <td>{% if r.fastest_lap %}<span class="pill pill-amber">⏱ FL</span>{% else %}—{% endif %}</td>
+          <td>{{ r.penalty or '—' }}</td>
+          <td class="t-right t-num">{{ r.slp_gained }}</td>
+          <td>
+            <div class="t-actions">
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_result', rid=r.id) }}"><svg><use href="#i-edit"/></svg></a>
+              <form method="post" action="{{ url_for('delete_result', rid=r.id) }}" data-confirm="Delete this result for {{ r.driver_name }}?">
+                <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><svg><use href="#i-result"/></svg><br>No results recorded yet — pick a race above and fill the grid.</div>
+  {% endif %}
+</div>
+
+{% endblock %}

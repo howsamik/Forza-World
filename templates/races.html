@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Races{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition</div>
+    <h1 class="page-title">Ra<span class="grad">ces</span></h1>
+    <p class="page-sub">Rounds on the calendar with circuit, distance and conditions. Each round carries its full result chart.</p>
+  </div>
+  <div class="head-actions">
+    <span class="count-chip">{{ races | length }} rounds</span>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Race</button>
+  </div>
+</div>
+
+<div class="collapse" id="add-panel">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Schedule Race</div></div>
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_race') }}">
+        <div class="form-grid">
+          <div class="field">
+            <label for="r-season">Season (live only)</label>
+            <select id="r-season" name="season_id" required>
+              <option value="">— Select —</option>
+              {% for s in seasons %}<option value="{{ s.id }}">{{ s.cycle_name }} · {{ s.champ_name }} · S{{ s.season_number }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="r-circuit">Circuit</label>
+            <select id="r-circuit" name="circuit_id" required>
+              <option value="">— Select —</option>
+              {% for c in circuits %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="r-round">Round</label>
+            <input id="r-round" type="number" name="round_number" min="1" required>
+          </div>
+          <div class="field">
+            <label for="r-laps">Laps</label>
+            <input id="r-laps" type="number" name="laps_count" min="1">
+          </div>
+          <div class="field">
+            <label for="r-weather">Weather</label>
+            <input id="r-weather" type="text" name="weather_tag" placeholder="e.g. dry / storm / mixed">
+          </div>
+          <div class="field">
+            <label for="r-tod">Time of day</label>
+            <input id="r-tod" type="text" name="time_of_day" placeholder="e.g. sunset / night">
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Schedule</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#add-panel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if races %}
+<div class="stack" data-reorder="races">
+  {% for r in races %}
+  {% set rr = results_by_race.get(r.id) %}
+  <div class="card lift reveal" data-id="{{ r.id }}">
+    <div class="card-head">
+      <div class="card-title">
+        <span class="pos">{{ r.round_number }}</span>
+        <div>
+          <div style="font-size:15px">{{ r.circuit_name }}</div>
+          <div style="font-size:11px; color:var(--text-3); font-weight:600; margin-top:2px">{{ r.champ_name }} · {{ r.cycle_name }} · S{{ r.season_number }}</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap">
+        {% if r.laps_count %}<span class="pill pill-grey">{{ r.laps_count }} laps</span>{% endif %}
+        {% if r.weather_tag %}<span class="pill pill-cyan">{{ r.weather_tag }}</span>{% endif %}
+        {% if r.time_of_day %}<span class="pill pill-amber">{{ r.time_of_day }}</span>{% endif %}
+        <a class="btn btn-primary btn-sm" href="{{ url_for('list_results', race_id=r.id) }}"><svg><use href="#i-result"/></svg>Grid</a>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_race', rid=r.id) }}"><svg><use href="#i-edit"/></svg></a>
+        <form method="post" action="{{ url_for('delete_race', rid=r.id) }}" data-confirm="Delete round {{ r.round_number }} at {{ r.circuit_name }}?">
+          <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+        </form>
+      </div>
+    </div>
+    {% if rr %}
+    <div class="card-pad" style="padding-top:2px">
+      <div class="chart">
+        {% set maxslp = (rr | map(attribute='slp_gained') | map('float') | list | max) or 1 %}
+        {% for res in rr %}
+        <div class="chart-row">
+          <span class="pos {{ 'pos-' ~ res.finish_position if res.finish_position and res.finish_position <= 3 }}" style="width:28px;height:28px;font-size:12px">{{ res.finish_position or '–' }}</span>
+          <span class="chart-name">{{ res.driver_name }}</span>
+          <div class="chart-track">
+            <div class="chart-bar" style="width: {{ [(res.slp_gained / maxslp * 100) if maxslp else 0, 12] | max }}%;
+                 background: linear-gradient(90deg, {{ res.color_primary or '#5d6378' }}dd, {{ res.color_primary or '#5d6378' }}55)">
+              {{ res.team_name }}{{ ' · ⏱ FL' if res.fastest_lap }}
+            </div>
+          </div>
+          <span class="chart-meta">
+            {% if res.status != 'classified' %}<span class="pill pill-red" style="padding:1px 8px">{{ res.status }}</span>{% endif %}
+            {{ res.slp_gained }} SLP{{ ' · ' ~ res.penalty if res.penalty }}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="card-pad" style="padding-top:0"><div class="empty" style="padding:18px">No results yet — <a href="{{ url_for('list_results', race_id=r.id) }}" style="color:var(--a3)">fill in the grid</a>.</div></div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card reveal"><div class="empty"><svg><use href="#i-flag"/></svg><br>The calendar is empty — schedule the first round.</div></div>
+{% endif %}
+
+{% endblock %}

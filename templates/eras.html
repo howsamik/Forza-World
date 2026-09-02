@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Eras{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition</div>
+    <h1 class="page-title">E<span class="grad">ras</span></h1>
+    <p class="page-sub">Rule templates that seasons inherit from — each era covers a run of cycles of its championship, independently of other series.</p>
+  </div>
+  <div class="head-actions">
+    <span class="count-chip">{{ eras | length }} defined</span>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Era</button>
+  </div>
+</div>
+
+<div class="collapse" id="add-panel">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create Era</div></div>
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_era') }}">
+        <div class="form-grid">
+          <div class="field">
+            <label for="e-name">Era name</label>
+            <input id="e-name" type="text" name="name" placeholder="e.g. Turbo Era" required>
+          </div>
+          <div class="field">
+            <label for="e-champ">Championship</label>
+            <select id="e-champ" name="championship_id" required>
+              <option value="">— Select —</option>
+              {% for ch in championships %}<option value="{{ ch.id }}">{{ ch.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="e-start">Covers from cycle</label>
+            <select id="e-start" name="start_cycle_id">
+              <option value="">— Unset —</option>
+              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="e-end">Until cycle</label>
+            <select id="e-end" name="end_cycle_id">
+              <option value="">— Ongoing —</option>
+              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field span-2">
+            <label for="e-rules">Base rules</label>
+            <textarea id="e-rules" name="base_rules" placeholder="Baseline regulations for every season in this era…"></textarea>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Create</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#add-panel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card reveal">
+  {% if eras %}
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>#</th><th>Era</th><th>Championship</th><th>Cycle Coverage</th><th>Base Rules</th><th class="t-right">Actions</th></tr></thead>
+      <tbody data-reorder="eras">
+        {% for e in eras %}
+        <tr data-id="{{ e.id }}">
+          <td class="t-num">{{ e.id }}</td>
+          <td class="t-strong">{{ e.name }}</td>
+          <td><span class="pill pill-violet">{{ e.champ_name }}</span></td>
+          <td>
+            {% if e.start_cycle_name or e.end_cycle_name %}
+              <span class="pill pill-cyan">{{ e.start_cycle_name or '…' }} → {{ e.end_cycle_name or 'ongoing' }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td style="white-space:normal; max-width:340px">{{ (e.base_rules or '—') | truncate(70) }}</td>
+          <td>
+            <div class="t-actions">
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_era', eid=e.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+              <form method="post" action="{{ url_for('delete_era', eid=e.id) }}" data-confirm="Delete era '{{ e.name }}'?">
+                <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><svg><use href="#i-era"/></svg><br>No eras yet — define the first rule template.</div>
+  {% endif %}
+</div>
+
+{% endblock %}

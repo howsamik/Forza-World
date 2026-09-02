@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}Edit Circuit{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('list_circuits') }}"><svg><use href="#i-back"/></svg>Back to Circuits</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World · #{{ circuit.id }}</div>
+    <h1 class="page-title">Edit <span class="grad">Circuit</span></h1>
+    <p class="page-sub">{{ circuit.name }}</p>
+  </div>
+</div>
+
+<div class="card form-card reveal">
+  <form class="card-pad" method="post" enctype="multipart/form-data">
+    <div class="form-grid">
+      <div class="field">
+        <label for="ci-name">Circuit name</label>
+        <input id="ci-name" type="text" name="name" value="{{ circuit.name }}" required>
+      </div>
+      <div class="field">
+        <label for="ci-len">Length (km)</label>
+        <input id="ci-len" type="number" name="length_km" step="0.001" value="{{ circuit.length_km or '' }}">
+      </div>
+      <div class="field">
+        <label for="ci-type">Circuit type</label>
+        <select id="ci-type" name="circuit_type">
+          <option value="">— Select —</option>
+          {% for t in CIRCUIT_TYPES %}<option value="{{ t }}" {{ 'selected' if t == circuit.circuit_type }}>{{ t | capitalize }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="ci-pit">Pitlane type</label>
+        <select id="ci-pit" name="pitlane_type">
+          <option value="">— Select —</option>
+          {% for t in PITLANE_TYPES %}<option value="{{ t }}" {{ 'selected' if t == circuit.pitlane_type }}>{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field span-2">
+        <label>Complexity</label>
+        {{ ui.fslider('complexity_score', circuit.complexity_score or 3, COMPLEXITY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
+      </div>
+      <div class="field span-2">
+        <label>Difficulty</label>
+        {{ ui.fslider('difficulty_score', circuit.difficulty_score or 3, DIFFICULTY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
+      </div>
+      <div class="field">
+        <label for="ci-rec">Lap record time</label>
+        <input id="ci-rec" type="text" name="lap_record_time" value="{{ circuit.lap_record_time or '' }}">
+      </div>
+      <div class="field">
+        <label for="ci-recd">Record holder</label>
+        <select id="ci-recd" name="lap_record_driver_id">
+          <option value="">— None —</option>
+          {% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if d.id == circuit.lap_record_driver_id }}>{{ d.full_name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>Prestige rating</label>
+        <div style="display:flex; align-items:center">
+          <span class="stars-wrap star-input" data-target="#ci-rating-edit"><span class="fill">★★★★★</span>★★★★★</span>
+          <span class="star-value">—</span>
+        </div>
+        <input type="hidden" id="ci-rating-edit" name="rating" value="{{ circuit.rating or '' }}">
+        <div class="hint">Click the stars — half stars count. Click the current value to clear it.</div>
+      </div>
+      <div class="field span-2">
+        <label>Track layout image</label>
+        {{ ui.uploader('layout_image', url_for('uploaded_file', filename=circuit.layout_image) if circuit.layout_image else None, contain=True, label='Replace the circuit map (leave empty to keep current)') }}
+        {% if circuit.layout_image %}
+        <label class="check-row" style="margin-top:8px"><input type="checkbox" name="remove_layout" value="1"> Remove current layout image</label>
+        {% endif %}
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('list_circuits') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}
