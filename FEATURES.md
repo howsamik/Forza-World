@@ -10,7 +10,7 @@ describes one slice of work toward it.
 
 **Status** is marked per feature: **Built** (working today), **Partial** (some
 of it exists), **Missing** (no code yet). Last measured 2026-09-02 against the
-1.4 schema and its 80 routes.
+1.4 schema and its 86 routes.
 
 ---
 
@@ -42,7 +42,11 @@ covers, and points at the rulesets that apply during it. — **Built**
   association presents as the rules-compliant car for that season; it is
   representative, not raced. — **Built**
 - **specific rules** — small rules that change season to season, each an
-  individual toggle. Currently one freeform text field instead. — **Partial**
+  individual toggle. — **Built**. The catalogue is defined in Settings; each
+  season switches rules on or off, and a new season starts from the previous
+  season's settings in the same era. Archiving keeps a rule out of new seasons
+  without disturbing the ones that used it. The old freeform field survives
+  alongside as a free note, unparsed.
 - race calendar — round number, circuit, and the top three drivers and teams
   per race — **Built**
 
@@ -94,8 +98,8 @@ Each team carries:
 - manufacturer — **Built**
 - logo image — **Built**
 - budget — **Built**
-- **country** — **Missing**. Drivers have a nationality; teams have no
-  equivalent field.
+- **country** — **Built**. Held on the franchise, not the season entry, so it
+  carries across the lineage. Uses the same flag picker the driver form does.
 - who they employ: CEO, Engineers, Drivers — drivers **Built** via contracts,
   staff **Built** (see §7)
 
@@ -123,7 +127,8 @@ Name, length, circuit type, pitlane type, complexity, difficulty, prestige
 rating as five half-stars, and a track layout image. — **Built**
 
 Lap record: the time and the driver who set it. — **Built**
-**When** the record was set. — **Missing**
+**When** the record was set — **Built**, as cycle plus quarter. Left null where
+unknown, and shown as "date unknown" rather than guessed.
 
 ---
 
@@ -233,11 +238,11 @@ and which other championship serves as its feeder.
 
 ## 9. Money
 
-**Loans** — **Partial**
+**Loans** — **Built**
 
-Recorded: which team, the amount, the interest rate, and whether it is repaid.
-**Missing:** the loan **type** and **when** it was taken. Type is currently only
-implied by the rate.
+Recorded: which team, the amount, the interest rate, whether it is repaid, the
+loan **type**, and **when** it was taken as cycle plus quarter. Type is stored
+rather than inferred from the rate; existing rows were backfilled from it.
 
 - **Voluntary credit** — 10% interest.
 - **Emergency bailout** — 20% interest, taken automatically when a team cannot
@@ -319,8 +324,10 @@ navigation. — **Built**
 
 Agreed 2026-09-01, in order:
 
-1. **Small columns** — team country, loan type, loan date, lap record date.
-2. **Season rule toggles** — replaces the freeform text field.
+1. ~~**Small columns**~~ — team country, loan type, loan date, lap record
+   date. Done 2026-09-02.
+2. ~~**Season rule toggles**~~ — done 2026-09-02. The freeform field stayed,
+   as a free note beside the toggles.
 3. ~~**Staff**~~ — done 2026-09-02.
 4. **Newsroom triggers** — the missing automatic stories.
 5. **Academy** — last: most rules, and it depends on contracts, franchises and
