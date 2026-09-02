@@ -287,12 +287,11 @@ def team_entry_stats(te_id, season_id=None):
         "one_two": one_two, "double_podium": double_podium, "crowns": 0,
     }
     if season_id:
-        d, t, _, _ = compute_standings(season_id, 1.0)
-        if d and t and t[0]["id"] == te_id:
-            # team won WCC; did its driver also win WDC?
-            champ_driver_team = d[0]["id"] if d else None
-            if champ_driver_team == te_id:
-                stats["crowns"] = 1
+        # A Crown is both titles in one season. This used to compare the
+        # champion DRIVER's id against a TEAM ENTRY id - different id spaces,
+        # both small autoincrement integers, so it fired on collisions.
+        wcc, wdc = team_entry_titles(te_id, season_id)
+        stats["crowns"] = 1 if (wcc and wdc) else 0
     return stats
 
 

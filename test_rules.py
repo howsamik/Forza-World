@@ -804,5 +804,106 @@ class TestAppointmentValidation(IsolatedDBTestCase):
         self.assertEqual(self.client.get("/staff/1").status_code, 200)
 
 
+# ======================================================================
+#  Crown = both titles in one season
+#
+#  The old test compared the champion driver's id with a team entry id.
+#  Those are different id spaces, so it fired whenever the two integers
+#  happened to match.
+# ======================================================================
+class TestCrownStat(IsolatedDBTestCase):
+
+    def _world(self):
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'F1', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Era')")
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Ours')")
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (2, 'Rivals')")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number) "
+                        "VALUES (1, 1, 1, 1)")
+        self.db.execute("INSERT INTO circuit (id, name) VALUES (1, 'Monza')")
+        for rnd in (1, 2):
+            self.db.execute("INSERT INTO race (id, season_id, circuit_id, "
+                            "round_number) VALUES (?, 1, 1, ?)", (rnd, rnd))
+
+    def _entry(self, te_id, franchise_id, name):
+        self.db.execute(
+            "INSERT INTO team_entry (id, franchise_id, season_id, "
+            "manufacturer_id, team_name, current_budget) "
+            "VALUES (?, ?, 1, 1, ?, 1000000)", (te_id, franchise_id, name))
+
+    def _driver(self, did, name):
+        self.db.execute("INSERT INTO driver (id, full_name, base_value) "
+                        "VALUES (?, ?, 1500000)", (did, name))
+
+    def _finish(self, race_id, driver_id, te_id, pos):
+        self.db.execute(
+            "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+            "finish_position, status) VALUES (?, ?, ?, ?, 'classified')",
+            (race_id, driver_id, te_id, pos))
+
+    # ------------------------------------------------------------------
+
+    def test_both_titles_is_a_crown(self):
+        self._world()
+        self._entry(1, 1, "Ours")
+        self._driver(1, "Ace")
+        for rnd in (1, 2):
+            self._finish(rnd, 1, 1, 1)
+        self.db.commit()
+        self.assertEqual(ifma_app.team_entry_stats(1, 1)["crowns"], 1)
+
+    def test_wcc_without_wdc_is_not_a_crown(self):
+        """Our team outscores the rival, but the rival's driver takes the WDC."""
+        self._world()
+        self._entry(1, 1, "Ours")
+        self._entry(2, 2, "Rivals")
+        self._driver(1, "Rival Ace")
+        self._driver(2, "Ours A")
+        self._driver(3, "Ours B")
+        for rnd in (1, 2):
+            self._finish(rnd, 1, 2, 1)      # rival wins: 25 each
+            self._finish(rnd, 2, 1, 2)      # ours 2nd: 18
+            self._finish(rnd, 3, 1, 3)      # ours 3rd: 15  -> 33 a race
+        self.db.commit()
+
+        _d, teams, _u, _t = ifma_app.compute_standings(1, 1.0)
+        self.assertEqual(teams[0]["id"], 1, "our entry should lead the teams")
+        self.assertEqual(ifma_app.team_entry_stats(1, 1)["crowns"], 0)
+
+    def test_colliding_driver_and_entry_ids_do_not_fake_a_crown(self):
+        """The exact shape the old comparison got wrong.
+
+        The champion driver's id is 5 and our team entry's id is also 5,
+        but that driver races for entry 9. Comparing the two integers said
+        'crown'; comparing the right things says otherwise."""
+        self._world()
+        self._entry(5, 1, "Ours")           # team entry id 5
+        self._entry(9, 2, "Rivals")
+        self._driver(5, "Rival Ace")        # driver id 5 - same integer
+        self._driver(2, "Ours A")
+        self._driver(3, "Ours B")
+        for rnd in (1, 2):
+            self._finish(rnd, 5, 9, 1)      # driver 5 wins for entry 9
+            self._finish(rnd, 2, 5, 2)
+            self._finish(rnd, 3, 5, 3)
+        self.db.commit()
+
+        drivers, teams, _u, _t = ifma_app.compute_standings(1, 1.0)
+        self.assertEqual(teams[0]["id"], 5, "entry 5 leads the teams")
+        self.assertEqual(drivers[0]["id"], 5, "driver 5 leads the drivers")
+        # Same integer on both sides, but the driver is not ours.
+        self.assertEqual(ifma_app.team_entry_stats(5, 1)["crowns"], 0)
+
+    def test_no_crown_without_a_season(self):
+        self._world()
+        self._entry(1, 1, "Ours")
+        self._driver(1, "Ace")
+        self._finish(1, 1, 1, 1)
+        self.db.commit()
+        self.assertEqual(ifma_app.team_entry_stats(1)["crowns"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
