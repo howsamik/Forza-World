@@ -5,7 +5,8 @@ Flask backend with CRUD routes, edit routes, and core season-end financial logic
 
 import sqlite3
 from flask import Flask, g, render_template, request, redirect, url_for, flash
-from database import get_db as _standalone_db, init_db, DATABASE_PATH
+from database import (get_db as _standalone_db, init_db, DATABASE_PATH,
+                      SEEDABLE_TABLES)
 
 import sys
 import os
@@ -3325,6 +3326,39 @@ def add_news_category():
 #  SETTINGS
 # ===========================================================================
 
+@app.route("/settings/remove-test-data", methods=["POST"])
+def remove_test_data():
+    """Delete every row the test fill created. Unrecoverable, so it needs the
+    word REMOVE typed in."""
+    if request.form.get("confirm", "").strip() != "REMOVE":
+        flash("Type REMOVE to confirm. Nothing was deleted.")
+        return redirect(url_for("settings"))
+
+    db = get_flask_db()
+    removed, total = [], 0
+    try:
+        for table in SEEDABLE_TABLES:
+            n = db.execute(
+                f"SELECT COUNT(*) AS c FROM {table} WHERE is_seed = 1"
+            ).fetchone()["c"]
+            if n:
+                db.execute(f"DELETE FROM {table} WHERE is_seed = 1")
+                removed.append(f"{table} {n}")
+                total += n
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        flash("Could not remove the test data: real rows still point at it. "
+              "Nothing was deleted.")
+        return redirect(url_for("settings"))
+
+    if total:
+        flash(f"Removed {total} test rows — " + ", ".join(removed) + ".")
+    else:
+        flash("No test data found. Nothing was deleted.")
+    return redirect(url_for("settings"))
+
+
 @app.route("/settings", methods=["GET", "POST"])
 def settings():
     db = get_flask_db()
@@ -3354,9 +3388,16 @@ def settings():
         db.commit()
         flash("Settings saved.")
         return redirect(url_for("settings"))
+    seed_rows = 0
+    for table in SEEDABLE_TABLES:
+        seed_rows += db.execute(
+            f"SELECT COUNT(*) AS c FROM {table} WHERE is_seed = 1"
+        ).fetchone()["c"]
+
     return render_template("settings.html", values=get_all_settings(),
                            franchise_tiers=FRANCHISE_TIERS,
-                           staff_tiers=STAFF_TIERS)
+                           staff_tiers=STAFF_TIERS,
+                           seed_rows=seed_rows)
 
 
 # ===========================================================================

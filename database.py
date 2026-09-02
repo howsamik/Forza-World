@@ -363,6 +363,15 @@ def init_db():
     print("SUCCESS: IFMA database initialized successfully.")
 
 
+# Every table the test fill writes to. Ordered so that deleting straight
+# down the list never breaks a foreign key: children before their parents.
+SEEDABLE_TABLES = [
+    "race_result", "contract", "sponsor", "loan", "appointment", "news_log",
+    "race", "team_entry", "staff", "season", "era", "championship",
+    "circuit", "driver", "manufacturer", "franchise", "cycle",
+]
+
+
 def _migrate(conn, cur):
     """Upgrade a pre-v1.1 database in place (adds columns, rebuilds contract)."""
     def cols(table):
@@ -383,6 +392,11 @@ def _migrate(conn, cur):
         ("contract",   "race_number",      "INTEGER"),
         ("news_log",   "season_id",        "INTEGER"),
         ("circuit",    "layout_image",     "TEXT"),
+    ] + [
+        # Marks a row as part of the invented test fill, so it can be found
+        # and removed before real data arrives. Rows created through the app
+        # take the default and stay 0.
+        (t, "is_seed", "INTEGER NOT NULL DEFAULT 0") for t in SEEDABLE_TABLES
     ]
     for table, col, decl in additions:
         if col not in cols(table):

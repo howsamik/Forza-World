@@ -101,4 +101,33 @@
   </div>
 </form>
 
+<div class="card reveal" style="margin-top:18px">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-trash"/></svg>Test Data</div>
+    <span class="count-chip">{{ seed_rows }} seeded rows</span></div>
+  <div class="card-pad">
+    {% if seed_rows %}
+    <div class="hint" style="margin-bottom:12px">
+      The database holds {{ seed_rows }} invented rows, created to have something
+      to build against. Removing them deletes every seeded cycle, championship,
+      season, race, result, driver, team, contract, sponsor, loan, staff member
+      and news item — everything the test fill wrote, and nothing else.
+      <strong style="color:var(--text-1)">This cannot be undone.</strong>
+      Copy <code>ifma.db</code> somewhere first if you want a way back.
+    </div>
+    <form method="post" action="{{ url_for('remove_test_data') }}"
+          style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap">
+      <div class="field" style="max-width:220px">
+        <label for="confirm-remove">Type REMOVE to confirm</label>
+        <input id="confirm-remove" type="text" name="confirm" placeholder="REMOVE"
+               autocomplete="off" required>
+      </div>
+      <button class="btn btn-danger" type="submit" style="margin-bottom:2px">
+        <svg><use href="#i-trash"/></svg>Remove test data</button>
+    </form>
+    {% else %}
+    <div class="empty">No test data in this database.</div>
+    {% endif %}
+  </div>
+</div>
+
 {% endblock %}

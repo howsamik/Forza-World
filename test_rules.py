@@ -905,5 +905,115 @@ class TestCrownStat(IsolatedDBTestCase):
         self.assertEqual(ifma_app.team_entry_stats(1)["crowns"], 0)
 
 
+# ======================================================================
+#  Test data removal: is_seed = 1 rows and nothing else
+# ======================================================================
+class TestSeedRemoval(IsolatedDBTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+
+    def _mixed_world(self):
+        """Two of everything: one seeded, one not."""
+        self.db.execute("INSERT INTO cycle (id, name, is_seed) VALUES (1, 'Fake', 1)")
+        self.db.execute("INSERT INTO cycle (id, name, is_seed) VALUES (2, 'Real', 0)")
+        self.db.execute("INSERT INTO driver (id, full_name, base_value, is_seed) "
+                        "VALUES (1, 'Invented', 1500000, 1)")
+        self.db.execute("INSERT INTO driver (id, full_name, base_value, is_seed) "
+                        "VALUES (2, 'Genuine', 1500000, 0)")
+        self.db.execute("INSERT INTO circuit (id, name, is_seed) VALUES (1, 'Fake Ring', 1)")
+        self.db.execute("INSERT INTO circuit (id, name, is_seed) VALUES (2, 'Real Ring', 0)")
+        self.db.execute("INSERT INTO staff (id, full_name, role, is_seed) "
+                        "VALUES (1, 'Invented CEO', 'ceo', 1)")
+        self.db.execute("INSERT INTO staff (id, full_name, role, is_seed) "
+                        "VALUES (2, 'Genuine CEO', 'ceo', 0)")
+        self.db.commit()
+
+    def _remove(self, confirm="REMOVE"):
+        return self.client.post("/settings/remove-test-data",
+                                data={"confirm": confirm}, follow_redirects=True)
+
+    # ------------------------------------------------------------------
+
+    def test_removes_only_seeded_rows(self):
+        self._mixed_world()
+        self._remove()
+        for table, keep in [("cycle", "Real"), ("driver", "Genuine"),
+                            ("circuit", "Real Ring"), ("staff", "Genuine CEO")]:
+            rows = self.db.execute(f"SELECT * FROM {table}").fetchall()
+            self.assertEqual(len(rows), 1, table)
+            name = rows[0]["name"] if table in ("cycle", "circuit") else rows[0]["full_name"]
+            self.assertEqual(name, keep, table)
+
+    def test_wrong_confirmation_deletes_nothing(self):
+        self._mixed_world()
+        for bad in ("", "remove", "REMOVE ME", "yes"):
+            self._remove(bad)
+            self.assertEqual(
+                self.db.execute("SELECT COUNT(*) AS c FROM driver").fetchone()["c"],
+                2, "deleted on confirmation %r" % bad)
+
+    def test_reports_what_it_removed(self):
+        self._mixed_world()
+        r = self._remove()
+        self.assertIn(b"Removed 4 test rows", r.data)
+
+    def test_removal_is_idempotent(self):
+        self._mixed_world()
+        self._remove()
+        r = self._remove()
+        self.assertIn(b"No test data found", r.data)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) AS c FROM driver").fetchone()["c"], 1)
+
+    def test_new_rows_are_not_seed(self):
+        """Anything created through the app takes the column default."""
+        self.client.post("/drivers/add", data={"full_name": "Fresh Signing",
+                                               "base_value": 1500000})
+        row = self.db.execute(
+            "SELECT is_seed FROM driver WHERE full_name = 'Fresh Signing'").fetchone()
+        self.assertEqual(row["is_seed"], 0)
+
+    def test_a_real_row_pointing_at_seed_data_blocks_removal(self):
+        """Better to refuse than to half-delete."""
+        self.db.execute("INSERT INTO cycle (id, name, is_seed) VALUES (1, 'Fake', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier, is_seed) "
+                        "VALUES (1, 'Fake Champ', 1, 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name, is_seed) "
+                        "VALUES (1, 1, 'Fake Era', 1)")
+        # A real season hanging off the seeded era.
+        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number, "
+                        "is_seed) VALUES (1, 1, 1, 1, 0)")
+        self.db.commit()
+
+        r = self._remove()
+        self.assertIn(b"Could not remove", r.data)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) AS c FROM era").fetchone()["c"], 1,
+            "the seeded era should still be there")
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) AS c FROM season").fetchone()["c"], 1)
+
+    def test_every_seedable_table_has_the_column(self):
+        for table in ifma_app.SEEDABLE_TABLES:
+            cols = {r[1] for r in self.db.execute(f"PRAGMA table_info({table})")}
+            self.assertIn("is_seed", cols, table)
+
+    def test_delete_order_never_breaks_a_foreign_key(self):
+        """Children come before parents in SEEDABLE_TABLES."""
+        order = ifma_app.SEEDABLE_TABLES
+        self.assertLess(order.index("race_result"), order.index("race"))
+        self.assertLess(order.index("race_result"), order.index("team_entry"))
+        self.assertLess(order.index("contract"), order.index("driver"))
+        self.assertLess(order.index("appointment"), order.index("staff"))
+        self.assertLess(order.index("staff"), order.index("franchise"))
+        self.assertLess(order.index("team_entry"), order.index("season"))
+        self.assertLess(order.index("season"), order.index("era"))
+        self.assertLess(order.index("era"), order.index("championship"))
+        self.assertLess(order.index("circuit"), order.index("driver"))
+        self.assertLess(order.index("season"), order.index("cycle"))
+
+
 if __name__ == "__main__":
     unittest.main()
