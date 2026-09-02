@@ -439,7 +439,6 @@ def staff_record(staff_id):
         wcc, wdc = team_entry_titles(s["te_id"], s["id"])
         rec["wcc"] += 1 if wcc else 0
         rec["wdc"] += 1 if wdc else 0
-    rec["titles"] = rec["wcc"] + rec["wdc"]
     return rec
 
 
