@@ -1323,17 +1323,28 @@ def season_rule_states(season_id):
 
 
 def save_season_rule_states(season_id, form):
-    """Store one row per non-archived rule, on or off.
+    """Store one row per rule the form displayed, on or off.
 
-    Archived rules are left untouched: a season that used one keeps it."""
+    The form says which rules it showed, in rules_shown. That matters for a
+    rule archived while a season still had it switched on: it is rendered so
+    the season's history stays visible and editable, and unticking it has to
+    actually take. Walking the live catalogue instead would silently drop
+    that edit. A form without rules_shown falls back to the non-archived
+    catalogue."""
     db = get_flask_db()
-    for rule in season_rules():
-        on = 1 if form.get("rule_%d" % rule["id"]) else 0
+    shown = (form.get("rules_shown") or "").strip()
+    if shown:
+        ids = [int(part) for part in shown.split(",") if part.strip().isdigit()]
+    else:
+        ids = [r["id"] for r in season_rules()]
+
+    for rule_id in ids:
+        on = 1 if form.get("rule_%d" % rule_id) else 0
         db.execute(
             "INSERT INTO season_rule_state (season_id, season_rule_id, is_on) "
             "VALUES (?, ?, ?) ON CONFLICT(season_id, season_rule_id) "
             "DO UPDATE SET is_on = excluded.is_on",
-            (season_id, rule["id"], on),
+            (season_id, rule_id, on),
         )
 
 
@@ -3549,6 +3560,16 @@ def remove_test_data():
     db = get_flask_db()
     removed, total = [], 0
     try:
+        # season_rule_state is not seeded, but its rows hang off seasons that
+        # are. Clear those first or the foreign key check aborts everything.
+        dependent = db.execute("""
+            DELETE FROM season_rule_state
+            WHERE season_id IN (SELECT id FROM season WHERE is_seed = 1)
+        """).rowcount
+        if dependent > 0:
+            removed.append("season rule states %d" % dependent)
+            total += dependent
+
         for table in SEEDABLE_TABLES:
             n = db.execute(
                 f"SELECT COUNT(*) AS c FROM {table} WHERE is_seed = 1"

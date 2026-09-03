@@ -76,6 +76,7 @@
       <div class="field span-2">
         <label>Season rules</label>
         {% if rules %}
+        <input type="hidden" name="rules_shown" value="{{ rules | map(attribute='id') | join(',') }}">
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px">
           {% for r in rules %}
           <label class="tab-btn {{ 'active' if rule_states.get(r.id) }}" style="cursor:pointer; display:flex; gap:8px; align-items:flex-start; text-align:left">

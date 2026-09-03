@@ -1367,5 +1367,133 @@ class TestSeasonRules(IsolatedDBTestCase):
         self.assertNotIn(b"Tyre war", page.data)
 
 
+# ======================================================================
+#  Regressions found by auditing the cleanup spec
+# ======================================================================
+class TestCleanupRegressions(IsolatedDBTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        self.db.execute("INSERT INTO cycle (id, name, is_seed) VALUES (1, 'Fake', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier, is_seed) "
+                        "VALUES (1, 'Fake Champ', 1, 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name, is_seed) "
+                        "VALUES (1, 1, 'Fake Era', 1)")
+        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number, "
+                        "is_seed) VALUES (1, 1, 1, 1, 1)")
+        self.db.commit()
+
+    def _rule(self, name):
+        self.db.execute("INSERT INTO season_rule (name) VALUES (?)", (name,))
+        self.db.commit()
+        return self.db.execute("SELECT id FROM season_rule WHERE name = ?",
+                               (name,)).fetchone()["id"]
+
+    # -- bug 1 ---------------------------------------------------------
+
+    def test_a_rule_toggle_on_a_seeded_season_does_not_block_removal(self):
+        """season_rule_state hangs off season, which is seedable.
+
+        Its rows are not seed data themselves, so nothing cleared them and
+        the foreign key check aborted the entire removal."""
+        rid = self._rule("Refuelling")
+        self.db.execute("INSERT INTO season_rule_state (season_id, "
+                        "season_rule_id, is_on) VALUES (1, ?, 1)", (rid,))
+        self.db.commit()
+
+        r = self.client.post("/settings/remove-test-data",
+                             data={"confirm": "REMOVE"}, follow_redirects=True)
+        self.assertNotIn(b"Could not remove", r.data)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) AS c FROM season").fetchone()["c"], 0,
+            "the seeded season should be gone")
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) AS c FROM season_rule_state")
+            .fetchone()["c"], 0, "its rule state should have gone with it")
+
+    def test_removal_keeps_the_rule_itself(self):
+        """The catalogue is the user's, not test data."""
+        rid = self._rule("Refuelling")
+        self.db.execute("INSERT INTO season_rule_state (season_id, "
+                        "season_rule_id, is_on) VALUES (1, ?, 1)", (rid,))
+        self.db.commit()
+        self.client.post("/settings/remove-test-data", data={"confirm": "REMOVE"})
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) AS c FROM season_rule").fetchone()["c"],
+            1, "the rule definition must survive")
+
+    def test_rule_state_on_a_real_season_is_untouched(self):
+        rid = self._rule("Refuelling")
+        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number, "
+                        "is_seed) VALUES (2, 1, 1, 2, 0)")
+        self.db.execute("INSERT INTO season_rule_state (season_id, "
+                        "season_rule_id, is_on) VALUES (2, ?, 1)", (rid,))
+        self.db.commit()
+        # A real season on a seeded era still blocks, which is correct.
+        r = self.client.post("/settings/remove-test-data",
+                             data={"confirm": "REMOVE"}, follow_redirects=True)
+        self.assertIn(b"Could not remove", r.data)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) AS c FROM season_rule_state "
+                            "WHERE season_id = 2").fetchone()["c"], 1)
+
+    # -- bug 2 ---------------------------------------------------------
+
+    def test_an_archived_rule_can_be_switched_off(self):
+        """The form showed a checkbox that saving then ignored."""
+        rid = self._rule("Tyre war")
+        self.db.execute("INSERT INTO season_rule_state (season_id, "
+                        "season_rule_id, is_on) VALUES (1, ?, 1)", (rid,))
+        self.db.commit()
+        self.client.post(f"/rules/{rid}/archive")
+
+        page = self.client.get("/seasons/1/edit")
+        self.assertIn(b"Tyre war", page.data, "shown because the season used it")
+
+        # Submit with the box unticked, exactly as the form would.
+        self.client.post("/seasons/1/edit", data={
+            "era_id": 1, "cycle_id": 1, "season_number": 1,
+            "rules_shown": str(rid),
+        })
+        self.assertFalse(ifma_app.season_rule_states(1).get(rid),
+                         "unticking an archived rule must take effect")
+
+    def test_a_rule_not_shown_is_left_alone(self):
+        """Saving must not silently clear rules the form never rendered."""
+        shown = self._rule("Shown")
+        hidden = self._rule("Not shown")
+        for r in (shown, hidden):
+            self.db.execute("INSERT INTO season_rule_state (season_id, "
+                            "season_rule_id, is_on) VALUES (1, ?, 1)", (r,))
+        self.db.commit()
+
+        self.client.post("/seasons/1/edit", data={
+            "era_id": 1, "cycle_id": 1, "season_number": 1,
+            "rules_shown": str(shown),      # only this one was on the page
+        })
+        states = ifma_app.season_rule_states(1)
+        self.assertFalse(states[shown], "the rendered box was unticked")
+        self.assertTrue(states[hidden], "the absent rule keeps its value")
+
+    def test_a_form_without_rules_shown_still_works(self):
+        """Back-compat: fall back to the non-archived catalogue."""
+        rid = self._rule("Refuelling")
+        self.client.post("/seasons/1/edit", data={
+            "era_id": 1, "cycle_id": 1, "season_number": 1,
+            "rule_%d" % rid: "1",
+        })
+        self.assertTrue(ifma_app.season_rule_states(1)[rid])
+
+    def test_rules_shown_ignores_rubbish(self):
+        rid = self._rule("Refuelling")
+        self.client.post("/seasons/1/edit", data={
+            "era_id": 1, "cycle_id": 1, "season_number": 1,
+            "rules_shown": "abc,,%d, ,999x" % rid,
+            "rule_%d" % rid: "1",
+        })
+        self.assertTrue(ifma_app.season_rule_states(1)[rid])
+
+
 if __name__ == "__main__":
     unittest.main()

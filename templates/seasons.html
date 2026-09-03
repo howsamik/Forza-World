@@ -78,6 +78,7 @@
           <div class="field span-2">
             <label>Season rules</label>
             <input type="hidden" name="rules_present" value="1">
+            <input type="hidden" name="rules_shown" value="{{ rules | map(attribute='id') | join(',') }}">
             <div class="hint" style="margin-bottom:8px">
               Leave these as they are and the new season starts with the previous
               season's settings in the same era. Manage the list in Settings.
