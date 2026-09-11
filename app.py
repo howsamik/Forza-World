@@ -5,7 +5,7 @@ Flask backend with CRUD routes, edit routes, and core season-end financial logic
 
 import re
 import sqlite3
-from flask import Flask, g, render_template, request, redirect, url_for, flash, jsonify, after_this_request
+from flask import Flask, g, render_template, request, redirect, url_for, flash, jsonify
 from database import (get_db as _standalone_db, init_db, DATABASE_PATH,
                       SEEDABLE_TABLES)
 from showcars import SHOWCARS, showcar_choices, showcar_svg
@@ -2099,16 +2099,20 @@ def export_database():
     finally:
         dst.close()
         src.close()
-
-    @after_this_request
-    def _cleanup(response):
+    # Read it back and delete at once rather than handing the path to
+    # send_file: Windows will not remove a file that still has an open
+    # handle, so streaming from disk left a temp copy behind on every
+    # download. A snapshot of this size fits in memory comfortably.
+    try:
+        with open(tmp, "rb") as fh:
+            blob = fh.read()
+    finally:
         try:
             os.remove(tmp)
         except OSError:
             pass
-        return response
-
-    return send_file(tmp, as_attachment=True, mimetype="application/x-sqlite3",
+    return send_file(io.BytesIO(blob), as_attachment=True,
+                     mimetype="application/x-sqlite3",
                      download_name="ifma_%s.db" % _export_stamp())
 
 

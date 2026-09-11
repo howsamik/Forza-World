@@ -1619,3 +1619,307 @@ class TestFlagArt(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPureHelpers(unittest.TestCase):
+    """Helpers with no database behind them."""
+
+    def test_season_ranges_collapses_runs(self):
+        self.assertEqual(ifma_app.season_ranges([1, 2, 3, 5, 7, 8]), "S1–S3, S5, S7–S8")
+        self.assertEqual(ifma_app.season_ranges([4]), "S4")
+        self.assertEqual(ifma_app.season_ranges([]), "")
+
+    def test_season_ranges_sorts_and_dedupes(self):
+        self.assertEqual(ifma_app.season_ranges([3, 1, 2, 2]), "S1–S3")
+
+    def test_circuit_iteration_reads_the_suffix(self):
+        self.assertEqual(ifma_app.circuit_iteration("Mesa Motorway v3"), 3)
+        self.assertEqual(ifma_app.circuit_iteration("Mesa Motorway"), 1)
+        # A "v" inside a word is not an iteration marker.
+        self.assertEqual(ifma_app.circuit_iteration("Velocity Valley"), 1)
+
+    def test_nice_label_normalises_the_values_in_use(self):
+        self.assertEqual(ifma_app.nice_label("dedicated-lane"), "Dedicated lane")
+        self.assertEqual(ifma_app.nice_label("semi-street"), "Semi-street")
+        self.assertEqual(ifma_app.nice_label("TBD"), "To be decided")
+        self.assertEqual(ifma_app.nice_label(""), "")
+        self.assertEqual(ifma_app.nice_label(None), "")
+
+    def test_role_label_keeps_ceo_upper(self):
+        self.assertEqual(ifma_app.role_label("ceo"), "CEO")
+        self.assertEqual(ifma_app.role_label("engineer"), "Engineer")
+        self.assertEqual(ifma_app.role_label(""), "")
+
+    def test_livery_falls_back_to_a_stable_hue(self):
+        # A real colour is returned untouched.
+        self.assertEqual(ifma_app.livery("#abcdef", "Anything"), "#abcdef")
+        # The fallback is stable for a name and different between names.
+        a = ifma_app.livery(None, "McLaren")
+        self.assertEqual(a, ifma_app.livery("", "McLaren"))
+        self.assertNotEqual(a, ifma_app.livery(None, "Ferrari"))
+        self.assertTrue(a.startswith("hsl("))
+
+    def test_search_rows_is_tolerant_and_case_insensitive(self):
+        rows = [{"a": "Jodie Higgins", "b": "gb"}, {"a": "John Macak", "b": "cz"}]
+        rows = [_FakeRow(r) for r in rows]
+        self.assertEqual(len(ifma_app.search_rows(rows, "higg", "a")), 1)
+        self.assertEqual(len(ifma_app.search_rows(rows, "HIGG", "a")), 1)
+        # A field this query did not select must not raise.
+        self.assertEqual(len(ifma_app.search_rows(rows, "x", "missing")), 0)
+        # An empty query is a no-op, not a filter to nothing.
+        self.assertEqual(len(ifma_app.search_rows(rows, "", "a")), 2)
+
+
+class _FakeRow(dict):
+    """A sqlite3.Row stand-in: keys() plus item access."""
+    def keys(self):
+        return list(super().keys())
+
+
+class TestTimelineLanes(unittest.TestCase):
+    """Spells, not seasons, and never two championships in one column."""
+
+    def _row(self, champ_id, champ, season, key, tier=1):
+        return _FakeRow({"champ_id": champ_id, "champ_name": champ, "champ_tier": tier,
+                         "season_number": season, "team_name": key, "entry_name": None})
+
+    def test_consecutive_seasons_collapse_into_one_stint(self):
+        rows = [self._row(1, "Formula X", n, "Lotus") for n in (1, 2, 3)]
+        lanes = ifma_app.timeline_lanes(rows, ifma_app.entry_key)
+        self.assertEqual(len(lanes), 1)
+        self.assertEqual(len(lanes[0]["stints"]), 1)
+        self.assertEqual((lanes[0]["stints"][0]["first"], lanes[0]["stints"][0]["last"]), (1, 3))
+
+    def test_a_gap_starts_a_new_stint(self):
+        # Left and came back: two spells, not one long one.
+        rows = [self._row(1, "Formula X", n, "Lotus") for n in (1, 2, 5, 6)]
+        lanes = ifma_app.timeline_lanes(rows, ifma_app.entry_key)
+        spans = [(s["first"], s["last"]) for s in lanes[0]["stints"]]
+        self.assertEqual(spans, [(1, 2), (5, 6)])
+
+    def test_championships_get_their_own_lane(self):
+        rows = ([self._row(1, "Formula X", 1, "Lotus")]
+                + [self._row(2, "Formula S", 1, "Lotus", tier=3)])
+        lanes = ifma_app.timeline_lanes(rows, ifma_app.entry_key)
+        self.assertEqual([l["champ"] for l in lanes], ["Formula X", "Formula S"])
+
+    def test_lanes_sort_by_league_tier(self):
+        rows = ([self._row(2, "Formula S", 1, "Lotus", tier=3)]
+                + [self._row(1, "Formula X", 1, "Lotus", tier=1)])
+        lanes = ifma_app.timeline_lanes(rows, ifma_app.entry_key)
+        self.assertEqual([l["champ"] for l in lanes], ["Formula X", "Formula S"])
+
+    def test_entry_name_overrides_the_team_name(self):
+        rows = [self._row(1, "Formula X", 1, "CycloneFox"),
+                self._row(1, "Formula X", 2, "NEOM CycloneFox")]
+        rows[1]["entry_name"] = "CycloneFox"
+        lanes = ifma_app.timeline_lanes(rows, ifma_app.entry_key)
+        self.assertEqual(len(lanes[0]["stints"]), 1)
+
+    def test_stints_not_items(self):
+        """The key must not be `items`: Jinja resolves dict.items first."""
+        rows = [self._row(1, "Formula X", 1, "Lotus")]
+        lane = ifma_app.timeline_lanes(rows, ifma_app.entry_key)[0]
+        self.assertIn("stints", lane)
+        self.assertNotIn("items", lane)
+
+
+class TestStandingsPrecedence(IsolatedDBTestCase):
+    """A recorded finishing position outranks the reconstructed one."""
+
+    def setUp(self):
+        super().setUp()
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
+        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number, "
+                        "is_completed) VALUES (1, 1, 1, 1, 1)")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        for fid, nm in ((1, "Alpha"), (2, "Beta")):
+            self.db.execute("INSERT INTO franchise (id, original_name) VALUES (?, ?)", (fid, nm))
+        self.db.execute("INSERT INTO circuit (id, name) VALUES (1, 'Track')")
+        for rid in (1, 2):
+            self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                            "VALUES (?, 1, 1, ?)", (rid, rid))
+        for did, nm in ((1, "Ann"), (2, "Bob")):
+            self.db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (did, nm))
+        self.db.commit()
+
+    def _entry(self, teid, fid, name, wcc=None):
+        self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, "
+                        "manufacturer_id, team_name, wcc_position) VALUES (?, ?, 1, 1, ?, ?)",
+                        (teid, fid, name, wcc))
+
+    def _result(self, race, driver, te, pos):
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (?, ?, ?, ?, 'classified')",
+                        (race, driver, te, pos))
+
+    def test_recorded_position_beats_computed_points(self):
+        """Alpha out-scores Beta but the record says Beta won the title."""
+        self._entry(1, 1, "Alpha", wcc=2)
+        self._entry(2, 2, "Beta", wcc=1)
+        self._result(1, 1, 1, 1); self._result(1, 2, 2, 2)
+        self._result(2, 1, 1, 1); self._result(2, 2, 2, 2)
+        self.db.commit()
+        _d, teams, _u, _t = ifma_app.compute_standings(1)
+        self.assertEqual(teams[0]["id"], 1, "Alpha leads on reconstructed points")
+        titles = ifma_app.season_titles()
+        self.assertEqual(titles[1]["wcc"], 2, "but the recorded order names Beta")
+        self.assertEqual(titles[1]["trank"][1], 2)
+
+    def test_without_a_record_the_computed_order_stands(self):
+        self._entry(1, 1, "Alpha")
+        self._entry(2, 2, "Beta")
+        self._result(1, 1, 1, 1); self._result(1, 2, 2, 2)
+        self.db.commit()
+        self.assertEqual(ifma_app.season_titles()[1]["wcc"], 1)
+
+    def test_a_running_season_has_no_champion(self):
+        self.db.execute("UPDATE season SET is_completed = 0 WHERE id = 1")
+        self._entry(1, 1, "Alpha")
+        self._result(1, 1, 1, 1)
+        self.db.commit()
+        t = ifma_app.season_titles()[1]
+        self.assertIsNone(t["wcc"])
+        self.assertIsNone(t["wdc"])
+
+
+class TestStandingsCache(IsolatedDBTestCase):
+    """The per-request memo must never outlive the data it summarises."""
+
+    def setUp(self):
+        super().setUp()
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'FX', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'E')")
+        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number) "
+                        "VALUES (1, 1, 1, 1)")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'P')")
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'A')")
+        self.db.execute("INSERT INTO circuit (id, name) VALUES (1, 'T')")
+        self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                        "VALUES (1, 1, 1, 1)")
+        self.db.execute("INSERT INTO driver (id, full_name) VALUES (1, 'Ann')")
+        self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, "
+                        "manufacturer_id, team_name) VALUES (1, 1, 1, 1, 'A')")
+        self.db.commit()
+
+    def test_cache_returns_the_same_answer_twice(self):
+        first = ifma_app.compute_standings(1)
+        self.assertIs(ifma_app.compute_standings(1), first)
+
+    def test_invalidate_makes_the_next_read_see_the_write(self):
+        self.assertEqual(ifma_app.compute_standings(1)[3], 1)
+        before = ifma_app.compute_standings(1)[0]
+        self.assertEqual(len(before), 0, "no results yet")
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (1, 1, 1, 1, 'classified')")
+        self.db.commit()
+        # Still the stale answer until the cache is dropped...
+        self.assertEqual(len(ifma_app.compute_standings(1)[0]), 0)
+        ifma_app.invalidate_standings()
+        self.assertEqual(len(ifma_app.compute_standings(1)[0]), 1)
+
+    def test_interval_standings_are_not_cached(self):
+        half = ifma_app.compute_standings(1, 0.5)
+        self.assertIsNot(ifma_app.compute_standings(1, 0.5), half)
+
+
+class TestFranchiseEntries(IsolatedDBTestCase):
+    """A team entry is a run of seasons under one name."""
+
+    def setUp(self):
+        super().setUp()
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'C1')")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (2, 'Formula S', 3)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'E1')")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (2, 2, 'E2')")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'P')")
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Lineage')")
+        for sid, era, num in ((1, 1, 1), (2, 1, 2), (3, 1, 3), (4, 2, 1)):
+            self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number) "
+                            "VALUES (?, ?, 1, ?)", (sid, era, num))
+        self.db.commit()
+
+    def _entry(self, teid, sid, name, entry_name=None):
+        self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, "
+                        "manufacturer_id, team_name, entry_name) "
+                        "VALUES (?, 1, ?, 1, ?, ?)", (teid, sid, name, entry_name))
+        self.db.commit()
+
+    def test_a_rename_starts_a_new_entry(self):
+        self._entry(1, 1, "Old Name"); self._entry(2, 2, "New Name")
+        entries, _ = ifma_app.franchise_entries(1)
+        self.assertEqual([e["name"] for e in entries], ["Old Name", "New Name"])
+
+    def test_entry_name_holds_a_sponsor_rename_together(self):
+        self._entry(1, 1, "Fox"); self._entry(2, 2, "NEOM Fox", entry_name="Fox")
+        entries, _ = ifma_app.franchise_entries(1)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["seasons"], 2)
+        self.assertIn("NEOM Fox", entries[0]["names"])
+
+    def test_totals_are_kept_per_championship(self):
+        self._entry(1, 1, "Team"); self._entry(2, 4, "Team")
+        _entries, totals = ifma_app.franchise_entries(1)
+        self.assertEqual({t["champ"] for t in totals}, {"Formula X", "Formula S"})
+
+    def test_an_entry_can_span_championships(self):
+        self._entry(1, 1, "Team"); self._entry(2, 4, "Team")
+        entries, _ = ifma_app.franchise_entries(1)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(len(entries[0]["spans"]), 2)
+
+    def test_colour_falls_back_rather_than_coming_back_empty(self):
+        self._entry(1, 1, "Team")
+        entries, _ = ifma_app.franchise_entries(1)
+        self.assertTrue(entries[0]["cp"])
+
+
+class TestExportAndHealth(IsolatedDBTestCase):
+    """The copy you can get out, and the page that says what is missing."""
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        self.db.execute("INSERT INTO driver (id, full_name) VALUES (1, 'Ann')")
+        self.db.commit()
+
+    def test_snapshot_is_a_readable_database(self):
+        r = self.client.get("/export/database")
+        self.assertEqual(r.status_code, 200)
+        path = os.path.join(self._tmpdir, "snap.db")
+        with open(path, "wb") as fh:
+            fh.write(r.data)
+        con = sqlite3.connect(path)
+        try:
+            self.assertEqual(con.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            self.assertEqual(con.execute("SELECT full_name FROM driver").fetchone()[0], "Ann")
+        finally:
+            con.close()
+
+    def test_csv_bundle_has_a_file_per_table(self):
+        import zipfile, io as _io
+        r = self.client.get("/export/csv")
+        self.assertEqual(r.status_code, 200)
+        z = zipfile.ZipFile(_io.BytesIO(r.data))
+        self.assertIn("driver.csv", z.namelist())
+        self.assertIn("README.txt", z.namelist())
+        body = z.read("driver.csv").decode("utf-8")
+        self.assertIn("full_name", body.splitlines()[0])
+        self.assertIn("Ann", body)
+
+    def test_health_reports_a_contradiction_it_can_see(self):
+        # A driver whose stored wins disagree with having no results at all.
+        self.db.execute("UPDATE driver SET stat_wins = 9 WHERE id = 1")
+        self.db.commit()
+        groups = ifma_app.health_checks()
+        contradictions = dict((c[0], c[1]) for c in groups[0][3])
+        self.assertGreaterEqual(contradictions["Driver stats vs their results"], 1)
+
+    def test_health_is_clear_when_the_numbers_agree(self):
+        groups = ifma_app.health_checks()
+        contradictions = dict((c[0], c[1]) for c in groups[0][3])
+        self.assertEqual(contradictions["Driver stats vs their results"], 0)
