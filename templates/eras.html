@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Eras{% endblock %}
 {% block page %}
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition</div>
-    <h1 class="page-title">E<span class="grad">ras</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
+    <h1 class="page-title">Eras</h1>
     <p class="page-sub">Rule templates that seasons inherit from — each era covers a run of cycles of its championship, independently of other series.</p>
   </div>
   <div class="head-actions">
@@ -13,6 +14,14 @@
     <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Era</button>
   </div>
 </div>
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('eras') }}
+</div>
+
+{{ ui.shelf('eras', [('stat-total','Eras'), ('stat-champs','Championships'), ('stat-open','Open-ended'),
+    ('stat-seasons','Seasons covered'), ('table','Era table')]) }}
+
 
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
@@ -59,9 +68,20 @@
   </div>
 </div>
 
-<div class="card reveal">
+{% set open_e = eras | rejectattr('end_cycle_id') | list %}
+{% set ch = eras | map(attribute='champ_name') | unique | list %}
+
+<div class="wgrid" data-wgrid="eras">
+
+{{ ui.stat_tile('stat-total', 'Eras', eras | length, 'i-era') }}
+{{ ui.stat_tile('stat-champs', 'Championships', ch | length, 'i-trophy') }}
+{{ ui.stat_tile('stat-open', 'Still open', open_e | length, 'i-flag', sub='no end cycle set') }}
+{{ ui.stat_tile('stat-seasons', 'Seasons covered', eras | sum(attribute='seasons'), 'i-season') }}
+
+<div class="widget" data-id="table" style="--w:8; --h:6">
+<div class="card reveal" style="height:100%">
   {% if eras %}
-  <div class="table-wrap">
+  <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr><th>#</th><th>Era</th><th>Championship</th><th>Cycle Coverage</th><th>Base Rules</th><th class="t-right">Actions</th></tr></thead>
       <tbody data-reorder="eras">
@@ -92,6 +112,10 @@
   {% else %}
   <div class="empty"><svg><use href="#i-era"/></svg><br>No eras yet — define the first rule template.</div>
   {% endif %}
+</div>
+
+</div>
+
 </div>
 
 {% endblock %}

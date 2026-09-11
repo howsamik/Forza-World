@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}{{ manufacturer.name }}{% endblock %}
 {% block page %}
 
@@ -16,40 +17,61 @@
         <span class="league-badge" style="color:{{ rank_color }}; border-color:{{ rank_color }}66; background:{{ rank_color }}1a">★ {{ rank_label }} · {{ prestige }} PP</span>
       </div>
     </div>
-    <div style="display:flex; gap:22px; flex-wrap:wrap">
-      {% for label, val in [('Wins', manufacturer.stat_total_wins), ('Podiums', manufacturer.stat_total_podiums), ('Points', manufacturer.stat_total_points), ('Supplied', timeline | length)] %}
-      <div style="text-align:center"><div class="stat-num" style="font-size:24px">{{ val }}</div><div class="stat-label">{{ label }}</div></div>
-      {% endfor %}
-    </div>
     <a class="btn btn-ghost" href="{{ url_for('edit_manufacturer', mid=manufacturer.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
   </div>
 </div>
 
-<div class="card reveal">
+
+<div class="toolbar reveal">
+  <div class="toolbar-l"><span class="toolbar-label"><i class="tone-dot"></i> Supplier dossier</span></div>
+  {{ ui.layout_bar('manufacturer') }}
+</div>
+
+{{ ui.shelf('manufacturer', [
+    ('stat-wins','Wins'), ('stat-podiums','Podiums'), ('stat-points','Points'),
+    ('stat-supplied','Teams supplied'), ('timeline','Supply timeline')]) }}
+
+<div class="wgrid" data-wgrid="manufacturer">
+
+{{ ui.stat_tile('stat-wins', 'Wins', manufacturer.stat_total_wins or 0, 'i-trophy') }}
+{{ ui.stat_tile('stat-podiums', 'Podiums', manufacturer.stat_total_podiums or 0, 'i-result') }}
+{{ ui.stat_tile('stat-points', 'Points', manufacturer.stat_total_points or 0, 'i-bolt') }}
+{{ ui.stat_tile('stat-supplied', 'Teams supplied', timeline | length, 'i-team') }}
+
+<div class="widget" data-id="timeline" style="--w:8; --h:6">
+  <div class="card reveal" style="height:100%">
   <div class="card-head"><div class="card-title"><svg><use href="#i-factory"/></svg>Supply Timeline</div>
     <span class="sort-note">Every team powered, and when</span></div>
-  <div class="card-pad">
-    {% if timeline %}
-    <div class="vtl">
-      {% for t in timeline %}
-      {% set lg = LEAGUES.get(t.champ_tier, LEAGUES[3]) %}
-      <div class="vtl-item {{ 'done' if t.is_completed }}">
+  <div class="card-pad wbody">
+    {% if supply_lanes %}
+    {{ ui.lane_open(supply_lanes) }}
+    {% for lane in supply_lanes %}
+      {{ ui.lane_head(lane) }}
+      {% for it in lane.stints %}
+      {% set t = it.row %}
+      <div class="vtl-item {{ 'done' if it.rows[-1].is_completed }}"
+           {% if t.color_primary %}style="--lane: {{ t.color_primary }}"{% endif %}>
         <div class="vtl-head">
-          <span class="vtl-title"><a href="{{ url_for('team_profile', tid=t.id) }}" style="color:inherit;text-decoration:none">{{ t.team_name }}</a></span>
-          <span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a">{{ lg[0] }}</span>
-          <span class="pill pill-violet">{{ t.champ_name }} S{{ t.season_number }}</span>
+          <span class="vtl-title"><a class="plain" href="{{ url_for('franchise_profile', fid=t.franchise_id) }}">{{ t.franchise_name }}</a></span>
+          {{ ui.span(it) }}
         </div>
         <div class="vtl-sub">
-          {{ t.cycle_name }} · franchise <strong style="color:var(--text-1)">{{ t.franchise_name }}</strong>
-          · {{ t.wins }} wins · {{ t.podiums }} podiums
+          raced as {{ it.rows | map(attribute='team_name') | unique | join(', ') }}
+          · {{ it.rows | sum(attribute='wins') }} wins · {{ it.rows | sum(attribute='podiums') }} podiums
         </div>
       </div>
       {% endfor %}
-    </div>
+      {{ ui.lane_close() }}
+    {% endfor %}
+    {{ ui.lane_set_close() }}
     {% else %}
     <div class="empty">No supply history yet — this manufacturer hasn't powered a team.</div>
     {% endif %}
   </div>
+</div>
+
+</div>
+
 </div>
 
 {% endblock %}

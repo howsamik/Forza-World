@@ -5,8 +5,8 @@
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World</div>
-    <h1 class="page-title">Cir<span class="grad">cuits</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> World</div>
+    <h1 class="page-title">Circuits</h1>
     <p class="page-sub">Every track in the universe — layouts, difficulty and lap records.</p>
   </div>
   <div class="head-actions">
@@ -14,6 +14,14 @@
     <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Circuit</button>
   </div>
 </div>
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('circuits') }}
+</div>
+
+{{ ui.shelf('circuits', [('stat-total','Tracks'), ('stat-records','Lap records'), ('stat-types','Layout types'),
+    ('stat-raced','Raced on'), ('table','Circuit table')]) }}
+
 
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
@@ -98,9 +106,21 @@
   </div>
 </div>
 
-<div class="card reveal">
+{% set with_rec = circuits | selectattr('record_holder') | list %}
+{% set types = circuits | map(attribute='circuit_type') | select | unique | list %}
+
+<div class="wgrid" data-wgrid="circuits">
+
+{{ ui.stat_tile('stat-total', 'Tracks', circuits | length, 'i-circuit') }}
+{{ ui.stat_tile('stat-records', 'Lap records set', with_rec | length, 'i-bolt',
+                sub=(circuits | length - with_rec | length) ~ ' still open') }}
+{{ ui.stat_tile('stat-types', 'Layout types', types | length, 'i-era') }}
+{{ ui.stat_tile('stat-raced', 'Never raced on', circuits | rejectattr('races') | list | length, 'i-flag') }}
+
+<div class="widget" data-id="table" style="--w:8; --h:8">
+<div class="card reveal" style="height:100%">
   {% if circuits %}
-  <div class="table-wrap">
+  <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr>
         <th>Circuit</th><th>Layout</th><th class="t-right">Length</th><th>Type</th><th>Pitlane</th>
@@ -111,11 +131,11 @@
         <tr data-id="{{ c.id }}">
           <td class="t-strong">{{ c.name }}</td>
           <td>{% if c.layout_image %}<img src="{{ url_for('uploaded_file', filename=c.layout_image) }}" style="height:34px;width:auto;border-radius:6px;background:rgba(0,0,0,.3);padding:2px">{% else %}—{% endif %}</td>
-          <td class="t-right t-num">{{ c.length_km ~ ' km' if c.length_km else '—' }}</td>
-          <td>{% if c.circuit_type %}<span class="pill pill-cyan">{{ c.circuit_type }}</span>{% else %}—{% endif %}</td>
-          <td>{{ c.pitlane_type or '—' }}</td>
-          <td>{% if c.complexity_score %}<span style="white-space:nowrap">{{ COMPLEXITY_EMOJI.get(c.complexity_score,'') }} {{ COMPLEXITY_LABELS.get(c.complexity_score, '—') }}</span>{% else %}—{% endif %}</td>
-          <td>{% if c.difficulty_score %}<span style="white-space:nowrap">{{ COMPLEXITY_EMOJI.get(c.difficulty_score,'') }} {{ DIFFICULTY_LABELS.get(c.difficulty_score, '—') }}</span>{% else %}—{% endif %}</td>
+          <td class="t-right t-num">{{ (c.length_km ~ ' km') if c.length_km else '' | unset }}</td>
+          <td>{% if c.circuit_type %}<span class="pill pill-cyan">{{ c.circuit_type | nice }}</span>{% else %}{{ '' | unset }}{% endif %}</td>
+          <td>{{ c.pitlane_type | nice if c.pitlane_type else '' | unset }}</td>
+          <td>{% if c.complexity_score %}<span style="white-space:nowrap">{{ COMPLEXITY_EMOJI.get(c.complexity_score,'') }} {{ COMPLEXITY_LABELS.get(c.complexity_score, '') }}</span>{% else %}{{ '' | unset }}{% endif %}</td>
+          <td>{% if c.difficulty_score %}<span style="white-space:nowrap">{{ COMPLEXITY_EMOJI.get(c.difficulty_score,'') }} {{ DIFFICULTY_LABELS.get(c.difficulty_score, '') }}</span>{% else %}{{ '' | unset }}{% endif %}</td>
           <td>
             {% if c.lap_record_time %}<span class="t-strong t-num">{{ c.lap_record_time }}</span>{% if c.record_holder %}<span style="color:var(--text-3)"> · {{ c.record_holder }}</span>{% endif %}
               <div class="sort-note">{% if c.record_cycle_name %}{{ c.record_cycle_name }}{% if c.lap_record_quarter %} Q{{ c.lap_record_quarter }}{% endif %}{% else %}date unknown{% endif %}</div>
@@ -138,6 +158,10 @@
   {% else %}
   <div class="empty"><svg><use href="#i-circuit"/></svg><br>No circuits yet — build the first track.</div>
   {% endif %}
+</div>
+
+</div>
+
 </div>
 
 {% endblock %}

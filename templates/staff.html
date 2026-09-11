@@ -5,8 +5,8 @@
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World</div>
-    <h1 class="page-title">St<span class="grad">aff</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> World</div>
+    <h1 class="page-title">Staff</h1>
     <p class="page-sub">CEOs and engineers — who runs each team, and what they have won while in post. Click anyone for their full record.</p>
   </div>
   <div class="head-actions">
@@ -15,18 +15,24 @@
   </div>
 </div>
 
-<div class="tabs reveal">
+<div class="toolbar reveal">
+  <div class="toolbar-l"><div class="tabs">
   <span class="sort-note" style="align-self:center; margin-right:6px">Sort:</span>
   {% for key, label in [('custom','Custom'), ('name','Name'), ('role','Role'), ('exp','Experience'), ('nat','Nationality')] %}
   <a class="tab-btn {{ 'active' if sort == key }}" href="{{ url_for('list_staff', sort=key, role=role_filter, status=status_filter) }}">{{ label }}</a>
   {% endfor %}
+  </div></div>
+  {{ ui.layout_bar('staff') }}
 </div>
+
+{{ ui.shelf('staff', [('stat-total','On the books'), ('stat-ceo','CEOs'), ('stat-eng','Engineers'),
+    ('stat-active','Active'), ('countries','Nationalities'), ('table','Staff table')]) }}
 
 <div class="tabs reveal">
   <span class="sort-note" style="align-self:center; margin-right:6px">Role:</span>
   <a class="tab-btn {{ 'active' if not role_filter }}" href="{{ url_for('list_staff', sort=sort, status=status_filter) }}">All</a>
   {% for r in roles %}
-  <a class="tab-btn {{ 'active' if role_filter == r }}" href="{{ url_for('list_staff', sort=sort, role=r, status=status_filter) }}">{{ r | capitalize }}</a>
+  <a class="tab-btn {{ 'active' if role_filter == r }}" href="{{ url_for('list_staff', sort=sort, role=r, status=status_filter) }}">{{ r | role }}</a>
   {% endfor %}
   <span class="sort-note" style="align-self:center; margin:0 6px 0 14px">Status:</span>
   <a class="tab-btn {{ 'active' if not status_filter }}" href="{{ url_for('list_staff', sort=sort, role=role_filter) }}">All</a>
@@ -48,7 +54,7 @@
           <div class="field">
             <label for="s-role">Role</label>
             <select id="s-role" name="role_select" data-role-select>
-              {% for r in STAFF_ROLES %}<option value="{{ r }}">{{ r | capitalize }}</option>{% endfor %}
+              {% for r in STAFF_ROLES %}<option value="{{ r }}">{{ r | role }}</option>{% endfor %}
               <option value="__custom">Custom…</option>
             </select>
           </div>
@@ -93,8 +99,40 @@
 </div>
 
 {% if staff %}
-<div class="card reveal">
-  <div class="table-wrap"><table class="tbl">
+{% set ceos = staff | selectattr('role', 'equalto', 'ceo') | list %}
+{% set engs = staff | selectattr('role', 'equalto', 'engineer') | list %}
+{% set act = staff | selectattr('status', 'equalto', 'active') | list %}
+{% set nats = {} %}
+{% for s in staff if s.nationality %}{% if nats.update({s.nationality: nats.get(s.nationality, 0) + 1}) %}{% endif %}{% endfor %}
+
+<div class="wgrid" data-wgrid="staff">
+
+{{ ui.stat_tile('stat-total', 'On the books', staff | length, 'i-shield') }}
+{{ ui.stat_tile('stat-ceo', 'Team CEOs', ceos | length, 'i-trophy') }}
+{{ ui.stat_tile('stat-eng', 'Engineers', engs | length, 'i-gear') }}
+{{ ui.stat_tile('stat-active', 'Active', act | length, 'i-flag', sub=(staff | length - act | length) ~ ' retired') }}
+
+<div class="widget" data-id="countries" style="--w:8; --h:2">
+  <div class="card reveal" style="height:100%">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-circuit"/></svg>Nationalities</div>
+      <span class="sort-note">{{ nats | length }} represented · {{ staff | length - (staff | selectattr('nationality') | list | length) }} not set</span></div>
+    <div class="wbody card-pad">
+      {% if nats %}
+      <div class="flag-row">
+        {% for code, n in nats | dictsort(by='value', reverse=True) %}
+        <span class="flag-tag">{{ flag_svg(code, 20) }}{{ COUNTRIES.get(code, code) }}<b>{{ n }}</b></span>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty" style="padding:8px 0">Nobody here has a nationality set yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="widget" data-id="table" style="--w:8; --h:8">
+<div class="card reveal" style="height:100%">
+  <div class="table-wrap wbody"><table class="tbl">
     <thead>
       <tr><th>Name</th><th>Role</th><th>Nation</th><th>Currently at</th><th>Prestige</th>
         <th class="t-right">Exp.</th><th>Status</th><th class="t-right">Actions</th></tr>
@@ -104,8 +142,8 @@
       {% set m = meta[s.id] %}
       <tr data-id="{{ s.id }}">
         <td class="t-strong"><a href="{{ url_for('staff_profile', sid=s.id) }}" style="color:inherit; text-decoration:none">{{ s.full_name }}</a></td>
-        <td><span class="pill pill-violet">{{ s.role | capitalize }}</span></td>
-        <td><span style="white-space:nowrap">{% if s.nationality %}<span style="font-size:17px">{{ s.nationality | flag }}</span> {{ COUNTRIES.get(s.nationality, s.nationality) }}{% else %}—{% endif %}</span></td>
+        <td><span class="pill pill-violet">{{ s.role | role }}</span></td>
+        <td><span style="white-space:nowrap">{{ flag_svg(s.nationality, 20) }} {{ COUNTRIES.get(s.nationality, s.nationality or 'Not set') }}</span></td>
         <td>
           {% if m.current %}
             <a href="{{ url_for('franchise_profile', fid=m.current.franchise_id) }}" style="color:inherit">{{ m.current.franchise_name }}</a>
@@ -142,5 +180,9 @@
   {% if role_filter or status_filter %}No staff match this filter.{% else %}No staff yet — hire the first team principal.{% endif %}
 </div></div>
 {% endif %}
+
+</div>
+
+</div>
 
 {% endblock %}

@@ -4,28 +4,85 @@
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> System</div>
-    <h1 class="page-title">Set<span class="grad">tings</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> System</div>
+    <h1 class="page-title">Settings</h1>
     <p class="page-sub">Points scoring and the champion rewards paid out per league level when a season ends.</p>
   </div>
 </div>
 
 <form method="post">
   <div class="card form-card reveal" style="margin-bottom:18px">
-    <div class="card-head"><div class="card-title"><svg><use href="#i-dash"/></svg>Navigation</div></div>
+    <div class="card-head"><div class="card-title"><svg><use href="#i-dash"/></svg>Dashboard</div>
+      <span class="sort-note">The front page's wallpaper and motion</span></div>
     <div class="card-pad" style="padding-top:6px">
+
       <div class="field">
-        <label>Navigation position</label>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px">
-          <label class="tab-btn {{ 'active' if values.nav_position != 'top' }}" style="cursor:pointer; display:inline-flex; gap:8px; align-items:center">
-            <input type="radio" name="nav_position" value="side" {{ 'checked' if values.nav_position != 'top' }} style="accent-color:var(--a2)"> Side bar (default)
+        <label>Wallpaper</label>
+        <div class="wall-grid">
+          <label class="wall {{ 'sel' if not values.dash_wallpaper }}">
+            <input type="radio" name="dash_wallpaper" value="" {{ 'checked' if not values.dash_wallpaper }}>
+            <span class="wall-none">No photo</span>
+            <span class="wall-cap">Ambient gradient</span>
           </label>
-          <label class="tab-btn {{ 'active' if values.nav_position == 'top' }}" style="cursor:pointer; display:inline-flex; gap:8px; align-items:center">
-            <input type="radio" name="nav_position" value="top" {{ 'checked' if values.nav_position == 'top' }} style="accent-color:var(--a2)"> Top floating island
+          {% for w in wallpapers %}
+          <label class="wall {{ 'sel' if values.dash_wallpaper == w.file }}">
+            <input type="radio" name="dash_wallpaper" value="{{ w.file }}"
+                   {{ 'checked' if values.dash_wallpaper == w.file }}>
+            <img src="{{ url_for('uploaded_file', filename=w.thumb) }}" alt="{{ w.label }}" loading="lazy">
+            <span class="wall-cap">{{ w.label }}</span>
           </label>
+          {% endfor %}
         </div>
-        <div class="hint">The top bar shows a floating island of 6 sections; hovering a section fans out its pages as a small graph. Save to apply.</div>
+        <div class="hint">
+          Drop any image named <code>wallpaper-*.jpg</code> into the
+          <code>uploads</code> folder and it appears here. A matching
+          <code>-thumb</code> file is used for this picker when present.
+        </div>
       </div>
+
+      <div class="field" style="margin-top:16px">
+        <label>Newsroom backdrop</label>
+        <div class="wall-grid">
+          <label class="wall {{ 'sel' if not values.news_wallpaper }}">
+            <input type="radio" name="news_wallpaper" value="" {{ 'checked' if not values.news_wallpaper }}>
+            <span class="wall-none">No photo</span>
+            <span class="wall-cap">Plain dark panel</span>
+          </label>
+          {% for w in wallpapers %}
+          <label class="wall {{ 'sel' if values.news_wallpaper == w.file }}">
+            <input type="radio" name="news_wallpaper" value="{{ w.file }}"
+                   {{ 'checked' if values.news_wallpaper == w.file }}>
+            <img src="{{ url_for('uploaded_file', filename=w.thumb) }}" alt="{{ w.label }}" loading="lazy">
+            <span class="wall-cap">{{ w.label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="hint">Sits behind the newsstand, blurred and darkened so headlines stay readable.</div>
+      </div>
+
+      <div class="field" style="margin-top:16px">
+        <label>Motion over the wallpaper</label>
+        <div class="tabs" style="margin-bottom:4px">
+          {% for key, label, desc in motions %}
+          <label class="tab-btn {{ 'active' if values.dash_motion == key }}"
+                 style="cursor:pointer" title="{{ desc }}">
+            <input type="radio" name="dash_motion" value="{{ key }}"
+                   {{ 'checked' if values.dash_motion == key }} hidden>{{ label }}
+          </label>
+          {% endfor %}
+        </div>
+        <div class="hint">Motion pauses entirely when the system asks for reduced motion.</div>
+      </div>
+
+      <div class="field" style="margin-top:16px">
+        <label class="check-row">
+          <input type="checkbox" name="dash_borders" value="1"
+                 {{ 'checked' if values.dash_borders == '1' }}>
+          Show widget outlines on the dashboard
+        </label>
+        <div class="hint">Off by default, so the wallpaper carries the page. Turning it on puts each widget back on frosted glass.</div>
+      </div>
+
     </div>
   </div>
 
@@ -45,13 +102,13 @@
       <span class="sort-note">Same five thresholds, two vocabularies</span></div>
     <div class="card-pad" style="padding-top:6px">
       <div class="hint" style="margin-bottom:12px">
-        Franchises and staff are scored differently and keep separate names on purpose.
+        Constructors lineages and staff are scored differently and keep separate names on purpose.
         Only the labels change here — the score thresholds (600 / 300 / 120 / 30 / below)
         and colours stay as they are. Blank a box to restore its built-in name.
       </div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:22px">
         <div>
-          <div class="nav-label" style="padding-left:0">Franchises &amp; manufacturers</div>
+          <div class="nav-label" style="padding-left:0">Lineages &amp; manufacturers</div>
           {% for threshold, key, fallback, color in franchise_tiers %}
           <div class="field" style="margin-bottom:8px">
             <label for="{{ key }}">
@@ -197,5 +254,8 @@
     {% endif %}
   </div>
 </div>
+
+<p class="app-version reveal">IFMA v{{ APP_VERSION }} &middot;
+  <a class="plain" href="{{ url_for('glossary') }}">Glossary</a></p>
 
 {% endblock %}

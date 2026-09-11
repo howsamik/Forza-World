@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Timeline{% endblock %}
 {% block page %}
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition</div>
-    <h1 class="page-title">Time<span class="grad">line</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
+    <h1 class="page-title">Timeline</h1>
     <p class="page-sub">The full history of your universe — every cycle split into quarters, every season plotted exactly where it ran. Overlapping seasons stack in layers, earliest at the bottom.</p>
   </div>
   <div class="head-actions">
@@ -34,7 +35,26 @@
   </div>
 </div>
 
-<div class="card reveal" style="margin-bottom:18px">
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('cycles') }}
+</div>
+
+{{ ui.shelf('cycles', [
+    ('stat-cycles','Cycles'), ('stat-seasons','Seasons'), ('stat-span','Quarters'),
+    ('stat-live','Running'), ('timeline','Universe timeline'), ('table','Manage cycles')]) }}
+
+{% set live = bars | rejectattr('completed') | list %}
+
+<div class="wgrid" data-wgrid="cycles">
+
+{{ ui.stat_tile('stat-cycles', 'Cycles', cycles | length, 'i-cycle') }}
+{{ ui.stat_tile('stat-seasons', 'Seasons plotted', bars | length, 'i-season') }}
+{{ ui.stat_tile('stat-span', 'Quarters spanned', cycles | length * 4, 'i-era', sub='four per cycle') }}
+{{ ui.stat_tile('stat-live', 'Still running', live | length, 'i-flag') }}
+
+<div class="widget borderless" data-id="timeline" style="--w:8; --h:5">
+  <div class="card reveal" style="height:100%">
   <div class="card-head">
     <div class="card-title"><svg><use href="#i-cycle"/></svg>Universe Timeline</div>
     <span class="sort-note">Scroll horizontally · click a bar to open the season</span>
@@ -77,11 +97,14 @@
   {% endif %}
 </div>
 
-<div class="card reveal">
+</div>
+
+<div class="widget" data-id="table" style="--w:8; --h:6">
+  <div class="card reveal" style="height:100%">
   <div class="card-head"><div class="card-title"><svg><use href="#i-edit"/></svg>Manage Cycles</div>
     <span class="sort-note">Drag rows to reorder your view</span></div>
   {% if cycles %}
-  <div class="table-wrap">
+  <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr><th>#</th><th>Name</th><th class="t-right">Actions</th></tr></thead>
       <tbody data-reorder="cycles">
@@ -105,6 +128,10 @@
   {% else %}
   <div class="empty">No cycles registered.</div>
   {% endif %}
+</div>
+
+</div>
+
 </div>
 
 {% endblock %}

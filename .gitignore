@@ -34,5 +34,13 @@ ifma.db-wal
 ifma.db-shm
 uploads/
 
+# Scratch databases — `import_codex.py --db ifma_import.db` builds one of
+# these to check an import before it touches ifma.db.
+ifma_import.db
+*.db-journal
+
 # Claude Code's machine-specific settings — not part of the app.
 .claude/settings.local.json
+
+# PyInstaller's console output, written fresh by every build.
+build.log

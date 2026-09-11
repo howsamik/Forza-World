@@ -6,8 +6,8 @@
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Paddock · Loan #{{ loan.id }}</div>
-    <h1 class="page-title">Edit <span class="grad">Loan</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Paddock · Loan #{{ loan.id }}</div>
+    <h1 class="page-title">Edit loan</h1>
     <p class="page-sub">
       {{ team.team_name if team else 'Unknown team' }} —
       {{ loan.principal_amount | money }} at {{ (loan.interest_rate * 100) | round | int }}%.

@@ -1,18 +1,23 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}{{ season.champ_name }} S{{ season.season_number }}{% endblock %}
 {% block page %}
 
 <a class="back-link reveal" href="{{ url_for('list_seasons') }}"><svg><use href="#i-back"/></svg>Back to Seasons</a>
 
 {% set lg = LEAGUES.get(season.champ_tier, LEAGUES[3]) %}
-<div class="page-head reveal">
-  <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> {{ season.era_name }} · {{ season.cycle_name }} Q{{ season.start_quarter or 1 }} → {{ season.end_cycle_name or season.cycle_name }} Q{{ season.end_quarter or 4 }}</div>
-    <h1 class="page-title">{{ season.champ_name }} <span class="grad">Season {{ season.season_number }}</span></h1>
-    <p class="page-sub">
-      <span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a">{{ lg[0] }}</span>
-      {% if season.is_completed %}<span class="pill pill-grey">Completed</span>
-      {% else %}<span class="pill pill-green"><span class="dot"></span>Live</span>{% endif %}
+{% set accent = season.champ_accent or lg[1] %}
+<header class="page-head reveal" style="--accent: {{ accent }}; --tone: {{ accent }}">
+  <div class="cx-main">
+    <div class="eyebrow"><i class="tone-dot"></i> {{ season.era_name }} · {{ season.cycle_name }} Q{{ season.start_quarter or 1 }} → {{ season.end_cycle_name or season.cycle_name }} Q{{ season.end_quarter or 4 }}</div>
+    <div class="cx-title-row">
+      <h1 class="page-title cx-name">
+        <a class="plain" href="{{ url_for('championship_hub', cid=season.champ_id) }}">{{ season.champ_name }}</a>
+        · Season {{ season.season_number }}</h1>
+      {{ ui.state('done' if season.is_completed else 'live') }}
+    </div>
+    <div class="cx-league" style="color:{{ lg[1] }}" title="{{ LEAGUE_BLURB.get(season.champ_tier, '') }}">{{ lg[0] }}</div>
+    <div class="cx-meta">
       {% for r in active_rules %}
       <span class="pill pill-violet" title="{{ r.description or '' }}">{{ r.name }}</span>
       {% endfor %}
@@ -22,23 +27,42 @@
       {% if season.spec_hp or season.spec_kg or season.spec_engine %}
       <span class="pill pill-cyan">{{ season.spec_hp ~ ' hp' if season.spec_hp }}{{ ' · ' ~ season.spec_kg ~ ' kg' if season.spec_kg }}{{ ' · ' ~ season.spec_engine if season.spec_engine }}</span>
       {% endif %}
-    </p>
+    </div>
   </div>
   <div class="head-actions">
-    <a class="btn btn-ghost" href="{{ url_for('list_races') }}"><svg><use href="#i-flag"/></svg>Manage Races</a>
-    <a class="btn btn-primary" href="{{ url_for('list_results') }}"><svg><use href="#i-result"/></svg>Enter Results</a>
+    <a class="btn btn-ghost" href="{{ url_for('list_races', season_id=season.id) }}"><svg><use href="#i-flag"/></svg>Manage races</a>
+    <a class="btn btn-primary" href="{{ url_for('list_results', season_id=season.id) }}"><svg><use href="#i-result"/></svg>Enter results</a>
   </div>
+</header>
+
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('season') }}
 </div>
 
-<div class="card reveal" style="margin-bottom:18px">
-  <div class="card-head"><div class="card-title"><svg><use href="#i-flag"/></svg>Race Calendar</div>
+{{ ui.shelf('season', [
+    ('stat-rounds','Rounds'), ('stat-teams','Teams'), ('stat-drivers','Drivers'),
+    ('stat-budget','Grid budget'), ('calendar','Race calendar'), ('standings','Standings'),
+    ('results','Race results'), ('teams','Entered teams'), ('staffcheck','Staff check')]) }}
+
+<div class="wgrid" data-wgrid="season" style="--accent: {{ accent }}">
+
+{{ ui.stat_tile('stat-rounds', 'Rounds', races | length, 'i-flag',
+                sub=(results_by_race | length) ~ ' with results') }}
+{{ ui.stat_tile('stat-teams', 'Teams entered', teams | length, 'i-team') }}
+{{ ui.stat_tile('stat-drivers', 'Drivers', teams | sum(attribute='driver_count'), 'i-helmet', sub='under contract') }}
+{{ ui.stat_tile('stat-budget', 'Grid budget', teams | sum(attribute='current_budget') | round | int, 'i-loan', sub='euros') }}
+
+<div class="widget" data-id="calendar" style="--w:8; --h:3">
+  <div class="card reveal" style="height:100%">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-flag"/></svg>Race calendar</div>
     <span class="count-chip">{{ races | length }} rounds</span></div>
   {% if races %}
   <div class="card-pad" style="padding-top:0">
     <div class="race-strip">
       {% for r in races %}
       <a class="race-node" href="{{ url_for('list_results', race_id=r.id) }}" title="Open result grid">
-        <span class="pos {{ 'pos-1' if results_by_race.get(r.id) }}">{{ r.round_number }}</span>
+        <span class="pos {{ 'pos-done' if results_by_race.get(r.id) }}">{{ r.round_number }}</span>
         <span class="race-node-name">{{ r.circuit_name }}</span>
         <span class="race-node-meta">{{ r.laps_count ~ ' laps' if r.laps_count else '' }}{{ ' · ' ~ r.weather_tag if r.weather_tag }}</span>
       </a>
@@ -50,10 +74,10 @@
   {% endif %}
 </div>
 
-<div class="grid-2">
-  <div class="stack">
+</div>
 
-    <div class="card reveal" data-tabs>
+<div class="widget" data-id="standings" style="--w:4; --h:7">
+    <div class="card reveal" data-tabs style="height:100%">
       <div class="card-head">
         <div class="card-title"><svg><use href="#i-trophy"/></svg>Standings</div>
         <div class="tabs" style="margin-bottom:0">
@@ -94,13 +118,13 @@
               <th class="t-right">Wins</th><th class="t-right">Podiums</th></tr></thead>
             <tbody>
               {% for t in st.teams %}
-              <tr>
+              <tr class="livery" style="--cp:{{ livery(t.color, t.name) }}">
                 <td><span class="pos {{ 'pos-' ~ loop.index if loop.index <= 3 }}">{{ loop.index }}</span></td>
                 <td class="t-strong"><span class="swatch-row"><span class="swatch" style="background:{{ t.color or '#5d6378' }}"></span>
                   <a href="{{ url_for('team_profile', tid=t.id) }}" style="color:inherit; text-decoration:none">{{ t.name }}</a></span></td>
                 <td class="t-right t-num t-strong">{{ t.points }}</td>
                 <td class="t-right t-num">{{ t.wins }}</td>
-                <td class="t-right t-num">{{ t.podiums }}</td>
+                <td class="t-right t-num fade">{{ t.podiums }}</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -113,20 +137,18 @@
       {% endfor %}
     </div>
 
-  </div>
-  <div class="stack">
+</div>
 
-    <div class="card reveal">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-result"/></svg>Race Results</div></div>
+<div class="widget" data-id="results" style="--w:4; --h:7">
+    <div class="card reveal" style="height:100%">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-result"/></svg>Race results</div></div>
       {% if results_by_race %}
-      <div class="card-pad" style="padding-top:0; display:flex; flex-direction:column; gap:14px">
+      <div class="card-pad wbody" style="padding-top:0; display:flex; flex-direction:column; gap:14px">
         {% for r in races %}
         {% set rr = results_by_race.get(r.id) %}
         {% if rr %}
         <div>
-          <div style="font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:var(--text-2); margin-bottom:7px">
-            R{{ r.round_number }} · {{ r.circuit_name }}
-          </div>
+          <div class="rr-round">R{{ r.round_number }} · {{ r.circuit_name }}</div>
           <div class="chart">
             {% for res in rr[:3] %}
             <div class="chart-row">
@@ -149,19 +171,22 @@
       {% endif %}
     </div>
 
-    <div class="card reveal">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-team"/></svg>Entered Teams</div></div>
+</div>
+
+<div class="widget" data-id="teams" style="--w:4; --h:5">
+    <div class="card reveal" style="height:100%">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-team"/></svg>Entered teams</div></div>
       {% if teams %}
-      <div class="table-wrap">
+      <div class="table-wrap wbody">
         <table class="tbl">
-          <thead><tr><th>Team</th><th>Franchise</th><th class="t-right">Budget</th></tr></thead>
+          <thead><tr><th>Team</th><th>Lineage</th><th class="t-right">Budget</th></tr></thead>
           <tbody>
             {% for t in teams %}
-            <tr>
+            <tr class="livery" style="--cp:{{ livery(t.color_primary, t.team_name) }}">
               <td class="t-strong"><span class="swatch-row"><span class="swatch" style="background:{{ t.color_primary or '#5d6378' }}"></span>
                 <a href="{{ url_for('team_profile', tid=t.id) }}" style="color:inherit; text-decoration:none">{{ t.team_name }}</a></span></td>
               <td>{{ t.franchise_name }}</td>
-              <td class="t-right"><span class="money {{ 'neg-val' if t.current_budget < 0 else 'pos-val' }}">{{ t.current_budget | money }}</span></td>
+              <td class="t-right fade"><span class="money {{ 'neg-val' if t.current_budget < 0 else 'pos-val' }}">{{ t.current_budget | money }}</span></td>
             </tr>
             {% endfor %}
           </tbody>
@@ -172,11 +197,13 @@
       {% endif %}
     </div>
 
-    {% if teams %}
-    <div class="card reveal">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Staff Check</div>
+</div>
+
+<div class="widget{{ '' if teams else ' hidden' }}" data-id="staffcheck" style="--w:4; --h:5{{ '' if teams else '; display:none' }}">
+    <div class="card reveal" style="height:100%">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Staff check</div>
         <span class="sort-note">Who is in post for this season</span></div>
-      <div class="card-pad">
+      <div class="card-pad wbody">
         <div class="hint" style="margin-bottom:10px">
           Open appointments carry forward on their own — nothing here needs copying.
           This is just a chance to spot someone who should have left.
@@ -191,7 +218,7 @@
           <div class="vtl-sub">
             {% for a in posts %}
             <a href="{{ url_for('staff_profile', sid=a.staff_id) }}" style="color:var(--text-1)">{{ a.full_name }}</a>
-            <span class="sort-note">({{ (a.role or a.staff_role) | capitalize }})</span>
+            <span class="sort-note">({{ (a.role or a.staff_role) | role }})</span>
             <form method="post" action="{{ url_for('end_appointment', aid=a.id) }}"
                   style="display:inline-flex; gap:4px; align-items:center; margin:0 10px 6px 4px">
               <select name="end_cycle_id" required style="height:26px; padding:0 4px; font-size:12px">
@@ -209,9 +236,8 @@
         {% endfor %}
       </div>
     </div>
-    {% endif %}
+</div>
 
-  </div>
 </div>
 
 {% endblock %}

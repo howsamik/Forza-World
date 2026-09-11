@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}Glossary{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><i class="tone-dot"></i> Reference</div>
+    <h1 class="page-title">Glossary</h1>
+    <p class="page-sub">The words this database uses, and the difference between the ones
+      that sound alike. If you have ever wondered whether "team" means a season, a name
+      or an identity, this page is the answer.</p>
+  </div>
+</div>
+
+{# The three levels, drawn, because the nesting is the whole point. #}
+<div class="card reveal gl-model">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Three levels of "team"</div></div>
+  <div class="card-pad">
+    <div class="gl-nest">
+      <div class="gl-lvl gl-l1">
+        <b>Constructor lineage</b><span>the permanent identity — carries the totals</span>
+        <div class="gl-lvl gl-l2">
+          <b>Team entry</b><span>a run of seasons under one name — own colours, own share</span>
+          <div class="gl-lvl gl-l3">
+            <b>Season entry</b><span>one season — budget, livery, engine, line-up</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:14px; max-width:70ch">
+      Read it downward: House Lotus is a <b>lineage</b>; "Lotus Formula X" and "House Lotus"
+      are two of its <b>team entries</b>; its 2018 registration is one <b>season entry</b>.
+      A manufacturer sits outside all three — it supplies engines, it does not race.
+    </p>
+  </div>
+</div>
+
+<div class="gl-grid">
+  {% for title, icon, terms in groups %}
+  <div class="card reveal">
+    <div class="card-head"><div class="card-title"><svg><use href="#{{ icon }}"/></svg>{{ title }}</div></div>
+    <div class="card-pad">
+      <dl class="gl-list">
+        {% for term, meaning in terms %}
+        <div class="gl-item">
+          <dt>{{ term }}</dt>
+          <dd>{{ meaning }}</dd>
+        </div>
+        {% endfor %}
+      </dl>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% endblock %}

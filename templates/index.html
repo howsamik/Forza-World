@@ -1,13 +1,48 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Dashboard{% endblock %}
+{% block bodyclass %}has-hero{% endblock %}
 {% block page %}
 
-<div class="page-head reveal">
-  <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Race Control</div>
-    <h1 class="page-title">Command <span class="grad">Centre</span></h1>
-    <p class="page-sub">Your racing universe at a glance. Rearrange, resize, add or remove any widget — your layout is remembered.</p>
+{# ══ Hero: wordmark over the chosen capture ══════════════════════
+   The photo, the motion layer and the widget outlines are all settings,
+   so this block renders from preferences rather than from hard-coded art. #}
+<section class="hero {{ 'has-photo' if dash_wallpaper }}">
+  {% if dash_wallpaper %}
+  <div class="hero-photo" style="background-image:url('{{ url_for('uploaded_file', filename=dash_wallpaper) }}')"></div>
+  {% endif %}
+  {% if dash_wallpaper %}
+  <div class="hero-blur" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  {% endif %}
+  <div class="hero-veil"></div>
+  {% if dash_motion and dash_motion != 'off' %}
+  <div class="hero-motion m-{{ dash_motion }}" aria-hidden="true">
+    {% if dash_motion == 'speed' %}{% for i in range(14) %}<i style="--d:{{ loop.index0 * 0.42 }}s; --y:{{ 6 + loop.index0 * 6.6 }}%; --w:{{ 12 + (loop.index0 * 7) % 26 }}%"></i>{% endfor %}
+    {% elif dash_motion == 'rain' %}{% for i in range(46) %}<i style="--d:{{ (loop.index0 * 0.13) % 1.6 }}s; --x:{{ (loop.index0 * 2.17) % 100 }}%; --s:{{ 0.7 + ((loop.index0 * 13) % 9) / 10 }}"></i>{% endfor %}{% endif %}
   </div>
+  {% endif %}
+
+  <div class="hero-inner">
+    <h1 class="wordmark"><b>FORZA</b><span>WORLD</span></h1>
+
+    <div class="quickstats">
+      {% for label, value, endpoint in [
+          ('Championships', counts.championships, 'list_championships'),
+          ('Circuits',      counts.circuits,      'list_circuits'),
+          ('Lineages',      counts.franchises,    'list_franchises'),
+          ('Drivers',       counts.drivers,       'list_drivers'),
+          ('Races raced',   counts.races_run,     'list_races') ] %}
+      <a class="qs" href="{{ url_for(endpoint) }}">
+        <span class="qs-n" data-count="{{ value }}">0</span>
+        <span class="qs-l">{{ label }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<div class="page-head reveal dash-bar">
+  <div></div>
   <div class="head-actions layout-bar" data-wgrid-bar="dashboard">
     <button class="btn btn-ghost" data-act="edit"><svg><use href="#i-grip"/></svg><span class="lbl">Edit layout</span></button>
     <button class="btn btn-ghost" data-act="add"><svg><use href="#i-plus"/></svg>Add widget</button>
@@ -17,35 +52,87 @@
 
 <div class="widget-shelf" data-wgrid-shelf="dashboard">
   {% for wid, wname in [('timeline','Championship Timeline'), ('live','Live Sessions'),
-      ('champs','Championships'), ('news','Newsroom'), ('circuits','Circuits'),
-      ('drivers','Drivers'), ('races','Races'), ('franchises','Franchises'),
+      ('champs','Championships'), ('comingup','Coming up'), ('news','Newsroom'),
+      ('circuits','Circuits'),
+      ('drivers','Drivers'), ('races','Races'), ('franchises','Constructors'),
       ('manufacturers','Manufacturers'), ('quick','Quick Links')] %}
   <div class="shelf-chip" data-id="{{ wid }}">{{ wname }}</div>
   {% endfor %}
 </div>
 
-<div class="wgrid" data-wgrid="dashboard">
+<div class="wgrid {{ "" if dash_borders else "bare" }}" data-wgrid="dashboard">
+
+  {# ── Championships: the front page's headline act, so they get their
+        badge and their own numbers rather than a row in a table. ── #}
+  <div class="widget" data-id="champs" style="--w:8; --h:4">
+    <div class="card reveal" style="height:100%">
+      <div class="card-head" style="padding-bottom:2px"><div></div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('list_championships') }}">Manage</a></div>
+      <div class="wbody card-pad" style="padding-top:0">
+      {% if championships %}
+      <div class="champ-rail-wrap" data-champ-rail-wrap>
+      <div class="champ-rail" data-champ-rail>
+        {% for ch in championships %}
+        {% set lg = LEAGUES.get(ch.tier, LEAGUES[3]) %}
+        {% set accent = ch.accent_color or lg[1] %}
+        <div class="champ-btn" style="--accent: {{ accent }}"
+             tabindex="0" role="button"
+             aria-label="{{ ch.name }} — {{ lg[0] }}">
+
+          {{ ui.state('live' if ch.live_seasons else 'idle') }}
+
+          <div class="cb-inner">
+            <div class="cb-badge">{{ badge(ch, 'name', 52, accent) }}</div>
+            <div class="cb-body">
+              <div class="cb-title">{{ ch.name }}</div>
+              <div class="cb-league" style="color:{{ lg[1] }}"
+                   title="{{ LEAGUE_BLURB.get(ch.tier, '') }}">{{ lg[0] }}</div>
+              {% if ch.flavour_text %}
+              <p class="cb-flavour">{{ ch.flavour_text }}</p>
+              {% else %}
+              <p class="cb-flavour">{{ ch.season_count }} seasons across
+                {{ ch.era_count }} eras, {{ ch.team_count }} constructors and
+                {{ ch.race_count }} races.</p>
+              {% endif %}
+            </div>
+            {% if ch.showcar_image %}
+            <div class="cb-car"><img src="{{ url_for('uploaded_file', filename=ch.showcar_image) }}" alt=""></div>
+            {% elif ch.showcar %}
+            <div class="cb-car">{{ showcar_svg(ch.showcar, accent, 210) }}</div>
+            {% endif %}
+          </div>
+
+          <a class="cb-go" href="{{ url_for('championship_hub', cid=ch.id) }}">
+            Enter<svg><use href="#i-back"/></svg></a>
+        </div>
+        {% endfor %}
+      </div>
+      </div>
+      {% else %}<div class="empty">No championships yet.</div>{% endif %}
+      </div>
+    </div>
+  </div>
 
   {# ── Championship timeline (borderless, wide) ── #}
   <div class="widget borderless" data-id="timeline" style="--w:8; --h:3">
     <div class="card reveal">
-      <div class="card-head" style="padding-bottom:6px">
-        <div class="card-title"><svg><use href="#i-cycle"/></svg>Championship Timeline</div>
+      <div class="card-head" style="padding-bottom:2px">
+        <div></div>
         <a class="btn btn-ghost btn-sm" href="{{ url_for('list_cycles') }}">Full timeline</a>
       </div>
       <div class="wbody">
       {% if cycles %}
       <div class="ctl-scroll">
-        <div class="ctl-inner" style="width:{{ cycles|length * 200 }}px">
+        <div class="ctl-inner" style="width:{{ cycles|length * 200 }}px; --ctl-h:{{ (champ_spans|length * 42) + 46 }}px">
           <div class="ctl-head">
             {% for c in cycles %}
             <div class="ctl-cyc {{ 'now' if loop.index0 == current_cycle_i }}">{{ c.name }}{{ ' ●' if loop.index0 == current_cycle_i }}</div>
             {% endfor %}
           </div>
-          <div style="position:relative; height:{{ (champ_spans|length * 42) + 8 }}px; margin-top:8px">
+          <div style="position:relative; height:{{ (champ_spans|length * 42) + 8 }}px; margin-top:4px">
             {% for b in champ_spans %}
             {% set color = LEAGUES[b.tier][1] %}
-            <a class="ctl-bar" href="{{ url_for('list_championships') }}" title="{{ b.name }} · {{ b.season_count }} seasons"
+            <a class="ctl-bar" href="{{ url_for('championship_hub', cid=b.id) }}" title="{{ b.name }} · {{ b.season_count }} seasons"
                style="left:{{ b.start * 200 + 6 }}px; width:{{ b.span * 200 - 16 }}px; top:{{ loop.index0 * 42 }}px;
                       background:linear-gradient(120deg, {{ color }}3d, {{ color }}1a); border-color:{{ color }}80; color:{{ color }}">
               <span class="dot" style="margin-right:8px"></span>{{ b.name }} · {{ b.season_count }}S
@@ -56,6 +143,88 @@
         </div>
       </div>
       {% else %}<div class="empty"><svg><use href="#i-cycle"/></svg><br>No cycles yet.</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# ── Coming up: the next unraced round of every running season ── #}
+  <div class="widget" data-id="comingup" style="--w:8; --h:5">
+    <div class="card reveal" style="height:100%">
+      <div class="card-head" style="padding-bottom:2px">
+        <div class="card-title"><svg><use href="#i-flag"/></svg>Coming up</div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('list_races') }}">Calendar</a>
+      </div>
+      <div class="wbody card-pad" style="padding-top:6px">
+      {% if upcoming %}
+      <div class="cu-row">
+        {% for r in upcoming %}
+        {% set lg = LEAGUES.get(r.champ_tier, LEAGUES[3]) %}
+        {% set accent = r.accent_color or lg[1] %}
+        {% set wx = condition('weather', r.weather_tag) %}
+        {% set td = condition('time', r.time_of_day) %}
+        <a class="cu-card" href="{{ url_for('list_results', race_id=r.id) }}"
+           style="--accent: {{ accent }}">
+          <div class="cu-eyebrow">
+            <span class="cu-champ">{{ r.champ_name }}</span>
+            <span class="cu-sub">S{{ r.season_number }} &middot; Round {{ r.round_number }} of {{ r.rounds }}</span>
+          </div>
+          <div class="cu-img">
+            {% if r.layout_image %}
+            <img src="{{ url_for('uploaded_file', filename=r.layout_image) }}" alt="">
+            {% else %}
+            {# No layout on file: a drawn stand-in rather than a grey box. #}
+            <svg viewBox="0 0 320 150" class="cu-placeholder" aria-label="Circuit layout not set">
+              <path d="M52 116 C22 116 18 74 44 62 C74 48 96 78 126 66
+                       C154 55 148 26 180 24 C216 22 236 44 262 44
+                       C292 44 300 78 276 96 C250 116 216 100 186 108
+                       C154 117 118 116 52 116 Z"
+                    fill="none" stroke="currentColor" stroke-width="9"
+                    stroke-linecap="round" stroke-opacity=".28"/>
+              <path d="M52 116 C22 116 18 74 44 62 C74 48 96 78 126 66
+                       C154 55 148 26 180 24 C216 22 236 44 262 44
+                       C292 44 300 78 276 96 C250 116 216 100 186 108
+                       C154 117 118 116 52 116 Z"
+                    fill="none" stroke="currentColor" stroke-width="1.5"
+                    stroke-dasharray="5 7" stroke-opacity=".8"/>
+              <rect x="46" y="106" width="4" height="20" fill="currentColor" opacity=".9"/>
+            </svg>
+            {% endif %}
+          </div>
+          <div class="cu-body">
+            <div class="cu-track">{{ r.circuit_name }}</div>
+            <div class="cu-scores">
+              {% if r.complexity_score %}
+              <span style="color:{{ SCALE_COLORS[r.complexity_score - 1] }}"
+                    title="Complexity">{{ COMPLEXITY_LABELS.get(r.complexity_score, '') }}</span>
+              {% endif %}
+              {% if r.complexity_score and r.difficulty_score %}<span class="cu-dot">&middot;</span>{% endif %}
+              {% if r.difficulty_score %}
+              <span style="color:{{ SCALE_COLORS[r.difficulty_score - 1] }}"
+                    title="Difficulty">{{ DIFFICULTY_LABELS.get(r.difficulty_score, '') }}</span>
+              {% endif %}
+            </div>
+            <div class="cu-facts">
+              <span title="Circuit length"><svg><use href="#i-circuit"/></svg>{{ '%.2f' % r.length_km if r.length_km else '—' }} km</span>
+              <span title="Race distance"><svg><use href="#i-cycle"/></svg>{{ r.laps_count or '—' }} laps</span>
+              <span class="cu-gl" title="{{ wx[1] }}">{{ wx[0] }}</span>
+              <span class="cu-gl" title="{{ td[1] }}">{{ td[0] }}</span>
+            </div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><svg><use href="#i-flag"/></svg><br>
+        {% if seasons_without_rounds %}
+        {{ seasons_without_rounds | join(', ') }} {{ 'is' if seasons_without_rounds | length == 1 else 'are' }}
+        running but {{ 'has' if seasons_without_rounds | length == 1 else 'have' }} no rounds yet —
+        <a href="{{ url_for('list_races') }}" style="color:var(--accent)">build the calendar</a>.
+        {% elif live_season_count %}
+        Every round of every running season already has a result.
+        {% else %}
+        No season is running.
+        {% endif %}</div>
+      {% endif %}
       </div>
     </div>
   </div>
@@ -87,77 +256,7 @@
     </div>
   </div>
 
-  {# ── Newsroom ── #}
-  <div class="widget" data-id="news" style="--w:4; --h:4">
-    <div class="card reveal" data-tabs>
-      <div class="card-head" style="flex-wrap:wrap; gap:8px">
-        <div class="card-title"><svg><use href="#i-news"/></svg>Newsroom</div>
-        <a class="btn btn-ghost btn-sm" href="{{ url_for('list_news') }}">Desk</a>
-      </div>
-      <div class="wbody">
-      <div style="padding:0 18px 4px"><div class="tabs" style="margin-bottom:6px">
-        <button class="tab-btn active" data-tab="d-latest">🔥 Hot</button>
-        {% for t in champ_tabs %}<button class="tab-btn" data-tab="d-champ-{{ t.id }}">{{ t.name }}</button>{% endfor %}
-        <button class="tab-btn" data-tab="d-world">🌐 World</button>
-      </div></div>
-      {% macro dstory(n) %}
-      <div class="feed-item">
-        <span class="feed-dot" style="background:{{ n.cat_color or '#00d4ff' }}; box-shadow:0 0 10px {{ n.cat_color or '#00d4ff' }}"></span>
-        <div><div class="feed-body">{{ n.description }}</div>
-          <div class="feed-meta">
-            {% if n.category_tag %}<span class="pill" style="color:{{ n.cat_color }}; border-color:{{ n.cat_color }}66; background:{{ n.cat_color }}1a">{{ n.category_tag }}</span>{% endif %}
-            {% if n.champ_name %}<span class="pill pill-violet">{{ n.champ_name }}</span>{% endif %}
-            {% if n.cycle_name %}<span class="pill pill-cyan">{{ n.cycle_name }}</span>{% endif %}
-          </div></div>
-      </div>
-      {% endmacro %}
-      <div class="tab-panel active" data-panel="d-latest">
-        {% if latest_picks %}<div class="feed">{% for n in latest_picks %}{{ dstory(n) }}{% endfor %}</div>
-        {% else %}<div class="empty"><svg><use href="#i-news"/></svg><br>The wire is quiet.</div>{% endif %}
-      </div>
-      {% for t in champ_tabs %}
-      <div class="tab-panel" data-panel="d-champ-{{ t.id }}">
-        {% for season_num, items in t.groups %}
-        <div style="padding:8px 26px 2px"><span class="pill pill-violet">{{ 'Season ' ~ season_num if season_num else 'Unassigned' }}</span></div>
-        <div class="feed">{% for n in items %}{{ dstory(n) }}{% endfor %}</div>
-        {% endfor %}
-      </div>
-      {% endfor %}
-      <div class="tab-panel" data-panel="d-world">
-        {% if worldwide %}{% for cycle_name, items in worldwide %}
-          <div style="padding:8px 26px 2px"><span class="pill pill-cyan">{{ cycle_name }}</span></div>
-          <div class="feed">{% for n in items %}{{ dstory(n) }}{% endfor %}</div>
-        {% endfor %}{% else %}<div class="empty">No worldwide stories.</div>{% endif %}
-      </div>
-      </div>
-    </div>
-  </div>
-
   {# ── Championships list ── #}
-  <div class="widget" data-id="champs" style="--w:4; --h:3">
-    <div class="card reveal">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-trophy"/></svg>Championships</div>
-        <a class="btn btn-ghost btn-sm" href="{{ url_for('list_championships') }}">All</a></div>
-      <div class="wbody">
-      {% if championships %}
-      <div class="table-wrap"><table class="tbl">
-        <thead><tr><th>Series</th><th>League</th><th class="t-right">Seasons</th></tr></thead>
-        <tbody>
-          {% for ch in championships %}
-          {% set lg = LEAGUES.get(ch.tier, LEAGUES[3]) %}
-          <tr>
-            <td class="t-strong">{{ ch.name }}{% if ch.founded_cycle %}<div style="font-size:10px;color:var(--text-3)">since {{ ch.founded_cycle }}</div>{% endif %}</td>
-            <td><span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a">{{ lg[0] }}</span></td>
-            <td class="t-right t-num t-strong">{{ ch.season_count }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table></div>
-      {% else %}<div class="empty">No championships yet.</div>{% endif %}
-      </div>
-    </div>
-  </div>
-
   {# ── Stat widgets ── #}
   {% macro statw(wid, label, value, icon, sub='') %}
   <div class="widget" data-id="{{ wid }}" style="--w:2; --h:2">
@@ -189,13 +288,14 @@
         <div class="divider" style="margin:2px 0"></div>
         <div>
           <div class="stat-num" data-count="{{ counts.races_all }}" style="font-size:26px">0</div>
-          <div class="stat-label">Races all-time</div>
+          <div class="stat-label">Rounds scheduled</div>
+          <div style="font-size:11px;color:var(--text-3);margin-top:3px">{{ counts.races_run }} with a result{% if counts.races_all > counts.races_run %} · {{ counts.races_all - counts.races_run }} to fill{% endif %}</div>
         </div>
       </div>
     </div>
   </div>
 
-  {{ statw('franchises', 'Franchises', counts.franchises, 'i-shield') }}
+  {{ statw('franchises', 'Constructors', counts.franchises, 'i-shield') }}
   {{ statw('manufacturers', 'Manufacturers', counts.manufacturers, 'i-factory') }}
 
   {# ── Quick links ── #}
@@ -207,6 +307,66 @@
             ('Teams','list_teams'),('Drivers','list_drivers'),('Newsroom','list_news'),('Settings','settings')] %}
         <a class="btn btn-ghost btn-sm" href="{{ url_for(ep) }}">{{ label }}</a>
         {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {# ── Newsstand: five mastheads, three stories each ── #}
+  <div class="widget" data-id="news" style="--w:8; --h:6">
+    <div class="card reveal ns-card" style="height:100%">
+      {% if news_wallpaper %}
+      <div class="ns-bg" style="background-image:url('{{ url_for('uploaded_file', filename=news_wallpaper) }}')"></div>
+      {% endif %}
+      <div class="ns-veil"></div>
+      <div class="card-head" style="padding-bottom:2px; position:relative; z-index:2">
+        <div class="card-title"><svg><use href="#i-news"/></svg>Newsroom</div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('list_news') }}">The desk</a>
+      </div>
+      <div class="wbody card-pad" style="padding-top:6px; position:relative; z-index:2">
+        <div class="ns-grid">
+          {% for m in stand %}
+          <article class="ns-mag" style="--mag: {{ m.ch.color }}">
+            <header class="ns-head">
+              <div class="ns-art">
+                {% if m.ch.artwork %}
+                <img src="{{ url_for('uploaded_file', filename=m.ch.artwork) }}" alt="">
+                {% else %}
+                <span class="ns-mark">{{ mark_initials(m.ch.name) }}</span>
+                {% endif %}
+              </div>
+              <div class="ns-id">
+                <h3 class="ns-name">{{ m.ch.name }}</h3>
+                {% if m.ch.tagline %}<p class="ns-tag">{{ m.ch.tagline }}</p>{% endif %}
+              </div>
+              <span class="ns-count" title="{{ m.total }} stories filed">{{ m.total }}</span>
+            </header>
+
+            {% if m.stories %}
+            <ol class="ns-list">
+              {% for n in m.stories %}
+              <li class="ns-story">
+                <span class="ns-rule"></span>
+                <a href="{{ url_for('list_news') }}" class="ns-text">{{ n.description }}</a>
+                <div class="ns-meta">
+                  {% if n.champ_name %}<span>{{ n.champ_name }}</span>{% endif %}
+                  {% if n.season_number %}<span>S{{ n.season_number }}</span>{% endif %}
+                  {% if n.cycle_name %}<span>{{ n.cycle_name }}</span>{% endif %}
+                </div>
+              </li>
+              {% endfor %}
+            </ol>
+            {% else %}
+            <p class="ns-empty">{{ m.ch.remit }}</p>
+            <p class="ns-none">Nothing filed here yet.</p>
+            {% endif %}
+          </article>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+      </div>
       </div>
     </div>
   </div>

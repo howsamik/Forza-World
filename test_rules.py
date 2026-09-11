@@ -1136,7 +1136,9 @@ class TestNewFields(IsolatedDBTestCase):
         self.assertEqual(row["country"], "mc")
         page = self.client.get(f"/franchises/{row['id']}")
         self.assertEqual(page.status_code, 200)
-        self.assertIn(ifma_app.flag_emoji("mc").encode("utf8"), page.data)
+        # The flag is drawn, not an emoji: Windows renders the regional-
+        # indicator pair as two letters, so the profile carries an SVG.
+        self.assertIn(b'aria-label="Monaco"', page.data)
 
     def test_franchise_country_is_optional(self):
         self.client.post("/franchises/add", data={
@@ -1493,6 +1495,126 @@ class TestCleanupRegressions(IsolatedDBTestCase):
             "rule_%d" % rid: "1",
         })
         self.assertTrue(ifma_app.season_rule_states(1)[rid])
+
+
+class TestFranchiseLineage(IsolatedDBTestCase):
+    """The succession chain and the name history behind a franchise profile."""
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        # Velocity -> Vanwall -> Successor, plus a second child on Vanwall so
+        # the chain walker has a fork to choose from.
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
+        self.db.execute("INSERT INTO cycle (id, name) VALUES (2, 'Cycle 2')")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (2, 'Formula S', 3)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (2, 2, 'Junior')")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        for fid, name, parent in [(1, "Velocity Racing", None),
+                                  (2, "Vanwall Racing", 1),
+                                  (3, "Aardvark GP", 2),
+                                  (4, "Successor", 2)]:
+            self.db.execute("INSERT INTO franchise (id, original_name, "
+                            "parent_franchise_id) VALUES (?, ?, ?)", (fid, name, parent))
+        for sid, era, cyc, num in [(1, 1, 1, 1), (2, 1, 2, 2), (3, 2, 1, 1)]:
+            self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number) "
+                            "VALUES (?, ?, ?, ?)", (sid, era, cyc, num))
+        self.db.commit()
+
+    def _entry(self, eid, fid, sid, name):
+        self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, "
+                        "manufacturer_id, team_name) VALUES (?, ?, ?, 1, ?)",
+                        (eid, fid, sid, name))
+        self.db.commit()
+
+    def test_chain_runs_from_oldest_ancestor_to_last_successor(self):
+        with ifma_app.app.test_request_context():
+            names = [r["original_name"] for r in ifma_app.franchise_chain(2)]
+        self.assertEqual(names, ["Velocity Racing", "Vanwall Racing", "Aardvark GP"])
+
+    def test_chain_of_a_standalone_franchise_is_just_itself(self):
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (9, 'Lone GP')")
+        self.db.commit()
+        with ifma_app.app.test_request_context():
+            self.assertEqual(len(ifma_app.franchise_chain(9)), 1)
+
+    def test_chain_survives_a_parent_cycle(self):
+        """A franchise pointing at its own descendant must not hang."""
+        self.db.execute("UPDATE franchise SET parent_franchise_id = 4 WHERE id = 1")
+        self.db.commit()
+        with ifma_app.app.test_request_context():
+            chain = ifma_app.franchise_chain(2)
+        self.assertIn("Vanwall Racing", [r["original_name"] for r in chain])
+
+    def test_name_history_collapses_consecutive_seasons(self):
+        self._entry(1, 1, 1, "Velocity Racing")
+        self._entry(2, 1, 2, "Velocity Racing")
+        with ifma_app.app.test_request_context():
+            spans = ifma_app.franchise_name_history(1)
+        self.assertEqual(len(spans), 1)
+        self.assertEqual((spans[0]["name"], spans[0]["first"], spans[0]["last"]),
+                         ("Velocity Racing", 1, 2))
+
+    def test_name_history_splits_on_a_rename(self):
+        self._entry(1, 1, 1, "Velocity Racing")
+        self._entry(2, 1, 2, "Velocity GP")
+        with ifma_app.app.test_request_context():
+            spans = ifma_app.franchise_name_history(1)
+        self.assertEqual([s["name"] for s in spans], ["Velocity Racing", "Velocity GP"])
+
+    def test_name_history_keeps_the_two_championships_apart(self):
+        """One franchise entering both series must not merge the two runs."""
+        self._entry(1, 1, 1, "Velocity Racing")     # Formula X S1
+        self._entry(2, 1, 3, "Velocity Racing")     # Formula S S1
+        with ifma_app.app.test_request_context():
+            spans = ifma_app.franchise_name_history(1)
+        self.assertEqual(len(spans), 2)
+        self.assertEqual({s["champ"] for s in spans}, {"Formula X", "Formula S"})
+
+    def test_profile_prints_the_chain(self):
+        self._entry(1, 2, 1, "Vanwall Racing")
+        page = self.client.get("/franchises/2")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Velocity Racing", page.data)
+        self.assertIn(b"Aardvark GP", page.data)
+
+
+class TestFlagArt(unittest.TestCase):
+    """Flags are drawn, because the emoji renders as two letters on Windows."""
+
+    def test_band_flag_is_an_svg_with_a_label(self):
+        out = str(ifma_app.flag_svg("it"))
+        self.assertTrue(out.startswith("<svg"))
+        self.assertIn('aria-label="Italy"', out)
+        self.assertIn("#008c45", out)          # the green band
+
+    def test_size_is_inline_so_a_context_rule_cannot_shrink_it(self):
+        out = str(ifma_app.flag_svg("de", 40))
+        self.assertIn("width:40px", out)
+        self.assertNotIn('width="40"', out)
+
+    def test_unknown_code_falls_back_to_a_plate(self):
+        out = str(ifma_app.flag_svg("zz"))
+        self.assertIn("flag-plate", out)
+        self.assertIn("ZZ", out)
+
+    def test_missing_code_still_renders_something(self):
+        for value in (None, "", "x"):
+            self.assertIn("flag-plate", str(ifma_app.flag_svg(value)))
+
+    def test_every_country_in_the_picker_renders(self):
+        for code in ifma_app.COUNTRIES:
+            out = str(ifma_app.flag_svg(code))
+            self.assertTrue(out.startswith("<svg") or "flag-plate" in out, code)
+
+    def test_label_is_escaped(self):
+        ifma_app.COUNTRIES["q1"] = '<script>"x"'
+        try:
+            self.assertNotIn("<script>", str(ifma_app.flag_svg("q1")))
+        finally:
+            del ifma_app.COUNTRIES["q1"]
 
 
 if __name__ == "__main__":

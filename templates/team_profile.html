@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}{{ team.team_name }}{% endblock %}
 {% block page %}
 
@@ -9,9 +10,9 @@
 {% set cs = team.color_secondary or '#5d6378' %}
 {% set ca = team.color_accent or '#00d4ff' %}
 
-<div class="card reveal team-hero" style="margin-bottom:18px; overflow:visible; --team-glow: {{ cp }}55;
+<div class="card reveal team-hero" style="margin-bottom:18px; overflow:visible; --tone: {{ cp }}; --tone-2: {{ ca }}; --team-glow: {{ cp }}55;
      border-color: {{ cp }}55; box-shadow: var(--shadow-1), 0 0 60px -18px {{ cp }}88">
-  <div class="hero-strip" style="background: linear-gradient(90deg, {{ cp }}, {{ cs }}, {{ ca }})"></div>
+  <div class="hero-strip"></div>
   <div class="card-pad" style="display:flex; gap:20px; align-items:center; flex-wrap:wrap; position:relative">
     {% if team.logo_image %}<img class="team-logo" src="{{ url_for('uploaded_file', filename=team.logo_image) }}" alt="">{% endif %}
     <div style="flex:1; min-width:220px">
@@ -31,6 +32,15 @@
         <a href="{{ url_for('franchise_profile', fid=team.fr_id) }}" style="color:{{ ca }};text-decoration:none">{{ team.franchise_name }}</a>
         · powered by {{ team.manufacturer_name }}
       </div>
+      {% if team.car_model or team.engine_model or team.wcc_position %}
+      <div class="spec-row" style="margin-top:11px">
+        {% if team.wcc_position %}
+        <span class="spec"><span class="k">WCC</span><span class="wcc p{{ team.wcc_position if team.wcc_position <= 3 else 'x' }}">{{ team.wcc_position }}</span></span>
+        {% endif %}
+        {% if team.car_model %}<span class="spec"><span class="k">Car</span><span class="v">{{ team.car_model }}</span></span>{% endif %}
+        {% if team.engine_model %}<span class="spec"><span class="k">Engine</span><span class="v">{{ team.engine_model }}</span></span>{% endif %}
+      </div>
+      {% endif %}
     </div>
     <div style="display:flex; gap:22px; flex-wrap:wrap">
       <div style="text-align:center"><div class="stat-num {{ 'neg-val' if team.current_budget < 0 else '' }}" style="font-size:24px">{{ team.current_budget | compact }}</div><div class="stat-label">Budget</div></div>
@@ -80,7 +90,7 @@
           {% for c in roster %}
           <tr>
             <td><span class="num-plate" style="min-width:32px;height:32px;font-size:14px;border-color:{{ cp }}66">{{ c.race_number if c.race_number is not none else (c.preferred_number if c.preferred_number is not none else '—') }}</span></td>
-            <td class="t-strong"><a href="{{ url_for('driver_profile', did=c.driver_id) }}" style="color:inherit;text-decoration:none">{% if c.nationality %}{{ c.nationality | flag }} {% endif %}{{ c.full_name }}</a>
+            <td class="t-strong"><a href="{{ url_for('driver_profile', did=c.driver_id) }}" style="color:inherit;text-decoration:none">{{ flag_svg(c.nationality, 17) }} {{ c.full_name }}</a>
               {% if c.driver_status == 'benched' %}<span class="pill pill-amber" style="margin-left:6px">Benched</span>{% elif c.driver_status == 'retired' %}<span class="pill pill-grey" style="margin-left:6px">Retired</span>{% endif %}</td>
             <td>{{ c.role or '—' }}</td>
             <td>{% if c.priority_order %}<span class="pos" style="width:24px;height:24px;font-size:11px">{{ c.priority_order }}</span>{% else %}<span class="pill pill-grey">Reserve</span>{% endif %}</td>
@@ -164,15 +174,15 @@
 
     <div class="card reveal">
       <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Staff</div>
-        <span class="sort-note">Posts follow the franchise, not the season</span></div>
+        <span class="sort-note">Posts follow the lineage, not the season</span></div>
       <div class="card-pad">
         {% if staff_current %}
         <div class="vtl">
           {% for a in staff_current %}
           <div class="vtl-item">
             <div class="vtl-head">
-              <span class="vtl-title"><a href="{{ url_for('staff_profile', sid=a.staff_id) }}" style="color:inherit;text-decoration:none">{% if a.nationality %}{{ a.nationality | flag }} {% endif %}{{ a.full_name }}</a></span>
-              <span class="pill pill-violet">{{ (a.role or a.staff_role) | capitalize }}</span>
+              <span class="vtl-title"><a href="{{ url_for('staff_profile', sid=a.staff_id) }}" style="color:inherit;text-decoration:none">{{ flag_svg(a.nationality, 17) }} {{ a.full_name }}</a></span>
+              <span class="pill pill-violet">{{ (a.role or a.staff_role) | role }}</span>
               <span class="pill pill-green"><span class="dot"></span>In post</span>
             </div>
             <div class="vtl-sub">Since {{ a.start_cycle_name or 'unknown' }}{% if a.start_cycle_name %} Q{{ a.start_quarter }}{% endif %}</div>
@@ -189,8 +199,8 @@
           {% for a in staff_past %}
           <div class="vtl-item done">
             <div class="vtl-head">
-              <span class="vtl-title"><a href="{{ url_for('staff_profile', sid=a.staff_id) }}" style="color:inherit;text-decoration:none">{% if a.nationality %}{{ a.nationality | flag }} {% endif %}{{ a.full_name }}</a></span>
-              <span class="pill pill-violet">{{ (a.role or a.staff_role) | capitalize }}</span>
+              <span class="vtl-title"><a href="{{ url_for('staff_profile', sid=a.staff_id) }}" style="color:inherit;text-decoration:none">{{ flag_svg(a.nationality, 17) }} {{ a.full_name }}</a></span>
+              <span class="pill pill-violet">{{ (a.role or a.staff_role) | role }}</span>
             </div>
             <div class="vtl-sub">
               {{ a.start_cycle_name or 'unknown' }}{% if a.start_cycle_name %} Q{{ a.start_quarter }}{% endif %}
@@ -204,23 +214,30 @@
     </div>
 
     <div class="card reveal">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-era"/></svg>Franchise Lineage</div></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-era"/></svg>Constructors lineage</div></div>
       <div class="card-pad">
         {% if franchise_timeline %}
-        <div class="vtl">
-          {% for t in franchise_timeline %}
-          {% set tlg = LEAGUES.get(t.champ_tier, LEAGUES[3]) %}
-          <div class="vtl-item {{ 'done' if t.id != team.id }}">
+        {{ ui.lane_open(lineage_lanes) }}
+        {% for lane in lineage_lanes %}
+          {{ ui.lane_head(lane) }}
+          {% for it in lane.stints %}
+          {% set e = it.row %}
+          {% set here = it.rows | selectattr('id', 'equalto', team.id) | list %}
+          <div class="vtl-item {{ '' if here else 'done' }}"
+               {% if e.color_primary %}style="--lane: {{ e.color_primary }}"{% endif %}>
             <div class="vtl-head">
-              <span class="vtl-title" style="{{ 'color:var(--a2)' if t.id == team.id }}"><a href="{{ url_for('team_profile', tid=t.id) }}" style="color:inherit;text-decoration:none">{{ t.team_name }}</a></span>
-              <span class="league-badge" style="color:{{ tlg[1] }}; border-color:{{ tlg[1] }}66; background:{{ tlg[1] }}1a">{{ tlg[0] }}</span>
-              <span class="pill pill-violet">{{ t.champ_name }} S{{ t.season_number }}</span>
-              {% if t.id == team.id %}<span class="pill pill-cyan">This entry</span>{% endif %}
+              <span class="vtl-title"><a class="plain" href="{{ url_for('team_profile', tid=e.id) }}"
+                style="{{ 'color:var(--accent)' if here }}">{{ it.key }}</a></span>
+              {% if here %}<span class="pill pill-cyan">This entry</span>{% endif %}
+              {{ ui.span(it) }}
             </div>
-            <div class="vtl-sub">{{ t.cycle_name }} · {{ t.manufacturer_name }} · {{ t.wins }} wins · {{ t.podiums }} podiums{% if t.drivers %}<br>{{ t.drivers }}{% endif %}</div>
+            <div class="vtl-sub">{{ it.rows | map(attribute='manufacturer_name') | unique | join(', ') }}
+              · {{ it.rows | sum(attribute='wins') }} wins · {{ it.rows | sum(attribute='podiums') }} podiums</div>
           </div>
           {% endfor %}
-        </div>
+          {{ ui.lane_close() }}
+        {% endfor %}
+        {{ ui.lane_set_close() }}
         {% else %}<div class="empty">No lineage history.</div>{% endif %}
       </div>
     </div>

@@ -1,10 +1,80 @@
-{# Reusable UI components: flag picker, bounce slider, image uploader #}
+{# Reusable UI components: widget layout, flag picker, bounce slider, uploader #}
+
+{# ── Widget layout ────────────────────────────────────────────────
+   Three pieces that always travel together: the toolbar, the shelf of
+   removed widgets, and the widget wrapper itself. The JS in base.html
+   binds them by the grid id, so every page passes the same string to all
+   three. Sizes are grid spans: --w out of 8 columns, --h in 92px rows. #}
+
+{# The layout controls, behind one button. They were three buttons and a
+   standing instruction on every page, which is a lot of furniture for
+   something most visits never touch. #}
+{% macro layout_bar(gid) %}
+<div class="head-actions layout-bar" data-wgrid-bar="{{ gid }}">
+  <button class="btn btn-ghost lay-toggle" type="button" aria-expanded="false"
+          title="Change which panels this page shows and how they are arranged">
+    <svg><use href="#i-grip"/></svg>Customize</button>
+  <div class="lay-panel" hidden>
+    <p class="lay-hint">Drag a panel to move it, drag its edge to resize it, or hide it
+      from the list. This page's arrangement is remembered in this browser only —
+      it changes nothing in the database.</p>
+    <div class="lay-acts">
+      <button class="btn btn-ghost" data-act="edit"><svg><use href="#i-grip"/></svg><span class="lbl">Edit layout</span></button>
+      <button class="btn btn-ghost" data-act="add"><svg><use href="#i-plus"/></svg>Show or hide panels</button>
+      <button class="btn btn-ghost" data-act="reset">Reset this page</button>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro shelf(gid, items) %}
+<div class="widget-shelf" data-wgrid-shelf="{{ gid }}">
+  {% for wid, wname in items %}
+  <div class="shelf-chip" data-id="{{ wid }}">{{ wname }}</div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro wopen(wid, w=8, h=3, borderless=False, hidden=False) %}
+<div class="widget{{ ' borderless' if borderless }}{{ ' hidden' if hidden }}" data-id="{{ wid }}"
+     style="--w:{{ w }}; --h:{{ h }}{{ '; display:none' if hidden }}">
+{% endmacro %}
+
+{% macro wclose() %}
+</div>
+{% endmacro %}
+
+{# A stat tile. `count` animates the number up from zero on reveal. #}
+{% macro stat_tile(wid, label, value, icon, href='', sub='', w=2, h=2, accent='') %}
+<div class="widget" data-id="{{ wid }}" style="--w:{{ w }}; --h:{{ h }}">
+  <{{ 'a' if href else 'div' }} class="card lift reveal"{% if href %} href="{{ href }}"{% endif %}
+     style="height:100%;text-decoration:none;color:inherit{{ ';--tile-accent:' ~ accent if accent }}">
+    <div class="card-pad" style="display:flex;flex-direction:column;height:100%;justify-content:space-between">
+      <div class="stat-icon"{% if accent %} style="color:{{ accent }}"{% endif %}><svg><use href="#{{ icon }}"/></svg></div>
+      <div>
+        <div class="stat-num" data-count="{{ value }}">0</div>
+        <div class="stat-label">{{ label }}</div>
+        {% if sub %}<div style="font-size:11px;color:var(--text-3);margin-top:4px">{{ sub }}</div>{% endif %}
+      </div>
+    </div>
+  </{{ 'a' if href else 'div' }}>
+</div>
+{% endmacro %}
+
+{# Flag + label. A missing code still renders — as a plate carrying "??" —
+   so an unset nationality reads as a gap to fill, not as blank padding. #}
+{% macro flagged(code, name='', size=17) %}
+<span class="flag-chip" title="{{ COUNTRIES.get(code, code or 'Nationality not set') }}">
+  {{ flag_svg(code, size) }}{% if name %}<span>{{ name }}</span>{% endif %}
+</span>
+{% endmacro %}
+
 
 {% macro flag_picker(name, value) %}
 <div class="flag-field">
   <input type="hidden" name="{{ name }}" value="{{ value or '' }}">
   <div class="flag-current">
-    <span class="fg">{{ (value | flag) if value else '🏁' }}</span>
+    <span class="fg">{{ flag_svg(value, 20) }}</span>
     <span class="nm">{{ COUNTRIES.get(value, value or 'Select nationality') }}</span>
     <span style="margin-left:auto; color:var(--text-3)">▾</span>
   </div>
@@ -13,7 +83,7 @@
     <div class="flag-grid">
       {% for code, cname in COUNTRIES.items() %}
       <div class="flag-cell {{ 'sel' if code == value }}" data-code="{{ code }}" data-name="{{ cname }}">
-        <span class="fg">{{ code | flag }}</span>{{ code | upper }}
+        <span class="fg">{{ flag_svg(code, 20) }}</span>{{ code | upper }}
       </div>
       {% endfor %}
     </div>
@@ -45,4 +115,72 @@
   </div>
   <input type="file" name="{{ name }}" accept="image/*">
 </div>
+{% endmacro %}
+
+{# A page hero in the dashboard's own idiom: the wallpaper (when one is
+   chosen), one bold word, and a row of counts. Needs `with context` on
+   the import so it can read dash_wallpaper. #}
+{% macro page_hero(word, stats) %}
+<section class="hero hero-page {{ 'has-photo' if dash_wallpaper }}">
+  {% if dash_wallpaper %}
+  <div class="hero-photo" style="background-image:url('{{ url_for('uploaded_file', filename=dash_wallpaper) }}')"></div>
+  <div class="hero-blur" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  {% endif %}
+  <div class="hero-veil"></div>
+  <div class="hero-inner">
+    <h1 class="wordmark single"><b>{{ word }}</b></h1>
+    <div class="quickstats">
+      {% for label, value, href in stats %}
+      <a class="qs" href="{{ href }}">
+        <span class="qs-n" data-count="{{ value }}">0</span>
+        <span class="qs-l">{{ label }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endmacro %}
+
+{# A set of parallel timelines, one lane per championship. The caller
+   supplies the body of a single item; everything around it — the lane,
+   its heading, the line and the dot — comes from here, so all six
+   timelines in the app read identically. #}
+{% macro lane_open(lanes) %}
+<div class="vtl-set{{ ' one' if lanes | length == 1 }}">
+{% endmacro %}
+
+{% macro lane_head(lane) %}
+  <div class="vtl-lane" style="--lane: {{ LEAGUES.get(lane.tier, LEAGUES[3])[1] }}">
+    <div class="vtl-lane-head">
+      <span class="vtl-lane-name">{{ lane.champ }}</span>
+      <span class="sort-note">{{ lane.stints | length }} spell{{ '' if lane.stints | length == 1 else 's' }}</span>
+    </div>
+    <div class="vtl">
+{% endmacro %}
+
+{% macro lane_close() %}
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro lane_set_close() %}
+</div>
+{% endmacro %}
+
+{# The season range on an item: one season, or a span. #}
+{% macro span(it) %}
+<span class="vtl-span">S{{ it.first }}{% if it.last != it.first %}–S{{ it.last }}{% endif %}{% if it.rows | length > 1 %} <i>· {{ it.rows | length }} seasons</i>{% endif %}</span>
+{% endmacro %}
+
+{# A lifecycle state, written out. The old badge said LIVE for everything
+   and struck the word through when it wasn't, which reads as a glitch
+   rather than a state. Kinds: live, done, idle, soon. #}
+{% macro state(kind) %}
+{%- set text = {'live': 'Live', 'done': 'Completed',
+                'idle': 'No season running', 'soon': 'Scheduled'} -%}
+{%- set tip  = {'live': 'A season is running now',
+                'done': 'This season has finished',
+                'idle': 'Nothing is running in this series at the moment',
+                'soon': 'Scheduled but not started'} -%}
+<span class="state s-{{ kind }}" title="{{ tip.get(kind, '') }}"><i></i>{{ text.get(kind, kind) }}</span>
 {% endmacro %}

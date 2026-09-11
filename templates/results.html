@@ -1,16 +1,46 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Race Results{% endblock %}
 {% block page %}
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition</div>
-    <h1 class="page-title">Race <span class="grad">Results</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
+    <h1 class="page-title">Race results</h1>
     <p class="page-sub">Pick a race and fill in the pre-built grid — every contracted driver already has a row. No manual entry needed.</p>
   </div>
 </div>
 
-<div class="card reveal" style="margin-bottom:18px">
+
+{% if scope %}
+<div class="scope-bar reveal">
+  <span class="scope-l"><i class="tone-dot"></i> Showing one season</span>
+  <a class="plain" href="{{ url_for('season_detail', sid=scope.id) }}"><b>{{ scope.champ_name }} · Season {{ scope.season_number }}</b></a>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('list_results', all=1) }}">Show every season</a>
+</div>
+{% endif %}
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('results') }}
+</div>
+
+{{ ui.shelf('results', [
+    ('stat-total','Recorded'), ('stat-wins','Wins'), ('stat-fl','Fastest laps'),
+    ('stat-dnf','Retirements'), ('picker','Select race'), ('grid','Result grid'), ('table','All results')]) }}
+
+{% set wins = results | selectattr('finish_position', 'equalto', 1) | list %}
+{% set fls = results | selectattr('fastest_lap') | list %}
+{% set dnfs = results | rejectattr('status', 'equalto', 'classified') | list %}
+
+<div class="wgrid" data-wgrid="results">
+
+{{ ui.stat_tile('stat-total', 'Results recorded', results | length, 'i-result') }}
+{{ ui.stat_tile('stat-wins', 'Wins', wins | length, 'i-trophy') }}
+{{ ui.stat_tile('stat-fl', 'Fastest laps', fls | length, 'i-bolt') }}
+{{ ui.stat_tile('stat-dnf', 'Did not classify', dnfs | length, 'i-flag') }}
+
+<div class="widget" data-id="picker" style="--w:8; --h:3">
+  <div class="card reveal" style="height:100%">
   <div class="card-head"><div class="card-title"><svg><use href="#i-flag"/></svg>Select Race</div></div>
   <form class="card-pad" style="padding-top:6px" method="get" action="{{ url_for('list_results') }}">
     <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end">
@@ -28,8 +58,11 @@
   </form>
 </div>
 
+</div>
+
+<div class="widget{{ '' if grid_race else ' hidden' }}" data-id="grid" style="--w:8; --h:7{{ '' if grid_race else '; display:none' }}">
 {% if grid_race %}
-<div class="card reveal" style="margin-bottom:18px">
+<div class="card reveal" style="height:100%">
   <div class="card-head">
     <div class="card-title"><svg><use href="#i-result"/></svg>{{ grid_race.champ_name }} · S{{ grid_race.season_number }} · Round {{ grid_race.round_number }} — {{ grid_race.circuit_name }}</div>
     <span class="count-chip">{{ grid_rows | length }} drivers</span>
@@ -37,7 +70,7 @@
   {% if grid_rows %}
   <form method="post" action="{{ url_for('bulk_results') }}">
     <input type="hidden" name="race_id" value="{{ grid_race.id }}">
-    <div class="table-wrap">
+    <div class="table-wrap wbody">
       <table class="tbl">
         <thead><tr>
           <th>#</th><th>Driver</th><th>Team</th><th style="width:90px">Position</th>
@@ -85,11 +118,14 @@
 </div>
 {% endif %}
 
-<div class="card reveal">
+</div>
+
+<div class="widget" data-id="table" style="--w:8; --h:8">
+  <div class="card reveal" style="height:100%">
   <div class="card-head"><div class="card-title"><svg><use href="#i-result"/></svg>All Recorded Results</div>
     <span class="count-chip">{{ results | length }} entries</span></div>
   {% if results %}
-  <div class="table-wrap">
+  <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr>
         <th>Pos</th><th>Driver</th><th>Team</th><th>Race</th><th>Season</th>
@@ -127,6 +163,10 @@
   {% else %}
   <div class="empty"><svg><use href="#i-result"/></svg><br>No results recorded yet — pick a race above and fill the grid.</div>
   {% endif %}
+</div>
+
+</div>
+
 </div>
 
 {% endblock %}

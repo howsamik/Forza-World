@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}{{ hub.eyebrow }}{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><i class="tone-dot"></i> {{ hub.eyebrow }}</div>
+    <h1 class="page-title">{{ hub.title }}{{ hub.accent }}</h1>
+    <p class="page-sub">{{ hub.sub }}</p>
+  </div>
+</div>
+
+<div class="hub-grid">
+  {% for c in cards %}
+  <a class="hub-card card lift reveal" href="{{ url_for(c.endpoint) }}">
+    <div class="card-pad">
+      <div class="hub-top">
+        <div class="stat-icon"><svg><use href="#{{ c.icon }}"/></svg></div>
+        <div class="hub-count" data-count="{{ c.count }}">0</div>
+      </div>
+      <div class="hub-name">{{ c.label }}</div>
+      <div class="hub-blurb">{{ c.blurb }}</div>
+      <div class="hub-go">Open<svg><use href="#i-back"/></svg></div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+{% endblock %}

@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Loans{% endblock %}
 {% block page %}
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Paddock</div>
-    <h1 class="page-title">Loan <span class="grad">Ledger</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Paddock</div>
+    <h1 class="page-title">Loan ledger</h1>
     <p class="page-sub">Voluntary credit (10%) and emergency bailouts (20%). Terminate a loan to repay it instantly — the full amount plus interest comes straight out of the team's budget.</p>
   </div>
   <div class="head-actions">
@@ -14,9 +15,28 @@
   </div>
 </div>
 
-<div class="card reveal">
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('loans') }}
+</div>
+
+{{ ui.shelf('loans', [('stat-total','On record'), ('stat-open','Outstanding'), ('stat-borrowed','Borrowed'),
+    ('stat-emergency','Emergency'), ('table','Loan table')]) }}
+
+
+{% set emerg = loans | selectattr('loan_type', 'equalto', 'emergency') | list %}
+{% set open_l = loans | rejectattr('is_paid') | list %}
+
+<div class="wgrid" data-wgrid="loans">
+
+{{ ui.stat_tile('stat-total', 'On record', loans | length, 'i-loan') }}
+{{ ui.stat_tile('stat-open', 'Still outstanding', open_l | length, 'i-flag') }}
+{{ ui.stat_tile('stat-borrowed', 'Total borrowed', loans | sum(attribute='principal_amount') | round | int, 'i-loan', sub='euros') }}
+{{ ui.stat_tile('stat-emergency', 'Emergency loans', emerg | length, 'i-bolt') }}
+
+<div class="widget" data-id="table" style="--w:8; --h:7">
+<div class="card reveal" style="height:100%">
   {% if loans %}
-  <div class="table-wrap">
+  <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr>
         <th>#</th><th>Team</th><th class="t-right">Principal</th><th class="t-right">Interest</th>
@@ -55,6 +75,10 @@
   {% else %}
   <div class="empty"><svg><use href="#i-loan"/></svg><br>Clean books — no loans have been taken.</div>
   {% endif %}
+</div>
+
+</div>
+
 </div>
 
 {% endblock %}

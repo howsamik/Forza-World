@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Races{% endblock %}
 {% block page %}
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition</div>
-    <h1 class="page-title">Ra<span class="grad">ces</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
+    <h1 class="page-title">Races</h1>
     <p class="page-sub">Rounds on the calendar with circuit, distance and conditions. Each round carries its full result chart.</p>
   </div>
   <div class="head-actions">
@@ -13,6 +14,22 @@
     <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Race</button>
   </div>
 </div>
+
+{% if scope %}
+<div class="scope-bar reveal">
+  <span class="scope-l"><i class="tone-dot"></i> Showing one season</span>
+  <a class="plain" href="{{ url_for('season_detail', sid=scope.id) }}"><b>{{ scope.champ_name }} · Season {{ scope.season_number }}</b></a>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('list_races') }}">Show every season</a>
+</div>
+{% endif %}
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('races') }}
+</div>
+
+{{ ui.shelf('races', [('stat-total','Rounds'), ('stat-scored','With results'), ('stat-circuits','Circuits used'),
+    ('stat-seasons','Seasons covered')]) }}
+
 
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
@@ -58,6 +75,20 @@
       </form>
     </div>
   </div>
+</div>
+
+{% set scored = races | selectattr('id', 'in', results_by_race.keys()) | list %}
+{% set circs = races | map(attribute='circuit_name') | unique | list %}
+{% set seas = races | map(attribute='season_id') | unique | list %}
+
+<div class="wgrid" data-wgrid="races" style="margin-bottom:18px">
+
+{{ ui.stat_tile('stat-total', 'Rounds', races | length, 'i-flag') }}
+{{ ui.stat_tile('stat-scored', 'With results', scored | length, 'i-result',
+                sub=(races | length - scored | length) ~ ' still to fill') }}
+{{ ui.stat_tile('stat-circuits', 'Circuits used', circs | length, 'i-circuit') }}
+{{ ui.stat_tile('stat-seasons', 'Seasons covered', seas | length, 'i-season') }}
+
 </div>
 
 {% if races %}

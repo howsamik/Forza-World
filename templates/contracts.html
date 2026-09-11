@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Contracts{% endblock %}
 {% block page %}
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Paddock</div>
-    <h1 class="page-title">Con<span class="grad">tracts</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Paddock</div>
+    <h1 class="page-title">Contracts</h1>
     <p class="page-sub">Driver deals — role, seat priority, race number, salary and duration. Reserve drivers hold no seat.</p>
   </div>
   <div class="head-actions">
@@ -13,6 +14,14 @@
     <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Contract</button>
   </div>
 </div>
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('contracts') }}
+</div>
+
+{{ ui.shelf('contracts', [('stat-total','Signed'), ('stat-lead','Lead seats'), ('stat-salary','Salary bill'),
+    ('stat-drivers','Drivers under contract'), ('table','Contract table')]) }}
+
 
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
@@ -76,9 +85,20 @@
   </div>
 </div>
 
-<div class="card reveal">
+{% set leads = contracts | selectattr('priority_order', 'equalto', 1) | list %}
+{% set under = contracts | map(attribute='driver_name') | unique | list %}
+
+<div class="wgrid" data-wgrid="contracts">
+
+{{ ui.stat_tile('stat-total', 'Signed', contracts | length, 'i-contract') }}
+{{ ui.stat_tile('stat-lead', 'Lead seats', leads | length, 'i-helmet') }}
+{{ ui.stat_tile('stat-salary', 'Salary bill', contracts | sum(attribute='salary') | round | int, 'i-loan', sub='euros per season') }}
+{{ ui.stat_tile('stat-drivers', 'Drivers under contract', under | length, 'i-flag') }}
+
+<div class="widget" data-id="table" style="--w:8; --h:9">
+<div class="card reveal" style="height:100%">
   {% if contracts %}
-  <div class="table-wrap">
+  <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr>
         <th>Driver</th><th>No.</th><th>Team</th><th>Season</th><th>Role</th><th>Seat</th>
@@ -111,6 +131,10 @@
   {% else %}
   <div class="empty"><svg><use href="#i-contract"/></svg><br>No contracts on file — the driver market is wide open.</div>
   {% endif %}
+</div>
+
+</div>
+
 </div>
 
 {% endblock %}

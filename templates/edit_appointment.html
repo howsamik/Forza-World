@@ -6,8 +6,8 @@
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World · Post #{{ appt.id }}</div>
-    <h1 class="page-title">Edit <span class="grad">Appointment</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> World · Post #{{ appt.id }}</div>
+    <h1 class="page-title">Edit appointment</h1>
     <p class="page-sub">{{ person.full_name }} — where and when they held this post.</p>
   </div>
 </div>
@@ -27,7 +27,7 @@
         <label for="a-role">Role at this team</label>
         <select id="a-role" name="role_select" data-role-select>
           <option value="" {{ 'selected' if not appt.role }}>Same as profile ({{ person.role }})</option>
-          {% for r in STAFF_ROLES %}<option value="{{ r }}" {{ 'selected' if appt.role == r }}>{{ r | capitalize }}</option>{% endfor %}
+          {% for r in STAFF_ROLES %}<option value="{{ r }}" {{ 'selected' if appt.role == r }}>{{ r | role }}</option>{% endfor %}
           <option value="__custom" {{ 'selected' if appt.role and not is_known }}>Custom…</option>
         </select>
         <div class="hint">Only set this when the post differs from their usual role.</div>

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}Mastheads{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><i class="tone-dot"></i> Media</div>
+    <h1 class="page-title">Mastheads</h1>
+    <p class="page-sub">The magazines that carry the news. A story's category says what it is about; its masthead says who ran it.</p>
+  </div>
+  <div class="head-actions">
+    <span class="count-chip">{{ channels | length }} titles</span>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New masthead</button>
+  </div>
+</div>
+
+<div class="collapse" id="add-panel">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create masthead</div></div>
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_channel') }}">
+        <div class="form-grid">
+          <div class="field">
+            <label for="c-name">Name</label>
+            <input id="c-name" type="text" name="name" placeholder="e.g. Pit Lane Weekly" required>
+          </div>
+          <div class="field">
+            <label for="c-tag">Tagline</label>
+            <input id="c-tag" type="text" name="tagline" placeholder="One line under the name">
+          </div>
+          <div class="field">
+            <label>Colour</label>
+            <div class="color-pair">
+              <input type="color" value="#9ba1b6">
+              <input type="text" name="color" placeholder="#9ba1b6">
+            </div>
+          </div>
+          <div class="field span-2">
+            <label for="c-remit">Remit</label>
+            <input id="c-remit" type="text" name="remit" placeholder="What this title covers">
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Create</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#add-panel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% set filed = channels | sum(attribute='stories') %}
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('channels') }}
+</div>
+
+{{ ui.shelf('channels', [
+    ('stat-titles','Titles'), ('stat-filed','Filed'), ('stat-unfiled','Unfiled'),
+    ('stat-busiest','Busiest'), ('grid','The mastheads')]) }}
+
+<div class="wgrid" data-wgrid="channels">
+
+{{ ui.stat_tile('stat-titles', 'Titles', channels | length, 'i-news') }}
+{{ ui.stat_tile('stat-filed', 'Stories filed', filed, 'i-contract') }}
+{{ ui.stat_tile('stat-unfiled', 'Unfiled', unfiled, 'i-bolt',
+                sub='no masthead yet') }}
+{{ ui.stat_tile('stat-busiest', 'Busiest title',
+                (channels | map(attribute='stories') | list | max) if channels else 0,
+                'i-trophy', sub='stories on one masthead') }}
+
+<div class="widget" data-id="grid" style="--w:8; --h:6">
+  <div class="card reveal" style="height:100%">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-news"/></svg>The mastheads</div>
+      <span class="sort-note">Artwork, colour and remit are all editable</span></div>
+    <div class="wbody card-pad">
+      {% if channels %}
+      <div class="ch-grid">
+        {% for c in channels %}
+        <div class="ch-card" style="--mag: {{ c.color }}">
+          <div class="ch-top">
+            <div class="ns-art" style="width:52px;height:52px;border-radius:11px">
+              {% if c.artwork %}
+              <img src="{{ url_for('uploaded_file', filename=c.artwork) }}" alt="">
+              {% else %}
+              <span class="ns-mark" style="font-size:18px">{{ mark_initials(c.name) }}</span>
+              {% endif %}
+            </div>
+            <div style="min-width:0; flex:1">
+              <div class="ch-name">{{ c.name }}</div>
+              {% if c.tagline %}<div class="ch-tag">{{ c.tagline }}</div>{% endif %}
+            </div>
+            <span class="ch-count">{{ c.stories }}</span>
+          </div>
+          {% if c.remit %}<p class="ch-remit">{{ c.remit }}</p>{% endif %}
+          <div class="ch-actions">
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_channel', chid=c.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+            <form method="post" action="{{ url_for('delete_channel', chid=c.id) }}"
+                  data-confirm="Delete '{{ c.name }}'? Its {{ c.stories }} stories stay, but become unfiled.">
+              <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><svg><use href="#i-news"/></svg><br>No mastheads yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+</div>
+
+{% endblock %}

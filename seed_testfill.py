@@ -17,7 +17,9 @@ import random
 import sqlite3
 import sys
 
-PROJECT = r"C:\Users\samko\Documents\Obsidian Vault\P3 (Prime-op3)\Level 3 - Workbench\IFMA v1.2"
+# Derived, not hardcoded: this still pointed at "IFMA v1.2" long after
+# the folder had been renamed twice, so it only ever ran by accident.
+PROJECT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, PROJECT)
 os.environ["IFMA_NO_BROWSER"] = "1"
 

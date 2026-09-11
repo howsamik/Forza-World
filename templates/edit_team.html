@@ -7,8 +7,8 @@
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Paddock · #{{ team.id }}</div>
-    <h1 class="page-title">Edit <span class="grad">Team Entry</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Paddock · #{{ team.id }}</div>
+    <h1 class="page-title">Edit team entry</h1>
     <p class="page-sub">{{ team.team_name }}</p>
   </div>
 </div>
@@ -17,11 +17,22 @@
   <form class="card-pad" method="post" enctype="multipart/form-data">
     <div class="form-grid">
       <div class="field">
+        <label for="t-entry">Team entry</label>
+        <input id="t-entry" type="text" name="entry_name" list="entry-names"
+               value="{{ team.entry_name or '' }}" placeholder="{{ team.team_name }}">
+        <datalist id="entry-names">
+          {% for e in sibling_entries %}<option value="{{ e }}">{% endfor %}
+        </datalist>
+        <div class="hint">Which run of seasons this one belongs to. Leave blank and the
+          team name groups it, which is right for an ordinary rename. Fill it in when the
+          name changed but the entry did not — a title sponsor joining it, say.</div>
+      </div>
+      <div class="field">
         <label for="t-name">Team name</label>
         <input id="t-name" type="text" name="team_name" value="{{ team.team_name }}" required>
       </div>
       <div class="field">
-        <label for="t-fr">Franchise</label>
+        <label for="t-fr">Constructors lineage</label>
         <select id="t-fr" name="franchise_id" required>
           {% for f in franchises %}<option value="{{ f.id }}" {{ 'selected' if f.id == team.franchise_id }}>{{ f.original_name }}</option>{% endfor %}
         </select>
@@ -60,6 +71,20 @@
           <input type="color" value="{{ team.color_accent or '#00d4ff' }}">
           <input type="text" name="color_accent" placeholder="#00d4ff" value="{{ team.color_accent or '' }}">
         </div>
+      </div>
+      <div class="field">
+        <label for="t-car">Car model</label>
+        <input id="t-car" type="text" name="car_model" value="{{ team.car_model or '' }}" placeholder="e.g. FFXevo3">
+      </div>
+      <div class="field">
+        <label for="t-eng">Engine model</label>
+        <input id="t-eng" type="text" name="engine_model" value="{{ team.engine_model or '' }}" placeholder="e.g. FlareEvo3">
+      </div>
+      <div class="field">
+        <label for="t-wcc">Final WCC position</label>
+        <input id="t-wcc" type="number" name="wcc_position" min="1" max="30"
+               value="{{ team.wcc_position or '' }}" placeholder="leave empty while the season runs">
+        <div class="hint">The recorded result. Standings elsewhere are computed from today's points scheme.</div>
       </div>
       <div class="field span-2">
         <label>Team logo</label>

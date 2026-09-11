@@ -7,9 +7,9 @@
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World · #{{ person.id }}</div>
-    <h1 class="page-title">Edit <span class="grad">Staff</span></h1>
-    <p class="page-sub">{{ person.full_name }} — {{ person.role | capitalize }}</p>
+    <div class="eyebrow"><i class="tone-dot"></i> World · #{{ person.id }}</div>
+    <h1 class="page-title">Edit staff</h1>
+    <p class="page-sub">{{ person.full_name }} — {{ person.role | role }}</p>
   </div>
 </div>
 
@@ -24,7 +24,7 @@
       <div class="field">
         <label for="s-role">Role</label>
         <select id="s-role" name="role_select" data-role-select>
-          {% for r in STAFF_ROLES %}<option value="{{ r }}" {{ 'selected' if person.role == r }}>{{ r | capitalize }}</option>{% endfor %}
+          {% for r in STAFF_ROLES %}<option value="{{ r }}" {{ 'selected' if person.role == r }}>{{ r | role }}</option>{% endfor %}
           <option value="__custom" {{ 'selected' if not is_known }}>Custom…</option>
         </select>
       </div>

@@ -5,8 +5,8 @@
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Paddock</div>
-    <h1 class="page-title">Team <span class="grad">Entries</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Paddock</div>
+    <h1 class="page-title">Team entries</h1>
     <p class="page-sub">Per-season registrations with liveries, budgets and voluntary credit. Open a team for its full profile.</p>
   </div>
   <div class="head-actions">
@@ -14,6 +14,14 @@
     <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Entry</button>
   </div>
 </div>
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('teams') }}
+</div>
+
+{{ ui.shelf('teams', [('stat-entries','Entries'), ('stat-active','Running'), ('stat-budget','Total budget'),
+    ('stat-teams','Distinct lineages'), ('table','Entry table')]) }}
+
 
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
@@ -26,7 +34,7 @@
             <input id="t-name" type="text" name="team_name" placeholder="e.g. Apex Racing Blue" required>
           </div>
           <div class="field">
-            <label for="t-fr">Franchise</label>
+            <label for="t-fr">Constructors lineage</label>
             <select id="t-fr" name="franchise_id" required>
               <option value="">— Select —</option>
               {% for f in franchises %}<option value="{{ f.id }}">{{ f.original_name }}</option>{% endfor %}
@@ -85,18 +93,30 @@
   </div>
 </div>
 
-<div class="card reveal">
+{% set running = teams | rejectattr('is_completed') | list %}
+{% set budget = teams | sum(attribute='current_budget') %}
+{% set distinct = teams | map(attribute='franchise_name') | unique | list %}
+
+<div class="wgrid" data-wgrid="teams">
+
+{{ ui.stat_tile('stat-entries', 'Season entries', teams | length, 'i-team') }}
+{{ ui.stat_tile('stat-active', 'In a running season', running | length, 'i-flag') }}
+{{ ui.stat_tile('stat-budget', 'Combined budget', budget | round | int, 'i-loan', sub='euros across every entry') }}
+{{ ui.stat_tile('stat-teams', 'Distinct lineages', distinct | length, 'i-shield') }}
+
+<div class="widget" data-id="table" style="--w:8; --h:9">
+<div class="card reveal" style="height:100%">
   {% if teams %}
-  <div class="table-wrap">
+  <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr>
-        <th>Team</th><th>Livery</th><th>Franchise</th><th>Manufacturer</th><th>Season</th>
+        <th>Team</th><th>Livery</th><th>Lineage</th><th>Manufacturer</th><th>Season</th>
         <th class="t-right">Budget</th><th class="t-right">Strikes</th>
         <th>Voluntary Loan</th><th class="t-right">Actions</th>
       </tr></thead>
       <tbody data-reorder="teams">
         {% for t in teams %}
-        <tr data-id="{{ t.id }}">
+        <tr class="livery" data-id="{{ t.id }}" style="--cp:{{ livery(t.color_primary, t.team_name) }}">
           <td style="padding-left:0"><div style="display:flex; align-items:stretch; gap:10px">
             <span class="team-strip" style="background:{{ t.color_primary or '#5d6378' }}; box-shadow:0 0 12px {{ t.color_primary or 'transparent' }}"></span>
             {% if t.logo_image %}<img src="{{ url_for('uploaded_file', filename=t.logo_image) }}" style="width:26px;height:26px;object-fit:contain;align-self:center;border-radius:6px">{% endif %}
@@ -120,7 +140,7 @@
               <button class="btn btn-ghost btn-sm" type="submit"><svg><use href="#i-loan"/></svg></button>
             </form>
           </td>
-          <td>
+          <td class="fade">
             <div class="t-actions">
               <a class="btn btn-ghost btn-sm" href="{{ url_for('team_profile', tid=t.id) }}"><svg><use href="#i-team"/></svg></a>
               <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_team', tid=t.id) }}"><svg><use href="#i-edit"/></svg></a>
@@ -137,6 +157,10 @@
   {% else %}
   <div class="empty"><svg><use href="#i-team"/></svg><br>No team entries — register the first outfit for a live season.</div>
   {% endif %}
+</div>
+
+</div>
+
 </div>
 
 {% endblock %}

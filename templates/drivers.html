@@ -5,8 +5,8 @@
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World</div>
-    <h1 class="page-title">Dri<span class="grad">vers</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> World</div>
+    <h1 class="page-title">Drivers</h1>
     <p class="page-sub">The grid roster — numbers, market values, career stats. Click any driver for their full profile.</p>
   </div>
   <div class="head-actions">
@@ -15,12 +15,19 @@
   </div>
 </div>
 
-<div class="tabs reveal">
+<div class="toolbar reveal">
+  <div class="toolbar-l"><div class="tabs">
   <span class="sort-note" style="align-self:center; margin-right:6px">Sort:</span>
   {% for key, label in [('custom','Custom'), ('number','Number'), ('nat','Nationality'), ('name','Name'), ('champs','Championships')] %}
   <a class="tab-btn {{ 'active' if sort == key }}" href="{{ url_for('list_drivers', sort=key) }}">{{ label }}</a>
   {% endfor %}
+  </div></div>
+  {{ ui.layout_bar('drivers') }}
 </div>
+
+{{ ui.shelf('drivers', [
+    ('stat-total','On the grid'), ('stat-active','Active'), ('stat-wins','Wins'),
+    ('stat-value','Market value'), ('countries','Nationalities'), ('table','Driver roster')]) }}
 
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
@@ -69,7 +76,7 @@
     </span>
   </td>
   <td class="t-strong"><a href="{{ url_for('driver_profile', did=d.id) }}" style="color:inherit; text-decoration:none">{{ d.full_name }}</a></td>
-  <td><span style="white-space:nowrap">{% if d.nationality %}<span style="font-size:17px">{{ d.nationality | flag }}</span> {{ COUNTRIES.get(d.nationality, d.nationality) }}{% else %}—{% endif %}</span></td>
+  <td><span style="white-space:nowrap">{{ flag_svg(d.nationality, 20) }} {{ COUNTRIES.get(d.nationality, d.nationality or 'Not set') }}</span></td>
   <td>
     {% if d.status == 'active' %}<span class="pill pill-green"><span class="dot"></span>Active</span>
     {% elif d.status == 'benched' %}<span class="pill pill-amber">Benched</span>
@@ -100,18 +107,51 @@
   <th class="t-right">Podiums</th><th class="t-right">DNF</th><th class="t-right">Actions</th></tr>
 {% endset %}
 
+
+{% set act = drivers | selectattr('status', 'equalto', 'active') | list %}
+{% set nats = {} %}
+{% for d in drivers if d.nationality %}{% if nats.update({d.nationality: nats.get(d.nationality, 0) + 1}) %}{% endif %}{% endfor %}
+
+<div class="wgrid" data-wgrid="drivers">
+
+{{ ui.stat_tile('stat-total', 'On the grid', drivers | length, 'i-helmet') }}
+{{ ui.stat_tile('stat-active', 'Active', act | length, 'i-flag',
+                sub=(drivers | length - act | length) ~ ' retired or benched') }}
+{{ ui.stat_tile('stat-wins', 'Wins', drivers | sum(attribute='stat_wins'), 'i-trophy') }}
+{{ ui.stat_tile('stat-value', 'Combined value', drivers | sum(attribute='base_value') | round | int, 'i-loan', sub='euros') }}
+
+<div class="widget" data-id="countries" style="--w:8; --h:2">
+  <div class="card reveal" style="height:100%">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-circuit"/></svg>Nationalities</div>
+      <span class="sort-note">{{ nats | length }} represented &middot; {{ drivers | length - (drivers | selectattr('nationality') | list | length) }} not set</span></div>
+    <div class="wbody card-pad">
+      {% if nats %}
+      <div class="flag-row">
+        {% for code, n in nats | dictsort(by='value', reverse=True) %}
+        <span class="flag-tag">{{ flag_svg(code, 20) }}{{ COUNTRIES.get(code, code) }}<b>{{ n }}</b></span>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty" style="padding:8px 0">No driver has a nationality set yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="widget" data-id="table" style="--w:8; --h:9">
+
 {% if groups is not none %}
   {% for champ_name, ds in groups.items() %}
-  <div class="card reveal" style="margin-bottom:16px">
+  <div class="card reveal" style="margin-bottom:16px; height:100%">
     <div class="card-head"><div class="card-title"><svg><use href="#i-trophy"/></svg>{{ champ_name }}</div>
       <span class="count-chip">{{ ds | length }}</span></div>
-    <div class="table-wrap"><table class="tbl"><thead>{{ head }}</thead>
+    <div class="table-wrap wbody"><table class="tbl"><thead>{{ head }}</thead>
       <tbody>{% for d in ds %}{{ driver_row(d) }}{% endfor %}</tbody></table></div>
   </div>
   {% endfor %}
 {% elif drivers %}
   <div class="card reveal">
-    <div class="table-wrap"><table class="tbl"><thead>{{ head }}</thead>
+    <div class="table-wrap wbody"><table class="tbl"><thead>{{ head }}</thead>
       <tbody {{ 'data-reorder=drivers' if sort == 'custom' }}>
         {% for d in drivers %}{{ driver_row(d) }}{% endfor %}
       </tbody></table></div>
@@ -119,5 +159,9 @@
 {% else %}
   <div class="card reveal"><div class="empty"><svg><use href="#i-helmet"/></svg><br>No drivers yet — sign the first hotshoe.</div></div>
 {% endif %}
+
+</div>
+
+</div>
 
 {% endblock %}

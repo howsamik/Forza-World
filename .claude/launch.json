@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ifma",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set IFMA_NO_BROWSER=1&& python app.py"],
+      "port": 8080
+    }
+  ]
+}

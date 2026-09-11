@@ -261,6 +261,43 @@ def init_db():
         )
     """)
 
+    # ── NEWS_CHANNEL ──────────────────────────────────────────────────────
+    # The magazines. A category says what a story is about; a channel says
+    # who published it. They are independent: one masthead carries several
+    # categories, and a category can appear in more than one masthead.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS news_channel (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            name       TEXT NOT NULL UNIQUE,
+            tagline    TEXT,
+            remit      TEXT,
+            color      TEXT NOT NULL DEFAULT '#9ba1b6',
+            artwork    TEXT,
+            sort_order INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+
+    # ── CHAMP_SHOWCAR ─────────────────────────────────────────────────────
+    # A championship's showcars over time. Each row is one car — a drawn
+    # blueprint key from showcars.py and/or an uploaded photo — tied to an
+    # era, a season, or neither. The hub shows the most specific match for
+    # the current season and falls back to the championship's own showcar.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS champ_showcar (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            championship_id INTEGER NOT NULL,
+            era_id          INTEGER,
+            season_id       INTEGER,
+            label           TEXT,
+            showcar         TEXT,
+            image           TEXT,
+            is_seed         INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY (championship_id) REFERENCES championship(id) ON DELETE CASCADE,
+            FOREIGN KEY (era_id)          REFERENCES era(id)          ON DELETE SET NULL,
+            FOREIGN KEY (season_id)       REFERENCES season(id)       ON DELETE SET NULL
+        )
+    """)
+
     # ── APP_SETTING ───────────────────────────────────────────────────────
     cur.execute("""
         CREATE TABLE IF NOT EXISTS app_setting (
@@ -428,6 +465,46 @@ def _migrate(conn, cur):
         ("loan",       "taken_quarter",    "INTEGER"),
         ("circuit",    "lap_record_cycle_id", "INTEGER"),
         ("circuit",    "lap_record_quarter",  "INTEGER"),
+        # The written team history. Belongs to the lineage, not to a season.
+        ("franchise",  "history",          "TEXT"),
+        # A chassis and an engine are named per season, like the livery is.
+        ("team_entry", "car_model",        "TEXT"),
+        ("team_entry", "engine_model",     "TEXT"),
+        # Final constructors' position. compute_standings can derive one, but
+        # only under today's points scheme; the recorded result is the fact.
+        ("team_entry", "wcc_position",     "INTEGER"),
+        # Badges. The franchise logo carries across every season the way the
+        # country does; team_entry.logo_image stays, and overrides it for a
+        # season that ran its own mark. Where neither exists the app draws a
+        # wordmark from the name, so nothing renders blank.
+        ("championship", "logo_image",     "TEXT"),
+        ("franchise",    "logo_image",     "TEXT"),
+        # What a championship shows on its dashboard card: one line of
+        # flavour, the car its regulations are built around, and an accent
+        # that overrides the league colour where a series wants its own.
+        ("championship", "flavour_text",   "TEXT"),
+        ("championship", "showcar",        "TEXT"),
+        ("championship", "accent_color",   "TEXT"),
+        # A photo of the actual car, when one is supplied. The drawn
+        # blueprint in showcars.py is the fallback, not the preference.
+        ("championship", "showcar_image",  "TEXT"),
+        # Which masthead ran the story. NULL means unfiled, which the
+        # newsroom treats as general interest rather than hiding it.
+        ("news_log",     "channel_id",     "INTEGER"),
+        # Where a championship sits inside its league column on the
+        # championships page; dragging a pill between columns changes the
+        # tier, dragging within one changes this.
+        ("championship", "sort_order",     "INTEGER NOT NULL DEFAULT 0"),
+        # The written rulebook shown at the foot of the championship hub.
+        ("championship", "rules_text",     "TEXT"),
+        # Which named entry of the lineage this season belongs to. A
+        # constructor is not renamed season by season: it races under a
+        # name for a run of seasons, and that run is the "team entry".
+        # NULL means "group by team_name", which is right for every
+        # ordinary rename; it is set by hand when a name changes without
+        # the entry changing — a title sponsor joining the name, say, as
+        # in NEOM CycloneFox Motorsport or NEOM Audi Sport.
+        ("team_entry",   "entry_name",     "TEXT"),
     ] + [
         # Marks a row as part of the invented test fill, so it can be found
         # and removed before real data arrives. Rows created through the app

@@ -19,9 +19,40 @@ Single user, runs locally, no network, no authentication.
 - `templates/` — Jinja2 templates. All of them extend `base.html`, which also
   holds the entire stylesheet and all client-side JavaScript inline.
 - `test_rules.py` — unittest suite covering season-end money logic.
-- Packaged to `IFMA.exe` with `pyinstaller IFMA.spec`.
+- `codex.py` / `import_codex.py` / `verify_codex.py` — the loader for
+  `IFMA_Master_Data_Codex.md`, the consolidated export of the old Excel
+  files. `import_codex.py` rebuilds Formula X and Formula S from it;
+  `verify_codex.py` checks a database back against the codex. Both are
+  re-runnable and neither is needed to run the app.
+- `rework_franchises.py` / `import_teams_docx.py` — the 2026-09-08 pass that
+  reconciled the database against the two Formula XS history documents.
+  The first collapses the split franchise rows and wires up the lineage; the
+  second loads season 20, the per-season car and engine models, the WCC
+  positions and the written histories from `docs_data/`. Run in that order.
+  Both are idempotent and neither is needed to run the app.
+- `showcars.py` — the drawn side-profile blueprints a championship card
+  falls back to when no showcar photo is uploaded.
+- `seed_channels.py` — creates the five newsroom mastheads and files
+  unfiled stories under them. Re-runnable, and it only touches rows whose
+  `channel_id` is still NULL, so a hand correction is never undone.
+- Packaged to `IFMA.exe` with `python -m PyInstaller IFMA.spec --noconfirm`.
+  **The spec bundles `templates` into the binary**, so a running exe shows
+  the templates as they were at build time. Edit-and-refresh work belongs
+  in `python app.py`; rebuild only to refresh the portable copy.
+  **A build is not finished until `dist\IFMA.exe` is copied over
+  `IFMA.exe` in the project root.** PyInstaller only writes to `dist\`,
+  but the root copy is the one that gets launched, because when frozen
+  `DATABASE_PATH`, `UPLOAD_DIR` and `FONT_DIR` all resolve *next to the
+  executable* — so the root copy sits beside the real `ifma.db`,
+  `uploads\` and `fonts\`, and running `dist\IFMA.exe` instead would
+  quietly create an empty database beside itself. Rebuilding without the
+  copy step is why a rebuilt app still showed a months-old UI. The exe
+  must also be stopped before the copy, since a running one locks the
+  file — and note the onefile bootloader spawns a child, so killing the
+  process you started can leave the real server holding port 8080.
 
-Run from source with `python app.py`.
+Run from source with `python app.py`. `IFMA_NO_BROWSER=1` suppresses the
+auto-opened tab, which is what the smoke checks use.
 
 ## The data model
 
@@ -32,13 +63,52 @@ franchise → team_entry → contract → driver
 
 The load-bearing idea is **`team_entry`**: a team is not one row, it is *a
 franchise's entry in one specific season*, carrying that season's budget,
-colours and manufacturer. A team changing engine supplier or livery between
-seasons is therefore a new `team_entry`, never an edit to history. Preserve
-this. Do not flatten teams into a single row.
+colours, manufacturer, car model and engine model. A team changing engine
+supplier or livery between seasons is therefore a new `team_entry`, never an
+edit to history. Preserve this. Do not flatten teams into a single row.
+
+**Mind the vocabulary clash.** In the user's language a *team entry* is not
+one season — it is the run of seasons the constructor raced under one name.
+There are three levels, and only the outer two have their own table:
+
+```
+franchise        the constructor lineage: the whole thing
+  team entry     a run of seasons under one name — DERIVED, not stored
+    team_entry   one season: budget, livery, manufacturer, car, line-up
+```
+
+A team entry is derived by grouping a lineage's season rows on
+`COALESCE(team_entry.entry_name, team_entry.team_name)`; see
+`franchise_entries()`. The default is right for an ordinary rename, which
+*does* start a new entry (Alpine → Renault Sport, Lotus Formula X → House
+Lotus). `entry_name` is the manual override for a name that changes while
+the entry does not — a title sponsor joining it, as in NEOM CycloneFox
+Motorsport or NEOM Audi Sport. It is editable on the team-entry form.
+
+Each derived entry carries its own colours and its own share of the record.
+The constructor carries the totals, **kept per championship**, because a
+lineage's record in one series says nothing about its record in another —
+`franchise.stat_total_wins` is the all-series total and is the coarse
+number, not the interesting one. The constructor's name autofills from the
+most recent name in the highest-tier championship it raced in, and is
+overridable: `CycloneFox Motorsport` and `Endstone Automotive` are both
+manual, because their most recent names were not the ones that stuck.
 
 `franchise` is the lineage entity (`parent_franchise_id` chains ancestries).
 Anything that belongs to a team *across* seasons attaches to `franchise`;
 anything that belongs to one season attaches to `team_entry`.
+
+**A rename is not a new franchise.** Ferrari → Formula Ferrari, McLaren →
+McLaren FXRT → McLaren XRace, Lotus Formula X → House Lotus: one franchise
+each, with the name changing on `team_entry.team_name`. `parent_franchise_id`
+is for a *succession* — a buyout, a slot handover, a facilities sale — where
+the source document treats the successor as a new team with its own ledger
+(RedBull Racing → Aston Martin: "The new team's stats started from zero").
+Creating a franchise per season, or per name, is the specific mistake the
+2026-09-08 pass existed to undo. Do not reintroduce it.
+
+**A franchise spans championships.** A team that enters both Formula X and
+Formula S is one franchise with entries in both.
 
 Cycles are ordered by `cycle.id`. There is no explicit ordering column.
 
@@ -55,9 +125,259 @@ that already exists. New *tables* go in `init_db()` with `CREATE TABLE IF NOT
 EXISTS` — that is safe for existing databases.
 
 **Reuse the existing helpers** rather than writing new ones: `fmt_money` and
-`fmt_compact` for currency, `prestige_rank` for prestige tiers, `flag_emoji`
-for nationality flags, `save_upload` / `delete_upload` for images,
-`_safe_delete` for delete routes, `get_setting` / `set_setting` for settings.
+`fmt_compact` for currency, `prestige_rank` for prestige tiers, `flag_svg` for
+nationality flags, `save_upload` / `delete_upload` for images, `_safe_delete`
+for delete routes, `get_setting` / `set_setting` for settings,
+`franchise_chain` and `franchise_name_history` for lineage display.
+
+**Inter is served, not fetched.** `fonts/Inter.ttf` and `Inter-Italic.ttf`
+are the two variable faces, served by the `/fonts/<name>` route from a
+folder that sits beside the exe the way `uploads` does — so no change to
+`IFMA.spec`, and no network call from an app that has none. One file covers
+weights 100-900. Keep the folder with the app when you move it.
+
+**Flags are drawn, not emoji.** `flag_emoji` still exists, but Chrome on
+Windows renders a regional-indicator pair as two letters rather than a flag,
+so templates call `flag_svg(code, size)` instead. It returns Markup, sizes
+itself with an inline `style` (a stylesheet rule would beat a `width`
+attribute), and falls back to a lettered plate for a code it cannot draw —
+so an unset nationality still renders as a visible gap to fill.
+
+**A category is not a masthead.** `news_category` says what a story is
+about (transfer, record, scandal); `news_channel` says which magazine ran
+it. They are independent, and `news_log` carries both. The imported stories
+all have `category_tag = 'info'`, so `seed_channels.py` files them by
+keywords in the description instead — the only signal that exists.
+
+**The newsstand skips non-headlines.** The codex import once left 36 rows
+whose description was a bare number, a stray `True`/`False`, a dangling
+"Manufacturer points:" label or a circuit name — two results tables read
+as stories. They were deleted on 2026-09-09 (copies in
+`../IFMA-backups/2026-09-09-news/`), and `is_headline()` stays on the
+newsstand as the guard, because otherwise a masthead leads with "374".
+
+**The visual language is One UI, and it lives in the `:root` tokens.**
+Everything below is a token; a component that hard-codes a colour, radius,
+duration or shadow instead of reading one is the bug.
+
+- *Ground and surfaces* — `--bg-0/1` for the page, `--surface-1..4` for
+  resting, raised, pressed and popover. Elevation is tone, not shadow.
+- *Edges* — `--stroke` is faint on purpose; `--edge-light` is the 1px catch
+  of light along a panel's top that actually separates it from the ground.
+  `--hairline` for row separators.
+- *Tone* — each hub is its own app in the Samsung sense (Health is green,
+  Calendar is blue): `<body data-tone="world|paddock|…">` is set in
+  `base.html` from the same hub table that lights the active nav item,
+  and `body[data-tone]` sets `--tone`, `--tone-2` (the companion hue the
+  softglow drifts toward) and, from those, `--accent`. The ground
+  (`.bg-fx`), the title glow (`.page-head::before`), the profile cover
+  band (`.hero-strip`), row hover and the nav underline all read
+  `--tone`. A team profile overrides it with the livery colour.
+- *Accent* — `--accent` is the one system colour and follows the tone;
+  `--accent-soft` is its tonal container (active nav, selected chip,
+  focused field). `--a1/2/3` are brand colours for the dashboard wordmark
+  and league tiers only — **no gradient text anywhere else**. Page
+  titles are one solid colour, sentence case, no capitals; the
+  `<span class="grad">` split-word titles were removed on 2026-09-09
+  and must not come back.
+- *Semantic* — `--ok / --warn / --err / --info`, each with a `-soft` fill.
+- *Shape* — `--r-xl..xs` plus `--r-pill`; `--corner: squircle`. Note the
+  CSS `superellipse(K)` exponent is 2^K: `superellipse(2)` is the squircle,
+  `superellipse(4)` is nearly square. That mistake shipped once.
+- *Type* — `--fs-*` scale, `--lh-tight/body`, `--tracking-label/tight`.
+- *Spacing* — `--sp-1..8` (4 to 40px).
+- *Elevation* — `--shadow-1..3` are wide and faint; `--glow-soft/hard` are
+  the accent's own light and replace bright outlines on hover and focus;
+  `--focus-ring` for fields.
+- *Motion* — `--dur-fast/base/slow`; `--ease-oneui` is the standard
+  settle, `--ease-spring` overshoots and is for things that *arrive*
+  (toasts), never for things that resize.
+- *Materials* — panels are frosted glass (`--glass-blur/sat`) with a
+  ripple-and-grain overlay at `--grain`; controls are brushed steel.
+  Steel is three tokens, always stacked in this order:
+  `--steel-sheen, --steel-grain, --steel-body`. **The grain is
+  horizontal** (`repeating-linear-gradient(180deg, …)` — a `90deg`
+  gradient draws vertical lines, which is the wrong way round for a
+  brushed panel and shipped once). Steel is on `.btn-ghost`, `.w-btn`,
+  `.num-plate`, the `.tabs` well and `.mat-alu`; glass is `.card`.
+
+**A team's row carries its livery, and `livery()` guarantees there is
+one.** Team tables tint the cells behind the identity and the stats in
+`--cp`, with a `fade` cell carrying the gradient out and `.pc` cells left
+clear so a gold, silver or bronze finishing position reads against the
+panel rather than against a colour. Exactly one of the 321 imported team
+entries has a real `color_primary`, so `livery(color, name)` falls back
+to the same stable per-name hue that draws the team's generated badge —
+without it every tinted row would be the one fallback shade and the
+colour would distinguish nothing. A real livery entered later overrides
+it. The "Livery" swatch column still shows the stored colours, unset and
+grey, because that column is a record, not a distinguisher.
+
+Controls are full pills. Nav rows are pills. Tabs sit in one pill-shaped
+well. Chips are tonal with no ring. Fields are tonal wells, not black boxes.
+Labels are sentence case — stat labels, table headers, pills, field labels
+— not tracked capitals; the only uppercase left is the league tier badge.
+
+Every page below the dashboard has the same skeleton: `.page-head` (the
+breadcrumb pill with a `.tone-dot`, the big title, `.page-sub`, actions
+on the right, softglow behind), then `.toolbar` (sort tabs or a label on
+the left, the `layout_bar` on the right), then the widget grid. Profile
+pages open on a card whose `.hero-strip` is a cover band in the tone.
+The title also folds into the bar as `#fwCrumb` once it scrolls under it.
+
+Do not put a sweeping sheen on a card: that lived on `.card.lift::after`,
+outranked `.card::after`, and silently removed the texture from every
+lifting card. Hover is a tone step plus `--glow-soft`, nothing else.
+
+Circles and capsules are excluded from `corner-shape` and stay `round` — a
+dot with a squircle corner stops being a dot. The exclusion list sits
+directly under the universal rule in `base.html`. The rule is also scoped
+`:not(svg):not(svg *)`: applied to the `<rect>`s inside the flags, Chrome
+dropped bands.
+
+**`backdrop-filter` is a per-element compositing layer. Budget it.** One
+page had 204 of them — 161 were the ghost buttons on a 78-row table, and 11
+were sticky table headers blurring inside a scroll container. That is what
+made scrolling tear. The rule now: blur belongs on *panels* (cards, the
+nav pill, popovers), never on anything repeated per row, never on anything
+`position: sticky` inside a scroller, and the hero's progressive blur is
+two layers, not four. The same goes for `mix-blend-mode` on a pseudo-
+element — it forces the whole card to re-composite against what is under
+it every frame, and white noise at 7% plain opacity reads the same on a
+dark surface as overlay at 38%. Check with:
+`[...document.querySelectorAll('*')].filter(e => getComputedStyle(e).backdropFilter !== 'none').length`
+— if it is more than about twenty on a list page, something is repeated
+that should not be.
+
+**The championship hub computes standings once and everything reads
+from that.** `championship_hub()` in `app.py` calls `compute_standings()`
+for every season of the series a single time and keeps the driver and
+team ranks, points and champions in `st[season_id]`; the constructors
+grid, the drivers grid, the crowns, the points records and the timeline
+all derive from that one pass, so a position can never disagree between
+two tables on the same page. A *crown* is both titles in one season
+(the WDC winner's most-started entry also topped the team standings),
+shown as the deeper gold cell; a *super win* is a win with the fastest
+lap.
+
+**Where `team_entry.wcc_position` is recorded it is the truth, for every
+purpose.** The documents carry a final WCC position for most Formula X
+seasons; `compute_standings` only reconstructs one, and the two can
+disagree — season 3 puts McLaren top on reconstructed points but second
+in the record. The recorded order is merged into `trank` before anything
+reads it, so the printed position, the title count and the crown all come
+from one source. Feeding the grid from the record while deciding crowns
+from the reconstruction is exactly the bug that put a crown next to a
+second place. The season page follows the same rule for its full-season
+constructor standings, so the two pages cannot print different placings
+for one season; the quarter-distance panels stay reconstructions, since
+no record exists for a part-run season. Formula S has no recorded
+positions anywhere and falls back to the computed rank.
+
+**Both hub tables are ordered as a grid in motion, not a hall of fame.**
+Whoever is racing now comes first, in the order they finished the last
+*completed* season (a new entry with no place there sorts to the end of
+that block); everyone else follows in the order they left — most recent
+departure first, and within one season by where they finished it. A
+constructor is "on the grid" if it has an entry in the latest season; a
+driver, if they hold a contract in it. Off-grid rows are dimmed. The
+league columns on `/championships` post every column to
+`/championships/tiers` after a drop, which writes `tier` and
+`sort_order` together. Showcars over time live in `champ_showcar`
+(era- or season-tied, most specific match wins, the championship's own
+showcar is the fallback).
+
+**A vertical timeline shows spells, not seasons, and never mixes
+championships.** `timeline_lanes(rows, keyfn)` collapses consecutive
+seasons that share a key into one dot carrying a season range, and
+splits the result into one lane per championship; the lanes render side
+by side through the `lane_open` / `lane_head` / `lane_close` / `span`
+macros in `_components.html`, so all five timelines read identically.
+Only a *run* of consecutive seasons collapses — a team a driver left and
+returned to is two spells, and should look like two. The line and its
+dots take the lane's league colour, an item overrides `--lane` with its
+own livery where it has one, and a finished spell is a hollow ring
+rather than a grey dot so the thread still reads as one line.
+
+Two traps, both of which shipped once. A dict key named `items` comes
+back from Jinja as `dict.items`, the method, because attributes resolve
+before keys — hence `stints`. And never emit `--lane: {{ x or '' }}`: an
+empty custom property is *set*, so `var(--lane, fallback)` yields nothing
+instead of the fallback and the dot disappears. Wrap it in an `{% if %}`.
+
+The same rule applies past timelines: any list that would interleave
+championships gets a `<tr class="grp">` heading per championship instead
+(see the staff profile's Seasons in Post). Tables with `data-reorder` are
+the exception — the stored order re-appends rows and would scramble the
+headings — and they carry a Championship column already.
+
+**Cached statistics are recomputed, never incremented.**
+`process_season_end` used to add a season's tallies to
+`driver.stat_wins` and friends. Increments drift: ending a season twice
+counts twice, an edited or deleted result is never subtracted, and an
+import that writes totals directly gets added to rather than replaced.
+Sixty-six of eighty-three drivers disagreed with their own race results
+this way — one profile header read 0 wins beside a career timeline
+showing 3. The season-end now recomputes each affected driver's totals
+from `race_result` outright, which is idempotent. `total_slp` is the
+exception and still accumulates, because `slp_gained` is unpopulated on
+historical rows and recomputing it would zero every licence. If a figure
+can be derived from results, derive it or recompute it; do not maintain
+a running total by hand.
+
+**A state is written out, not struck through.** There is no LIVE badge
+with a `dead` class any more — `ui.state(kind)` renders live / done /
+idle / soon with the word visible, because a struck-through "LIVE" on a
+finished season reads as a rendering fault rather than a state.
+
+**Big lists open scoped, and say so.** `/results` opens on the newest
+season that has results (6.4 MB and 6,699 rows became 332 KB and 145);
+`?all=1` still shows everything and the `.scope-bar` banner links to it.
+`/races` and `/results` both accept `season_id`, and the season page
+passes it, so "Manage races" from a season means that season's rounds.
+Any filter the customer cannot see is a filter they will report as a
+bug — always render the banner with the way out.
+
+**Correcting the user's own data: word boundaries, and know when to
+stop.** The 2026-09-10 pass fixed six marque spellings (`Maseratti`,
+`VolksWagen`, `Alpha Romeo`, `Infinity`, `KIA`, `Citroen`) and 31 rows of
+prose across `news_log`, `franchise.history` and `championship`. Two
+lessons. Every replacement is anchored with ``: the reported typo
+"alot" matched only inside **Salot** — Leon Jean-Pierre Salot — and a
+loose replace would have renamed a person. And check before believing a
+report: "Vermilion" is spelled correctly, "tragical" is a real word, and
+"Constructor's Championship" is grammatical; none were changed.
+
+Staff nationality was filled for 41 of 79, on two grounds only — the
+person is an unambiguous real-world motorsport figure, or they share a
+name with a driver already in this database, in which case the driver's
+nationality is used because that is the user's own data. **The other 38
+are invented characters and are deliberately left unset**; naming their
+countries would be fiction, not data entry. Do not "finish" them.
+
+An appointment's role may legitimately differ from the person's listed
+role — an engineer made team principal. The staff profile now says
+"also served as", rather than leaving two contradictory labels on one
+screen. It is not a validation error.
+
+**A glossary exists because the model has three words for "team".**
+`/glossary` is the reference for lineage vs team entry vs season entry,
+plus the counting terms (crown, super win, WDC/WCC, SLP). It is reachable
+from the book icon in the bar. When a term is ambiguous in the UI, link
+there rather than inventing a new synonym.
+
+**Layout chrome is one button.** `layout_bar` renders a single
+"Customize" that opens a popover holding Edit layout / Show or hide
+panels / Reset, with the standing instruction inside it rather than
+printed on every page. Reset confirms and says what it touches. A
+toolbar whose only content is that button takes `.toolbar.bare` and
+loses its background.
+
+**Every list and profile page is a widget grid.** The `.wgrid` / `.widget`
+machinery in `base.html` is generic and keyed by `data-wgrid="<name>"`, with
+the layout kept per grid in `localStorage`. Use the `layout_bar`, `shelf`,
+and `stat_tile` macros in `_components.html`; a new page gets a grid by
+following any converted page, not by writing fresh markup.
 
 **Follow the surrounding style.** No new dependencies, no build step, no
 frontend framework. Plain Flask, plain Jinja2, plain SQL.

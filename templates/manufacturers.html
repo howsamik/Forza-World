@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Manufacturers{% endblock %}
 {% block page %}
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World</div>
-    <h1 class="page-title">Manufac<span class="grad">turers</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> World</div>
+    <h1 class="page-title">Manufacturers</h1>
     <p class="page-sub">Engine and machinery suppliers. Open one for its full supply timeline.</p>
   </div>
   <div class="head-actions">
@@ -13,6 +14,14 @@
     <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Manufacturer</button>
   </div>
 </div>
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('manufacturers') }}
+</div>
+
+{{ ui.shelf('manufacturers', [('stat-total','Suppliers'), ('stat-used','In use'), ('stat-wins','Wins'),
+    ('stat-podiums','Podiums'), ('table','Supplier table')]) }}
+
 
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
@@ -45,9 +54,20 @@
   </div>
 </div>
 
-<div class="card reveal">
+{% set used = manufacturers | selectattr('supplied') | list %}
+
+<div class="wgrid" data-wgrid="manufacturers">
+
+{{ ui.stat_tile('stat-total', 'Suppliers', manufacturers | length, 'i-factory') }}
+{{ ui.stat_tile('stat-used', 'Have supplied a team', used | length, 'i-team',
+                sub=(manufacturers | length - used | length) ~ ' never used') }}
+{{ ui.stat_tile('stat-wins', 'Wins', manufacturers | sum(attribute='stat_total_wins'), 'i-trophy') }}
+{{ ui.stat_tile('stat-podiums', 'Podiums', manufacturers | sum(attribute='stat_total_podiums'), 'i-flag') }}
+
+<div class="widget" data-id="table" style="--w:8; --h:7">
+<div class="card reveal" style="height:100%">
   {% if manufacturers %}
-  <div class="table-wrap">
+  <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr>
         <th>Manufacturer</th><th class="t-right">Base Fee</th><th>Status</th><th>Prestige</th>
@@ -84,6 +104,10 @@
   {% else %}
   <div class="empty"><svg><use href="#i-factory"/></svg><br>No manufacturers yet — bring the first supplier on board.</div>
   {% endif %}
+</div>
+
+</div>
+
 </div>
 
 {% endblock %}

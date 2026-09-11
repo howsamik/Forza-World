@@ -1,5 +1,5 @@
-IFMA 1.4 - Motorsport Management Application (Portable Version)
-===============================================================
+IFMA v1.5 - Motorsport Management Application (Portable Version)
+================================================================
 
 TO RUN THE APPLICATION
 ----------------------

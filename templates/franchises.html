@@ -1,24 +1,32 @@
 {% extends "base.html" %}
 {% import "_components.html" as ui %}
-{% block title %}Franchises{% endblock %}
+{% block title %}Constructors{% endblock %}
 {% block page %}
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> World</div>
-    <h1 class="page-title">Fran<span class="grad">chises</span></h1>
-    <p class="page-sub">Team lineages that persist across seasons. Open a franchise for its full development timeline.</p>
+    <div class="eyebrow"><i class="tone-dot"></i> World</div>
+    <h1 class="page-title">Constructors</h1>
+    <p class="page-sub">Constructors lineages that persist across seasons. Open one for its full development timeline.</p>
   </div>
   <div class="head-actions">
     <span class="count-chip">{{ franchises | length }} lineages</span>
-    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Franchise</button>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New lineage</button>
   </div>
 </div>
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('franchises') }}
+</div>
+
+{{ ui.shelf('franchises', [
+    ('stat-total','Lineages'), ('stat-active','Active'), ('stat-succession','In a succession'),
+    ('stat-wins','Total wins'), ('countries','Countries'), ('table','Lineage table')]) }}
 
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
     <div class="card">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create Franchise</div></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create constructors lineage</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_franchise') }}">
         <div class="form-grid">
           <div class="field">
@@ -54,19 +62,55 @@
   </div>
 </div>
 
-<div class="card reveal">
+{% set active = franchises | selectattr('status', 'equalto', 'active') | list %}
+{% set linked = franchises | selectattr('parent_name') | list %}
+{% set total_wins = franchises | sum(attribute='stat_total_wins') %}
+{% set countries = {} %}
+{% for f in franchises if f.country %}
+  {% if countries.update({f.country: countries.get(f.country, 0) + 1}) %}{% endif %}
+{% endfor %}
+
+<div class="wgrid" data-wgrid="franchises">
+
+{{ ui.stat_tile('stat-total', 'Lineages', franchises | length, 'i-shield') }}
+{{ ui.stat_tile('stat-active', 'Active now', active | length, 'i-flag',
+                sub = (franchises | length - active | length) ~ ' dormant or defunct') }}
+{{ ui.stat_tile('stat-succession', 'In a succession', linked | length, 'i-era',
+                sub='lineages that took over another') }}
+{{ ui.stat_tile('stat-wins', 'Wins recorded', total_wins, 'i-trophy') }}
+
+<div class="widget" data-id="countries" style="--w:8; --h:2">
+  <div class="card reveal" style="height:100%">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-circuit"/></svg>Countries on the grid</div>
+      <span class="sort-note">{{ countries | length }} represented · {{ franchises | length - (franchises | selectattr('country') | list | length) }} not set</span></div>
+    <div class="wbody card-pad">
+      {% if countries %}
+      <div class="flag-row">
+        {% for code, n in countries | dictsort(by='value', reverse=True) %}
+        <span class="flag-tag">{{ flag_svg(code, 20) }}{{ COUNTRIES.get(code, code) }}<b>{{ n }}</b></span>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty" style="padding:8px 0">No lineage has a country set yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="widget" data-id="table" style="--w:8; --h:8">
+<div class="card reveal" style="height:100%">
   {% if franchises %}
-  <div class="table-wrap">
+  <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr>
-        <th>Franchise</th><th>Derived From</th><th>Status</th><th>Prestige</th>
+        <th>Lineage</th><th>Derived From</th><th>Status</th><th>Prestige</th>
         <th class="t-right">Wins</th><th class="t-right">Podiums</th><th class="t-right">Titles</th><th class="t-right">Actions</th>
       </tr></thead>
       <tbody data-reorder="franchises">
         {% for f in franchises %}
         <tr data-id="{{ f.id }}">
           <td class="t-strong">
-            {% if f.country %}<span style="font-size:16px">{{ f.country | flag }}</span> {% endif %}
+            {{ flag_svg(f.country, 20) }} 
             <a href="{{ url_for('franchise_profile', fid=f.id) }}" style="color:inherit; text-decoration:none">{{ f.original_name }}</a>
           </td>
           <td>{{ f.parent_name or '—' }}</td>
@@ -84,7 +128,7 @@
             <div class="t-actions">
               <a class="btn btn-ghost btn-sm" href="{{ url_for('franchise_profile', fid=f.id) }}"><svg><use href="#i-shield"/></svg></a>
               <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_franchise', fid=f.id) }}"><svg><use href="#i-edit"/></svg></a>
-              <form method="post" action="{{ url_for('delete_franchise', fid=f.id) }}" data-confirm="Delete franchise '{{ f.original_name }}'?">
+              <form method="post" action="{{ url_for('delete_franchise', fid=f.id) }}" data-confirm="Delete lineage '{{ f.original_name }}'?">
                 <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
               </form>
             </div>
@@ -95,8 +139,11 @@
     </table>
   </div>
   {% else %}
-  <div class="empty"><svg><use href="#i-shield"/></svg><br>No franchises yet — found the first racing dynasty.</div>
+  <div class="empty"><svg><use href="#i-shield"/></svg><br>No lineages yet — found the first racing dynasty.</div>
   {% endif %}
+</div>
+</div>
+
 </div>
 
 {% endblock %}

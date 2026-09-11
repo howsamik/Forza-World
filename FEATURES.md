@@ -9,8 +9,8 @@ describes one slice of work toward it.
 - `specs/*.md` — one task each, disposable once implemented.
 
 **Status** is marked per feature: **Built** (working today), **Partial** (some
-of it exists), **Missing** (no code yet). Last measured 2026-09-02 against the
-1.4 schema and its 86 routes.
+of it exists), **Missing** (no code yet). Last measured 2026-09-08 against the
+1.4 schema.
 
 ---
 
@@ -29,6 +29,25 @@ Super Licence points awarded, and manufacturer payouts. — **Built**
 
 A championship must also state whether it supports an academy, and which other
 championship serves as its feeder. — **Missing** (see §8)
+
+**Championships page** — a hero wordmark with the world counts, a carousel of
+portrait cards (car photo or blueprint dissolving into the glass, logo on a
+frosted island, live pip, name, league, flavour text, Enter), and five league
+columns of frosted pills. Dragging a pill between columns changes the series'
+league level and so its payouts; dragging within a column orders it. — **Built**
+
+**Championship hub** (`/championships/<id>`) — name with the live pill, league,
+flavour text and the series' own counts; then a timeline with the eras washed
+under the season bars; a constructors table (crowns, super wins, wins, podiums
+with the medal breakdown, one-twos, double podiums) with a season-by-season
+finishing grid (gold/silver/bronze, crown seasons in deeper gold, out teams
+dimmed); the same for every driver who raced there (nationality, number, best
+WDC finish, best race finish, fastest laps, DNFs); every circuit raced with
+iteration, scores, seasons, length, laps, lap record and most/latest winner;
+the current showcar with a saved list tied to eras and seasons; driver and
+constructor points records (new signings start at 0); and the rulebook. —
+**Built**, rulebook text still to be written; super wins depend on the
+fastest-lap flag, which the document import rarely carried.
 
 **Eras** — named groups of seasons inside one championship where a specific
 ruleset applies. An era runs for however long it needs to, names the cycles it
@@ -81,7 +100,19 @@ Each driver carries:
 ## 3. Teams
 
 **Franchises are lineages.** A franchise can descend from another, so a team's
-ancestry is traceable. — **Built**
+ancestry is traceable. — **Built**. The profile prints the succession chain
+(`franchise_chain`), so a page shows *Velocity Racing → Vanwall Racing* rather
+than one hop. A rename is not a lineage step: a team that changes its name
+stays one franchise, and the names it has used are derived from the per-season
+`team_entry.team_name` by `franchise_name_history`. Only a buyout, a slot
+handover or a facilities sale sets `parent_franchise_id`.
+
+**One franchise per real entity, across championships.** A team that enters
+both Formula X and Formula S is one franchise with entries in both, not two
+rows sharing a name. — **Built** (agreed 2026-09-08).
+
+**Written team history** — long-form prose on the franchise, shown on the
+profile and editable on the franchise form. — **Built**.
 
 A team's presence in one season is a **team entry**, which carries that
 season's own budget, colours, manufacturer and logo. A team changing engine
@@ -94,8 +125,13 @@ Each team carries:
   with the fastest lap), wins, podiums with a P1/P2/P3 breakdown, 1-2 finishes,
   double podiums — **Built**
 - where and when they raced, and their results — **Built**
-- distinct colours: one primary plus one or two accents — **Built**
+- distinct colours: one primary plus one or two accents — **Built** (no entry
+  has colours set yet; the templates fall back to the violet default)
 - manufacturer — **Built**
+- **car model** and **engine model**, per season — **Built**
+- **final WCC position**, per season — **Built**. `compute_standings` can
+  derive a position, but only under today's points scheme; the recorded number
+  is the fact.
 - logo image — **Built**
 - budget — **Built**
 - **country** — **Built**. Held on the franchise, not the season entry, so it
@@ -336,6 +372,20 @@ Agreed 2026-09-01, in order:
 **Driver value per race** is not in the order because the formula does not
 exist yet.
 
-**Ahead of all of it:** the database currently holds no real data. If the
-Excel file is still the only real copy of the racing history, an import path
-matters more than any feature here.
+**Ahead of all of it:** ~~the database currently holds no real data~~ — the
+history is loaded. Formula X seasons 1–20 and Formula S seasons 1–11 are in,
+imported from the codex and then reconciled against the two Formula XS history
+documents on 2026-09-08 (`import_teams_docx.py`, `rework_franchises.py`).
+
+**Data still missing**, in rough order of how much it costs to leave out:
+
+- livery colours — no `team_entry` has any
+- staff nationalities — none of the 79 have one
+- franchise countries — 18 of 44 unset
+- Formula S driver nationalities — 29 drivers unset
+- contract salaries — every contract reads 0
+- seven Formula S teams named in the source document with no season to sit in
+  (Raikönnen Corse, Volkermann, SoleStar, Porsche RennSport Design, Silvæ
+  Racing, Tenkai Zero Racing, Sträthorn) — presumably Formula S season 12
+- written histories for Toyota, Blaze Point and Team Mugen — the source
+  document has the headings but no prose yet

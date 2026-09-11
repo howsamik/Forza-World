@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Edit Championship{% endblock %}
 {% block page %}
 
@@ -6,14 +7,14 @@
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition · #{{ championship.id }}</div>
-    <h1 class="page-title">Edit <span class="grad">Championship</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Competition · #{{ championship.id }}</div>
+    <h1 class="page-title">Edit championship</h1>
     <p class="page-sub">{{ championship.name }}</p>
   </div>
 </div>
 
 <div class="card form-card reveal">
-  <form class="card-pad" method="post">
+  <form class="card-pad" method="post" enctype="multipart/form-data">
     <div class="form-grid">
       <div class="field">
         <label for="ch-name">Name</label>
@@ -31,6 +32,48 @@
           {% for t, (lname, lcolor) in LEAGUES.items() %}<span style="color:{{ lcolor }}">{{ lname }}</span>{% endfor %}
         </div>
         <div class="hint">The league level sets the champion's SLP bonus and the team prize paid out at season end.</div>
+      </div>
+      <div class="field span-2">
+        <label>Championship logo</label>
+        {{ ui.uploader('logo_image', url_for('uploaded_file', filename=championship.logo_image) if championship.logo_image else None, contain=True, label='Drop a logo or click to browse') }}
+        {% if championship.logo_image %}
+        <label class="check-row" style="margin-top:8px"><input type="checkbox" name="remove_logo" value="1"> Remove current logo</label>
+        {% endif %}
+        <div class="hint">With no logo the app draws a wordmark from the name — Formula X reads FX.</div>
+      </div>
+      <div class="field span-2">
+        <label for="ch-flavour">Flavour text</label>
+        <input id="ch-flavour" type="text" name="flavour_text" maxlength="220"
+               value="{{ championship.flavour_text or '' }}"
+               placeholder="One line describing what this series is about.">
+        <div class="hint">Shown on the dashboard card when the series is opened. Keep it to a sentence.</div>
+      </div>
+      <div class="field">
+        <label for="ch-car">Showcar</label>
+        <select id="ch-car" name="showcar">
+          <option value="">— None —</option>
+          {% for key, label in SHOWCAR_CHOICES %}
+          <option value="{{ key }}" {{ 'selected' if championship.showcar == key }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <div class="hint">The car the regulations are built around. Drawn as a blueprint on the card unless you upload a photo below.</div>
+      </div>
+      <div class="field span-2">
+        <label>Showcar photo</label>
+        {{ ui.uploader('showcar_image', url_for('uploaded_file', filename=championship.showcar_image) if championship.showcar_image else None, contain=True, label='Drop a photo of the car, side-on and facing left') }}
+        {% if championship.showcar_image %}
+        <label class="check-row" style="margin-top:8px"><input type="checkbox" name="remove_showcar_image" value="1"> Remove current photo</label>
+        {% endif %}
+        <div class="hint">Overrides the drawn blueprint. A cut-out with a transparent background sits best on the card.</div>
+      </div>
+      <div class="field">
+        <label for="ch-accent">Accent colour</label>
+        <div class="color-pair">
+          <input type="color" value="{{ championship.accent_color or '#8b5cf6' }}">
+          <input id="ch-accent" type="text" name="accent_color"
+                 value="{{ championship.accent_color or '' }}" placeholder="league colour">
+        </div>
+        <div class="hint">Leave empty to use the league level's colour.</div>
       </div>
     </div>
     <div class="form-actions">

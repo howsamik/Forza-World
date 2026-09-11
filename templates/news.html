@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Newsroom{% endblock %}
 {% block page %}
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Media</div>
-    <h1 class="page-title">News<span class="grad">room</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Media</div>
+    <h1 class="page-title">Newsroom</h1>
     <p class="page-sub">Latest picks ranked by hotness, plus per-championship and worldwide desks. Drag any story in the archive to reorder.</p>
   </div>
   <div class="head-actions">
@@ -14,6 +15,14 @@
     <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Story</button>
   </div>
 </div>
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('news') }}
+</div>
+
+{{ ui.shelf('news', [('stat-total','Stories'), ('stat-cats','Categories'), ('stat-seasons','Seasons tagged'),
+    ('stat-recent','Latest cycle')]) }}
+
 
 <div class="collapse" id="cat-panel">
   <div class="collapse-inner">
@@ -109,6 +118,19 @@
   </div>
 </div>
 {% endmacro %}
+
+{% set cats = news | map(attribute='category_tag') | select | unique | list %}
+{% set tagged = news | selectattr('season_id') | list %}
+
+<div class="wgrid" data-wgrid="news" style="margin-bottom:18px">
+
+{{ ui.stat_tile('stat-total', 'Stories', news | length, 'i-news') }}
+{{ ui.stat_tile('stat-cats', 'Categories in use', cats | length, 'i-era') }}
+{{ ui.stat_tile('stat-seasons', 'Tagged to a season', tagged | length, 'i-season',
+                sub=(news | length - tagged | length) ~ ' untagged') }}
+{{ ui.stat_tile('stat-recent', 'Categories defined', categories | length, 'i-bolt') }}
+
+</div>
 
 <div class="card reveal" data-tabs>
   <div class="card-head" style="flex-wrap:wrap; gap:10px">

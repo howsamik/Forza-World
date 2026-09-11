@@ -3,10 +3,12 @@ IFMA -- Motorsport Management Application
 Flask backend with CRUD routes, edit routes, and core season-end financial logic.
 """
 
+import re
 import sqlite3
-from flask import Flask, g, render_template, request, redirect, url_for, flash
+from flask import Flask, g, render_template, request, redirect, url_for, flash, jsonify
 from database import (get_db as _standalone_db, init_db, DATABASE_PATH,
                       SEEDABLE_TABLES)
+from showcars import SHOWCARS, showcar_choices, showcar_svg
 
 import sys
 import os
@@ -70,6 +72,50 @@ LEAGUES = {
     4: ("4th League",   "#9ba1b6"),
     5: ("Experimental", "#2fe6a8"),
 }
+# Race-day conditions. The tag stored on a race is terse; these give it a
+# glyph and a full name for the tooltip on the Coming Up card.
+WEATHER_INFO = {
+    "clear":     ("☀", "Clear"),
+    "overcast":  ("☁", "Overcast"),
+    "l. rain":   ("🌧", "Light rain"),
+    "h. rain":   ("🌧", "Heavy rain"),
+    "storm":     ("⛈", "Storm"),
+    "gale":      ("🌬", "Gale"),
+    "fog":       ("🌫", "Fog"),
+    "canceled":  ("⛔", "Cancelled"),
+    "freeroam":  ("🗺", "Free roam"),
+}
+TIME_INFO = {
+    "morning":   ("🌅", "Morning"),
+    "noon":      ("☀", "Midday"),
+    "afternoon": ("🌤", "Afternoon"),
+    "sunset":    ("🌇", "Sunset"),
+    "dusk":      ("🌆", "Dusk"),
+    "night":     ("🌙", "Night"),
+    "dawn":      ("🌄", "Dawn"),
+}
+
+
+def condition(kind, tag):
+    """(glyph, label) for a weather or time-of-day tag, however it is cased."""
+    table = WEATHER_INFO if kind == "weather" else TIME_INFO
+    return table.get((tag or "").strip().lower(), ("•", tag or "Not set"))
+
+
+# One line per league, shown as the tooltip on a championship's level.
+LEAGUE_BLURB = {
+    1: "The pinnacle of the sport: the most complex rulesets, the most "
+       "advanced cars, and the most skilled drivers on any grid.",
+    2: "A full professional tier — serious machinery and serious money, one "
+       "step below the very top.",
+    3: "The proving ground. Competitive cars, tighter budgets, and the series "
+       "most drivers use to be noticed.",
+    4: "Regional and semi-pro racing. Small teams, older cars, and the widest "
+       "spread of talent anywhere.",
+    5: "Where the odd ideas run. Unusual rulesets and machinery that would "
+       "never pass scrutineering elsewhere.",
+}
+
 # Scale colours + emoji shared by complexity and difficulty sliders.
 SCALE_COLORS = ["#2fe6a8", "#ffd166", "#ffb454", "#ff4d5e", "#8b5cf6"]  # green→purple
 COMPLEXITY_LABELS = {1: "Minimal", 2: "Slightly complex", 3: "Standard",
@@ -90,6 +136,11 @@ SPONSOR_TIERS = ["Title", "Main", "Driver", "Minor"]
 # Country flags: ISO 3166-1 alpha-2 code -> (name, flag emoji).  A compact
 # but broad set covering common motorsport nations; the picker also accepts
 # free text so any nationality can still be entered.
+# The application's version. Everything that shows a version reads
+# this, so a bump is one edit here plus the folder name.
+APP_VERSION = "1.5"
+
+
 COUNTRIES = {
     "gb": "United Kingdom", "de": "Germany", "it": "Italy", "fr": "France",
     "es": "Spain", "nl": "Netherlands", "be": "Belgium", "at": "Austria",
@@ -103,7 +154,11 @@ COUNTRIES = {
     "kr": "South Korea", "in": "India", "th": "Thailand", "id": "Indonesia",
     "my": "Malaysia", "sg": "Singapore", "ae": "UAE", "sa": "Saudi Arabia",
     "qa": "Qatar", "bh": "Bahrain", "za": "South Africa", "tr": "Turkey",
-    "is": "Iceland", "lu": "Luxembourg", "mc": "Monaco",
+    "is": "Iceland", "lu": "Luxembourg", "mc": "Monaco", "sy": "Syria",
+    # Added 2026-09-10 on request; each has drawn art below.
+    "bg": "Bulgaria", "ma": "Morocco", "al": "Albania", "lt": "Lithuania",
+    "ee": "Estonia", "ad": "Andorra", "ly": "Libya", "eg": "Egypt",
+    "kz": "Kazakhstan", "ge": "Georgia", "am": "Armenia",
 }
 
 
@@ -114,6 +169,580 @@ def flag_emoji(code):
     return "".join(chr(0x1F1E6 + ord(c) - ord("a")) for c in code.lower())
 
 
+# Flag artwork, drawn rather than fetched.  Windows renders the regional-
+# indicator emoji as the two letters, not as a flag, so `flag_emoji` alone
+# is not a flag on the machine this runs on.  These specs draw one instead.
+#
+#   ("v"|"h", [colours...])  vertical or horizontal bands, equal width
+#   ("q",     [bg, canton])  a plain field with a contrasting canton
+#   ("s",     [c1, c2, canton]) alternating stripes with a canton (US)
+#   ("uj",    [])            the Union Jack
+#   ("cj",    [bg])          a field with a Union Jack canton and stars
+#   ("cl",    [])            Chile
+#   ("cn",    [])            China
+#   ("d",     [top, bottom]) a diagonal split
+#   ("c",     [bg, dot])     a centred disc
+#   ("x",     [bg, cross])   a centred cross (Swiss style)
+#   ("n",     [bg, cross])   an offset Nordic cross
+# Anything without a spec falls back to a plate carrying the country code,
+# which still reads as a deliberate badge rather than as a broken image.
+FLAG_ART = {
+    "at": ("h", ["#ed2939", "#ffffff", "#ed2939"]),
+    "ae": ("h", ["#00732f", "#ffffff", "#000000"]),
+    "ar": ("h", ["#74acdf", "#ffffff", "#74acdf"]),
+    "au": ("cj", ["#00247d"]),
+    "am": ("h", ["#d90012", "#0033a0", "#f2a800"]),
+    "be": ("v", ["#000000", "#fdda24", "#ef3340"]),
+    "bg": ("h", ["#ffffff", "#00966e", "#d62612"]),
+    "ee": ("h", ["#0072ce", "#000000", "#ffffff"]),
+    "lt": ("h", ["#fdb913", "#006a44", "#c1272d"]),
+    "bh": ("v", ["#ffffff", "#ce1126"]),
+    "br": ("c", ["#009b3a", "#002776"]),
+    "ca": ("v", ["#d52b1e", "#ffffff", "#d52b1e"]),
+    "ch": ("x", ["#d52b1e", "#ffffff"]),
+    "cl": ("cl", []),
+    "cn": ("cn", []),
+    "co": ("h", ["#fcd116", "#003893", "#ce1126"]),
+    "cz": ("d", ["#ffffff", "#d7141a"]),
+    "de": ("h", ["#000000", "#dd0000", "#ffce00"]),
+    "dk": ("n", ["#c8102e", "#ffffff"]),
+    "es": ("h", ["#aa151b", "#f1bf00", "#aa151b"]),
+    "fi": ("n", ["#ffffff", "#003580"]),
+    "fr": ("v", ["#002395", "#ffffff", "#ed2939"]),
+    "gb": ("uj", []),
+    "gr": ("h", ["#0d5eaf", "#ffffff", "#0d5eaf"]),
+    "hr": ("h", ["#ff0000", "#ffffff", "#171796"]),
+    "hu": ("h", ["#ce2939", "#ffffff", "#477050"]),
+    "id": ("h", ["#ff0000", "#ffffff"]),
+    "ie": ("v", ["#169b62", "#ffffff", "#ff883e"]),
+    "in": ("h", ["#ff9933", "#ffffff", "#138808"]),
+    "is": ("n", ["#02529c", "#ffffff"]),
+    "it": ("v", ["#008c45", "#f4f5f0", "#cd212a"]),
+    "jp": ("c", ["#ffffff", "#bc002d"]),
+    "kr": ("c", ["#ffffff", "#cd2e3a"]),
+    "lu": ("h", ["#ed2939", "#ffffff", "#00a1de"]),
+    "mc": ("h", ["#ce1126", "#ffffff"]),
+    "mx": ("v", ["#006847", "#ffffff", "#ce1126"]),
+    "my": ("s", ["#cc0001", "#ffffff", "#010066"]),
+    "nl": ("h", ["#ae1c28", "#ffffff", "#21468b"]),
+    "no": ("n", ["#ba0c2f", "#00205b"]),
+    "nz": ("cj", ["#00247d"]),
+    "pl": ("h", ["#ffffff", "#dc143c"]),
+    "pt": ("v", ["#046a38", "#da291c"]),
+    "qa": ("v", ["#ffffff", "#8a1538"]),
+    "ro": ("v", ["#002b7f", "#fcd116", "#ce1126"]),
+    "rs": ("h", ["#c6363c", "#0c4076", "#ffffff"]),
+    "ru": ("h", ["#ffffff", "#0039a6", "#d52b1e"]),
+    "sa": ("c", ["#006c35", "#ffffff"]),
+    "se": ("n", ["#006aa7", "#fecc00"]),
+    "sg": ("h", ["#ed2939", "#ffffff"]),
+    "sk": ("h", ["#ffffff", "#0b4ea2", "#ee1c25"]),
+    "sy": ("h", ["#ce1126", "#ffffff", "#000000"]),
+    "th": ("h", ["#a51931", "#f4f5f8", "#2d2a4a"]),
+    "tr": ("c", ["#e30a17", "#ffffff"]),
+    "ua": ("h", ["#0057b7", "#ffd700"]),
+    "us": ("s", ["#b31942", "#ffffff", "#0a3161"]),
+    "za": ("d", ["#007a4d", "#002395"]),
+}
+
+
+def _star(cx, cy, r, points=5, inner=0.382, rot=-90.0):
+    """A filled star as a path. rot -90 puts a point straight up."""
+    import math
+    out = []
+    for i in range(points * 2):
+        rad = r if i % 2 == 0 else r * inner
+        a = math.radians(rot + i * 180.0 / points)
+        out.append("%.2f %.2f" % (cx + rad * math.cos(a), cy + rad * math.sin(a)))
+    return "M" + " L".join(out) + " Z"
+
+
+def _pentagram(cx, cy, r, rot=-90.0):
+    """The interlaced five-point line Morocco carries — a stroked path,
+    not a filled star."""
+    import math
+    p = [(cx + r * math.cos(math.radians(rot + i * 72)),
+          cy + r * math.sin(math.radians(rot + i * 72))) for i in range(5)]
+    return "M" + " L".join("%.2f %.2f" % p[i] for i in (0, 2, 4, 1, 3, 0))
+
+
+def _serrated(x, depth, n, h=21.0):
+    """The saw-toothed hoist band of Qatar and Bahrain: a band ending in
+    n triangular points that bite into the field."""
+    step = h / (2.0 * n)
+    d = ["M0 0", "L%.2f 0" % x]
+    for i in range(n):
+        d.append("L%.2f %.2f" % (x + depth, (2 * i + 1) * step))
+        d.append("L%.2f %.2f" % (x, (2 * i + 2) * step))
+    d.append("L0 %.2f Z" % h)
+    return " ".join(d)
+
+
+def _trigram(cx, cy, rot, pattern, fill="#0b0b0b"):
+    """One of the four corner trigrams on the Korean flag. `pattern` is
+    three characters, 1 for a whole bar and 0 for a broken one."""
+    w, t, gap = 4.4, 0.8, 0.62
+    bars = []
+    for i, ch in enumerate(pattern):
+        y = cy - 1.5 * t - gap + i * (t + gap)
+        if ch == "1":
+            bars.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f"/>'
+                        % (cx - w / 2, y, w, t))
+        else:
+            half = (w - 1.2) / 2
+            bars.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f"/>'
+                        % (cx - w / 2, y, half, t))
+            bars.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f"/>'
+                        % (cx + w / 2 - half, y, half, t))
+    return ('<g fill="%s" transform="rotate(%.1f %.2f %.2f)">%s</g>'
+            % (fill, rot, cx, cy, "".join(bars)))
+
+
+def _nordic(field, cross, inner=None):
+    """A Nordic cross, offset toward the hoist. Norway and Iceland put a
+    third colour inside the white one."""
+    out = ('<rect width="30" height="21" fill="%s"/>'
+           '<rect x="7.5" width="6" height="21" fill="%s"/>'
+           '<rect y="7.5" width="30" height="6" fill="%s"/>' % (field, cross, cross))
+    if inner:
+        out += ('<rect x="9" width="3" height="21" fill="%s"/>'
+                '<rect y="9" width="30" height="3" fill="%s"/>' % (inner, inner))
+    return out
+
+
+def _cross_small(cx, cy, fill="#ff0000"):
+    """The little Bolnisi cross in each quarter of the Georgian flag."""
+    a, b = 0.62, 1.7
+    return ('<path d="M%.2f %.2f h%.2f v%.2f h%.2f v%.2f h-%.2f v%.2f h-%.2f '
+            'v-%.2f h-%.2f v-%.2f h%.2f Z" fill="%s"/>'
+            % (cx - a, cy - b, 2 * a, b - a, b - a, 2 * a, b - a, b - a,
+               2 * a, b - a, b - a, 2 * a, b - a, fill))
+
+
+# Flags whose geometry is more than bands. Each value is the SVG body for
+# the 30x21 field; flag_svg checks this before FLAG_ART, so a code here
+# overrides a simpler entry there.
+FLAG_DRAWN = {
+    # ── Europe ──────────────────────────────────────────────────────
+    "cz": ('<rect width="30" height="21" fill="#ffffff"/>'
+           '<rect y="10.5" width="30" height="10.5" fill="#d7141a"/>'
+           '<path d="M0 0 L13 10.5 L0 21 Z" fill="#11457e"/>'),
+    "sk": ('<rect width="30" height="21" fill="#ffffff"/>'
+           '<rect y="7" width="30" height="7" fill="#0b4ea2"/>'
+           '<rect y="14" width="30" height="7" fill="#ee1c25"/>'
+           '<path d="M6 4.6 h7.4 v6.6 c0 3.3 -3.7 4.9 -3.7 4.9 S6 14.5 6 11.2 Z"'
+           ' fill="#ee1c25" stroke="#ffffff" stroke-width=".8"/>'
+           '<path d="M9.7 6.2 v8 M8.2 8.1 h3 M7.5 10.2 h4.4" stroke="#ffffff"'
+           ' stroke-width=".95" fill="none"/>'),
+    "gr": ('<rect width="30" height="21" fill="#0d5eaf"/>'
+           + "".join('<rect y="%.3f" width="30" height="2.333" fill="#ffffff"/>'
+                     % (i * 2.333) for i in (1, 3, 5, 7))
+           + '<rect width="11.667" height="11.667" fill="#0d5eaf"/>'
+             '<rect x="4.667" width="2.333" height="11.667" fill="#ffffff"/>'
+             '<rect y="4.667" width="11.667" height="2.333" fill="#ffffff"/>'),
+    "pt": ('<rect width="30" height="21" fill="#da291c"/>'
+           '<rect width="12" height="21" fill="#046a38"/>'
+           '<circle cx="12" cy="10.5" r="4.3" fill="none" stroke="#ffe900"'
+           ' stroke-width="1.1"/>'
+           '<ellipse cx="12" cy="10.5" rx="1.9" ry="4.3" fill="none"'
+           ' stroke="#ffe900" stroke-width=".6"/>'
+           '<path d="M7.7 10.5 h8.6" stroke="#ffe900" stroke-width=".6"/>'
+           '<path d="M10.3 8.3 h3.4 v2.6 c0 1.7 -1.7 2.6 -1.7 2.6 s-1.7 -.9 -1.7'
+           ' -2.6 Z" fill="#ffffff" stroke="#da291c" stroke-width=".55"/>'),
+    "no": _nordic("#ba0c2f", "#ffffff", "#00205b"),
+    "is": _nordic("#02529c", "#ffffff", "#dc1e35"),
+    "rs": ('<rect width="30" height="21" fill="#c6363c"/>'
+           '<rect y="7" width="30" height="7" fill="#0c4076"/>'
+           '<rect y="14" width="30" height="7" fill="#ffffff"/>'
+           '<path d="M8.4 5.2 h6.4 v6.8 c0 3.2 -3.2 4.8 -3.2 4.8 s-3.2 -1.6 -3.2'
+           ' -4.8 Z" fill="#c6363c" stroke="#ffffff" stroke-width=".7"/>'
+           '<path d="M11.6 6.9 v6.6 M9.6 9.2 h4" stroke="#ffffff"'
+           ' stroke-width=".85" fill="none"/>'
+           '<path d="M9 4.6 h5.2 l-.7 -1.5 -1.3 .8 -1.2 -1.3 -1.2 1.3 -1.3 -.8 Z"'
+           ' fill="#ffd700"/>'),
+    "hr": ('<rect width="30" height="21" fill="#ff0000"/>'
+           '<rect y="7" width="30" height="7" fill="#ffffff"/>'
+           '<rect y="14" width="30" height="7" fill="#171796"/>'
+           '<path d="M11.4 4.2 h7.2 v7.4 c0 3.4 -3.6 5.2 -3.6 5.2 s-3.6 -1.8 -3.6'
+           ' -5.2 Z" fill="#ffffff" stroke="#ff0000" stroke-width=".6"/>'
+           + "".join('<rect x="%.2f" y="%.2f" width="1.8" height="1.85" fill="#ff0000"/>'
+                     % (11.4 + c * 1.8, 4.2 + r * 1.85)
+                     for r in range(4) for c in range(4) if (r + c) % 2 == 0)
+           + '<path d="M12.6 11.6 h4.8 c0 2.4 -2.4 3.9 -2.4 3.9 s-2.4 -1.5 -2.4'
+             ' -3.9 Z" fill="#ff0000" opacity=".55"/>'),
+    "al": ('<rect width="30" height="21" fill="#e41e20"/>'
+           # Two heads facing out, a wide notched wing each side, one tail.
+           '<path d="M15 9.4 L13.2 8.2 L11.6 5.6 L9.9 6.2 L11.2 7.4 L12.2 8.8'
+           ' L8.6 9.4 L10.4 10.6 L8.2 11.6 L10.2 12.4 L8.8 13.8 L11.6 13.4'
+           ' L12.6 15 L13.6 14.2 L15 17 L16.4 14.2 L17.4 15 L18.4 13.4'
+           ' L21.2 13.8 L19.8 12.4 L21.8 11.6 L19.6 10.6 L21.4 9.4 L17.8 8.8'
+           ' L18.8 7.4 L20.1 6.2 L18.4 5.6 L16.8 8.2 Z" fill="#000000"/>'),
+    "ad": ('<rect width="30" height="21" fill="#fedd00"/>'
+           '<rect width="10" height="21" fill="#10069f"/>'
+           '<rect x="20" width="10" height="21" fill="#d0103a"/>'
+           '<path d="M12.4 5.4 h5.2 v6.6 c0 2.9 -2.6 4.3 -2.6 4.3 s-2.6 -1.4 -2.6'
+           ' -4.3 Z" fill="#ffffff" stroke="#c8a900" stroke-width=".7"/>'
+           '<path d="M12.4 5.4 h2.6 v5.2 h-2.6 Z" fill="#d0103a" opacity=".8"/>'
+           '<path d="M15 10.6 h2.6 v1.4 c0 2.9 -2.6 4.3 -2.6 4.3 Z"'
+           ' fill="#d0103a" opacity=".8"/>'
+           '<path d="M15 5.4 h2.6 v5.2 H15 Z" fill="#fedd00" opacity=".9"/>'),
+    "ge": ('<rect width="30" height="21" fill="#ffffff"/>'
+           '<rect x="12.5" width="5" height="21" fill="#ff0000"/>'
+           '<rect y="8" width="30" height="5" fill="#ff0000"/>'
+           + _cross_small(6.2, 4.1) + _cross_small(23.8, 4.1)
+           + _cross_small(6.2, 16.9) + _cross_small(23.8, 16.9)),
+
+    # ── Americas ────────────────────────────────────────────────────
+    "br": ('<rect width="30" height="21" fill="#009b3a"/>'
+           '<path d="M15 2.2 L27.4 10.5 L15 18.8 L2.6 10.5 Z" fill="#ffdf00"/>'
+           '<circle cx="15" cy="10.5" r="4.5" fill="#002776"/>'
+           '<path d="M10.8 9.1 A5.4 5.4 0 0 0 19.2 12.2 L19.4 11.2 A5.4 5.4 0 0 1'
+           ' 10.7 8.1 Z" fill="#ffffff"/>'
+           + "".join('<circle cx="%.1f" cy="%.1f" r=".38" fill="#ffffff"/>' % p
+                     for p in ((13.2, 8.2), (16.4, 8.6), (17.8, 9.9), (12.4, 12.6),
+                               (15.6, 13.4), (14.2, 7.5)))),
+    "ar": ('<rect width="30" height="21" fill="#74acdf"/>'
+           '<rect y="7" width="30" height="7" fill="#ffffff"/>'
+           '<path d="' + _star(15, 10.5, 3.3, points=16, inner=0.62)
+           + '" fill="#f6b40e"/>'
+             '<circle cx="15" cy="10.5" r="1.75" fill="#f6b40e"'
+             ' stroke="#c8860a" stroke-width=".3"/>'),
+    "mx": ('<rect width="30" height="21" fill="#ffffff"/>'
+           '<rect width="10" height="21" fill="#006847"/>'
+           '<rect x="20" width="10" height="21" fill="#ce1126"/>'
+           '<path d="M15 8.5 q-.5 .5 -.6 1.1 L12.5 9.2 L13.5 10.2 L12.2 10.6'
+           ' L13.8 11.2 L13.1 12 L14.6 11.7 L15 12.8 L15.4 11.7 L16.9 12'
+           ' L16.2 11.2 L17.8 10.6 L16.5 10.2 L17.5 9.2 L15.6 9.6'
+           ' q-.1 -.6 -.6 -1.1 Z" fill="#6b4423"/>'
+           '<path d="M12.4 12.2 a2.8 2.8 0 0 0 5.2 0" fill="none"'
+           ' stroke="#2f6b2f" stroke-width=".85"/>'
+           '<path d="M12.7 13.5 h4.6" stroke="#ce1126" stroke-width=".6"/>'),
+
+    # ── Asia and the Middle East ────────────────────────────────────
+    "kr": ('<rect width="30" height="21" fill="#ffffff"/>'
+           '<circle cx="15" cy="10.5" r="4.2" fill="#cd2e3a"/>'
+           '<path d="M10.8 10.5 a2.1 2.1 0 0 1 4.2 0 a2.1 2.1 0 0 0 4.2 0'
+           ' a4.2 4.2 0 0 1 -8.4 0 Z" fill="#0047a0"/>'
+           + _trigram(4.6, 4.2, -56, "111") + _trigram(25.4, 4.2, 56, "010")
+           + _trigram(4.6, 16.8, -124, "101") + _trigram(25.4, 16.8, 124, "000")),
+    "sa": ('<rect width="30" height="21" fill="#006c35"/>'
+           '<path d="M5.4 7.6 q1.9 -1.7 3.8 0 t3.8 0 t3.8 0 t3.8 0" fill="none"'
+           ' stroke="#ffffff" stroke-width=".9" stroke-linecap="round"/>'
+           '<path d="M6.6 10.4 q1.6 -1.4 3.2 0 t3.2 0 t3.2 0" fill="none"'
+           ' stroke="#ffffff" stroke-width=".8" stroke-linecap="round"/>'
+           '<path d="M5 14.2 L8.2 13.2 H21.2 v2 H8.2 Z" fill="#ffffff"/>'
+           '<rect x="21.2" y="12.6" width="1.1" height="3.2" rx=".3"'
+           ' fill="#ffffff"/>'
+           '<rect x="22.8" y="13.4" width="1.9" height="1.6" rx=".5"'
+           ' fill="#ffffff"/>'),
+    "tr": ('<rect width="30" height="21" fill="#e30a17"/>'
+           '<circle cx="12.2" cy="10.5" r="4.6" fill="#ffffff"/>'
+           '<circle cx="13.9" cy="10.5" r="3.7" fill="#e30a17"/>'
+           '<path d="' + _star(19, 10.5, 2.5, rot=-90) + '" fill="#ffffff"/>'),
+    "qa": ('<rect width="30" height="21" fill="#8a1538"/>'
+           '<path d="' + _serrated(8, 3, 9) + '" fill="#ffffff"/>'),
+    "bh": ('<rect width="30" height="21" fill="#ce1126"/>'
+           '<path d="' + _serrated(8, 3.4, 5) + '" fill="#ffffff"/>'),
+    "kz": ('<rect width="30" height="21" fill="#00afca"/>'
+           '<path d="' + _star(16.5, 9, 5.6, points=18, inner=0.66)
+           + '" fill="#fec50c" opacity=".95"/>'
+             '<circle cx="16.5" cy="9" r="2.7" fill="#fec50c"/>'
+             '<path d="M11.4 13.6 q2.6 -1.5 5.1 -.2 q2.5 -1.3 5.1 .2 q-2.4 .5'
+             ' -4.3 1.5 h-1.6 q-1.9 -1 -4.3 -1.5 Z" fill="#fec50c"/>'
+             '<path d="M2.2 3 v15 M3.4 4.5 v12 M2.2 5.4 h1.2 M2.2 10.5 h1.2'
+             ' M2.2 15.6 h1.2" stroke="#fec50c" stroke-width=".5" fill="none"/>'),
+
+    # ── Africa ──────────────────────────────────────────────────────
+    "za": ('<rect width="30" height="21" fill="#de3831"/>'
+           '<rect y="10.5" width="30" height="10.5" fill="#002395"/>'
+           '<path d="M0 0 L16 10.5 L0 21 Z" fill="#ffffff"/>'
+           '<rect x="9" y="7.3" width="21" height="6.4" fill="#ffffff"/>'
+           '<path d="M0 3.4 L11.6 10.5 L0 17.6 Z" fill="#007a4d"/>'
+           '<rect x="7.5" y="8.7" width="22.5" height="3.6" fill="#007a4d"/>'
+           '<path d="M0 1.5 L8.6 10.5 L0 19.5 Z" fill="#ffb612"/>'
+           '<path d="M0 3.7 L5.9 10.5 L0 17.3 Z" fill="#000000"/>'),
+    "ma": ('<rect width="30" height="21" fill="#c1272d"/>'
+           '<path d="' + _pentagram(15, 10.5, 5.2) + '" fill="none"'
+           ' stroke="#006233" stroke-width="1.05" stroke-linejoin="round"/>'),
+    "ly": ('<rect width="30" height="21" fill="#239e46"/>'
+           '<rect width="30" height="15.75" fill="#000000"/>'
+           '<rect width="30" height="5.25" fill="#e70013"/>'
+           '<circle cx="13.6" cy="10.5" r="3.3" fill="#ffffff"/>'
+           '<circle cx="14.9" cy="10.5" r="2.7" fill="#000000"/>'
+           '<path d="' + _star(18.4, 10.5, 1.9) + '" fill="#ffffff"/>'),
+    "eg": ('<rect width="30" height="21" fill="#ce1126"/>'
+           '<rect y="7" width="30" height="7" fill="#ffffff"/>'
+           '<rect y="14" width="30" height="7" fill="#000000"/>'
+           '<path d="M15 7.6 q-.8 .6 -1 1.5 L10 8.6 L11.9 10 L9.6 10.7'
+           ' L11.6 11.7 L10.4 13 L13.2 12.5 L13.4 14 L15 15.1 L16.6 14'
+           ' L16.8 12.5 L19.6 13 L18.4 11.7 L20.4 10.7 L18.1 10 L20 8.6'
+           ' L16 9.1 q-.2 -.9 -1 -1.5 Z" fill="#c09300"/>'
+           '<rect x="14.2" y="11.1" width="1.6" height="2.4" rx=".3"'
+           ' fill="#ce1126" stroke="#c09300" stroke-width=".25"/>'),
+}
+
+
+def _union_jack(x, y, w, h):
+    """The Union Jack drawn into a w x h box at x, y. Five layers: field,
+    white saltire, red saltire, white cross, red cross. Proportions are
+    approximate but the read is unmistakable even at 20px."""
+    sw, sh = w / 30.0, h / 21.0          # scale from the 30x21 reference
+    def r(px, py, pw, ph, fill):
+        return ('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="%s"/>'
+                % (x + px * sw, y + py * sh, pw * sw, ph * sh, fill))
+    def diag(width, fill):
+        return ('<path d="M%.2f %.2f L%.2f %.2f M%.2f %.2f L%.2f %.2f" '
+                'stroke="%s" stroke-width="%.2f" fill="none"/>'
+                % (x, y, x + w, y + h, x + w, y, x, y + h, fill, width))
+    return (r(0, 0, 30, 21, "#012169")
+            + diag(4.2 * sw, "#ffffff")
+            + diag(1.5 * sw, "#c8102e")
+            + r(11.5, 0, 7, 21, "#ffffff") + r(0, 7, 30, 7, "#ffffff")
+            + r(13, 0, 4, 21, "#c8102e") + r(0, 8.5, 30, 4, "#c8102e"))
+
+
+def flag_svg(code, size=18):
+    """A drawn flag for a 2-letter country code, as an inline SVG string.
+
+    Returns markup, so callers must not escape it — the templates use the
+    `flag_svg` global inside a `| safe`-free context by way of Markup.
+    """
+    from markupsafe import Markup, escape
+
+    code = (code or "").lower()
+    w, h = size, round(size * 0.7)
+    spec = FLAG_ART.get(code) or (("h", []) if code in FLAG_DRAWN else None)
+    rx = max(2, round(size * 0.14))
+    # Size goes in a style attribute, not width/height: several context rules
+    # in base.html set `svg { width: 15px }` and a stylesheet beats a
+    # presentation attribute, so the attribute alone would be ignored.
+    open_tag = (
+        '<svg class="flag-svg" style="width:%dpx;height:%dpx" viewBox="0 0 30 21" '
+        'role="img" aria-label="%s" preserveAspectRatio="none">'
+        % (w, h, escape(COUNTRIES.get(code, code or "unknown")))
+    )
+    frame = ('<rect x=".5" y=".5" width="29" height="20" rx="2" fill="none" '
+             'stroke="rgba(0,0,0,.45)"/></svg>')
+
+    if spec is None:
+        label = escape(code.upper() or "??")
+        return Markup(
+            '<span class="flag-plate" style="border-radius:%dpx;font-size:%dpx" '
+            'title="%s">%s</span>'
+            % (rx, max(8, round(size * 0.5)),
+               escape(COUNTRIES.get(code, "Nationality not set")), label))
+
+    # A drawn flag wins over the banded table: FLAG_ART still lists some
+    # of these codes so the plate fallback never fires for them.
+    drawn = FLAG_DRAWN.get(code)
+    if drawn:
+        return Markup(open_tag + drawn + frame)
+
+    kind, cols = spec
+    body = ""
+    if kind in ("v", "h"):
+        n = len(cols)
+        for i, c in enumerate(cols):
+            if kind == "v":
+                body += '<rect x="%.3f" y="0" width="%.3f" height="21" fill="%s"/>' % (
+                    30.0 * i / n, 30.0 / n, c)
+            else:
+                body += '<rect x="0" y="%.3f" width="30" height="%.3f" fill="%s"/>' % (
+                    21.0 * i / n, 21.0 / n, c)
+    elif kind == "q":
+        body = ('<rect width="30" height="21" fill="%s"/>'
+                '<rect width="13" height="9" fill="%s" opacity=".95"/>'
+                % (cols[0], cols[1]))
+    elif kind == "s":
+        # Seven stripes read at this size where thirteen would smear.
+        body = '<rect width="30" height="21" fill="%s"/>' % cols[1]
+        for i in range(0, 7, 2):
+            body += '<rect x="0" y="%d" width="30" height="3" fill="%s"/>' % (i * 3, cols[0])
+        body += '<rect width="13" height="12" fill="%s"/>' % cols[2]
+    elif kind == "uj":
+        body = _union_jack(0, 0, 30, 21)
+    elif kind == "cj":
+        body = ('<rect width="30" height="21" fill="%s"/>' % cols[0]
+                + _union_jack(0, 0, 14, 10)
+                + ''.join('<circle cx="%s" cy="%s" r="1.1" fill="#fff"/>' % p
+                          for p in (("22", "5"), ("26", "9"), ("21", "14"), ("25", "17"))))
+    elif kind == "cl":
+        body = ('<rect width="30" height="21" fill="#ffffff"/>'
+                '<rect y="10.5" width="30" height="10.5" fill="#d52b1e"/>'
+                '<rect width="10" height="10.5" fill="#0039a6"/>'
+                '<circle cx="5" cy="5.25" r="1.8" fill="#fff"/>')
+    elif kind == "cn":
+        body = ('<rect width="30" height="21" fill="#de2910"/>'
+                '<circle cx="6" cy="6" r="2.6" fill="#ffde00"/>'
+                + ''.join('<circle cx="%s" cy="%s" r=".9" fill="#ffde00"/>' % p
+                          for p in (("11", "3"), ("13", "6"), ("13", "9"), ("11", "12"))))
+    elif kind == "d":
+        body = ('<rect width="30" height="21" fill="%s"/>'
+                '<path d="M0 0 L15 10.5 L0 21 Z" fill="%s"/>' % (cols[0], cols[1]))
+    elif kind == "c":
+        body = ('<rect width="30" height="21" fill="%s"/>'
+                '<circle cx="15" cy="10.5" r="6" fill="%s"/>' % (cols[0], cols[1]))
+    elif kind == "x":
+        body = ('<rect width="30" height="21" fill="%s"/>'
+                '<rect x="12.5" y="4" width="5" height="13" fill="%s"/>'
+                '<rect x="8" y="8.5" width="14" height="4" fill="%s"/>'
+                % (cols[0], cols[1], cols[1]))
+    elif kind == "n":
+        body = ('<rect width="30" height="21" fill="%s"/>'
+                '<rect x="9" y="0" width="4.5" height="21" fill="%s"/>'
+                '<rect x="0" y="8.25" width="30" height="4.5" fill="%s"/>'
+                % (cols[0], cols[1], cols[1]))
+
+    return Markup(open_tag + body + frame)
+
+
+# Words that carry no identity, so they never become part of an initial.
+_MARK_SKIP = {"the", "of", "and", "racing", "team", "motorsport", "motorsports",
+              "sport", "sports", "automotive", "gp", "grand", "prix", "formula",
+              "competition", "corse", "design", "movements"}
+
+
+def mark_initials(name):
+    """The one or two letters that stand for a name on a generated badge.
+
+    'Formula X' keeps its X rather than collapsing to F, because the word
+    Formula is what every championship here has in common and the letter
+    after it is what tells them apart.
+    """
+    words = [w for w in "".join(
+        c if (c.isalnum() or c.isspace()) else " " for c in (name or "")).split() if w]
+    if not words:
+        return "??"
+    strong = [w for w in words if w.lower() not in _MARK_SKIP]
+    # A lone trailing letter or number is the distinguishing token: keep the
+    # word before it too, so "Formula X" reads FX rather than X.
+    if len(words) > 1 and len(words[-1]) == 1:
+        return (words[0][0] + words[-1][0]).upper()
+    if not strong:
+        strong = words
+    if len(strong) == 1:
+        return strong[0][:2].upper()
+    return (strong[0][0] + strong[1][0]).upper()
+
+
+def mark_hue(name):
+    """A stable hue per name, so a team's generated badge never changes."""
+    h = 0
+    for ch in (name or ""):
+        h = (h * 31 + ord(ch)) & 0xFFFFFFF
+    return h % 360
+
+
+@app.template_filter("nice")
+def nice_label(value):
+    """An enum value as a label: "dedicated-lane" reads "Dedicated lane".
+
+    The stored values are a mix of styles — `street`, `open outdoor`,
+    `dedicated-lane`, `TBD` — because they came from several documents.
+    Normalising on display leaves the data as recorded while the page
+    stops looking like three different databases.
+    """
+    v = (value or "").strip()
+    if not v:
+        return ""
+    # The values actually in use, written the way they should read. The
+    # generic fallback below covers anything added later.
+    known = {
+        "tbd": "To be decided", "n/a": "Not applicable",
+        "closed outdoor": "Closed outdoor", "open outdoor": "Open outdoor",
+        "semi-street": "Semi-street", "street": "Street", "stadium": "Stadium",
+        "trackside": "Trackside", "dedicated-lane": "Dedicated lane",
+        "open pitlane": "Open pitlane", "no pitlane": "No pitlane",
+    }
+    if v.lower() in known:
+        return known[v.lower()]
+    return v.replace("_", " ").capitalize()
+
+
+@app.template_filter("unset")
+def unset_label(value, word="Not entered"):
+    """Say a field is empty rather than printing a dash that could mean
+    anything. A blank in a reference database is a question, not a value."""
+    from markupsafe import Markup, escape
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return Markup('<span class="unset">%s</span>' % escape(word))
+    return value
+
+
+@app.template_filter("role")
+def role_label(value):
+    """A staff role as written. `capitalize` turns "ceo" into "Ceo"."""
+    v = (value or "").strip()
+    return "CEO" if v.lower() == "ceo" else v.capitalize()
+
+
+def livery(color, name):
+    """The colour that stands for a team in the UI.
+
+    Its own livery when one is set; otherwise the stable hue its
+    generated badge already uses, so the two never disagree. Only one
+    team entry in the imported history has a real colour, so without the
+    fallback every tinted row would come out the same shade and the
+    colour would distinguish nothing.
+    """
+    c = (color or "").strip()
+    return c if c else "hsl(%d, 58%%, 56%%)" % mark_hue(name or "")
+
+
+def wordmark_svg(name, size=44, color=None, radius=None):
+    """A drawn badge for a championship or franchise that has no logo file.
+
+    Not a placeholder: it is the mark until someone uploads one, so it
+    carries the same speed-streak motif as the rest of the UI and keeps a
+    stable colour per name.
+    """
+    from markupsafe import Markup, escape
+
+    label = mark_initials(name)
+    hue = mark_hue(name)
+    c1 = color or "hsl(%d 72%% 58%%)" % hue
+    c2 = color or "hsl(%d 68%% 38%%)" % ((hue + 34) % 360)
+    uid = "wm%d%d" % (hue, abs(hash(label)) % 9973)
+    r = radius if radius is not None else round(size * 0.26)
+    fs = size * (0.44 if len(label) > 1 else 0.56)
+
+    return Markup(
+        '<svg class="mark-svg" style="width:%dpx;height:%dpx" viewBox="0 0 64 64" '
+        'role="img" aria-label="%s">'
+        '<defs><linearGradient id="%s" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/>'
+        '</linearGradient></defs>'
+        '<rect width="64" height="64" rx="%d" fill="url(#%s)"/>'
+        '<path d="M-4 44 L34 30 L26 40 L70 26 L70 64 L-4 64 Z" fill="#000" opacity=".16"/>'
+        '<path d="M2 20 L30 12 L22 20 L46 14" stroke="#fff" stroke-opacity=".38" '
+        'stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+        '<text x="32" y="32" text-anchor="middle" dominant-baseline="central" '
+        'font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="%.1f" '
+        'font-weight="900" font-style="italic" fill="#fff" '
+        'letter-spacing="-1">%s</text>'
+        '</svg>'
+        % (size, size, escape(name or "Unnamed"), uid, c1, c2,
+           round(r * 64.0 / max(size, 1)), uid, fs * 64.0 / max(size, 1),
+           escape(label)))
+
+
+def badge(row, name_field, size=44, color=None):
+    """An uploaded logo where one exists, a drawn wordmark where it does not."""
+    from markupsafe import Markup, escape
+
+    try:
+        fname = row["logo_image"]
+    except (KeyError, IndexError, TypeError):
+        fname = None
+    name = row[name_field] if row is not None else ""
+    if fname:
+        return Markup(
+            '<img class="badge-img" style="width:%dpx;height:%dpx" src="%s" alt="%s">'
+            % (size, size, escape(url_for("uploaded_file", filename=fname)),
+               escape(name or "")))
+    return wordmark_svg(name, size, color)
+
+
 app.jinja_env.globals.update(
     LEAGUES=LEAGUES, COMPLEXITY_LABELS=COMPLEXITY_LABELS,
     COMPLEXITY_EMOJI=COMPLEXITY_EMOJI, SCALE_COLORS=SCALE_COLORS,
@@ -121,10 +750,15 @@ app.jinja_env.globals.update(
     PITLANE_TYPES=PITLANE_TYPES, CONTRACT_ROLES=CONTRACT_ROLES,
     DRIVER_STATUSES=DRIVER_STATUSES, QUARTERS=QUARTERS,
     SPONSOR_TIERS=SPONSOR_TIERS, COUNTRIES=COUNTRIES, flag_emoji=flag_emoji,
-    LOAN_TYPES=LOAN_TYPES,
+    LOAN_TYPES=LOAN_TYPES, flag_svg=flag_svg, LEAGUE_BLURB=LEAGUE_BLURB,
+    condition=condition,
     STAFF_ROLES=STAFF_ROLES, STAFF_STATUSES=STAFF_STATUSES,
+    wordmark_svg=wordmark_svg, badge=badge, mark_initials=mark_initials,
+    livery=livery, APP_VERSION=APP_VERSION,
+    showcar_svg=showcar_svg, SHOWCAR_CHOICES=showcar_choices(),
 )
 app.jinja_env.filters["flag"] = flag_emoji
+app.jinja_env.filters["flagsvg"] = flag_svg
 
 
 # ---------------------------------------------------------------------------
@@ -135,6 +769,22 @@ if getattr(sys, "frozen", False):
 else:
     UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+# Inter, served off disk rather than inlined: the two variable faces are
+# 1.8 MB together, which as base64 would ride along with every page load.
+# The folder sits beside the exe the way uploads does, so it needs no
+# change to IFMA.spec and travels with the portable copy.
+if getattr(sys, "frozen", False):
+    FONT_DIR = os.path.join(os.path.dirname(sys.executable), "fonts")
+else:
+    FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+
+
+@app.route("/fonts/<path:filename>")
+def font_file(filename):
+    from flask import send_from_directory
+    # Immutable: the filename changes when the face does.
+    return send_from_directory(FONT_DIR, filename, max_age=31536000)
 ALLOWED_IMG = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 MAX_UPLOAD_BYTES = 6 * 1024 * 1024  # 6 MB
 
@@ -169,12 +819,21 @@ def uploaded_file(filename):
 
 @app.context_processor
 def inject_globals():
-    """Expose the nav-position preference to every template."""
+    """Presentation preferences every template needs to render the chrome."""
     try:
         nav = get_setting("nav_position") or "side"
+        wall = get_setting("dash_wallpaper") or ""
+        news_wall = get_setting("news_wallpaper") or ""
+        motion = get_setting("dash_motion") or "drift"
+        borders = (get_setting("dash_borders") or "0") == "1"
     except Exception:
-        nav = "side"
-    return {"nav_position": nav}
+        # Before the settings table exists there is nothing to read, and the
+        # page still has to render.
+        nav, wall, motion, borders = "side", "", "drift", False
+        news_wall = ""
+    return {"nav_position": nav, "dash_wallpaper": wall,
+            "dash_motion": motion, "dash_borders": borders,
+            "news_wallpaper": news_wall}
 
 
 # ---------------------------------------------------------------------------
@@ -197,7 +856,7 @@ def manufacturer_prestige(row, supplied=0):
 
 # Prestige tiers. Thresholds and colours live here; the five NAMES are
 # settings, so each vocabulary can be renamed without touching code.
-# Franchises and staff keep separate names on purpose - they measure
+# Constructors lineages and staff keep separate names on purpose - they measure
 # different things.
 FRANCHISE_TIERS = [
     (600, "franchise_tier1_name", "Legendary",   "#ffd166"),
@@ -493,7 +1152,47 @@ SETTING_DEFAULTS = {
     # Prestige tier names. Two separate vocabularies on purpose.
     **{key: fallback for _t, key, fallback, _c in FRANCHISE_TIERS},
     **{key: fallback for _t, key, fallback, _c in STAFF_TIERS},
+    # Dashboard presentation.
+    "dash_wallpaper": "",          # blank = the ambient gradient, no photo
+    "dash_motion": "drift",        # drift | rain | speed | off
+    "dash_borders": "0",           # widget outlines on the dashboard
+    "news_wallpaper": "",          # backdrop behind the newsstand
 }
+
+
+def wallpapers():
+    """Every wallpaper in the upload folder, newest naming first.
+
+    Files, not a table: dropping a JPEG into uploads/ is the whole of
+    adding one, and the picker finds it on the next page load.
+    """
+    try:
+        names = sorted(f for f in os.listdir(UPLOAD_DIR)
+                       if f.lower().startswith("wallpaper-")
+                       and f.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+                       and "-thumb." not in f.lower())
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        stem, ext = os.path.splitext(n)
+        thumb = stem + "-thumb" + ext
+        out.append({
+            "file": n,
+            "thumb": thumb if os.path.exists(os.path.join(UPLOAD_DIR, thumb)) else n,
+            "label": stem.replace("wallpaper-", "Capture ").replace("-", " "),
+        })
+    return out
+
+
+# What the motion layer over the wallpaper does. Off is a real choice, not
+# a fallback: a still photograph behind a dense dashboard is easier to read.
+DASH_MOTION = [
+    ("drift", "Drift", "Slow parallax haze, like heat off the tarmac"),
+    ("speed", "Speed lines", "Light streaks pulling toward the horizon"),
+    ("rain",  "Rain",  "Fine drifting rain across the frame"),
+    ("off",   "Still", "No motion at all"),
+]
 
 
 def get_setting(key):
@@ -804,17 +1503,27 @@ def process_season_end(season_id):
         GROUP BY rr.driver_id
     """, (season_id,)).fetchall()
 
+    # Recomputed from every result the driver has, not added to what is
+    # already stored. Incrementing drifts: a season ended twice counts
+    # twice, an edited result is never subtracted, and an import that
+    # writes the totals directly is overwritten by the next increment.
+    # Sixty-six of eighty-three drivers had disagreed with their own race
+    # results this way. SLP still accumulates, because slp_gained is not
+    # populated on historical rows and recomputing it would zero them.
     for row in results:
         db.execute("""
             UPDATE driver SET
-                stat_races   = stat_races   + ?,
-                stat_wins    = stat_wins    + ?,
-                stat_podiums = stat_podiums + ?,
-                stat_dnf     = stat_dnf     + ?,
-                total_slp    = total_slp    + ?
+                stat_races   = (SELECT COUNT(*) FROM race_result
+                                WHERE driver_id = driver.id),
+                stat_wins    = (SELECT COUNT(*) FROM race_result
+                                WHERE driver_id = driver.id AND finish_position = 1),
+                stat_podiums = (SELECT COUNT(*) FROM race_result
+                                WHERE driver_id = driver.id AND finish_position <= 3),
+                stat_dnf     = (SELECT COUNT(*) FROM race_result
+                                WHERE driver_id = driver.id AND status = 'DNF'),
+                total_slp    = total_slp + ?
             WHERE id = ?
-        """, (row["races"], row["wins"], row["podiums"], row["dnfs"],
-              int(row["slp"] or 0), row["driver_id"]))
+        """, (int(row["slp"] or 0), row["driver_id"]))
 
     # -- 3. Update aggregate team / franchise / manufacturer stats ---------
     team_results = db.execute("""
@@ -1032,12 +1741,41 @@ def index():
         SELECT championship.*,
                (SELECT COUNT(*) FROM era JOIN season ON season.era_id = era.id
                 WHERE era.championship_id = championship.id) AS season_count,
+               (SELECT COUNT(*) FROM era
+                WHERE era.championship_id = championship.id) AS era_count,
+               (SELECT COUNT(DISTINCT te.franchise_id) FROM team_entry te
+                  JOIN season ON season.id = te.season_id
+                  JOIN era ON era.id = season.era_id
+                WHERE era.championship_id = championship.id) AS team_count,
+               (SELECT COUNT(*) FROM race
+                  JOIN season ON season.id = race.season_id
+                  JOIN era ON era.id = season.era_id
+                WHERE era.championship_id = championship.id) AS race_count,
                (SELECT MIN(cycle.name) FROM era
                   JOIN season ON season.era_id = era.id
                   JOIN cycle ON season.cycle_id = cycle.id
-                WHERE era.championship_id = championship.id) AS founded_cycle
+                WHERE era.championship_id = championship.id) AS founded_cycle,
+               (SELECT COUNT(*) FROM season
+                  JOIN era ON era.id = season.era_id
+                WHERE era.championship_id = championship.id
+                  AND season.is_completed = 0)               AS live_seasons
         FROM championship ORDER BY tier, name
     """).fetchall()
+
+    # "Nothing coming up" has three causes and they are not the same
+    # thing: no season running, a running season with no calendar yet, or
+    # every scheduled round already scored. The panel used to assert the
+    # third whatever the truth was.
+    running = db.execute("""
+        SELECT season.id, season.season_number, championship.name AS champ_name,
+               (SELECT COUNT(*) FROM race WHERE race.season_id = season.id) AS rounds
+        FROM season JOIN era ON era.id = season.era_id
+        JOIN championship ON championship.id = era.championship_id
+        WHERE season.is_completed = 0
+    """).fetchall()
+    live_season_count = len(running)
+    seasons_without_rounds = ["%s S%s" % (r["champ_name"], r["season_number"])
+                              for r in running if not r["rounds"]]
 
     cur_id = current_cycle["id"] if current_cycle else -1
     counts = {
@@ -1051,14 +1789,51 @@ def index():
         "races_cycle":   db.execute(
             "SELECT COUNT(*) AS c FROM race JOIN season ON race.season_id = season.id "
             "WHERE season.cycle_id = ?", (cur_id,)).fetchone()["c"],
+        "championships": db.execute("SELECT COUNT(*) AS c FROM championship").fetchone()["c"],
+        # Races actually run, not races scheduled: a round with no result
+        # has not been raced.
+        "races_run":     db.execute(
+            "SELECT COUNT(DISTINCT race_id) AS c FROM race_result").fetchone()["c"],
     }
 
+    # ── Coming up: the next unraced round of every running season ──
+    # "Next" means the lowest round number with no result yet; a season with
+    # every round scored has nothing coming and drops out.
+    upcoming = db.execute("""
+        SELECT race.id, race.round_number, race.laps_count, race.weather_tag,
+               race.time_of_day,
+               circuit.name AS circuit_name, circuit.length_km,
+               circuit.circuit_type, circuit.layout_image,
+               circuit.complexity_score, circuit.difficulty_score,
+               season.id AS season_id, season.season_number,
+               championship.name AS champ_name, championship.tier AS champ_tier,
+               championship.accent_color, championship.logo_image,
+               era.name AS era_name,
+               (SELECT COUNT(*) FROM race r2 WHERE r2.season_id = season.id) AS rounds
+        FROM race
+        JOIN season ON season.id = race.season_id
+        JOIN era ON era.id = season.era_id
+        JOIN championship ON championship.id = era.championship_id
+        JOIN circuit ON circuit.id = race.circuit_id
+        WHERE season.is_completed = 0
+          AND NOT EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = race.id)
+          AND race.round_number = (
+              SELECT MIN(r3.round_number) FROM race r3
+              WHERE r3.season_id = season.id
+                AND NOT EXISTS (SELECT 1 FROM race_result rr2 WHERE rr2.race_id = r3.id))
+        ORDER BY championship.tier, championship.name
+    """).fetchall()
+
     _, latest_picks, champ_tabs, worldwide = build_newsroom(db, pick_limit=6)
+    stand = newsstand(db)
 
     return render_template(
         "index.html", cycles=cycles, current_cycle=current_cycle,
         current_cycle_i=current_cycle_i, champ_spans=champ_spans,
+        live_season_count=live_season_count,
+        seasons_without_rounds=seasons_without_rounds,
         live_sessions=live_sessions, championships=championships, counts=counts,
+        upcoming=upcoming, stand=stand,
         latest_picks=latest_picks, champ_tabs=champ_tabs, worldwide=worldwide,
     )
 
@@ -1067,6 +1842,65 @@ def index():
 def entry():
     """Hub page linking to all entity management pages."""
     return render_template("entry.html")
+
+
+# ---------------------------------------------------------------------------
+# Nav hubs. The bar carries five destinations; two of them are groups with
+# no page of their own, so each gets a landing page that counts what is
+# inside it. Counts, not bare links: a hub that only lists names tells the
+# reader nothing they could not guess from the menu.
+# ---------------------------------------------------------------------------
+def _hub_counts(db, spec):
+    """[(label, blurb, icon, endpoint, count_sql)] -> rows with counts."""
+    out = []
+    for label, blurb, icon, endpoint, sql in spec:
+        out.append({
+            "label": label, "blurb": blurb, "icon": icon, "endpoint": endpoint,
+            "count": db.execute(sql).fetchone()[0],
+        })
+    return out
+
+
+@app.route("/world")
+def world():
+    """Everything that exists independently of a season."""
+    db = get_flask_db()
+    cards = _hub_counts(db, [
+        ("Drivers", "The grid roster, numbers and career stats", "i-helmet",
+         "list_drivers", "SELECT COUNT(*) FROM driver"),
+        ("Constructors", "Lineages and how they passed on", "i-shield",
+         "list_franchises", "SELECT COUNT(*) FROM franchise"),
+        ("Staff", "CEOs and engineers, and where they served", "i-shield",
+         "list_staff", "SELECT COUNT(*) FROM staff"),
+        ("Circuits", "Tracks, layouts and lap records", "i-circuit",
+         "list_circuits", "SELECT COUNT(*) FROM circuit"),
+        ("Manufacturers", "Engine suppliers and what they powered", "i-factory",
+         "list_manufacturers", "SELECT COUNT(*) FROM manufacturer"),
+    ])
+    return render_template("hub.html", hub={
+        "eyebrow": "World", "title": "World registry", "accent": "",
+        "sub": "The permanent record — everyone and everything that persists "
+               "between seasons.",
+    }, cards=cards)
+
+
+@app.route("/paddock")
+def paddock():
+    """Everything that belongs to one season's entry list."""
+    db = get_flask_db()
+    cards = _hub_counts(db, [
+        ("Teams", "Per-season entries, liveries and budgets", "i-team",
+         "list_teams", "SELECT COUNT(*) FROM team_entry"),
+        ("Contracts", "Who drove for whom, and in which seat", "i-contract",
+         "list_contracts", "SELECT COUNT(*) FROM contract"),
+        ("Loans", "The credit ledger", "i-loan",
+         "list_loans", "SELECT COUNT(*) FROM loan"),
+    ])
+    return render_template("hub.html", hub={
+        "eyebrow": "Paddock", "title": "Paddock", "accent": "",
+        "sub": "A season's entry list: the teams that registered, who they "
+               "signed, and what it cost them.",
+    }, cards=cards)
 
 
 # ===========================================================================
@@ -1162,11 +1996,666 @@ def delete_cycle(cid):
 #  CHAMPIONSHIPS
 # ===========================================================================
 
+# ===========================================================================
+#  GLOSSARY
+# ===========================================================================
+
+# The words the app uses for things that overlap, and what each one means
+# on its own. Grouped, because "team" is ambiguous until you know which of
+# three levels is meant.
+GLOSSARY = [
+    ("The shape of time", "i-cycle", [
+        ("Cycle", "The top-level unit of time, divided into quarters Q1–Q4. "
+                  "Everything is dated by cycle and quarter, not by year."),
+        ("Championship", "A racing series with its own rules and a league "
+                         "level — Formula X, Formula S."),
+        ("Era", "A named run of seasons inside one championship where one "
+                "ruleset applies. Eras colour the timeline."),
+        ("Season", "One championship year. Belongs to an era, starts and "
+                   "ends at a cycle and quarter."),
+        ("Round", "One race in a season's calendar. A round with no result "
+                  "has not been run yet."),
+    ]),
+    ("Who races", "i-shield", [
+        ("Constructor lineage", "The permanent identity — the whole thing, "
+            "across every rename and every championship. This is what a "
+            "constructor's totals belong to, and what the Constructors page "
+            "lists. Called a lineage because it survives its own names."),
+        ("Team entry", "One run of seasons the lineage raced under a single "
+            "name. Alpine and Renault Sport are two entries of one lineage; "
+            "a title sponsor joining the name does not start a new one. Each "
+            "entry has its own colours and its own share of the record."),
+        ("Season entry", "That team in one specific season, carrying that "
+            "season's budget, livery, manufacturer, car and line-up. "
+            "Changing engine supplier between seasons makes a new season "
+            "entry, never an edit to the last one."),
+        ("Manufacturer", "The engine supplier. A manufacturer powers teams; "
+            "it does not enter the championship itself."),
+        ("Driver contract", "One driver at one season entry: the seat, the "
+            "role, the race number and the salary for that season."),
+        ("Succession", "One lineage taking over another — a buyout or a slot "
+            "handover — where the successor starts its own ledger. Shown as "
+            "a chain on the lineage page, and not the same as a rename."),
+    ]),
+    ("How results are counted", "i-trophy", [
+        ("WDC", "The drivers' championship: the driver who finished a season "
+                "top of the points."),
+        ("WCC", "The constructors' championship: the team entry that finished "
+                "top. Where the source documents record a final position, "
+                "that record is the truth and the app follows it."),
+        ("Crown", "Both titles in one season — the drivers' champion raced "
+                  "for the team that also won the constructors'. Shown as the "
+                  "deeper gold cell in a season grid."),
+        ("Super win", "A win taken with the fastest lap of the race."),
+        ("Podium", "A finish in the top three. The breakdown by gold, silver "
+                   "and bronze is on hover wherever a podium count appears."),
+        ("SLP", "Super Licence points, earned per result and accumulating "
+                "over a career. They gate entry to the higher leagues."),
+        ("Prestige", "A computed standing for a lineage or a staff member, "
+                     "derived from titles, wins and longevity."),
+        ("League level", "Masterclass down to Experimental. The level sets a "
+                         "championship's champion points and prize money."),
+    ]),
+]
+
+
+@app.route("/glossary")
+def glossary():
+    """What each word means, since several of them are nearly the same."""
+    return render_template("glossary.html", groups=GLOSSARY)
+
+
+# ===========================================================================
+#  CHAMPIONSHIPS — the front page and the hub
+# ===========================================================================
+
+# One select for every place a championship is summarised: the card rail,
+# the carousel, the hub header. Counts are scoped to the championship
+# through era -> season, which is the only path that exists.
+CHAMP_SQL = """
+    SELECT championship.*,
+           (SELECT COUNT(*) FROM era JOIN season ON season.era_id = era.id
+            WHERE era.championship_id = championship.id)                  AS season_count,
+           (SELECT COUNT(*) FROM era
+            WHERE era.championship_id = championship.id)                  AS era_count,
+           (SELECT COUNT(DISTINCT te.franchise_id) FROM team_entry te
+              JOIN season ON season.id = te.season_id
+              JOIN era ON era.id = season.era_id
+            WHERE era.championship_id = championship.id)                  AS team_count,
+           (SELECT COUNT(DISTINCT rr.driver_id) FROM race_result rr
+              JOIN race ON race.id = rr.race_id
+              JOIN season ON season.id = race.season_id
+              JOIN era ON era.id = season.era_id
+            WHERE era.championship_id = championship.id)                  AS driver_count,
+           (SELECT COUNT(DISTINCT race.circuit_id) FROM race
+              JOIN season ON season.id = race.season_id
+              JOIN era ON era.id = season.era_id
+            WHERE era.championship_id = championship.id)                  AS circuit_count,
+           (SELECT COUNT(DISTINCT rr.race_id) FROM race_result rr
+              JOIN race ON race.id = rr.race_id
+              JOIN season ON season.id = race.season_id
+              JOIN era ON era.id = season.era_id
+            WHERE era.championship_id = championship.id)                  AS race_count,
+           (SELECT COUNT(*) FROM season JOIN era ON era.id = season.era_id
+            WHERE era.championship_id = championship.id
+              AND season.is_completed = 0)                                AS live_seasons
+    FROM championship
+"""
+
+# Eras are told apart by colour on the hub timeline. Assigned in era order,
+# so a championship's first era is always the first colour and the read is
+# stable. The run is Formula X's generations: light blue, lime, light red,
+# yellow, orange, red — cool early, hot late.
+ERA_PALETTE = ["#4fc3f7", "#a3e635", "#f87171", "#ffd166",
+               "#ff8a2b", "#e5322d", "#c084fc", "#22d3ee"]
+
+
+def hero_counts(db):
+    """The numbers under a wordmark: the same five the dashboard shows."""
+    q = lambda sql: db.execute(sql).fetchone()[0]
+    return {
+        "championships": q("SELECT COUNT(*) FROM championship"),
+        "circuits":      q("SELECT COUNT(*) FROM circuit"),
+        "franchises":    q("SELECT COUNT(*) FROM franchise"),
+        "drivers":       q("SELECT COUNT(*) FROM driver"),
+        # Raced, not scheduled: a round with no result has not happened.
+        "races_run":     q("SELECT COUNT(DISTINCT race_id) FROM race_result"),
+    }
+
+
+def league_rules():
+    """What each league level pays: champion points and the prize."""
+    out = {}
+    for t in LEAGUES:
+        pts = get_setting(f"tier{t}_champion_points") or SETTING_DEFAULTS[f"tier{t}_champion_points"]
+        prize = get_setting(f"tier{t}_prize") or SETTING_DEFAULTS[f"tier{t}_prize"]
+        try:
+            prize = int(float(prize))
+        except (TypeError, ValueError):
+            prize = 0
+        out[t] = {"points": pts, "prize": prize}
+    return out
+
+
+def season_ranges(numbers):
+    """[1, 2, 3, 5, 7, 8] -> 'S1–S3, S5, S7–S8'."""
+    nums = sorted(set(numbers))
+    out, i = [], 0
+    while i < len(nums):
+        j = i
+        while j + 1 < len(nums) and nums[j + 1] == nums[j] + 1:
+            j += 1
+        out.append(f"S{nums[i]}" if i == j else f"S{nums[i]}–S{nums[j]}")
+        i = j + 1
+    return ", ".join(out)
+
+
+def circuit_iteration(name):
+    """'Vermilion Design: Mesa Motorway v3' -> 3; anything else is 1."""
+    m = re.search(r"\bv(\d+)\s*$", name or "", re.I)
+    return int(m.group(1)) if m else 1
+
+
 @app.route("/championships")
 def list_championships():
     db = get_flask_db()
-    rows = db.execute("SELECT * FROM championship ORDER BY tier, name").fetchall()
-    return render_template("championships.html", championships=rows)
+    rows = db.execute(CHAMP_SQL + " ORDER BY tier, sort_order, name").fetchall()
+    columns = {t: [] for t in LEAGUES}
+    for r in rows:
+        columns[r["tier"] if r["tier"] in LEAGUES else 3].append(r)
+    return render_template("championships.html", championships=rows,
+                           columns=columns, league_rules=league_rules(),
+                           counts=hero_counts(db))
+
+
+@app.route("/championships/tiers", methods=["POST"])
+def set_championship_tiers():
+    """The league columns, after a drag. Body: {"columns": {tier: [ids]}}.
+
+    Every column is sent, not just the two that changed, so the order and
+    the tier are written together and a stale page cannot half-apply."""
+    data = request.get_json(silent=True) or {}
+    cols = data.get("columns") or {}
+    db = get_flask_db()
+    updated = 0
+    for tier, ids in cols.items():
+        try:
+            tier = int(tier)
+        except (TypeError, ValueError):
+            continue
+        if tier not in LEAGUES or not isinstance(ids, list):
+            continue
+        for order, cid in enumerate(ids):
+            try:
+                cid = int(cid)
+            except (TypeError, ValueError):
+                continue
+            db.execute("UPDATE championship SET tier = ?, sort_order = ? WHERE id = ?",
+                       (tier, order, cid))
+            updated += 1
+    db.commit()
+    return jsonify(ok=True, updated=updated)
+
+
+@app.route("/championships/<int:cid>")
+def championship_hub(cid):
+    """Everything one championship is: its timeline, every constructor and
+    driver that ever raced in it, its circuits, showcars and records.
+
+    Standings are computed once per season here and every table reads
+    from that, so a driver's WDC position and a team's WCC position in the
+    same season always agree with each other and with the season page."""
+    import collections
+    db = get_flask_db()
+    ch = db.execute(CHAMP_SQL + " WHERE championship.id = ?", (cid,)).fetchone()
+    if ch is None:
+        flash("Championship not found.")
+        return redirect(url_for("list_championships"))
+    lg = LEAGUES.get(ch["tier"], LEAGUES[3])
+
+    seasons = db.execute("""
+        SELECT season.*, era.id AS era_id, era.name AS era_name,
+               cycle.name AS cycle_name
+        FROM season
+        JOIN era   ON era.id = season.era_id
+        JOIN cycle ON cycle.id = season.cycle_id
+        WHERE era.championship_id = ?
+        ORDER BY season.season_number, season.id
+    """, (cid,)).fetchall()
+    eras = db.execute(
+        "SELECT * FROM era WHERE championship_id = ? ORDER BY start_cycle_id, id",
+        (cid,)).fetchall()
+    era_color = {e["id"]: ERA_PALETTE[i % len(ERA_PALETTE)] for i, e in enumerate(eras)}
+    by_sid = {s["id"]: s for s in seasons}
+    snum = {s["id"]: s["season_number"] for s in seasons}
+    latest = seasons[-1] if seasons else None
+    live_ids = {s["id"] for s in seasons if not s["is_completed"]}
+
+    # The documents recorded a final WCC position for most Formula X
+    # seasons. Where one exists it is the truth and compute_standings is
+    # only a reconstruction, which can disagree: season 3 puts McLaren top
+    # on reconstructed points but second in the record. Letting the two
+    # sources diverge printed a 2 in the grid and a crown beside it, so the
+    # recorded order now decides the rank, the title and the crown alike.
+    stored_wcc = {}
+    for r in db.execute("""
+        SELECT te.id, te.season_id, te.wcc_position
+        FROM team_entry te
+        JOIN season ON season.id = te.season_id
+        JOIN era    ON era.id = season.era_id
+        WHERE era.championship_id = ? AND te.wcc_position IS NOT NULL
+    """, (cid,)):
+        stored_wcc.setdefault(r["season_id"], {})[r["id"]] = r["wcc_position"]
+
+    # ── Standings, once per season ────────────────────────────────────
+    st = {}
+    for s in seasons:
+        d, t, _used, total = compute_standings(s["id"])
+        done = bool(s["is_completed"])
+        trank = {r["id"]: i + 1 for i, r in enumerate(t)}
+        trank.update(stored_wcc.get(s["id"], {}))
+        champion = next((te for te, p in trank.items() if p == 1), None)
+        st[s["id"]] = {
+            "drank": {r["id"]: i + 1 for i, r in enumerate(d)},
+            "dpts":  {r["id"]: r["points"] for r in d},
+            "trank": trank,
+            "tpts":  {r["id"]: r["points"] for r in t},
+            "wdc": d[0]["id"] if d and done else None,
+            "wcc": champion if done else None,
+            "raced": total > 0,
+        }
+
+    # ── Results, once ─────────────────────────────────────────────────
+    res = db.execute("""
+        SELECT rr.race_id, rr.team_entry_id, rr.driver_id, rr.finish_position,
+               rr.status, rr.fastest_lap,
+               race.season_id, race.circuit_id, race.round_number,
+               te.franchise_id
+        FROM race_result rr
+        JOIN race   ON race.id = rr.race_id
+        JOIN season ON season.id = race.season_id
+        JOIN era    ON era.id = season.era_id
+        JOIN team_entry te ON te.id = rr.team_entry_id
+        WHERE era.championship_id = ?
+    """, (cid,)).fetchall()
+
+    # The champion driver's team that season: the entry they started for
+    # most. A crown is that entry also topping the team standings.
+    starts = {}
+    for r in res:
+        starts.setdefault((r["season_id"], r["driver_id"]),
+                          collections.Counter())[r["team_entry_id"]] += 1
+    for sid, S in st.items():
+        S["wdc_te"] = None
+        if S["wdc"] and (sid, S["wdc"]) in starts:
+            S["wdc_te"] = starts[(sid, S["wdc"])].most_common(1)[0][0]
+        S["crown_te"] = S["wcc"] if S["wcc"] and S["wcc"] == S["wdc_te"] else None
+
+    # ── Constructors: every lineage with an entry here ────────────────
+    entries = db.execute("""
+        SELECT te.*, franchise.original_name, franchise.status AS fr_status,
+               franchise.logo_image AS fr_logo, franchise.country,
+               season.season_number
+        FROM team_entry te
+        JOIN season    ON season.id = te.season_id
+        JOIN era       ON era.id = season.era_id
+        JOIN franchise ON franchise.id = te.franchise_id
+        WHERE era.championship_id = ?
+        ORDER BY season.season_number, te.id
+    """, (cid,)).fetchall()
+    cons = {}
+    for e in entries:
+        c = cons.setdefault(e["franchise_id"], {
+            "id": e["franchise_id"], "name": e["team_name"],
+            "original": e["original_name"], "country": e["country"],
+            "cp": None, "cs": None, "ca": None, "logo": None,
+            "entries": {}, "p1": 0, "p2": 0, "p3": 0, "super": 0,
+            "one_two": 0, "dbl": 0, "crowns": 0, "titles": 0,
+            "by_race": {}, "pos": {}, "active": False,
+            "pb": 0, "pb_sid": None, "seasons": 0,
+        })
+        # The latest entry names and colours the row.
+        c["name"] = e["team_name"]
+        # Left unresolved here: the fallback hue is derived from the
+        # constructor's final name, which is only known once every entry
+        # has been seen.
+        c["cp"] = e["color_primary"] or c["cp"]
+        c["cs"] = e["color_secondary"] or c["cs"]
+        c["ca"] = e["color_accent"] or c["ca"]
+        c["logo"] = e["logo_image"] or e["fr_logo"] or c["logo"]
+        c["entries"][e["season_id"]] = e["id"]
+        c["seasons"] += 1
+        if latest is not None and e["season_id"] == latest["id"] \
+                and e["fr_status"] != "defunct":
+            c["active"] = True
+        S = st[e["season_id"]]
+        # trank already carries the recorded position where there is one.
+        pos = S["trank"].get(e["id"])
+        if pos:
+            c["pos"][e["season_id"]] = {
+                "pos": pos, "live": e["season_id"] in live_ids,
+                "super": S["crown_te"] == e["id"],
+            }
+        if S["wcc"] == e["id"]:
+            c["titles"] += 1
+        if S["crown_te"] == e["id"]:
+            c["crowns"] += 1
+        pts = S["tpts"].get(e["id"], 0)
+        if c["pb_sid"] is None or pts > c["pb"]:
+            c["pb"], c["pb_sid"] = pts, e["season_id"]
+
+    # ── Drivers and per-race tallies ──────────────────────────────────
+    drv = {}
+    for r in res:
+        cls = r["status"] == "classified"
+        pos = r["finish_position"]
+        c = cons.get(r["franchise_id"])
+        d = drv.setdefault(r["driver_id"], {
+            "id": r["driver_id"], "p1": 0, "p2": 0, "p3": 0, "super": 0,
+            "fl": 0, "dnf": 0, "best": None, "best_n": 0, "races": 0,
+            "pos": {}, "seasons": set(), "pb": 0, "pb_sid": None,
+        })
+        d["races"] += 1
+        d["seasons"].add(r["season_id"])
+        if r["status"] == "DNF":
+            d["dnf"] += 1
+        if r["fastest_lap"]:
+            d["fl"] += 1
+        if cls and pos:
+            if pos <= 3:
+                d[f"p{pos}"] += 1
+                if c:
+                    c[f"p{pos}"] += 1
+            if pos == 1 and r["fastest_lap"]:
+                d["super"] += 1
+                if c:
+                    c["super"] += 1
+            if d["best"] is None or pos < d["best"]:
+                d["best"], d["best_n"] = pos, 1
+            elif pos == d["best"]:
+                d["best_n"] += 1
+            if c:
+                c["by_race"].setdefault(r["race_id"], []).append(pos)
+    for c in cons.values():
+        c["cp"] = livery(c["cp"], c["name"])
+        c["cs"] = c["cs"] or "#5d6378"
+        c["ca"] = c["ca"] or "#00d4ff"
+        for positions in c["by_race"].values():
+            if 1 in positions and 2 in positions:
+                c["one_two"] += 1
+            if len([p for p in positions if p <= 3]) >= 2:
+                c["dbl"] += 1
+        c.pop("by_race")
+
+    # Signed for the latest season — the drivers still on the grid, even
+    # before that season has a result to its name.
+    current_drivers = {r["driver_id"] for r in db.execute("""
+        SELECT DISTINCT c.driver_id
+        FROM contract c
+        JOIN team_entry te ON te.id = c.team_entry_id
+        WHERE te.season_id = ?
+    """, (latest["id"] if latest is not None else -1,))}
+
+    dinfo = {r["id"]: r for r in db.execute(
+        "SELECT id, full_name, nationality, preferred_number FROM driver")}
+    # The number a driver raced under here most often.
+    dnum = {}
+    for r in db.execute("""
+        SELECT c.driver_id, c.race_number, COUNT(*) AS n
+        FROM contract c
+        JOIN team_entry te ON te.id = c.team_entry_id
+        JOIN season ON season.id = te.season_id
+        JOIN era ON era.id = season.era_id
+        WHERE era.championship_id = ? AND c.race_number IS NOT NULL
+        GROUP BY c.driver_id, c.race_number
+        ORDER BY n DESC
+    """, (cid,)):
+        dnum.setdefault(r["driver_id"], r["race_number"])
+    for d in drv.values():
+        best, n = None, 0
+        for sid in d["seasons"]:
+            S = st[sid]
+            p = S["drank"].get(d["id"])
+            if p:
+                d["pos"][sid] = {"pos": p, "live": sid in live_ids,
+                                 "super": S["wdc"] == d["id"] and S["crown_te"] is not None}
+                if sid not in live_ids:
+                    if best is None or p < best:
+                        best, n = p, 1
+                    elif p == best:
+                        n += 1
+            pts = S["dpts"].get(d["id"], 0)
+            if d["pb_sid"] is None or pts > d["pb"]:
+                d["pb"], d["pb_sid"] = pts, sid
+        d["wdc"], d["wdc_n"] = best, n
+        info = dinfo.get(d["id"])
+        d["name"] = info["full_name"] if info else "?"
+        d["nat"] = info["nationality"] if info else None
+        d["num"] = dnum.get(d["id"], info["preferred_number"] if info else None)
+        d["titles"] = sum(1 for sid in d["seasons"] if st[sid]["wdc"] == d["id"])
+        d["podiums"] = d["p1"] + d["p2"] + d["p3"]
+
+    # Both tables read as a grid in motion rather than a hall of fame:
+    # whoever is racing now comes first, in the order they finished the
+    # last completed season. Everyone else follows in the order they left
+    # — the most recent departures first, and within one season by where
+    # they finished it.
+    latest_done = next((x for x in reversed(seasons) if x["is_completed"]), None)
+    done_sid = latest_done["id"] if latest_done else None
+
+    def last_stint(posmap, seen):
+        """(season number last raced, finishing position that season)."""
+        sids = set(posmap) | set(seen or ())
+        if not sids:
+            return 0, 999
+        last = max(sids, key=lambda x: snum.get(x, 0))
+        p = posmap.get(last)
+        return snum.get(last, 0), (p["pos"] if p else 999)
+
+    def grid_key(active, posmap, seen, name):
+        if active:
+            p = posmap.get(done_sid)
+            # On the grid but not in the last finished season: a new entry,
+            # so it sits after the placed ones rather than at the top.
+            return 0, (p["pos"] if p else 998), name.lower()
+        num, pos = last_stint(posmap, seen)
+        return 1, -num, pos, name.lower()
+
+    constructors = sorted(cons.values(), key=lambda c: grid_key(
+        c["active"], c["pos"], c["entries"], c["name"]))
+    for d in drv.values():
+        d["active"] = d["id"] in current_drivers
+    drivers = sorted(drv.values(), key=lambda d: grid_key(
+        d["active"], d["pos"], d["seasons"], d["name"]))
+
+    # ── Circuits ──────────────────────────────────────────────────────
+    races = db.execute("""
+        SELECT race.id, race.circuit_id, race.laps_count, race.round_number,
+               season.season_number
+        FROM race
+        JOIN season ON season.id = race.season_id
+        JOIN era ON era.id = season.era_id
+        WHERE era.championship_id = ?
+    """, (cid,)).fetchall()
+    visits, laps_at = {}, {}
+    for r in races:
+        visits.setdefault(r["circuit_id"], set()).add(r["season_number"])
+        if r["laps_count"]:
+            laps_at.setdefault(r["circuit_id"], collections.Counter())[r["laps_count"]] += 1
+    wins_at, latest_win = {}, {}
+    for r in res:
+        if r["status"] == "classified" and r["finish_position"] == 1:
+            wins_at.setdefault(r["circuit_id"], collections.Counter())[r["driver_id"]] += 1
+            key = (snum[r["season_id"]], r["round_number"] or 0)
+            if r["circuit_id"] not in latest_win or key > latest_win[r["circuit_id"]][:2]:
+                latest_win[r["circuit_id"]] = (key[0], key[1], r["driver_id"], r["season_id"])
+    circuits = []
+    if visits:
+        marks = ",".join("?" * len(visits))
+        for c in db.execute(f"""
+            SELECT circuit.*, d.full_name AS rec_driver, cyc.name AS rec_cycle
+            FROM circuit
+            LEFT JOIN driver d ON d.id = circuit.lap_record_driver_id
+            LEFT JOIN cycle cyc ON cyc.id = circuit.lap_record_cycle_id
+            WHERE circuit.id IN ({marks})
+            ORDER BY circuit.name
+        """, list(visits)):
+            row = dict(c)
+            row["iteration"] = circuit_iteration(c["name"])
+            row["seasons"] = season_ranges(visits[c["id"]])
+            row["visits"] = len(visits[c["id"]])
+            row["laps"] = laps_at[c["id"]].most_common(1)[0][0] if c["id"] in laps_at else None
+            top = wins_at.get(c["id"])
+            if top:
+                did, n = top.most_common(1)[0]
+                row["most_wins"] = {"id": did, "name": dinfo[did]["full_name"] if did in dinfo else "?", "n": n}
+                lw = latest_win[c["id"]]
+                row["latest_win"] = {"id": lw[2], "name": dinfo[lw[2]]["full_name"] if lw[2] in dinfo else "?",
+                                     "snum": lw[0], "sid": lw[3]}
+            else:
+                row["most_wins"] = row["latest_win"] = None
+            circuits.append(row)
+
+    # ── Timeline: this championship's window of the universe ──────────
+    cycles = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
+    cidx = {c["id"]: i for i, c in enumerate(cycles)}
+    bounds = []
+    for s in seasons:
+        if s["cycle_id"] in cidx:
+            bounds.append(cidx[s["cycle_id"]])
+            bounds.append(cidx.get(s["end_cycle_id"], cidx[s["cycle_id"]]))
+    for e in eras:
+        for k in ("start_cycle_id", "end_cycle_id"):
+            if e[k] in cidx:
+                bounds.append(cidx[e[k]])
+    lo, hi = (min(bounds), max(bounds)) if bounds else (0, max(len(cycles) - 1, 0))
+    off = lo * 4
+    bars = []
+    for s in seasons:
+        if s["cycle_id"] not in cidx:
+            continue
+        start = cidx[s["cycle_id"]] * 4 + ((s["start_quarter"] or 1) - 1) - off
+        endc = s["end_cycle_id"] if s["end_cycle_id"] in cidx else s["cycle_id"]
+        end = cidx[endc] * 4 + (s["end_quarter"] or 4) - off
+        if end <= start:
+            end = start + 1
+        bars.append({"season_id": s["id"], "start": start, "span": end - start,
+                     "label": f"S{s['season_number']}", "title": f"Season {s['season_number']} · {s['era_name']}",
+                     "color": era_color[s["era_id"]], "completed": s["is_completed"]})
+    bars.sort(key=lambda b: (b["start"], b["start"] + b["span"]))
+    lane_ends = []
+    for b in bars:
+        for lane, lane_end in enumerate(lane_ends):
+            if lane_end <= b["start"]:
+                b["lane"] = lane
+                lane_ends[lane] = b["start"] + b["span"]
+                break
+        else:
+            b["lane"] = len(lane_ends)
+            lane_ends.append(b["start"] + b["span"])
+    era_bands = []
+    for e in eras:
+        own = [s for s in seasons if s["era_id"] == e["id"] and s["cycle_id"] in cidx]
+        a = cidx[e["start_cycle_id"]] if e["start_cycle_id"] in cidx else \
+            (min(cidx[s["cycle_id"]] for s in own) if own else None)
+        z = cidx[e["end_cycle_id"]] if e["end_cycle_id"] in cidx else \
+            (max(cidx.get(s["end_cycle_id"], cidx[s["cycle_id"]]) for s in own) if own else None)
+        if a is None:
+            continue
+        if z is None or z < a:
+            z = a
+        era_bands.append({"id": e["id"], "name": e["name"], "color": era_color[e["id"]],
+                          "start": a * 4 - off, "span": (z - a + 1) * 4})
+    cycle_color = {}
+    for band in era_bands:
+        for q in range(band["start"], band["start"] + band["span"], 4):
+            cycle_color.setdefault((q + off) // 4, band["color"])
+    cycle_rows = [{"id": c["id"], "name": c["name"], "color": cycle_color.get(i)}
+                  for i, c in enumerate(cycles) if lo <= i <= hi]
+
+    # ── Showcars ──────────────────────────────────────────────────────
+    showcars = db.execute("""
+        SELECT cs.*, era.name AS era_name, season.season_number
+        FROM champ_showcar cs
+        LEFT JOIN era ON era.id = cs.era_id
+        LEFT JOIN season ON season.id = cs.season_id
+        WHERE cs.championship_id = ?
+        ORDER BY cs.id DESC
+    """, (cid,)).fetchall()
+    current = None
+    if latest is not None:
+        current = next((s for s in showcars if s["season_id"] == latest["id"]), None) \
+            or next((s for s in showcars if s["era_id"] == latest["era_id"] and not s["season_id"]), None)
+    if current is None:
+        current = next((s for s in showcars if not s["season_id"] and not s["era_id"]), None)
+
+    # ── Points records ────────────────────────────────────────────────
+    pb_drivers = [{"id": d["id"], "name": d["name"], "points": d["pb"],
+                   "sid": d["pb_sid"], "snum": snum.get(d["pb_sid"])} for d in drv.values()]
+    pb_teams = [{"id": c["id"], "name": c["name"], "points": c["pb"],
+                 "sid": c["pb_sid"], "snum": snum.get(c["pb_sid"]), "cp": c["cp"]} for c in cons.values()]
+    if latest is not None and not latest["is_completed"]:
+        # Signed for the running season but yet to score: on the list at 0.
+        for r in db.execute("""
+            SELECT DISTINCT c.driver_id, driver.full_name
+            FROM contract c
+            JOIN team_entry te ON te.id = c.team_entry_id
+            JOIN driver ON driver.id = c.driver_id
+            WHERE te.season_id = ?
+        """, (latest["id"],)):
+            if r["driver_id"] not in drv:
+                pb_drivers.append({"id": r["driver_id"], "name": r["full_name"], "points": 0,
+                                   "sid": latest["id"], "snum": latest["season_number"]})
+    pb_drivers.sort(key=lambda x: (-x["points"], x["name"]))
+    pb_teams.sort(key=lambda x: (-x["points"], x["name"]))
+
+    quick = [
+        ("Seasons",      ch["season_count"],  url_for("list_seasons")),
+        ("Eras",         ch["era_count"],     url_for("list_eras")),
+        ("Constructors", ch["team_count"],    url_for("list_franchises")),
+        ("Drivers",      ch["driver_count"],  url_for("list_drivers")),
+        ("Races raced",  ch["race_count"],    url_for("list_races")),
+        ("Circuits",     ch["circuit_count"], url_for("list_circuits")),
+    ]
+    return render_template(
+        "championship_hub.html", ch=ch, lg=lg, quick=quick,
+        seasons=seasons, eras=eras, era_color=era_color, latest=latest,
+        cycle_rows=cycle_rows, bars=bars, lane_count=max(len(lane_ends), 1),
+        era_bands=era_bands, constructors=constructors, drivers=drivers,
+        circuits=circuits, showcars=showcars, current_showcar=current,
+        pb_drivers=pb_drivers, pb_teams=pb_teams)
+
+
+@app.route("/championships/<int:cid>/showcars/add", methods=["POST"])
+def add_champ_showcar(cid):
+    db = get_flask_db()
+    key = request.form.get("showcar", "").strip() or None
+    image = save_upload(request.files.get("image"), "showcar")
+    if not key and not image:
+        flash("Pick a blueprint or upload a photo of the car.")
+        return redirect(url_for("championship_hub", cid=cid) + "#showcar")
+    db.execute(
+        "INSERT INTO champ_showcar (championship_id, era_id, season_id, label, showcar, image) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (cid, request.form.get("era_id", type=int) or None,
+         request.form.get("season_id", type=int) or None,
+         request.form.get("label", "").strip() or None, key, image))
+    db.commit()
+    flash("Showcar saved.")
+    return redirect(url_for("championship_hub", cid=cid) + "#showcar")
+
+
+@app.route("/championships/<int:cid>/showcars/<int:sid>/delete", methods=["POST"])
+def delete_champ_showcar(cid, sid):
+    db = get_flask_db()
+    row = db.execute("SELECT image FROM champ_showcar WHERE id = ? AND championship_id = ?",
+                     (sid, cid)).fetchone()
+    if row is not None:
+        delete_upload(row["image"])
+        db.execute("DELETE FROM champ_showcar WHERE id = ?", (sid,))
+        db.commit()
+        flash("Showcar removed.")
+    return redirect(url_for("championship_hub", cid=cid) + "#showcar")
 
 
 @app.route("/championships/add", methods=["POST"])
@@ -1197,9 +2686,34 @@ def edit_championship(cid):
         if not name:
             flash("Championship name is required.")
             return redirect(url_for("edit_championship", cid=cid))
+        existing = db.execute(
+            "SELECT logo_image, showcar_image FROM championship WHERE id = ?",
+            (cid,)).fetchone()
+        logo = existing["logo_image"] if existing else None
+        new_logo = save_upload(request.files.get("logo_image"), "champ")
+        if new_logo:
+            delete_upload(logo)
+            logo = new_logo
+        elif request.form.get("remove_logo"):
+            delete_upload(logo)
+            logo = None
+        car_img = existing["showcar_image"] if existing else None
+        new_car = save_upload(request.files.get("showcar_image"), "showcar")
+        if new_car:
+            delete_upload(car_img)
+            car_img = new_car
+        elif request.form.get("remove_showcar_image"):
+            delete_upload(car_img)
+            car_img = None
         db.execute(
-            "UPDATE championship SET name = ?, tier = ?, slp_rules_preset = ? WHERE id = ?",
-            (name, tier, slp, cid),
+            "UPDATE championship SET name = ?, tier = ?, slp_rules_preset = ?, "
+            "logo_image = ?, flavour_text = ?, showcar = ?, accent_color = ?, "
+            "showcar_image = ? WHERE id = ?",
+            (name, tier, slp, logo,
+             request.form.get("flavour_text", "").strip() or None,
+             request.form.get("showcar", "").strip() or None,
+             request.form.get("accent_color", "").strip() or None,
+             car_img, cid),
         )
         db.commit()
         flash("Championship updated.")
@@ -1225,7 +2739,8 @@ def list_eras():
     db = get_flask_db()
     rows = db.execute("""
         SELECT era.*, championship.name AS champ_name,
-               sc.name AS start_cycle_name, ec.name AS end_cycle_name
+               sc.name AS start_cycle_name, ec.name AS end_cycle_name,
+               (SELECT COUNT(*) FROM season WHERE season.era_id = era.id) AS seasons
         FROM era
         JOIN championship ON era.championship_id = championship.id
         LEFT JOIN cycle sc ON era.start_cycle_id = sc.id
@@ -1487,7 +3002,7 @@ def season_detail(sid):
         SELECT season.*, era.name AS era_name, cycle.name AS cycle_name,
                ec.name AS end_cycle_name,
                championship.name AS champ_name, championship.tier AS champ_tier,
-               championship.id AS champ_id
+               championship.id AS champ_id, championship.accent_color AS champ_accent
         FROM season
         JOIN era   ON season.era_id  = era.id
         JOIN cycle ON season.cycle_id = cycle.id
@@ -1523,9 +3038,23 @@ def season_detail(sid):
         d, t, used, total = compute_standings(sid, frac)
         standings[label] = {"drivers": d, "teams": t, "used": used, "total": total}
 
+    # Where the documents recorded a final WCC order it is the truth, and
+    # the championship hub already follows it. Applying it here too keeps
+    # the two pages from printing different placings for the same season.
+    # Only the full-season panel: the quarter marks are reconstructions by
+    # definition, and there is no recorded order for a part-run season.
+    recorded = {r["id"]: r["wcc_position"] for r in db.execute(
+        "SELECT id, wcc_position FROM team_entry "
+        "WHERE season_id = ? AND wcc_position IS NOT NULL", (sid,))}
+    if recorded and "full" in standings:
+        standings["full"]["teams"].sort(
+            key=lambda x: (recorded.get(x["id"], 999), -x["points"]))
+
     teams = db.execute("""
         SELECT te.*, franchise.original_name AS franchise_name,
-               manufacturer.name AS manufacturer_name
+               manufacturer.name AS manufacturer_name,
+               (SELECT COUNT(*) FROM contract c WHERE c.team_entry_id = te.id)
+                   AS driver_count
         FROM team_entry te
         JOIN franchise ON te.franchise_id = franchise.id
         JOIN manufacturer ON te.manufacturer_id = manufacturer.id
@@ -1572,7 +3101,8 @@ def list_circuits():
     db = get_flask_db()
     rows = db.execute("""
         SELECT circuit.*, driver.full_name AS record_holder,
-               cycle.name AS record_cycle_name
+               cycle.name AS record_cycle_name,
+               (SELECT COUNT(*) FROM race WHERE race.circuit_id = circuit.id) AS races
         FROM circuit
         LEFT JOIN driver ON circuit.lap_record_driver_id = driver.id
         LEFT JOIN cycle ON circuit.lap_record_cycle_id = cycle.id
@@ -1766,10 +3296,11 @@ def driver_profile(did):
         return redirect(url_for("list_drivers"))
 
     career = db.execute("""
-        SELECT c.*, te.team_name, te.color_primary, te.id AS te_id,
+        SELECT c.*, te.team_name, te.entry_name, te.color_primary, te.id AS te_id,
+               te.franchise_id,
                season.season_number, season.id AS season_id, season.is_completed,
                cycle.name AS cycle_name, championship.name AS champ_name,
-               championship.tier AS champ_tier
+               championship.id AS champ_id, championship.tier AS champ_tier
         FROM contract c
         JOIN team_entry te ON c.team_entry_id = te.id
         JOIN season ON te.season_id = season.id
@@ -1800,8 +3331,9 @@ def driver_profile(did):
     if driver["preferred_number"] is not None:
         number_history = db.execute("""
             SELECT d.full_name AS driver_name, d.id AS driver_id,
-                   te.team_name, season.season_number, cycle.name AS cycle_name,
-                   championship.name AS champ_name
+                   te.team_name, te.entry_name, season.season_number,
+                   cycle.name AS cycle_name, championship.name AS champ_name,
+                   championship.id AS champ_id, championship.tier AS champ_tier
             FROM contract c
             JOIN driver d ON c.driver_id = d.id
             JOIN team_entry te ON c.team_entry_id = te.id
@@ -1813,7 +3345,10 @@ def driver_profile(did):
             ORDER BY cycle.id, season.season_number
         """, (driver["preferred_number"],)).fetchall()
 
+    career_lanes = timeline_lanes(career, entry_key)
+    number_lanes = timeline_lanes(number_history, lambda r: r["driver_id"])
     return render_template("driver_profile.html", driver=driver, career=career,
+                           career_lanes=career_lanes, number_lanes=number_lanes,
                            season_stats=season_stats, number_history=number_history,
                            conflicts=_number_conflicts().get(did, set()))
 
@@ -1976,6 +3511,234 @@ def franchise_lineage_ids(fid):
     return sorted(ids)
 
 
+def franchise_chain(fid):
+    """The single succession path through fid, oldest ancestor first.
+
+    franchise_lineage_ids returns an unordered set because a franchise can
+    have several successors; this walks one line so the profile can print it
+    as "Velocity Racing -> Vanwall Racing".  Where a franchise has more than
+    one child the first by name is followed, which is enough for a headline.
+    """
+    db = get_flask_db()
+
+    def row(i):
+        return db.execute(
+            "SELECT id, original_name, parent_franchise_id FROM franchise WHERE id = ?",
+            (i,)).fetchone()
+
+    here = row(fid)
+    if here is None:
+        return []
+
+    back, node, guard = [], here["parent_franchise_id"], set()
+    while node is not None and node not in guard:
+        guard.add(node)
+        r = row(node)
+        if r is None:
+            break
+        back.append(r)
+        node = r["parent_franchise_id"]
+    back.reverse()
+
+    forward, node, guard = [], fid, {fid}
+    while True:
+        kid = db.execute(
+            "SELECT id, original_name, parent_franchise_id FROM franchise "
+            "WHERE parent_franchise_id = ? ORDER BY original_name LIMIT 1",
+            (node,)).fetchone()
+        if kid is None or kid["id"] in guard:
+            break
+        guard.add(kid["id"])
+        forward.append(kid)
+        node = kid["id"]
+
+    return back + [here] + forward
+
+
+def timeline_lanes(rows, keyfn):
+    """Group a season-by-season timeline into ranges, and into one lane
+    per championship.
+
+    A flat list of seasons gets two things wrong. It repeats — a driver
+    who spent six seasons at one team is one stint, not six entries with
+    the same name. And it interleaves — a career split across two
+    championships reads as a single column that keeps switching series.
+    So consecutive rows collapse while `keyfn` holds, and each
+    championship gets its own line to run down.
+
+    Each item carries `first`/`last` season numbers, the first `row` for
+    display, and every `rows` in the span for totalling.
+    """
+    lanes, order = {}, []
+    for r in rows:
+        cols = r.keys()
+        cid = r["champ_id"] if "champ_id" in cols else r["champ_name"]
+        lane = lanes.get(cid)
+        if lane is None:
+            lane = lanes[cid] = {
+                "id": cid, "champ": r["champ_name"],
+                "tier": r["champ_tier"] if "champ_tier" in cols else 3,
+                # Not "items": Jinja resolves attributes before keys, so a
+                # dict key named `items` comes back as dict.items, the
+                # method, and every `| length` on it fails.
+                "stints": [],
+            }
+            order.append(cid)
+        key, sn = keyfn(r), r["season_number"]
+        last = lane["stints"][-1] if lane["stints"] else None
+        # Only a run of consecutive seasons collapses: a team a driver
+        # left and came back to is two stints, and should read as two.
+        if last and last["key"] == key and sn <= last["last"] + 1:
+            last["last"] = max(last["last"], sn)
+            last["rows"].append(r)
+        else:
+            lane["stints"].append({"key": key, "first": sn, "last": sn,
+                                   "row": r, "rows": [r]})
+    return [lanes[c] for c in
+            sorted(order, key=lambda c: (lanes[c]["tier"], lanes[c]["champ"]))]
+
+
+def entry_key(r):
+    """A team's identity across seasons: its entry name where one is set,
+    otherwise the season's team name."""
+    cols = r.keys()
+    return ((r["entry_name"] if "entry_name" in cols else None)
+            or r["team_name"])
+
+
+def franchise_entries(fid):
+    """A lineage's team entries, and its totals per championship.
+
+    A constructor is not renamed season by season. It races under a name
+    for a run of seasons, and that run is one *team entry* — the level
+    the user thinks in. The per-season rows underneath are unchanged and
+    still carry that season's budget, livery, manufacturer and line-up;
+    this only groups them.
+
+    The grouping key is `entry_name` where one is set, otherwise
+    `team_name`. That default is right for an ordinary rename, which
+    starts a new entry; the override exists for a name that changes
+    without the entry changing, such as a title sponsor joining it
+    (NEOM CycloneFox Motorsport, NEOM Audi Sport).
+
+    Each entry carries its own colours and its own share of the stats.
+    The constructor carries the totals, kept per championship because a
+    lineage's record in one series says nothing about its record in
+    another. Returns (entries, per-championship totals).
+    """
+    db = get_flask_db()
+    rows = db.execute("""
+        SELECT te.id, te.team_name, te.entry_name, te.color_primary,
+               te.color_secondary, te.color_accent, te.logo_image,
+               season.season_number, championship.id AS champ_id,
+               championship.name AS champ_name, championship.tier AS champ_tier
+        FROM team_entry te
+        JOIN season ON season.id = te.season_id
+        JOIN era ON era.id = season.era_id
+        JOIN championship ON championship.id = era.championship_id
+        WHERE te.franchise_id = ?
+        ORDER BY championship.tier, championship.id, season.season_number
+    """, (fid,)).fetchall()
+    if not rows:
+        return [], []
+
+    ids = [r["id"] for r in rows]
+    marks = ",".join("?" * len(ids))
+    tally = {r["te"]: r for r in db.execute(f"""
+        SELECT rr.team_entry_id AS te, COUNT(*) races,
+               SUM(CASE WHEN rr.finish_position = 1 THEN 1 ELSE 0 END) wins,
+               SUM(CASE WHEN rr.finish_position <= 3 THEN 1 ELSE 0 END) podiums,
+               SUM(CASE WHEN rr.finish_position = 1 AND rr.fastest_lap = 1
+                        THEN 1 ELSE 0 END) supers,
+               SUM(CASE WHEN rr.status = 'DNF' THEN 1 ELSE 0 END) dnf
+        FROM race_result rr WHERE rr.team_entry_id IN ({marks})
+        GROUP BY rr.team_entry_id""", ids)}
+
+    entries, order, champs = {}, [], {}
+    for r in rows:
+        key = (r["entry_name"] or r["team_name"] or "").strip() or "Unnamed"
+        e = entries.get(key)
+        if e is None:
+            e = entries[key] = {
+                "name": key, "cp": None, "cs": None, "ca": None, "logo": None,
+                "spans": [], "seasons": 0, "races": 0, "wins": 0, "podiums": 0,
+                "supers": 0, "dnf": 0, "names": [],
+            }
+            order.append(key)
+        # The entry's colours are its most recent season's.
+        e["cp"] = r["color_primary"] or e["cp"]
+        e["cs"] = r["color_secondary"] or e["cs"]
+        e["ca"] = r["color_accent"] or e["ca"]
+        e["logo"] = r["logo_image"] or e["logo"]
+        e["seasons"] += 1
+        if r["team_name"] and r["team_name"] != key and r["team_name"] not in e["names"]:
+            e["names"].append(r["team_name"])
+
+        # Consecutive seasons in one championship read as a single span.
+        sp = e["spans"][-1] if e["spans"] else None
+        if sp and sp["champ_id"] == r["champ_id"] and r["season_number"] <= sp["last"] + 1:
+            sp["last"] = max(sp["last"], r["season_number"])
+        else:
+            e["spans"].append({"champ_id": r["champ_id"], "champ": r["champ_name"],
+                               "tier": r["champ_tier"], "first": r["season_number"],
+                               "last": r["season_number"]})
+
+        t = tally.get(r["id"])
+        c = champs.setdefault(r["champ_id"], {
+            "champ_id": r["champ_id"], "champ": r["champ_name"],
+            "tier": r["champ_tier"], "seasons": 0, "races": 0, "wins": 0,
+            "podiums": 0, "supers": 0, "dnf": 0, "entries": 0})
+        c["seasons"] += 1
+        if t:
+            for k in ("races", "wins", "podiums", "supers", "dnf"):
+                e[k] += t[k] or 0
+                c[k] += t[k] or 0
+
+    for key in order:
+        e = entries[key]
+        e["cp"] = livery(e["cp"], e["name"])
+        e["cs"] = e["cs"] or "#5d6378"
+        e["ca"] = e["ca"] or "#00d4ff"
+    for c in champs.values():
+        c["entries"] = sum(1 for k in order
+                           if any(sp["champ_id"] == c["champ_id"]
+                                  for sp in entries[k]["spans"]))
+    return ([entries[k] for k in order],
+            sorted(champs.values(), key=lambda c: (c["tier"], c["champ"])))
+
+
+def franchise_name_history(fid):
+    """Every name the franchise has raced under, with the seasons it used it.
+
+    The name history is not stored: team_entry.team_name already carries one
+    name per season, so consecutive runs of the same name are the history.
+    """
+    db = get_flask_db()
+    rows = db.execute("""
+        SELECT te.team_name, season.season_number, championship.name AS champ_name,
+               championship.id AS champ_id, cycle.id AS cycle_order
+        FROM team_entry te
+        JOIN season ON te.season_id = season.id
+        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN era ON season.era_id = era.id
+        JOIN championship ON era.championship_id = championship.id
+        WHERE te.franchise_id = ?
+        ORDER BY championship.id, cycle.id, season.season_number
+    """, (fid,)).fetchall()
+
+    spans = []
+    for r in rows:
+        last = spans[-1] if spans else None
+        if (last and last["name"] == r["team_name"]
+                and last["champ_id"] == r["champ_id"]):
+            last["last"] = r["season_number"]
+        else:
+            spans.append({"name": r["team_name"], "champ": r["champ_name"],
+                          "champ_id": r["champ_id"],
+                          "first": r["season_number"], "last": r["season_number"]})
+    return spans
+
+
 @app.route("/staff")
 def list_staff():
     db = get_flask_db()
@@ -2098,7 +3861,9 @@ def _staff_profile_page(sid, appt_form=None, status=200):
             "entry": te, "stats": stats, "wcc": wcc, "wdc": wdc,
             "role": appt["role"] or person["role"],
         })
-    covered.sort(key=lambda c: (c["entry"]["cycle_name"],
+    # Championship first: a post that spans two series should read as two
+    # blocks, not one column that keeps switching.
+    covered.sort(key=lambda c: (c["entry"]["champ_tier"], c["entry"]["champ_name"],
                                 c["entry"]["season_number"]))
 
     return render_template(
@@ -2302,7 +4067,7 @@ def list_franchises():
 def add_franchise():
     name = request.form.get("original_name", "").strip()
     if not name:
-        flash("Franchise name is required.")
+        flash("A lineage name is required.")
         return redirect(url_for("list_franchises"))
     parent_id = request.form.get("parent_franchise_id", type=int) or None
     db = get_flask_db()
@@ -2313,7 +4078,7 @@ def add_franchise():
          request.form.get("country", "").strip() or None),
     )
     db.commit()
-    flash(f"Franchise '{name}' created.")
+    flash(f"Constructors lineage '{name}' created.")
     return redirect(url_for("list_franchises"))
 
 
@@ -2327,13 +4092,15 @@ def franchise_profile(fid):
         WHERE f.id = ?
     """, (fid,)).fetchone()
     if franchise is None:
-        flash("Franchise not found.")
+        flash("Constructors lineage not found.")
         return redirect(url_for("list_franchises"))
 
     timeline = db.execute("""
         SELECT te.*, season.season_number, season.is_completed,
+               season.id AS season_id,
                cycle.name AS cycle_name, cycle.id AS cycle_order,
-               championship.name AS champ_name, championship.tier AS champ_tier,
+               championship.name AS champ_name, championship.id AS champ_id,
+               championship.tier AS champ_tier,
                manufacturer.name AS manufacturer_name,
                (SELECT COUNT(*) FROM race_result rr JOIN race r ON rr.race_id = r.id
                 WHERE rr.team_entry_id = te.id AND rr.finish_position = 1
@@ -2359,6 +4126,7 @@ def franchise_profile(fid):
         (fid,),
     ).fetchall()
 
+    entries, champ_totals = franchise_entries(fid)
     prestige = franchise_prestige(franchise, len(timeline))
     rank_label, rank_color = prestige_rank(prestige)
     staff_timeline = franchise_appointments(franchise_lineage_ids(fid))
@@ -2366,30 +4134,46 @@ def franchise_profile(fid):
                            timeline=timeline, children=children,
                            prestige=prestige, rank_label=rank_label,
                            rank_color=rank_color,
-                           staff_timeline=staff_timeline)
+                           staff_timeline=staff_timeline,
+                           chain=franchise_chain(fid),
+                           entries=entries, champ_totals=champ_totals,
+                           entry_lanes=timeline_lanes(timeline, entry_key),
+                           name_history=franchise_name_history(fid))
 
 
 @app.route("/franchises/<int:fid>/edit", methods=["GET", "POST"])
 def edit_franchise(fid):
     db = get_flask_db()
     if request.method == "POST":
+        existing = db.execute(
+            "SELECT logo_image FROM franchise WHERE id = ?", (fid,)).fetchone()
+        logo = existing["logo_image"] if existing else None
+        new_logo = save_upload(request.files.get("logo_image"), "franchise")
+        if new_logo:
+            delete_upload(logo)
+            logo = new_logo
+        elif request.form.get("remove_logo"):
+            delete_upload(logo)
+            logo = None
         db.execute(
             "UPDATE franchise SET original_name=?, parent_franchise_id=?, "
-            "status=?, country=? WHERE id=?",
+            "status=?, country=?, history=?, logo_image=? WHERE id=?",
             (
                 request.form.get("original_name", "").strip(),
                 request.form.get("parent_franchise_id", type=int) or None,
                 request.form.get("status", "active"),
                 request.form.get("country", "").strip() or None,
+                request.form.get("history", "").strip() or None,
+                logo,
                 fid,
             ),
         )
         db.commit()
-        flash("Franchise updated.")
+        flash("Constructors lineage updated.")
         return redirect(url_for("list_franchises"))
     row = db.execute("SELECT * FROM franchise WHERE id = ?", (fid,)).fetchone()
     if row is None:
-        flash("Franchise not found.")
+        flash("Constructors lineage not found.")
         return redirect(url_for("list_franchises"))
     all_franchises = db.execute(
         "SELECT id, original_name FROM franchise WHERE id != ? ORDER BY original_name",
@@ -2473,6 +4257,7 @@ def manufacturer_profile(mid):
     rank_label, rank_color = prestige_rank(prestige)
     return render_template("manufacturer_profile.html", manufacturer=manufacturer,
                            timeline=timeline, prestige=prestige,
+                           supply_lanes=timeline_lanes(timeline, lambda r: r["franchise_id"]),
                            rank_label=rank_label, rank_color=rank_color)
 
 
@@ -2516,6 +4301,7 @@ def list_teams():
                franchise.original_name AS franchise_name,
                manufacturer.name       AS manufacturer_name,
                season.season_number,
+               season.is_completed,
                cycle.name              AS cycle_name,
                championship.name       AS champ_name
         FROM team_entry te
@@ -2667,6 +4453,7 @@ def team_profile(tid):
 
     return render_template("team_profile.html", team=team, roster=roster,
                            results=results, franchise_timeline=franchise_timeline,
+                           lineage_lanes=timeline_lanes(franchise_timeline, entry_key),
                            loans=loans, sponsors=sponsors,
                            sponsor_income=sponsor_income, stats=stats,
                            drivers=drivers, staff_current=staff_current,
@@ -2687,11 +4474,15 @@ def edit_team(tid):
             delete_upload(logo)
             logo = None
         db.execute(
-            "UPDATE team_entry SET team_name=?, franchise_id=?, manufacturer_id=?, "
-            "current_budget=?, strikes=?, color_primary=?, color_secondary=?, "
-            "color_accent=?, logo_image=? WHERE id=?",
+            "UPDATE team_entry SET team_name=?, entry_name=?, franchise_id=?, "
+            "manufacturer_id=?, current_budget=?, strikes=?, color_primary=?, "
+            "color_secondary=?, color_accent=?, logo_image=?, car_model=?, "
+            "engine_model=?, wcc_position=? WHERE id=?",
             (
                 request.form.get("team_name", "").strip(),
+                # Blank means "group me by my team name", which is what an
+                # ordinary rename wants.
+                request.form.get("entry_name", "").strip() or None,
                 request.form.get("franchise_id", type=int),
                 request.form.get("manufacturer_id", type=int),
                 request.form.get("current_budget", 0, type=float),
@@ -2700,6 +4491,9 @@ def edit_team(tid):
                 request.form.get("color_secondary", "").strip() or None,
                 request.form.get("color_accent", "").strip() or None,
                 logo,
+                request.form.get("car_model", "").strip() or None,
+                request.form.get("engine_model", "").strip() or None,
+                request.form.get("wcc_position", type=int) or None,
                 tid,
             ),
         )
@@ -2712,7 +4506,12 @@ def edit_team(tid):
         return redirect(url_for("list_teams"))
     franchises = db.execute("SELECT * FROM franchise ORDER BY original_name").fetchall()
     manufacturers = db.execute("SELECT * FROM manufacturer ORDER BY name").fetchall()
-    return render_template("edit_team.html", team=row, franchises=franchises, manufacturers=manufacturers)
+    # The entries this lineage already has, to pick from rather than retype.
+    sibling_entries = [r["nm"] for r in db.execute(
+        "SELECT DISTINCT COALESCE(entry_name, team_name) AS nm FROM team_entry "
+        "WHERE franchise_id = ? ORDER BY nm", (row["franchise_id"],))]
+    return render_template("edit_team.html", team=row, franchises=franchises,
+                           manufacturers=manufacturers, sibling_entries=sibling_entries)
 
 
 @app.route("/teams/<int:tid>/delete", methods=["POST"])
@@ -2928,18 +4727,28 @@ def delete_contract(cid):
 @app.route("/races")
 def list_races():
     db = get_flask_db()
+    # Arriving from a season keeps that season: the whole point of the
+    # button there is "the rounds of THIS season", and dropping the
+    # customer into every round ever run is not that.
+    only = request.args.get("season_id", type=int)
     rows = db.execute("""
         SELECT race.*, circuit.name AS circuit_name,
                season.season_number, cycle.name AS cycle_name,
-               championship.name AS champ_name
+               championship.name AS champ_name, season.id AS season_id
         FROM race
         JOIN circuit      ON race.circuit_id  = circuit.id
         JOIN season       ON race.season_id   = season.id
         JOIN cycle        ON season.cycle_id  = cycle.id
         JOIN era          ON season.era_id    = era.id
         JOIN championship ON era.championship_id = championship.id
-        ORDER BY cycle.id DESC, championship.name, race.round_number
-    """).fetchall()
+        WHERE (? IS NULL OR season.id = ?)
+        ORDER BY championship.name, season.season_number, race.round_number
+    """, (only, only)).fetchall()
+    scope = db.execute("""
+        SELECT season.id, season.season_number, championship.name AS champ_name
+        FROM season JOIN era ON era.id = season.era_id
+        JOIN championship ON championship.id = era.championship_id
+        WHERE season.id = ?""", (only,)).fetchone() if only else None
     circuits = db.execute("SELECT id, name FROM circuit ORDER BY name").fetchall()
     seasons = db.execute("""
         SELECT season.id, season.season_number, cycle.name AS cycle_name,
@@ -2960,7 +4769,7 @@ def list_races():
         ORDER BY (rr.finish_position IS NULL), rr.finish_position
     """).fetchall():
         results_by_race.setdefault(r["race_id"], []).append(r)
-    return render_template("races.html", races=rows, circuits=circuits,
+    return render_template("races.html", races=rows, circuits=circuits, scope=scope,
                            seasons=seasons, results_by_race=results_by_race)
 
 
@@ -3034,6 +4843,26 @@ def delete_race(rid):
 def list_results():
     db = get_flask_db()
     race_id = request.args.get("race_id", type=int)
+    # Scoped to a season when asked, and to the selected race's season
+    # otherwise, because rendering all 6,698 results is not a page any
+    # customer wanted — it is every result ever recorded, at once.
+    season_id = request.args.get("season_id", type=int)
+    if season_id is None and race_id:
+        row = db.execute("SELECT season_id FROM race WHERE id = ?", (race_id,)).fetchone()
+        season_id = row["season_id"] if row else None
+    # With nothing asked for, open on the newest season that has results
+    # rather than on all 6,698 of them. `?all=1` still shows everything,
+    # and the scope banner links to it, so nothing is hidden — it is just
+    # not the first thing rendered.
+    show_all = request.args.get("all") == "1"
+    if season_id is None and not show_all:
+        row = db.execute("""
+            SELECT season.id FROM season
+            JOIN race ON race.season_id = season.id
+            JOIN race_result rr ON rr.race_id = race.id
+            GROUP BY season.id ORDER BY season.id DESC LIMIT 1
+        """).fetchone()
+        season_id = row["id"] if row else None
 
     # Grid data: every contracted driver of the selected race's season gets a
     # premade row; existing results prefill it.
@@ -3085,8 +4914,9 @@ def list_results():
         JOIN circuit    ON race.circuit_id   = circuit.id
         JOIN season     ON race.season_id    = season.id
         JOIN cycle      ON season.cycle_id   = cycle.id
+        WHERE (? IS NULL OR season.id = ?)
         ORDER BY cycle.id DESC, race.round_number, rr.finish_position
-    """).fetchall()
+    """, (season_id, season_id)).fetchall()
     races = db.execute("""
         SELECT race.id, race.round_number, circuit.name AS circuit_name,
                season.season_number, cycle.name AS cycle_name
@@ -3094,8 +4924,14 @@ def list_results():
         JOIN circuit ON race.circuit_id = circuit.id
         JOIN season  ON race.season_id  = season.id
         JOIN cycle   ON season.cycle_id = cycle.id
-        ORDER BY cycle.id DESC, race.round_number
-    """).fetchall()
+        JOIN era     ON era.id = season.era_id
+        JOIN championship ON championship.id = era.championship_id
+        WHERE (? IS NULL OR season.id = ?)
+        -- Championship, then season, then round. Ordering by cycle first
+        -- interleaved two series that share a cycle: S19 R1, S11 R1,
+        -- S19 R2, S11 R2 ...
+        ORDER BY championship.name, season.season_number, race.round_number
+    """, (season_id, season_id)).fetchall()
     drivers = db.execute("SELECT id, full_name FROM driver ORDER BY full_name").fetchall()
     teams = db.execute("""
         SELECT te.id, te.team_name, season.season_number
@@ -3103,8 +4939,13 @@ def list_results():
         JOIN season ON te.season_id = season.id
         ORDER BY te.team_name
     """).fetchall()
+    scope = db.execute("""
+        SELECT season.id, season.season_number, championship.name AS champ_name
+        FROM season JOIN era ON era.id = season.era_id
+        JOIN championship ON championship.id = era.championship_id
+        WHERE season.id = ?""", (season_id,)).fetchone() if season_id else None
     return render_template("results.html", results=rows, races=races,
-                           drivers=drivers, teams=teams,
+                           drivers=drivers, teams=teams, scope=scope,
                            grid_race=grid_race, grid_rows=grid_rows)
 
 
@@ -3128,7 +4969,7 @@ def bulk_results():
     fl_contract = request.form.get("fastest_lap", type=int)  # radio: contract id
     if fl_contract is not None:
         db.execute("UPDATE race_result SET fastest_lap = 0 WHERE race_id = ?", (race_id,))
-    saved = 0
+    saved = cleared = 0
     for c in contracts:
         cid = c["contract_id"]
         pos = request.form.get(f"pos_{cid}", type=int)
@@ -3138,6 +4979,13 @@ def bulk_results():
         touched = pos is not None or (status and status != "-") \
             or penalty is not None or (slp is not None and slp != 0)
         if not touched:
+            # The grid prefills whatever is already recorded, so a row
+            # that comes back empty was emptied on purpose. Skipping it
+            # left the old result in the standings while the customer
+            # believed it was gone.
+            db.execute("DELETE FROM race_result WHERE race_id = ? AND driver_id = ?",
+                       (race_id, c["driver_id"]))
+            cleared += db.execute("SELECT changes()").fetchone()[0]
             continue
         status = status if status and status != "-" else "classified"
         fastest = 1 if fl_contract == cid else 0
@@ -3162,7 +5010,8 @@ def bulk_results():
             )
         saved += 1
     db.commit()
-    flash(f"Race grid saved — {saved} classified entries recorded.")
+    msg = f"Race grid saved — {saved} entries recorded"
+    flash(msg + (f", {cleared} cleared." if cleared else "."))
     return redirect(url_for("list_results", race_id=race_id))
 
 
@@ -3334,6 +5183,55 @@ def _news_query(db):
     """).fetchall()
 
 
+# The codex import left a few dozen rows whose description is a bare number,
+# a stray "True"/"False", or a dangling label. They are real rows and are
+# left alone in the database, but they are not headlines and must not be
+# what a masthead leads with.
+def is_headline(text):
+    t = (text or "").strip()
+    if len(t) < 12:
+        return False
+    if t.lower() in ("true", "false", "none", "null"):
+        return False
+    if t.endswith(":"):
+        return False
+    # Nothing but digits, separators and whitespace.
+    return any(ch.isalpha() for ch in t)
+
+
+def newsstand(db, per_channel=3):
+    """Each masthead with its hottest few stories.
+
+    Every channel comes back whether or not it has anything to run — an
+    empty masthead is a prompt to file something, not a reason to hide a
+    magazine that exists.
+    """
+    channels = db.execute(
+        "SELECT * FROM news_channel ORDER BY sort_order, name").fetchall()
+    out = []
+    for ch in channels:
+        stories = db.execute("""
+            SELECT news_log.id, news_log.description, news_log.category_tag,
+                   cycle.name AS cycle_name,
+                   championship.name AS champ_name,
+                   season.season_number,
+                   COALESCE(nc.weight, 2) AS cat_weight
+            FROM news_log
+            LEFT JOIN cycle        ON cycle.id = news_log.cycle_id
+            LEFT JOIN championship ON championship.id = news_log.championship_id
+            LEFT JOIN season       ON season.id = news_log.season_id
+            LEFT JOIN news_category nc ON nc.name = news_log.category_tag
+            WHERE news_log.channel_id = ?
+            ORDER BY COALESCE(nc.weight, 2) DESC, news_log.id DESC
+            LIMIT ?
+        """, (ch["id"], per_channel * 8)).fetchall()
+        stories = [r for r in stories if is_headline(r["description"])][:per_channel]
+        total = db.execute("SELECT COUNT(*) FROM news_log WHERE channel_id = ?",
+                           (ch["id"],)).fetchone()[0]
+        out.append({"ch": ch, "stories": stories, "total": total})
+    return out
+
+
 def build_newsroom(db, pick_limit=8):
     """Return (latest_picks, champ_tabs, worldwide) for the newsroom views.
     Championship news groups by season; worldwide groups by cycle."""
@@ -3368,6 +5266,89 @@ def build_newsroom(db, pick_limit=8):
             world_groups[key].append(n)
     worldwide = [(k, world_groups[k]) for k in world_order]
     return rows, latest_picks, champ_tabs, worldwide
+
+
+@app.route("/channels")
+def list_channels():
+    """The mastheads, with how much each one is carrying."""
+    db = get_flask_db()
+    rows = db.execute("""
+        SELECT news_channel.*,
+               (SELECT COUNT(*) FROM news_log
+                WHERE news_log.channel_id = news_channel.id) AS stories
+        FROM news_channel ORDER BY sort_order, name
+    """).fetchall()
+    unfiled = db.execute(
+        "SELECT COUNT(*) FROM news_log WHERE channel_id IS NULL").fetchone()[0]
+    return render_template("channels.html", channels=rows, unfiled=unfiled)
+
+
+@app.route("/channels/add", methods=["POST"])
+def add_channel():
+    name = request.form.get("name", "").strip()
+    if not name:
+        flash("A masthead needs a name.")
+        return redirect(url_for("list_channels"))
+    db = get_flask_db()
+    nxt = db.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM news_channel"
+                     ).fetchone()[0]
+    db.execute("INSERT INTO news_channel (name, tagline, remit, color, sort_order) "
+               "VALUES (?, ?, ?, ?, ?)",
+               (name, request.form.get("tagline", "").strip() or None,
+                request.form.get("remit", "").strip() or None,
+                request.form.get("color", "").strip() or "#9ba1b6", nxt))
+    db.commit()
+    flash(f"Masthead '{name}' created.")
+    return redirect(url_for("list_channels"))
+
+
+@app.route("/channels/<int:chid>/edit", methods=["GET", "POST"])
+def edit_channel(chid):
+    db = get_flask_db()
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        if not name:
+            flash("A masthead needs a name.")
+            return redirect(url_for("edit_channel", chid=chid))
+        existing = db.execute("SELECT artwork FROM news_channel WHERE id = ?",
+                              (chid,)).fetchone()
+        art = existing["artwork"] if existing else None
+        new_art = save_upload(request.files.get("artwork"), "channel")
+        if new_art:
+            delete_upload(art)
+            art = new_art
+        elif request.form.get("remove_artwork"):
+            delete_upload(art)
+            art = None
+        db.execute(
+            "UPDATE news_channel SET name=?, tagline=?, remit=?, color=?, "
+            "artwork=?, sort_order=? WHERE id=?",
+            (name,
+             request.form.get("tagline", "").strip() or None,
+             request.form.get("remit", "").strip() or None,
+             request.form.get("color", "").strip() or "#9ba1b6",
+             art,
+             request.form.get("sort_order", 0, type=int),
+             chid))
+        db.commit()
+        flash("Masthead updated.")
+        return redirect(url_for("list_channels"))
+    row = db.execute("SELECT * FROM news_channel WHERE id = ?", (chid,)).fetchone()
+    if row is None:
+        flash("Masthead not found.")
+        return redirect(url_for("list_channels"))
+    return render_template("edit_channel.html", channel=row)
+
+
+@app.route("/channels/<int:chid>/delete", methods=["POST"])
+def delete_channel(chid):
+    # Stories outlive their masthead: unfile them rather than lose them.
+    db = get_flask_db()
+    db.execute("UPDATE news_log SET channel_id = NULL WHERE channel_id = ?", (chid,))
+    db.execute("DELETE FROM news_channel WHERE id = ?", (chid,))
+    db.commit()
+    flash("Masthead deleted; its stories are now unfiled.")
+    return redirect(url_for("list_channels"))
 
 
 @app.route("/news")
@@ -3616,8 +5597,18 @@ def settings():
         # rather than leaving a tier unlabelled.
         for _t, key, fallback, _c in FRANCHISE_TIERS + STAFF_TIERS:
             set_setting(key, (request.form.get(key, "") or "").strip() or fallback)
-        nav = request.form.get("nav_position", "side")
-        set_setting("nav_position", "top" if nav == "top" else "side")
+        # Dashboard presentation. The wallpaper must name a file that is
+        # actually there, so a deleted image cannot leave a broken page.
+        wanted = (request.form.get("dash_wallpaper", "") or "").strip()
+        set_setting("dash_wallpaper",
+                    wanted if any(w["file"] == wanted for w in wallpapers()) else "")
+        motion = request.form.get("dash_motion", "drift")
+        set_setting("dash_motion",
+                    motion if motion in {k for k, _l, _d in DASH_MOTION} else "drift")
+        set_setting("dash_borders", "1" if request.form.get("dash_borders") else "0")
+        nw = (request.form.get("news_wallpaper", "") or "").strip()
+        set_setting("news_wallpaper",
+                    nw if any(w["file"] == nw for w in wallpapers()) else "")
         db.commit()
         flash("Settings saved.")
         return redirect(url_for("settings"))
@@ -3636,7 +5627,8 @@ def settings():
                            franchise_tiers=FRANCHISE_TIERS,
                            staff_tiers=STAFF_TIERS,
                            seed_rows=seed_rows,
-                           rules=rules, rule_usage=rule_usage)
+                           rules=rules, rule_usage=rule_usage,
+                           wallpapers=wallpapers(), motions=DASH_MOTION)
 
 
 # ===========================================================================

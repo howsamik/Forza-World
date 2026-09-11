@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Seasons{% endblock %}
 {% block page %}
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> Competition</div>
-    <h1 class="page-title">Sea<span class="grad">sons</span></h1>
+    <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
+    <h1 class="page-title">Seasons</h1>
     <p class="page-sub">Season specs, timeline placement and settlement. Open a season for its race calendar, result widgets and live standings.</p>
   </div>
   <div class="head-actions">
@@ -13,6 +14,14 @@
     <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Season</button>
   </div>
 </div>
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('seasons') }}
+</div>
+
+{{ ui.shelf('seasons', [('stat-total','Seasons'), ('stat-done','Completed'), ('stat-live','Running'),
+    ('stat-champs','Championships'), ('table','Season table')]) }}
+
 
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
@@ -103,9 +112,20 @@
   </div>
 </div>
 
-<div class="card reveal">
+{% set done = seasons | selectattr('is_completed') | list %}
+{% set champs = seasons | map(attribute='champ_name') | unique | list %}
+
+<div class="wgrid" data-wgrid="seasons">
+
+{{ ui.stat_tile('stat-total', 'Seasons', seasons | length, 'i-season') }}
+{{ ui.stat_tile('stat-done', 'Completed', done | length, 'i-check') }}
+{{ ui.stat_tile('stat-live', 'Still running', seasons | length - done | length, 'i-flag') }}
+{{ ui.stat_tile('stat-champs', 'Championships', champs | length, 'i-trophy') }}
+
+<div class="widget" data-id="table" style="--w:8; --h:8">
+<div class="card reveal" style="height:100%">
   {% if seasons %}
-  <div class="table-wrap">
+  <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr>
         <th>#</th><th>Championship</th><th>Era</th><th>Season</th><th>Timeline</th>
@@ -150,6 +170,10 @@
   {% else %}
   <div class="empty"><svg><use href="#i-season"/></svg><br>No seasons yet — create one to go racing.</div>
   {% endif %}
+</div>
+
+</div>
+
 </div>
 
 {% endblock %}
