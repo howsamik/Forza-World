@@ -384,34 +384,95 @@ navigation. — **Built**
 
 ## Build order
 
-Agreed 2026-09-01, in order:
+Audited 2026-09-11, at v1.5. Every number below was measured, not
+remembered; re-measure before trusting them, because the point of
+`/health` is that they move.
 
-1. ~~**Small columns**~~ — team country, loan type, loan date, lap record
-   date. Done 2026-09-02.
-2. ~~**Season rule toggles**~~ — done 2026-09-02. The freeform field stayed,
-   as a free note beside the toggles.
-3. ~~**Staff**~~ — done 2026-09-02.
+### 1. Correctness risk — do these before adding anything
+
+**61 of the 70 write routes have no test.** The suite is 132 cases and
+covers the logic that decides what the app *says* — standings, crowns,
+entry grouping, timelines, filters, export — but only nine `client.post`
+calls exist. Write paths are where data gets corrupted silently, and
+`bulk_results` alone can now delete results. Cover the destructive ones
+first: `bulk_results`, `add_result` / `edit_result` / `delete_result`,
+`process_season_end`, the three `/bulk/*` savers, and `_safe_delete`.
+
+**Nine race numbers are shared inside one season**, all in Formula S:
+#9 Gemers/Kayes (S3–S4), #10 Kobayashi/Ridzon (S5–S9), #17 Leech/Ymo
+(S5), #27 Senna/Afarina (S10). Two drivers cannot carry one number in a
+season, so one side of each pair is wrong in the source import. The app
+flags them with a `!` and `/health` counts them; nobody has decided
+which is right. Needs a human reading the documents.
+
+**249 of 252 icon-only controls on a list page have no accessible name.**
+These are the per-row view/edit/delete buttons. One fix in the table
+action markup covers every list page at once — cheap, and it is also the
+difference between a usable and an unusable keyboard pass.
+
+### 2. Data the app cannot invent
+
+Bulk entry exists for the first three; the rest need a form or a script.
+
+- **lap counts** — 560 of 560 blank (`/bulk/laps`)
+- **circuit complexity and prestige** — 46 of 46 blank each (`/bulk/circuits`)
+- **circuit length** — 9 of 46 blank
+- **team liveries** — 319 of 321 blank (`/bulk/liveries`). Until these
+  land, every team colour in the app is a hue derived from the name.
+- **contract salaries** — all 642 read 0, so every wage bill is fiction
+- **fastest laps** — 536 of 560 rounds have none recorded, which is why
+  super wins are near zero everywhere
+- **staff nationality** — 38 of 79, all invented characters; deliberately
+  left unset and *not* backlog
+- **written histories** — 21 of 42 lineages have none
+- **logos** — no championship and no team entry has one; the drawn
+  wordmark is the fallback everywhere
+- **season specs** — 14 of 31 seasons have no hp/kg/engine
+- **Formula S final WCC positions** — 0 of 113 entries, so that series'
+  constructor order is entirely reconstructed from points
+- **seven Formula S teams** named in the source with no season to sit in
+  (Raikönnen Corse, Volkermann, SoleStar, Porsche RennSport Design,
+  Silvæ Racing, Tenkai Zero Racing, Sträthorn) — presumably season 12
+- **Formula X season 20** is running with no calendar at all
+
+### 3. Product gaps still open from the customer review
+
+- **Budget scope is unlabelled** (review #6, #15). A completed season
+  reads €0 and nobody can tell whether that is the starting, ending or
+  remaining balance. Probably needs a second column, not just a label —
+  decide the meaning first.
+- **Timeline has no navigation aids** (#11): no jump-to-current, no
+  zoom, no era or championship filter on a 5,000px-wide strip.
+- **Carousel has no position indicator** (#18) — on a narrow screen one
+  card is visible with no sense of how many there are.
+- **Sliders are not keyboard-operable** (#19). Low value for a local
+  single-user app; the icon-name fix above is worth far more.
+- **The newsroom still renders every story twice** when not searching
+  (#25) — picks and archive. Searching now shows one set; browsing does
+  not.
+- **No import path.** Export is one-way: the CSV bundle is for
+  longevity, and restoring means swapping `ifma.db` by hand. That is a
+  defensible choice, but it should be a decision rather than an
+  oversight.
+
+### 4. Engineering debt
+
+- `templates/base.html` is 3,561 lines and holds every rule and all the
+  script; `app.py` is 6,350 lines and 106 routes. Both were already
+  noted as deliberately deferred and both grew again in v1.5. Splitting
+  the stylesheet into a served static file is the cheaper half and would
+  not disturb the exe, since `uploads/` and `fonts/` already prove the
+  pattern.
+- `.claude/settings.local.json` still holds eight paths from the old
+  folder names. Machine-local and gitignored, so the only cost is extra
+  permission prompts.
+- The `v1.5` branch is merged into `main` and can be deleted.
+
+### 5. Earlier order, still standing
+
 4. **Newsroom triggers** — the missing automatic stories.
-5. **Academy** — last: most rules, and it depends on contracts, franchises and
-   money being stable.
+5. **Academy** — last: most rules, and it depends on contracts,
+   franchises and money being stable.
 
-**Driver value per race** is not in the order because the formula does not
-exist yet.
-
-**Ahead of all of it:** ~~the database currently holds no real data~~ — the
-history is loaded. Formula X seasons 1–20 and Formula S seasons 1–11 are in,
-imported from the codex and then reconciled against the two Formula XS history
-documents on 2026-09-08 (`import_teams_docx.py`, `rework_franchises.py`).
-
-**Data still missing**, in rough order of how much it costs to leave out:
-
-- livery colours — no `team_entry` has any
-- staff nationalities — none of the 79 have one
-- franchise countries — 18 of 44 unset
-- Formula S driver nationalities — 29 drivers unset
-- contract salaries — every contract reads 0
-- seven Formula S teams named in the source document with no season to sit in
-  (Raikönnen Corse, Volkermann, SoleStar, Porsche RennSport Design, Silvæ
-  Racing, Tenkai Zero Racing, Sträthorn) — presumably Formula S season 12
-- written histories for Toyota, Blaze Point and Team Mugen — the source
-  document has the headings but no prose yet
+**Driver value per race** is still not in the order because the formula
+does not exist yet.
