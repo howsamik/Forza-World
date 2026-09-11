@@ -373,6 +373,31 @@ printed on every page. Reset confirms and says what it touches. A
 toolbar whose only content is that button takes `.toolbar.bare` and
 loses its background.
 
+**Derived figures are cached per request, and the cache is invalidated
+by hand.** `compute_standings` memoises full-distance standings in `g`,
+because every staff member's prestige walks their seasons and each walk
+used to recompute the same season from scratch — the staff list took
+4.3 seconds. `staff_prestige` and `season_titles` memoise too. Anything
+that writes `race_result` must call `invalidate_standings()`; a cache
+that outlives the data it summarises is worse than no cache. Interval
+standings (a quarter, a half) are deliberately not cached.
+
+**Filtering the registries happens in Python, not SQL.** `search_rows`
+takes already-fetched rows and a list of candidate columns, and is
+tolerant of columns a given query did not select. These lists are small
+— the largest is 642 contracts — and each route has a bespoke query with
+joins and computed columns that a WHERE clause would have to be threaded
+through eight separate ways. The one list where size mattered,
+`/results` at 6,698 rows, is scoped by season instead. The newsroom is
+the exception worth remembering: its tabbed panels are built from their
+own groupings, so a search must hide them or it appears to match
+stories it did not.
+
+**Tables stack into cards below 720px**, with each cell labelled from
+its own column header by script rather than by `data-label` written into
+several hundred cells. Position grids (`.pgrid`) are excluded — a grid
+of twenty seasons is meant to be read as a grid.
+
 **Every list and profile page is a widget grid.** The `.wgrid` / `.widget`
 machinery in `base.html` is generic and keyed by `data-wgrid="<name>"`, with
 the layout kept per grid in `localStorage`. Use the `layout_bar`, `shelf`,

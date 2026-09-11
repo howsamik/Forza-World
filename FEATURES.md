@@ -345,6 +345,32 @@ Clicking a bar opens that season. Horizontally scrollable, fading at both ends.
 
 ---
 
+## 11b. Working with the data
+
+**Bulk entry** (`/bulk`) — grids that edit one attribute family across every
+row at once: team liveries (set per team entry, written to all its seasons),
+circuit specs, and lap counts a season at a time. Blank inputs are left alone,
+so a column can be filled over several sittings. — **Built**
+
+**Comparison** (`/compare`) — up to four drivers or four constructors side by
+side on one set of definitions, with the strongest value in each row marked, a
+per-championship split, and a season-by-season position strip. — **Built**
+
+**Data health** (`/health`) — gaps, contradictions and loose ends on one page,
+each with the link that fixes it. Contradictions should read zero. — **Built**
+
+**Export** (`/export`) — a consistent database snapshot taken through SQLite's
+backup API, and a CSV bundle with a README explaining how the ids join.
+Restoring is a manual file swap; there is no import. — **Built**
+
+**Search** — on drivers, teams, contracts, news, circuits, staff, constructors
+and manufacturers. — **Built**
+
+**Glossary** (`/glossary`) — the three levels of "team" and the counting
+terms. — **Built**
+
+---
+
 ## 12. Settings
 
 Points-per-position scheme, champion Super Licence bonus, and team prize money
