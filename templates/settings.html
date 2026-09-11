@@ -255,6 +255,15 @@
   </div>
 </div>
 
+<div class="card form-card reveal" style="margin-bottom:18px">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-grip"/></svg>Data</div>
+    <span class="sort-note">Filling gaps, and getting a copy out</span></div>
+  <div class="card-pad" style="display:flex; gap:10px; flex-wrap:wrap">
+    <a class="btn btn-ghost" href="{{ url_for('bulk_index') }}"><svg><use href="#i-grip"/></svg>Bulk entry</a>
+    <a class="btn btn-ghost" href="{{ url_for('glossary') }}"><svg><use href="#i-book"/></svg>Glossary</a>
+  </div>
+</div>
+
 <p class="app-version reveal">IFMA v{{ APP_VERSION }} &middot;
   <a class="plain" href="{{ url_for('glossary') }}">Glossary</a></p>
 

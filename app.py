@@ -1997,6 +1997,154 @@ def delete_cycle(cid):
 # ===========================================================================
 
 # ===========================================================================
+#  BULK ENTRY
+# ===========================================================================
+
+def _bulk_gaps(db):
+    """How much of each attribute family is still empty, for the index."""
+    q = lambda sql: db.execute(sql).fetchone()[0]
+    return {
+        "liveries": (q("SELECT COUNT(*) FROM team_entry WHERE color_primary IS NULL "
+                       "OR color_primary = ''"),
+                     q("SELECT COUNT(*) FROM team_entry")),
+        "circuits": (q("SELECT COUNT(*) FROM circuit WHERE length_km IS NULL "
+                       "OR circuit_type IS NULL OR complexity_score IS NULL "
+                       "OR difficulty_score IS NULL OR rating IS NULL"),
+                     q("SELECT COUNT(*) FROM circuit")),
+        "laps":     (q("SELECT COUNT(*) FROM race WHERE laps_count IS NULL"),
+                     q("SELECT COUNT(*) FROM race")),
+    }
+
+
+@app.route("/bulk")
+def bulk_index():
+    """Where to go to fill something in across the board."""
+    return render_template("bulk.html", gaps=_bulk_gaps(get_flask_db()))
+
+
+@app.route("/bulk/liveries", methods=["GET", "POST"])
+def bulk_liveries():
+    """One row per team entry; saving writes the colours to every season
+    row in that entry."""
+    db = get_flask_db()
+    if request.method == "POST":
+        touched = 0
+        for key in request.form:
+            if not key.startswith("cp_"):
+                continue
+            ident = key[3:]
+            cp = request.form.get("cp_" + ident, "").strip() or None
+            cs = request.form.get("cs_" + ident, "").strip() or None
+            ca = request.form.get("ca_" + ident, "").strip() or None
+            if not (cp or cs or ca):
+                continue
+            fid, _, entry = ident.partition("|")
+            rows = db.execute(
+                "SELECT id FROM team_entry WHERE franchise_id = ? "
+                "AND COALESCE(entry_name, team_name) = ?", (fid, entry)).fetchall()
+            for r in rows:
+                db.execute("UPDATE team_entry SET color_primary = COALESCE(?, color_primary), "
+                           "color_secondary = COALESCE(?, color_secondary), "
+                           "color_accent = COALESCE(?, color_accent) WHERE id = ?",
+                           (cp, cs, ca, r["id"]))
+            touched += len(rows)
+        db.commit()
+        flash("Liveries saved — %d season entries updated." % touched)
+        return redirect(url_for("bulk_liveries"))
+
+    rows = []
+    for f in db.execute("SELECT id, original_name FROM franchise ORDER BY original_name"):
+        entries, _totals = franchise_entries(f["id"])
+        for e in entries:
+            seasons = db.execute(
+                "SELECT COUNT(*) AS n, SUM(color_primary IS NOT NULL AND color_primary <> '') AS set_n "
+                "FROM team_entry WHERE franchise_id = ? AND COALESCE(entry_name, team_name) = ?",
+                (f["id"], e["name"])).fetchone()
+            rows.append({
+                "ident": "%d|%s" % (f["id"], e["name"]),
+                "lineage": f["original_name"], "fid": f["id"], "name": e["name"],
+                "spans": e["spans"], "seasons": seasons["n"],
+                "filled": seasons["set_n"] or 0,
+                "cp": e["cp"], "cs": e["cs"], "ca": e["ca"],
+            })
+    return render_template("bulk_liveries.html", rows=rows)
+
+
+@app.route("/bulk/circuits", methods=["GET", "POST"])
+def bulk_circuits():
+    """Every circuit's specs on one screen."""
+    db = get_flask_db()
+    if request.method == "POST":
+        n = 0
+        for c in db.execute("SELECT id FROM circuit").fetchall():
+            i = c["id"]
+            vals = (
+                request.form.get("len_%d" % i, type=float),
+                request.form.get("type_%d" % i, "").strip() or None,
+                request.form.get("pit_%d" % i, "").strip() or None,
+                request.form.get("cx_%d" % i, type=int),
+                request.form.get("df_%d" % i, type=int),
+                request.form.get("rt_%d" % i, type=int),
+            )
+            if all(v is None for v in vals):
+                continue
+            db.execute("""UPDATE circuit SET
+                length_km = COALESCE(?, length_km),
+                circuit_type = COALESCE(?, circuit_type),
+                pitlane_type = COALESCE(?, pitlane_type),
+                complexity_score = COALESCE(?, complexity_score),
+                difficulty_score = COALESCE(?, difficulty_score),
+                rating = COALESCE(?, rating) WHERE id = ?""", vals + (i,))
+            n += 1
+        db.commit()
+        flash("Circuit specs saved — %d circuits updated." % n)
+        return redirect(url_for("bulk_circuits"))
+    circuits = db.execute("SELECT * FROM circuit ORDER BY name").fetchall()
+    return render_template("bulk_circuits.html", circuits=circuits)
+
+
+@app.route("/bulk/laps", methods=["GET", "POST"])
+def bulk_laps():
+    """Lap counts, a season at a time — 560 rounds is not one screen."""
+    db = get_flask_db()
+    if request.method == "POST":
+        n = 0
+        for key in request.form:
+            if not key.startswith("laps_"):
+                continue
+            v = request.form.get(key, type=int)
+            if v is None:
+                continue
+            db.execute("UPDATE race SET laps_count = ? WHERE id = ?", (v, key[5:]))
+            n += 1
+        db.commit()
+        flash("Lap counts saved — %d rounds updated." % n)
+        return redirect(url_for("bulk_laps", season_id=request.form.get("season_id", type=int)))
+
+    season_id = request.args.get("season_id", type=int)
+    seasons = db.execute("""
+        SELECT season.id, season.season_number, championship.name AS champ_name,
+               (SELECT COUNT(*) FROM race WHERE race.season_id = season.id) AS rounds,
+               (SELECT COUNT(*) FROM race WHERE race.season_id = season.id
+                  AND race.laps_count IS NULL) AS missing
+        FROM season JOIN era ON era.id = season.era_id
+        JOIN championship ON championship.id = era.championship_id
+        ORDER BY championship.name, season.season_number
+    """).fetchall()
+    if season_id is None:
+        nxt = next((s for s in seasons if s["missing"]), None)
+        season_id = nxt["id"] if nxt else (seasons[0]["id"] if seasons else None)
+    races = db.execute("""
+        SELECT race.*, circuit.name AS circuit_name
+        FROM race JOIN circuit ON circuit.id = race.circuit_id
+        WHERE race.season_id = ? ORDER BY race.round_number
+    """, (season_id,)).fetchall() if season_id else []
+    current = next((s for s in seasons if s["id"] == season_id), None)
+    return render_template("bulk_laps.html", seasons=seasons, races=races,
+                           season_id=season_id, current=current)
+
+
+# ===========================================================================
 #  GLOSSARY
 # ===========================================================================
 
