@@ -16,6 +16,7 @@
     {% else %}
     <span class="state s-live"><i></i>Nothing contradicts itself</span>
     {% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('export_index') }}"><svg><use href="#i-loan"/></svg>Export</a>
     <a class="btn btn-primary" href="{{ url_for('bulk_index') }}"><svg><use href="#i-grip"/></svg>Bulk entry</a>
   </div>
 </div>

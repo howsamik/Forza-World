@@ -5,13 +5,15 @@ Flask backend with CRUD routes, edit routes, and core season-end financial logic
 
 import re
 import sqlite3
-from flask import Flask, g, render_template, request, redirect, url_for, flash, jsonify
+from flask import Flask, g, render_template, request, redirect, url_for, flash, jsonify, after_this_request
 from database import (get_db as _standalone_db, init_db, DATABASE_PATH,
                       SEEDABLE_TABLES)
 from showcars import SHOWCARS, showcar_choices, showcar_svg
 
 import sys
 import os
+import io
+import datetime
 
 if getattr(sys, 'frozen', False):
     template_folder = os.path.join(sys._MEIPASS, 'templates')
@@ -1995,6 +1997,99 @@ def delete_cycle(cid):
 # ===========================================================================
 #  CHAMPIONSHIPS
 # ===========================================================================
+
+# ===========================================================================
+#  EXPORT
+# ===========================================================================
+
+def _export_stamp():
+    return datetime.datetime.now().strftime("%Y-%m-%d_%H%M")
+
+
+def _table_names(db):
+    return [r["name"] for r in db.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' "
+        "AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+
+
+@app.route("/export")
+def export_index():
+    """Getting a copy out, in two formats."""
+    db = get_flask_db()
+    tables = []
+    for name in _table_names(db):
+        tables.append((name, db.execute("SELECT COUNT(*) FROM %s" % name).fetchone()[0]))
+    size = os.path.getsize(DATABASE_PATH) if os.path.exists(DATABASE_PATH) else 0
+    return render_template("export.html", tables=tables, db_size=size,
+                           db_path=DATABASE_PATH)
+
+
+@app.route("/export/database")
+def export_database():
+    """A consistent snapshot of the whole database.
+
+    Taken through SQLite's backup API into a temporary file rather than
+    copying ifma.db off disk, so a write in flight cannot produce a
+    torn copy.
+    """
+    import sqlite3 as _sq, tempfile
+    from flask import send_file
+    fd, tmp = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    src = _sq.connect(DATABASE_PATH)
+    dst = _sq.connect(tmp)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+
+    @after_this_request
+    def _cleanup(response):
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return response
+
+    return send_file(tmp, as_attachment=True, mimetype="application/x-sqlite3",
+                     download_name="ifma_%s.db" % _export_stamp())
+
+
+@app.route("/export/csv")
+def export_csv():
+    """Every table as a CSV, in one zip.
+
+    The point is longevity: a CSV is readable in thirty years and by
+    anything, where a .db needs SQLite and a schema to make sense of.
+    """
+    import csv, zipfile
+    from flask import send_file
+    db = get_flask_db()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in _table_names(db):
+            rows = db.execute("SELECT * FROM %s" % name).fetchall()
+            text = io.StringIO()
+            w = csv.writer(text, lineterminator="\n")
+            if rows:
+                w.writerow(rows[0].keys())
+                for r in rows:
+                    w.writerow(list(r))
+            else:
+                cols = [c["name"] for c in db.execute("PRAGMA table_info(%s)" % name)]
+                w.writerow(cols)
+            z.writestr("%s.csv" % name, text.getvalue())
+        z.writestr("README.txt",
+                   "IFMA v%s export, %s\n\n"
+                   "One CSV per table. The first row of each is its column names.\n"
+                   "Relationships are by id: race_result.driver_id points at driver.id,\n"
+                   "team_entry.franchise_id at franchise.id, and so on.\n"
+                   % (APP_VERSION, _export_stamp()))
+    buf.seek(0)
+    return send_file(buf, as_attachment=True, mimetype="application/zip",
+                     download_name="ifma_csv_%s.zip" % _export_stamp())
+
 
 # ===========================================================================
 #  DATA HEALTH
