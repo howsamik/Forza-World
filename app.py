@@ -2229,6 +2229,11 @@ def health_checks():
         ("Championship rulebooks",
          q("SELECT COUNT(*) FROM championship WHERE rules_text IS NULL OR rules_text = ''"),
          q("SELECT COUNT(*) FROM championship"), url_for("list_championships"), ""),
+        ("Contract salaries",
+         q("SELECT COUNT(*) FROM contract WHERE salary IS NULL OR salary = 0"),
+         q("SELECT COUNT(*) FROM contract"), url_for("list_contracts"),
+         "Every wage bill, and so every budget that spends one, is fiction "
+         "until these are entered. No bulk grid yet — deliberately deferred."),
     ]))
 
     # ── Structure: wired up but empty, or not wired up at all ───────

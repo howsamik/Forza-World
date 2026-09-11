@@ -149,9 +149,9 @@
           <td class="t-right t-num">{{ r.slp_gained }}</td>
           <td>
             <div class="t-actions">
-              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_result', rid=r.id) }}"><svg><use href="#i-edit"/></svg></a>
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_result', rid=r.id) }}" title="Edit" aria-label="Edit"><svg><use href="#i-edit"/></svg></a>
               <form method="post" action="{{ url_for('delete_result', rid=r.id) }}" data-confirm="Delete this result for {{ r.driver_name }}?">
-                <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+                <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
               </form>
             </div>
           </td>

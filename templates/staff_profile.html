@@ -165,7 +165,7 @@
           </form>
           {% endif %}
           <form method="post" action="{{ url_for('delete_appointment', aid=a.id) }}" data-confirm="Remove this post at {{ a.franchise_name }}?">
-            <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+            <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
           </form>
         </div>
       </div>

@@ -90,10 +90,10 @@
           <td class="t-right t-num">{{ m.stat_total_points }}</td>
           <td>
             <div class="t-actions">
-              <a class="btn btn-ghost btn-sm" href="{{ url_for('manufacturer_profile', mid=m.id) }}"><svg><use href="#i-factory"/></svg></a>
-              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_manufacturer', mid=m.id) }}"><svg><use href="#i-edit"/></svg></a>
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('manufacturer_profile', mid=m.id) }}" title="Manufacturer profile" aria-label="Manufacturer profile"><svg><use href="#i-factory"/></svg></a>
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_manufacturer', mid=m.id) }}" title="Edit" aria-label="Edit"><svg><use href="#i-edit"/></svg></a>
               <form method="post" action="{{ url_for('delete_manufacturer', mid=m.id) }}" data-confirm="Delete manufacturer '{{ m.name }}'?">
-                <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+                <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
               </form>
             </div>
           </td>

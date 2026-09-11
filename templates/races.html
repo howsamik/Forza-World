@@ -109,9 +109,9 @@
         {% if r.weather_tag %}<span class="pill pill-cyan">{{ r.weather_tag }}</span>{% endif %}
         {% if r.time_of_day %}<span class="pill pill-amber">{{ r.time_of_day }}</span>{% endif %}
         <a class="btn btn-primary btn-sm" href="{{ url_for('list_results', race_id=r.id) }}"><svg><use href="#i-result"/></svg>Grid</a>
-        <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_race', rid=r.id) }}"><svg><use href="#i-edit"/></svg></a>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_race', rid=r.id) }}" title="Edit" aria-label="Edit"><svg><use href="#i-edit"/></svg></a>
         <form method="post" action="{{ url_for('delete_race', rid=r.id) }}" data-confirm="Delete round {{ r.round_number }} at {{ r.circuit_name }}?">
-          <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+          <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
         </form>
       </div>
     </div>

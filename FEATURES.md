@@ -398,17 +398,20 @@ calls exist. Write paths are where data gets corrupted silently, and
 first: `bulk_results`, `add_result` / `edit_result` / `delete_result`,
 `process_season_end`, the three `/bulk/*` savers, and `_safe_delete`.
 
-**Nine race numbers are shared inside one season**, all in Formula S:
-#9 Gemers/Kayes (S3–S4), #10 Kobayashi/Ridzon (S5–S9), #17 Leech/Ymo
-(S5), #27 Senna/Afarina (S10). Two drivers cannot carry one number in a
-season, so one side of each pair is wrong in the source import. The app
-flags them with a `!` and `/health` counts them; nobody has decided
-which is right. Needs a human reading the documents.
+~~**Nine race numbers are shared inside one season**~~ — resolved
+2026-09-11. Ridzon took 13, Kayes 91, Ymo 71, Senna 24; Afarina kept 27.
+Each driver carries one number across every contract, so both
+`driver.preferred_number` and every `contract.race_number` moved
+together, and each new number was checked against every season that
+driver races before writing. `/health` reports zero.
 
-**249 of 252 icon-only controls on a list page have no accessible name.**
-These are the per-row view/edit/delete buttons. One fix in the table
-action markup covers every list page at once — cheap, and it is also the
-difference between a usable and an unusable keyboard pass.
+~~**249 of 252 icon-only controls on a list page have no accessible
+name.**~~ — fixed 2026-09-11. Every `<a>` or `<button>` whose whole
+content is one icon now carries a `title` and an `aria-label` taken from
+the icon it draws. 35 controls across 19 templates; the rendered pages
+check clean (252 of 252 on drivers, 1,287 of 1,287 on teams). Keep it
+that way: a new icon-only control needs a name written at the same time,
+because nothing enforces it.
 
 ### 2. Data the app cannot invent
 
@@ -419,7 +422,10 @@ Bulk entry exists for the first three; the rest need a form or a script.
 - **circuit length** — 9 of 46 blank
 - **team liveries** — 319 of 321 blank (`/bulk/liveries`). Until these
   land, every team colour in the app is a hue derived from the name.
-- **contract salaries** — all 642 read 0, so every wage bill is fiction
+- **contract salaries** — all 642 read 0, so every wage bill, and every
+  budget that spends one, is fiction. Deferred on purpose 2026-09-11 and
+  now tracked on `/health`; there is no bulk grid for it yet, and adding
+  one is the obvious next entry-tooling job.
 - **fastest laps** — 536 of 560 rounds have none recorded, which is why
   super wins are near zero everywhere
 - **staff nationality** — 38 of 79, all invented characters; deliberately

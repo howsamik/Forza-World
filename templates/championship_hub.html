@@ -25,7 +25,7 @@
   <div class="head-actions">
     <a class="btn btn-ghost" href="{{ url_for('edit_championship', cid=ch.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
     <form method="post" action="{{ url_for('delete_championship', cid=ch.id) }}" data-confirm="Delete championship '{{ ch.name }}'?">
-      <button class="btn btn-danger" type="submit"><svg><use href="#i-trash"/></svg></button>
+      <button class="btn btn-danger" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
     </form>
   </div>
 </header>
@@ -343,7 +343,7 @@
             </span>
           </span>
           <form method="post" action="{{ url_for('delete_champ_showcar', cid=ch.id, sid=s.id) }}" data-confirm="Remove this showcar?">
-            <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+            <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
           </form>
         </div>
         {% endfor %}

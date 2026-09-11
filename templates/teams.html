@@ -138,15 +138,15 @@
                   data-confirm="Grant this voluntary loan to {{ t.team_name }} at 10% interest?">
               <input type="number" name="amount" step="0.01" placeholder="Amount" required
                      style="width:100px; padding:6px 10px; font-size:12.5px; background:rgba(0,0,0,.28); border:1px solid var(--stroke); border-radius:8px; color:var(--text-1); font-family:var(--font); outline:none;">
-              <button class="btn btn-ghost btn-sm" type="submit"><svg><use href="#i-loan"/></svg></button>
+              <button class="btn btn-ghost btn-sm" type="submit" title="Loan" aria-label="Loan"><svg><use href="#i-loan"/></svg></button>
             </form>
           </td>
           <td class="fade">
             <div class="t-actions">
-              <a class="btn btn-ghost btn-sm" href="{{ url_for('team_profile', tid=t.id) }}"><svg><use href="#i-team"/></svg></a>
-              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_team', tid=t.id) }}"><svg><use href="#i-edit"/></svg></a>
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('team_profile', tid=t.id) }}" title="Team profile" aria-label="Team profile"><svg><use href="#i-team"/></svg></a>
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_team', tid=t.id) }}" title="Edit" aria-label="Edit"><svg><use href="#i-edit"/></svg></a>
               <form method="post" action="{{ url_for('delete_team', tid=t.id) }}" data-confirm="Delete team entry '{{ t.team_name }}'?">
-                <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+                <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
               </form>
             </div>
           </td>

@@ -163,10 +163,10 @@
         </td>
         <td>
           <div class="t-actions">
-            <a class="btn btn-ghost btn-sm" href="{{ url_for('staff_profile', sid=s.id) }}"><svg><use href="#i-shield"/></svg></a>
-            <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_staff', sid=s.id) }}"><svg><use href="#i-edit"/></svg></a>
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('staff_profile', sid=s.id) }}" title="Constructor profile" aria-label="Constructor profile"><svg><use href="#i-shield"/></svg></a>
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_staff', sid=s.id) }}" title="Edit" aria-label="Edit"><svg><use href="#i-edit"/></svg></a>
             <form method="post" action="{{ url_for('delete_staff', sid=s.id) }}" data-confirm="Delete '{{ s.full_name }}'?">
-              <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg></button>
+              <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
             </form>
           </div>
         </td>
