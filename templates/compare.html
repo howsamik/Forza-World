@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}Compare{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><i class="tone-dot"></i> Reference</div>
+    <h1 class="page-title">Compare</h1>
+    <p class="page-sub">Up to four at a time, on one set of definitions. Every figure is a
+      career total across all championships; the breakdown underneath splits it by series.
+      The strongest value in each row is marked.</p>
+  </div>
+</div>
+
+<div class="toolbar reveal">
+  <div class="toolbar-l">
+    <div class="tabs">
+      <a class="tab-btn {{ 'active' if kind == 'drivers' }}" href="{{ url_for('compare', kind='drivers') }}">Drivers</a>
+      <a class="tab-btn {{ 'active' if kind == 'constructors' }}" href="{{ url_for('compare', kind='constructors') }}">Constructors</a>
+    </div>
+  </div>
+</div>
+
+<form class="card reveal cmp-pick" method="get">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <div class="card-pad">
+    <div class="form-grid">
+      {% for slot in range(4) %}
+      <div class="field">
+        <label for="cmp-{{ slot }}">{{ 'First' if slot == 0 else ('Second' if slot == 1 else ('Third' if slot == 2 else 'Fourth')) }}</label>
+        <select id="cmp-{{ slot }}" name="id">
+          <option value="">— none —</option>
+          {% for c in choices %}
+          <option value="{{ c.id }}" {{ 'selected' if ids|length > slot and ids[slot] == c.id }}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Compare</button>
+      {% if entities %}<a class="btn btn-ghost" href="{{ url_for('compare', kind=kind) }}">Clear</a>{% endif %}
+    </div>
+  </div>
+</form>
+
+{% if entities %}
+<div class="card reveal" style="margin-top:18px">
+  <div class="table-wrap">
+    <table class="tbl cmp">
+      <thead>
+        <tr>
+          <th class="cmp-metric">Measure</th>
+          {% for e in entities %}
+          <th class="cmp-head"{% if e.colour %} style="--cp:{{ e.colour }}"{% endif %}>
+            <a class="plain" href="{{ e.href }}">
+              {% if e.flag %}{{ flag_svg(e.flag, 18) }} {% endif %}<b>{{ e.name }}</b></a>
+            <span class="sort-note">{{ e.sub }}</span>
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for key, label, dirn, only, tip in metrics %}
+        <tr>
+          <td class="cmp-metric" title="{{ tip }}">{{ label }}</td>
+          {% for e in entities %}
+          {% set v = e[key] %}
+          <td class="t-center {{ 'cmp-best' if v is not none and best.get(key) == v and entities|length > 1 }}">
+            {% if v is none %}{{ '' | unset('—') }}
+            {% elif key in ('win_rate', 'pod_rate') %}{{ v }}%
+            {% elif key == 'best_pos' %}<span class="pos pos-{{ v if v <= 3 else 'x' }} pos-sm">{{ v }}</span>
+            {% else %}{{ v }}{% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+        <tr class="grp"><td colspan="{{ entities|length + 1 }}">By championship</td></tr>
+        {% for key, label in [('races','Starts'), ('wins','Wins'), ('podiums','Podiums'), ('seasons','Seasons')] %}
+        <tr>
+          <td class="cmp-metric">{{ label }}</td>
+          {% for e in entities %}
+          <td class="t-center">
+            {% for cid, c in e.champs.items() %}
+            <div class="cmp-split"><span>{{ c.name }}</span><b>{{ c[key] }}</b></div>
+            {% else %}{{ '' | unset('—') }}{% endfor %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+        {% for e in entities %}{% if loop.first %}
+        <tr class="grp"><td colspan="{{ entities|length + 1 }}">Recorded on the profile</td></tr>
+        {% endif %}{% endfor %}
+        {% set labels = [] %}
+        {% for e in entities %}{% for lab, _v in e.extra %}{% if lab not in labels %}{{ labels.append(lab) or '' }}{% endif %}{% endfor %}{% endfor %}
+        {% for lab in labels %}
+        <tr>
+          <td class="cmp-metric">{{ lab }}</td>
+          {% for e in entities %}
+          {% set match = e.extra | selectattr('0', 'equalto', lab) | list %}
+          <td class="t-center">{{ match[0][1] if match and match[0][1] is not none else '' | unset('—') }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# Season by season, so a career shape is visible and not just its total. #}
+<div class="card reveal" style="margin-top:18px">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-season"/></svg>Season by season</div>
+    <span class="sort-note">Championship finishing position · blank means they were not there</span></div>
+  <div class="table-wrap">
+    <table class="tbl pgrid">
+      <thead><tr><th>Season</th>{% for e in entities %}<th class="t-center">{{ e.name }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% set ns = namespace(champ=None) %}
+        {% for s in seasons %}
+        {% if s.champ_name != ns.champ %}{% set ns.champ = s.champ_name %}
+        <tr class="grp" style="--lane:{{ LEAGUES.get(s.champ_tier, LEAGUES[3])[1] }}">
+          <td colspan="{{ entities|length + 1 }}">{{ s.champ_name }}</td></tr>
+        {% endif %}
+        <tr>
+          <td><a class="plain" href="{{ url_for('season_detail', sid=s.id) }}">Season {{ s.season_number }}</a></td>
+          {% for e in entities %}
+          {% set p = e.pos.get(s.id) %}
+          <td class="pc t-center {{ ('g' ~ p) if p and p <= 3 }}">
+            {% if p %}<a href="{{ url_for('season_detail', sid=s.id) }}">{{ p }}</a>{% endif %}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% elif choices %}
+<div class="card reveal" style="margin-top:18px"><div class="empty">
+  <svg><use href="#i-helmet"/></svg><br>Pick two or more above to compare them.</div></div>
+{% endif %}
+
+{% endblock %}

@@ -1997,6 +1997,257 @@ def delete_cycle(cid):
 # ===========================================================================
 
 # ===========================================================================
+#  COMPARISON
+# ===========================================================================
+
+def season_titles():
+    """Who won each completed season, cached for the request.
+
+    Both titles come from the same pass so they cannot disagree, and the
+    constructors' order respects a recorded wcc_position wherever one
+    exists — the same rule the championship hub follows.
+    """
+    if "season_titles" in g:
+        return g.season_titles
+    db = get_flask_db()
+    stored = {}
+    for r in db.execute("SELECT id, season_id, wcc_position FROM team_entry "
+                        "WHERE wcc_position IS NOT NULL"):
+        stored.setdefault(r["season_id"], {})[r["id"]] = r["wcc_position"]
+    out = {}
+    for s in db.execute("SELECT id, is_completed FROM season"):
+        d, t, _u, total = compute_standings(s["id"])
+        if not total:
+            continue
+        trank = {r["id"]: i + 1 for i, r in enumerate(t)}
+        trank.update(stored.get(s["id"], {}))
+        wcc = next((te for te, p in trank.items() if p == 1), None)
+        out[s["id"]] = {
+            "done": bool(s["is_completed"]),
+            "wdc": d[0]["id"] if d and s["is_completed"] else None,
+            "wcc": wcc if s["is_completed"] else None,
+            "drank": {r["id"]: i + 1 for i, r in enumerate(d)},
+            "trank": trank,
+        }
+    g.season_titles = out
+    return out
+
+
+# The shared vocabulary. Both kinds are measured the same way wherever
+# the measure means the same thing; a row that only applies to one kind
+# carries `only`.
+COMPARE_METRICS = [
+    ("titles",   "Titles",          "higher", None,
+     "Seasons finished top of the championship"),
+    ("crowns",   "Crowns",          "higher", "constructors",
+     "Both titles in one season"),
+    ("wins",     "Wins",            "higher", None, "Race wins"),
+    ("supers",   "Super wins",      "higher", None, "A win taken with the fastest lap"),
+    ("podiums",  "Podiums",         "higher", None, "Finishes in the top three"),
+    ("one_two",  "One-twos",        "higher", "constructors",
+     "Both cars first and second in one race"),
+    ("dbl",      "Double podiums",  "higher", "constructors",
+     "Both cars on the podium in one race"),
+    ("fl",       "Fastest laps",    "higher", "drivers", "Fastest lap of a race"),
+    ("races",    "Starts",          "higher", None, "Entries in a classified race"),
+    ("dnf",      "DNFs",            "lower",  "drivers", "Races not finished"),
+    ("seasons",  "Seasons",         "higher", None, "Seasons with at least one start"),
+    ("best_pos", "Best finish",     "lower",  None, "Best single race result"),
+    ("win_rate", "Win rate",        "higher", None, "Wins as a share of starts"),
+    ("pod_rate", "Podium rate",     "higher", None, "Podiums as a share of starts"),
+]
+
+
+def _compare_drivers(ids):
+    db = get_flask_db()
+    titles = season_titles()
+    out = []
+    for did in ids:
+        d = db.execute("SELECT * FROM driver WHERE id = ?", (did,)).fetchone()
+        if d is None:
+            continue
+        rows = db.execute("""
+            SELECT rr.finish_position, rr.status, rr.fastest_lap,
+                   race.season_id, championship.id AS champ_id,
+                   championship.name AS champ_name, season.season_number
+            FROM race_result rr
+            JOIN race ON race.id = rr.race_id
+            JOIN season ON season.id = race.season_id
+            JOIN era ON era.id = season.era_id
+            JOIN championship ON championship.id = era.championship_id
+            WHERE rr.driver_id = ?
+        """, (did,)).fetchall()
+        e = _blank_entity(d["full_name"], url_for("driver_profile", did=did))
+        e["sub"] = COUNTRIES.get(d["nationality"], "") or "Nationality not set"
+        e["flag"] = d["nationality"]
+        e["extra"] = [("Race number", d["preferred_number"]),
+                      ("SLP", d["total_slp"]), ("Value", fmt_compact(d["base_value"]))]
+        for r in rows:
+            _tally(e, r, r["fastest_lap"])
+        for sid in e["_seasons"]:
+            t = titles.get(sid)
+            if t and t["wdc"] == did:
+                e["titles"] += 1
+            if t:
+                e["pos"][sid] = t["drank"].get(did)
+        _finish(e, rows)
+        out.append(e)
+    return out
+
+
+def _compare_constructors(ids):
+    db = get_flask_db()
+    titles = season_titles()
+    out = []
+    for fid in ids:
+        f = db.execute("SELECT * FROM franchise WHERE id = ?", (fid,)).fetchone()
+        if f is None:
+            continue
+        rows = db.execute("""
+            SELECT rr.finish_position, rr.status, rr.fastest_lap, rr.race_id,
+                   te.id AS te_id, race.season_id, championship.id AS champ_id,
+                   championship.name AS champ_name, season.season_number
+            FROM race_result rr
+            JOIN team_entry te ON te.id = rr.team_entry_id
+            JOIN race ON race.id = rr.race_id
+            JOIN season ON season.id = race.season_id
+            JOIN era ON era.id = season.era_id
+            JOIN championship ON championship.id = era.championship_id
+            WHERE te.franchise_id = ?
+        """, (fid,)).fetchall()
+        e = _blank_entity(f["original_name"], url_for("franchise_profile", fid=fid))
+        e["sub"] = "%s · %s" % (COUNTRIES.get(f["country"], "—"), (f["status"] or "").capitalize())
+        e["colour"] = livery(None, f["original_name"])
+        entries, _t = franchise_entries(fid)
+        e["extra"] = [("Team entries", len(entries)),
+                      ("Raced as", ", ".join(x["name"] for x in entries[:3])
+                       + ("…" if len(entries) > 3 else ""))]
+        by_race = {}
+        for r in rows:
+            _tally(e, r, r["fastest_lap"])
+            if r["status"] == "classified" and r["finish_position"]:
+                by_race.setdefault(r["race_id"], []).append(r["finish_position"])
+        for positions in by_race.values():
+            if 1 in positions and 2 in positions:
+                e["one_two"] += 1
+            if len([p for p in positions if p <= 3]) >= 2:
+                e["dbl"] += 1
+        own = {r["te_id"] for r in rows}
+        for sid in e["_seasons"]:
+            t = titles.get(sid)
+            if not t:
+                continue
+            if t["wcc"] in own:
+                e["titles"] += 1
+                wdc_here = t["wdc"] is not None and any(
+                    True for r in rows if r["season_id"] == sid)
+                if wdc_here and _wdc_team(sid, t["wdc"]) in own:
+                    e["crowns"] += 1
+            best = min((t["trank"].get(te) for te in own if t["trank"].get(te)),
+                       default=None)
+            e["pos"][sid] = best
+        _finish(e, rows)
+        out.append(e)
+    return out
+
+
+def _wdc_team(season_id, driver_id):
+    """The entry the season's champion started most races for."""
+    row = get_flask_db().execute("""
+        SELECT rr.team_entry_id, COUNT(*) AS n FROM race_result rr
+        JOIN race r ON r.id = rr.race_id
+        WHERE r.season_id = ? AND rr.driver_id = ?
+        GROUP BY rr.team_entry_id ORDER BY n DESC LIMIT 1
+    """, (season_id, driver_id)).fetchone()
+    return row["team_entry_id"] if row else None
+
+
+def _blank_entity(name, href):
+    return {"name": name, "href": href, "sub": "", "flag": None, "colour": None,
+            "extra": [], "titles": 0, "crowns": 0, "wins": 0, "supers": 0,
+            "podiums": 0, "one_two": 0, "dbl": 0, "fl": 0, "races": 0, "dnf": 0,
+            "seasons": 0, "best_pos": None, "win_rate": 0, "pod_rate": 0,
+            "pos": {}, "champs": {}, "_seasons": set()}
+
+
+def _tally(e, r, fastest):
+    cls = r["status"] == "classified"
+    pos = r["finish_position"]
+    e["races"] += 1
+    e["_seasons"].add(r["season_id"])
+    c = e["champs"].setdefault(r["champ_id"], {
+        "name": r["champ_name"], "races": 0, "wins": 0, "podiums": 0, "seasons": set()})
+    c["races"] += 1
+    c["seasons"].add(r["season_id"])
+    if r["status"] == "DNF":
+        e["dnf"] += 1
+    if fastest:
+        e["fl"] += 1
+    if cls and pos:
+        if pos == 1:
+            e["wins"] += 1
+            c["wins"] += 1
+            if fastest:
+                e["supers"] += 1
+        if pos <= 3:
+            e["podiums"] += 1
+            c["podiums"] += 1
+        if e["best_pos"] is None or pos < e["best_pos"]:
+            e["best_pos"] = pos
+
+
+def _finish(e, rows):
+    e["seasons"] = len(e["_seasons"])
+    e["win_rate"] = round(100.0 * e["wins"] / e["races"], 1) if e["races"] else 0
+    e["pod_rate"] = round(100.0 * e["podiums"] / e["races"], 1) if e["races"] else 0
+    for c in e["champs"].values():
+        c["seasons"] = len(c["seasons"])
+    e.pop("_seasons")
+
+
+@app.route("/compare")
+def compare():
+    """Two to four drivers, or two to four constructors, side by side."""
+    kind = request.args.get("kind", "drivers")
+    kind = kind if kind in ("drivers", "constructors") else "drivers"
+    raw = request.args.getlist("id", type=int)
+    ids = list(dict.fromkeys(raw))[:4]
+    db = get_flask_db()
+    entities = (_compare_drivers(ids) if kind == "drivers"
+                else _compare_constructors(ids)) if ids else []
+
+    # Every season either side of the comparison has raced in, so the
+    # position strips line up column to column.
+    season_ids = sorted({sid for e in entities for sid in e["pos"]})
+    seasons = []
+    if season_ids:
+        marks = ",".join("?" * len(season_ids))
+        seasons = db.execute(f"""
+            SELECT season.id, season.season_number, championship.name AS champ_name,
+                   championship.id AS champ_id, championship.tier AS champ_tier
+            FROM season JOIN era ON era.id = season.era_id
+            JOIN championship ON championship.id = era.championship_id
+            WHERE season.id IN ({marks})
+            ORDER BY championship.tier, championship.name, season.season_number
+        """, season_ids).fetchall()
+
+    metrics = [m for m in COMPARE_METRICS if m[3] in (None, kind)]
+    best = {}
+    for key, _label, dirn, _only, _tip in metrics:
+        vals = [e[key] for e in entities if e[key] is not None]
+        if vals:
+            best[key] = min(vals) if dirn == "lower" else max(vals)
+
+    choices = (db.execute("SELECT id, full_name AS name FROM driver ORDER BY full_name")
+               if kind == "drivers" else
+               db.execute("SELECT id, original_name AS name FROM franchise ORDER BY original_name")
+               ).fetchall()
+    return render_template("compare.html", kind=kind, entities=entities,
+                           metrics=metrics, best=best, seasons=seasons,
+                           choices=choices, ids=ids)
+
+
+# ===========================================================================
 #  BULK ENTRY
 # ===========================================================================
 

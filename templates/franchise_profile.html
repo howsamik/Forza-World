@@ -21,6 +21,7 @@
         <span class="league-badge" style="color:{{ rank_color }}; border-color:{{ rank_color }}66; background:{{ rank_color }}1a">★ {{ rank_label }} · {{ prestige }} PP</span>
       </div>
     </div>
+    <a class="btn btn-ghost" href="{{ url_for('compare', kind='constructors', id=franchise.id) }}"><svg><use href="#i-result"/></svg>Compare</a>
     <a class="btn btn-ghost" href="{{ url_for('edit_franchise', fid=franchise.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
   </div>
 </div>

@@ -30,6 +30,7 @@
       </div>
       {% endfor %}
     </div>
+    <a class="btn btn-ghost" href="{{ url_for('compare', kind='drivers', id=driver.id) }}"><svg><use href="#i-result"/></svg>Compare</a>
     <a class="btn btn-ghost" href="{{ url_for('edit_driver', did=driver.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
   </div>
 </div>

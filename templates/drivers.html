@@ -11,6 +11,7 @@
   </div>
   <div class="head-actions">
     <span class="count-chip">{{ drivers | length }} on the grid</span>
+    <a class="btn btn-ghost" href="{{ url_for('compare', kind='drivers') }}"><svg><use href="#i-result"/></svg>Compare</a>
     <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Driver</button>
   </div>
 </div>
