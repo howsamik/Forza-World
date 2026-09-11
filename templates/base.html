@@ -927,6 +927,46 @@ a.tile { text-decoration: none; color: inherit; }
 @media (max-width: 720px) { .srch input[type=search],
   .srch input[type=search]:focus { width: 100%; } .srch { width: 100%; } }
 
+/* ── Narrow screens: tables become cards ──────────────────────────
+   Every cell shows its column name, taken from the header by script, so
+   the fields that decide a comparison stay on screen instead of hiding
+   behind a horizontal scrollbar. Position grids keep their shape — a
+   grid of seasons is meant to be read as a grid. */
+@media (max-width: 720px) {
+  .tbl.stacked, .tbl.stacked tbody, .tbl.stacked tr, .tbl.stacked td { display: block; width: auto; }
+  .tbl.stacked thead { display: none; }
+  .tbl.stacked tbody tr {
+    margin: 0 0 12px; padding: 12px 14px; border-radius: var(--r-md);
+    background: var(--surface-1); border: 1px solid var(--stroke);
+    box-shadow: inset 0 1px 0 var(--edge-light);
+  }
+  .tbl.stacked tbody tr:hover td { background: none; }
+  .tbl.stacked tbody td {
+    border: 0; padding: 5px 0; text-align: left !important;
+    display: grid; grid-template-columns: minmax(88px, 38%) 1fr;
+    gap: 12px; align-items: baseline; white-space: normal;
+  }
+  .tbl.stacked tbody td::before {
+    content: attr(data-label); color: var(--text-3); font-size: 11.5px;
+    font-weight: 600; line-height: 1.5;
+  }
+  /* A cell with no header text (an actions column) spans the row. */
+  .tbl.stacked tbody td[data-label=""] { grid-template-columns: 1fr; }
+  .tbl.stacked tbody td[data-label=""]::before { display: none; }
+  .tbl.stacked tbody td:first-child { font-size: 15px; font-weight: 700; }
+  .tbl.stacked tbody tr.grp td { grid-template-columns: 1fr; }
+  .tbl.stacked tbody tr.grp td::before { display: none; }
+  /* The livery tint becomes a stripe down the card's edge. */
+  .tbl.stacked tbody tr.livery > td { background: none; }
+  .tbl.stacked tbody tr.livery {
+    border-left: 4px solid color-mix(in srgb, var(--cp) 80%, transparent);
+  }
+  .tbl.stacked .t-actions { justify-content: flex-start; }
+  /* The comparison matrix keeps its columns; it is already narrow. */
+  .cmp.stacked, .cmp.stacked tbody, .cmp.stacked tr, .cmp.stacked td { display: revert; }
+  .cmp.stacked thead { display: revert; }
+}
+
 /* ── Glossary ─────────────────────────────────────────────────────
    The nesting diagram is the argument: three levels of "team", drawn
    inside one another so the containment is not a claim but a picture. */
@@ -3474,6 +3514,46 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
   /* Podium breakdown: hover shows it, a tap pins it. */
   document.querySelectorAll('.pod').forEach(function (p) {
     p.addEventListener('click', function () { p.classList.toggle('on'); });
+  });
+})();
+
+/* ═══ Narrow screens: label every cell from its column ═══════════
+   Done in script so no template has to write data-label several hundred
+   times. Only below the breakpoint, only for tables small enough that
+   walking them is free, and only once per table. */
+(function () {
+  var BREAK = 720, LIMIT = 400;
+  function stack() {
+    if (window.innerWidth > BREAK) return;
+    document.querySelectorAll('table.tbl').forEach(function (tbl) {
+      if (tbl.dataset.stacked === '1') return;
+      /* A season-by-season grid is meant to be read as a grid. */
+      if (tbl.classList.contains('pgrid')) return;
+      var rows = tbl.tBodies[0] ? tbl.tBodies[0].rows : [];
+      if (!rows.length || rows.length > LIMIT) return;
+      var heads = [];
+      var hr = tbl.tHead && tbl.tHead.rows[tbl.tHead.rows.length - 1];
+      if (hr) {
+        for (var i = 0; i < hr.cells.length; i++) {
+          heads.push((hr.cells[i].textContent || '').trim());
+        }
+      }
+      for (var r = 0; r < rows.length; r++) {
+        var cells = rows[r].cells;
+        for (var c = 0; c < cells.length; c++) {
+          if (!cells[c].hasAttribute('data-label')) {
+            cells[c].setAttribute('data-label', heads[c] || '');
+          }
+        }
+      }
+      tbl.classList.add('stacked');
+      tbl.dataset.stacked = '1';
+    });
+  }
+  stack();
+  var t;
+  window.addEventListener('resize', function () {
+    clearTimeout(t); t = setTimeout(stack, 180);
   });
 })();
 </script>
