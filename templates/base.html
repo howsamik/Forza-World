@@ -908,6 +908,25 @@ a.tile { text-decoration: none; color: inherit; }
 .hz-count b { font-size: 15px; }
 .gap-bar i.bad { background: var(--err); box-shadow: 0 0 10px -2px var(--err); }
 
+/* ── Search ───────────────────────────────────────────────────────
+   A GET form, so what you are looking at is a link you can keep. */
+.srch { position: relative; display: inline-flex; align-items: center; }
+.srch-i { position: absolute; left: 12px; width: 15px; height: 15px;
+          color: var(--text-3); pointer-events: none; }
+.srch input[type=search] { font-family: var(--font); font-size: 13px; color: var(--text-1);
+  background: rgba(0,0,0,.24); border: 1px solid var(--stroke);
+  border-radius: var(--r-pill); padding: 9px 30px 9px 34px; width: 230px; outline: none;
+  transition: border-color var(--dur-base) var(--ease-oneui),
+              box-shadow var(--dur-base) var(--ease-oneui), width var(--dur-base) var(--ease-oneui); }
+.srch input[type=search]:focus { border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: var(--focus-ring); width: 280px; }
+.srch input[type=search]::-webkit-search-cancel-button { display: none; }
+.srch-x { position: absolute; right: 11px; color: var(--text-3); text-decoration: none;
+          font-size: 17px; line-height: 1; }
+.srch-x:hover { color: var(--text-1); }
+@media (max-width: 720px) { .srch input[type=search],
+  .srch input[type=search]:focus { width: 100%; } .srch { width: 100%; } }
+
 /* ── Glossary ─────────────────────────────────────────────────────
    The nesting diagram is the argument: three levels of "team", drawn
    inside one another so the containment is not a claim but a picture. */
@@ -2456,6 +2475,7 @@ a.plain:hover { color: var(--accent); }
     <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3m0 13v3m9.5-9.5h-3m-13 0h-3m16.2-6.7-2.1 2.1M6.4 17.6l-2.1 2.1m15.4 0-2.1-2.1M6.4 6.4 4.3 4.3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v13a1.6 1.6 0 0 0-1.6-1.5H5.5A1.5 1.5 0 0 1 4 16Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v13a1.6 1.6 0 0 1 1.6-1.5h4.9A1.5 1.5 0 0 0 20 16Z"/></symbol>
     <symbol id="i-grip" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/></symbol>
   </defs>

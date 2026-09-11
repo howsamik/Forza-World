@@ -184,3 +184,17 @@
                 'soon': 'Scheduled but not started'} -%}
 <span class="state s-{{ kind }}" title="{{ tip.get(kind, '') }}"><i></i>{{ text.get(kind, kind) }}</span>
 {% endmacro %}
+
+{# A search box that filters the list on the server. GET, so the result
+   is a URL you can keep. `extra` carries the other query params through
+   so searching does not silently drop the sort you chose. #}
+{% macro search_bar(q, placeholder='Search…', extra={}) %}
+<form class="srch" method="get" role="search">
+  {% for k, v in extra.items() %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+  <svg class="srch-i" aria-hidden="true"><use href="#i-search"/></svg>
+  <input type="search" name="q" value="{{ q or '' }}" placeholder="{{ placeholder }}"
+         aria-label="{{ placeholder }}">
+  {% if q %}<a class="srch-x" href="?{% for k, v in extra.items() %}{% if v %}{{ k }}={{ v }}&amp;{% endif %}{% endfor %}"
+     aria-label="Clear search" title="Clear search">&times;</a>{% endif %}
+</form>
+{% endmacro %}

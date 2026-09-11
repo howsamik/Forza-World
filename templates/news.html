@@ -16,7 +16,8 @@
   </div>
 </div>
 
-<div class="toolbar bare reveal">
+<div class="toolbar reveal">
+  <div class="toolbar-l">{{ ui.search_bar(q, 'Search the newsroom', {}) }}</div>
   {{ ui.layout_bar('news') }}
 </div>
 
@@ -132,6 +133,7 @@
 
 </div>
 
+{% if not q %}
 <div class="card reveal" data-tabs>
   <div class="card-head" style="flex-wrap:wrap; gap:10px">
     <div class="tabs" style="margin-bottom:0">
@@ -167,9 +169,11 @@
   </div>
 </div>
 
+{% endif %}
+
 <div class="card reveal" style="margin-top:18px">
-  <div class="card-head"><div class="card-title"><svg><use href="#i-news"/></svg>Full Archive</div>
-    <span class="sort-note">Drag stories to set your own order</span></div>
+  <div class="card-head"><div class="card-title"><svg><use href="#i-news"/></svg>{{ 'Search results' if q else 'Full archive' }}</div>
+    <span class="sort-note">{% if q %}{{ news | length }} stor{{ 'y' if news | length == 1 else 'ies' }} matching &ldquo;{{ q }}&rdquo;{% else %}Drag stories to set your own order{% endif %}</span></div>
   {% if news %}
   <div class="feed" data-reorder="news">
     {% for n in news %}{{ story(n, show_cat=false) }}{% endfor %}

@@ -17,7 +17,7 @@
 </div>
 
 <div class="toolbar reveal">
-  <div class="toolbar-l"><div class="tabs">
+  <div class="toolbar-l">{{ ui.search_bar(q, 'Search drivers, nationality, status', {'sort': sort}) }}<div class="tabs">
   <span class="sort-note" style="align-self:center; margin-right:6px">Sort:</span>
   {% for key, label in [('custom','Custom'), ('number','Number'), ('nat','Nationality'), ('name','Name'), ('champs','Championships')] %}
   <a class="tab-btn {{ 'active' if sort == key }}" href="{{ url_for('list_drivers', sort=key) }}">{{ label }}</a>

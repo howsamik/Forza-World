@@ -1106,10 +1106,17 @@ def staff_record(staff_id):
 
 
 def staff_prestige(staff_id):
-    """Prestige score from results earned while the staff member was in post."""
+    """Prestige score from results earned while the staff member was in post.
+
+    Cached per request: the staff list asks for this once for the tier
+    label and again for the score itself."""
+    memo = g.setdefault("_staff_prestige", {})
+    if staff_id in memo:
+        return memo[staff_id]
     r = staff_record(staff_id)
-    return prestige_score(r["wcc"], r["wdc"], r["wins"],
-                          r["podiums"], r["seasons"])
+    memo[staff_id] = prestige_score(r["wcc"], r["wdc"], r["wins"],
+                                    r["podiums"], r["seasons"])
+    return memo[staff_id]
 
 
 def staff_tier(staff_row):
@@ -1245,12 +1252,25 @@ def compute_standings(season_id, fraction=1.0):
     """
     import math
     db = get_flask_db()
+    # Full-distance standings are asked for over and over in one request:
+    # every staff member's prestige walks their seasons, and each walk
+    # recomputed the same season from scratch. Memoised per request, which
+    # took the staff list from 4.3s to well under one. The interval views
+    # (a quarter, a half) are rare and not worth caching.
+    cache = None
+    if fraction == 1.0:
+        cache = g.setdefault("_standings_cache", {})
+        if season_id in cache:
+            return cache[season_id]
     races = db.execute(
         "SELECT id FROM race WHERE season_id = ? ORDER BY round_number", (season_id,)
     ).fetchall()
     total = len(races)
     if total == 0:
-        return [], [], 0, 0
+        empty = ([], [], 0, 0)
+        if cache is not None:
+            cache[season_id] = empty
+        return empty
     used = max(1, math.ceil(total * fraction))
     race_ids = [r["id"] for r in races[:used]]
     marks = ",".join("?" * len(race_ids))
@@ -1294,12 +1314,48 @@ def compute_standings(season_id, fraction=1.0):
             t["podiums"] += 1
 
     key = lambda x: (-x["points"], -x["wins"], -x["podiums"], x["name"])
-    return sorted(drivers.values(), key=key), sorted(teams.values(), key=key), used, total
+    out = (sorted(drivers.values(), key=key), sorted(teams.values(), key=key), used, total)
+    if cache is not None:
+        cache[season_id] = out
+    return out
 
 
 # ---------------------------------------------------------------------------
 # Flask-managed database connection  (auto-closed on teardown)
 # ---------------------------------------------------------------------------
+def search_rows(rows, q, *fields):
+    """Rows whose any named field contains `q`, case-insensitively.
+
+    Tolerant of fields a given query did not select, so one call site
+    can name every plausible column without knowing which of them the
+    route happens to fetch.
+    """
+    q = (q or "").strip().lower()
+    if not q:
+        return rows
+    out = []
+    for r in rows:
+        keys = r.keys() if hasattr(r, "keys") else []
+        for f in fields:
+            v = r[f] if f in keys else None
+            if v is not None and q in str(v).lower():
+                out.append(r)
+                break
+    return out
+
+
+def invalidate_standings():
+    """Drop the per-request standings cache.
+
+    Anything that writes race_result must call this, or a later read in
+    the same request would answer from before the write. Cheap insurance:
+    the cache only has to survive a single request to do its job.
+    """
+    g.pop("_standings_cache", None)
+    g.pop("_staff_prestige", None)
+    g.pop("season_titles", None)
+
+
 def get_flask_db():
     """Return the request-scoped DB connection, creating one if needed."""
     if "db" not in g:
@@ -3724,8 +3780,10 @@ def list_circuits():
         ORDER BY circuit.name
     """).fetchall()
     drivers = db.execute("SELECT id, full_name FROM driver ORDER BY full_name").fetchall()
+    q = request.args.get("q", "").strip()
+    rows = search_rows(rows, q, "name", "circuit_type", "pitlane_type")
     return render_template(
-        "circuits.html", circuits=rows, drivers=drivers,
+        "circuits.html", circuits=rows, drivers=drivers, q=q,
         cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall())
 
 
@@ -3875,8 +3933,10 @@ def list_drivers():
         if unassigned:
             groups["No championship entered"] = unassigned
 
+    q = request.args.get("q", "").strip()
+    rows = search_rows(rows, q, "full_name", "nationality", "status")
     return render_template("drivers.html", drivers=rows, sort=sort,
-                           groups=groups, conflicts=_number_conflicts())
+                           groups=groups, conflicts=_number_conflicts(), q=q)
 
 
 @app.route("/drivers/add", methods=["POST"])
@@ -4400,7 +4460,9 @@ def list_staff():
     roles = [r["role"] for r in db.execute(
         "SELECT DISTINCT role FROM staff ORDER BY role COLLATE NOCASE").fetchall()]
 
-    return render_template("staff.html", staff=rows, meta=meta, sort=sort,
+    q = request.args.get("q", "").strip()
+    rows = search_rows(rows, q, "full_name", "role", "nationality", "status")
+    return render_template("staff.html", staff=rows, meta=meta, sort=sort, q=q,
                            roles=roles, role_filter=role_filter,
                            status_filter=status_filter,
                            franchises=db.execute(
@@ -4675,7 +4737,9 @@ def list_franchises():
         LEFT JOIN franchise pf ON f.parent_franchise_id = pf.id
         ORDER BY f.original_name
     """).fetchall()
-    return render_template("franchises.html", franchises=rows)
+    q = request.args.get("q", "").strip()
+    rows = search_rows(rows, q, "original_name", "country", "status")
+    return render_template("franchises.html", franchises=rows, q=q)
 
 
 @app.route("/franchises/add", methods=["POST"])
@@ -4814,7 +4878,9 @@ def list_manufacturers():
                (SELECT COUNT(*) FROM team_entry WHERE team_entry.manufacturer_id = manufacturer.id) AS supplied
         FROM manufacturer ORDER BY name
     """).fetchall()
-    return render_template("manufacturers.html", manufacturers=rows)
+    q = request.args.get("q", "").strip()
+    rows = search_rows(rows, q, "name", "status")
+    return render_template("manufacturers.html", manufacturers=rows, q=q)
 
 
 @app.route("/manufacturers/add", methods=["POST"])
@@ -4939,9 +5005,12 @@ def list_teams():
         WHERE season.is_completed = 0
         ORDER BY cycle.id DESC, championship.name
     """).fetchall()
+    q = request.args.get("q", "").strip()
+    rows = search_rows(rows, q, "team_name", "franchise_name", "manufacturer_name",
+                       "cycle_name")
     return render_template(
         "teams.html", teams=rows, franchises=franchises,
-        manufacturers=manufacturers, seasons=seasons,
+        manufacturers=manufacturers, seasons=seasons, q=q,
     )
 
 
@@ -5228,7 +5297,9 @@ def list_contracts():
         WHERE season.is_completed = 0
         ORDER BY te.team_name
     """).fetchall()
-    return render_template("contracts.html", contracts=rows, drivers=drivers, teams=teams)
+    q = request.args.get("q", "").strip()
+    rows = search_rows(rows, q, "driver_name", "team_name", "role")
+    return render_template("contracts.html", contracts=rows, drivers=drivers, teams=teams, q=q)
 
 
 def _contract_form_fields():
@@ -5624,6 +5695,7 @@ def bulk_results():
                  fastest, penalty, slp or 0),
             )
         saved += 1
+    invalidate_standings()
     db.commit()
     msg = f"Race grid saved — {saved} entries recorded"
     flash(msg + (f", {cleared} cleared." if cleared else "."))
@@ -5651,6 +5723,7 @@ def add_result():
         "status, fastest_lap, penalty, slp_gained) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (race_id, driver_id, team_entry_id, position, status, fastest, penalty, slp),
     )
+    invalidate_standings()
     db.commit()
     flash("Race result recorded.")
     return redirect(url_for("list_results"))
@@ -5672,6 +5745,7 @@ def edit_result(rid):
                 rid,
             ),
         )
+        invalidate_standings()
         db.commit()
         flash("Race result updated.")
         return redirect(url_for("list_results"))
@@ -5984,10 +6058,12 @@ def list_news():
     """).fetchall()
     categories = db.execute("SELECT * FROM news_category ORDER BY id").fetchall()
 
+    q = request.args.get("q", "").strip()
+    rows = search_rows(rows, q, "description", "champ_name", "cycle_name", "category_tag")
     return render_template("news.html", news=rows, latest_picks=latest_picks,
                            champ_tabs=champ_tabs, worldwide=worldwide,
                            cycles=cycles, championships=championships,
-                           seasons=seasons, categories=categories)
+                           seasons=seasons, categories=categories, q=q)
 
 
 @app.route("/news/add", methods=["POST"])

@@ -16,7 +16,7 @@
 </div>
 
 <div class="toolbar reveal">
-  <div class="toolbar-l"><div class="tabs">
+  <div class="toolbar-l">{{ ui.search_bar(q, 'Search staff', {'sort': sort, 'role': role_filter, 'status': status_filter}) }}<div class="tabs">
   <span class="sort-note" style="align-self:center; margin-right:6px">Sort:</span>
   {% for key, label in [('custom','Custom'), ('name','Name'), ('role','Role'), ('exp','Experience'), ('nat','Nationality')] %}
   <a class="tab-btn {{ 'active' if sort == key }}" href="{{ url_for('list_staff', sort=key, role=role_filter, status=status_filter) }}">{{ label }}</a>
