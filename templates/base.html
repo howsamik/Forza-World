@@ -893,6 +893,21 @@ a.tile { text-decoration: none; color: inherit; }
 .cmp-split b { color: var(--text-1); font-weight: 700; }
 .cmp-pick .form-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 
+/* ── Data health ──────────────────────────────────────────────────
+   A check that reads zero stays on the page: knowing a thing is clear
+   is worth as much as knowing it is not. */
+.tbl.hz td { vertical-align: middle; }
+.tbl.hz tr.hz-ok td { opacity: .55; }
+.tbl.hz tr.hz-ok:hover td { opacity: 1; }
+.hz-state { width: 26px; padding-right: 0; }
+.hz-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+          corner-shape: round; }
+.hz-dot.ok   { background: var(--ok);   box-shadow: 0 0 8px var(--ok); }
+.hz-dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+.hz-dot.bad  { background: var(--err);  box-shadow: 0 0 10px var(--err); }
+.hz-count b { font-size: 15px; }
+.gap-bar i.bad { background: var(--err); box-shadow: 0 0 10px -2px var(--err); }
+
 /* ── Glossary ─────────────────────────────────────────────────────
    The nesting diagram is the argument: three levels of "team", drawn
    inside one another so the containment is not a claim but a picture. */

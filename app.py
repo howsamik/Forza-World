@@ -1997,6 +1997,127 @@ def delete_cycle(cid):
 # ===========================================================================
 
 # ===========================================================================
+#  DATA HEALTH
+# ===========================================================================
+
+def health_checks():
+    """Everything worth knowing about the state of the data.
+
+    Each check reports how many rows are wrong or missing out of how
+    many could be, plus where to go about it. A check that returns zero
+    is as informative as one that does not, so they all stay on screen.
+    """
+    db = get_flask_db()
+    q = lambda sql, *a: db.execute(sql, a).fetchone()[0]
+    groups = []
+
+    # ── Contradictions: a figure that disagrees with its own source ──
+    bad_drivers = q("""
+        SELECT COUNT(*) FROM driver d WHERE
+          d.stat_races   <> (SELECT COUNT(*) FROM race_result WHERE driver_id = d.id)
+       OR d.stat_wins    <> (SELECT COUNT(*) FROM race_result WHERE driver_id = d.id AND finish_position = 1)
+       OR d.stat_podiums <> (SELECT COUNT(*) FROM race_result WHERE driver_id = d.id AND finish_position <= 3)
+       OR d.stat_dnf     <> (SELECT COUNT(*) FROM race_result WHERE driver_id = d.id AND status = 'DNF')""")
+    bad_frs = q("""
+        SELECT COUNT(*) FROM franchise f WHERE
+          f.stat_total_wins <> (SELECT COUNT(*) FROM race_result rr
+              JOIN team_entry te ON te.id = rr.team_entry_id
+              WHERE te.franchise_id = f.id AND rr.finish_position = 1)""")
+    dupes = q("""
+        SELECT COUNT(*) FROM (
+          SELECT te.season_id, COALESCE(c.race_number, d.preferred_number) AS num
+          FROM contract c JOIN team_entry te ON te.id = c.team_entry_id
+          JOIN driver d ON d.id = c.driver_id
+          WHERE COALESCE(c.race_number, d.preferred_number) IS NOT NULL
+          GROUP BY te.season_id, num HAVING COUNT(DISTINCT c.driver_id) > 1)""")
+    orphan_pos = q("""
+        SELECT COUNT(*) FROM team_entry te WHERE te.wcc_position IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM race_result rr
+            JOIN race r ON r.id = rr.race_id
+            WHERE rr.team_entry_id = te.id AND r.season_id = te.season_id)""")
+    groups.append(("Contradictions", "i-shield",
+        "A number that disagrees with what it is derived from. These are bugs, not backlog.", [
+        ("Driver stats vs their results", bad_drivers, q("SELECT COUNT(*) FROM driver"),
+         url_for("list_drivers"), "Recomputed at season end; a non-zero count means something wrote them by hand."),
+        ("Constructor wins vs results", bad_frs, q("SELECT COUNT(*) FROM franchise"),
+         url_for("list_franchises"), "Totals across every championship the lineage raced in."),
+        ("Race numbers shared in one season", dupes, None,
+         url_for("list_drivers"), "Two drivers claiming one number in the same season."),
+        ("Recorded finishes with no results", orphan_pos, None,
+         url_for("list_teams"), "A season entry with a final position but no races to support it."),
+    ]))
+
+    # ── Gaps: fields that exist and are empty ───────────────────────
+    groups.append(("Gaps to fill", "i-grip",
+        "Fields the app shows and the data does not have yet. Bulk entry is the fast way in.", [
+        ("Team liveries",
+         q("SELECT COUNT(*) FROM team_entry WHERE color_primary IS NULL OR color_primary = ''"),
+         q("SELECT COUNT(*) FROM team_entry"), url_for("bulk_liveries"),
+         "Until these are set, a team's colour on any table is derived from its name."),
+        ("Circuit length", q("SELECT COUNT(*) FROM circuit WHERE length_km IS NULL"),
+         q("SELECT COUNT(*) FROM circuit"), url_for("bulk_circuits"), ""),
+        ("Circuit complexity", q("SELECT COUNT(*) FROM circuit WHERE complexity_score IS NULL"),
+         q("SELECT COUNT(*) FROM circuit"), url_for("bulk_circuits"), ""),
+        ("Circuit prestige rating", q("SELECT COUNT(*) FROM circuit WHERE rating IS NULL"),
+         q("SELECT COUNT(*) FROM circuit"), url_for("bulk_circuits"), ""),
+        ("Lap counts", q("SELECT COUNT(*) FROM race WHERE laps_count IS NULL"),
+         q("SELECT COUNT(*) FROM race"), url_for("bulk_laps"), ""),
+        ("Staff nationality",
+         q("SELECT COUNT(*) FROM staff WHERE nationality IS NULL OR nationality = ''"),
+         q("SELECT COUNT(*) FROM staff"), url_for("list_staff"),
+         "Invented characters are deliberately unset; this is not all backlog."),
+        ("Fastest laps recorded",
+         q("SELECT COUNT(DISTINCT race.id) FROM race WHERE NOT EXISTS "
+           "(SELECT 1 FROM race_result rr WHERE rr.race_id = race.id AND rr.fastest_lap = 1)"),
+         q("SELECT COUNT(*) FROM race"), url_for("list_results"),
+         "Super wins cannot be counted for a race with no fastest lap."),
+        ("Championship rulebooks",
+         q("SELECT COUNT(*) FROM championship WHERE rules_text IS NULL OR rules_text = ''"),
+         q("SELECT COUNT(*) FROM championship"), url_for("list_championships"), ""),
+    ]))
+
+    # ── Structure: wired up but empty, or not wired up at all ───────
+    groups.append(("Loose ends", "i-circuit",
+        "Rows that exist but connect to nothing, and rows that should connect and do not.", [
+        ("Running seasons with no calendar",
+         q("SELECT COUNT(*) FROM season WHERE is_completed = 0 AND id NOT IN "
+           "(SELECT season_id FROM race)"), None, url_for("list_races"), ""),
+        ("Rounds with no result",
+         q("SELECT COUNT(*) FROM race WHERE id NOT IN (SELECT race_id FROM race_result)"),
+         q("SELECT COUNT(*) FROM race"), url_for("list_results"), ""),
+        ("Season entries with no drivers",
+         q("SELECT COUNT(*) FROM team_entry WHERE id NOT IN (SELECT team_entry_id FROM contract)"),
+         q("SELECT COUNT(*) FROM team_entry"), url_for("list_contracts"), ""),
+        ("Drivers who never raced",
+         q("SELECT COUNT(*) FROM driver WHERE id NOT IN (SELECT driver_id FROM race_result)"),
+         q("SELECT COUNT(*) FROM driver"), url_for("list_drivers"), ""),
+        ("Circuits never raced on",
+         q("SELECT COUNT(*) FROM circuit WHERE id NOT IN (SELECT circuit_id FROM race)"),
+         q("SELECT COUNT(*) FROM circuit"), url_for("list_circuits"), ""),
+        ("Constructors with no entries",
+         q("SELECT COUNT(*) FROM franchise WHERE id NOT IN (SELECT franchise_id FROM team_entry)"),
+         q("SELECT COUNT(*) FROM franchise"), url_for("list_franchises"), ""),
+        ("Mastheads with nothing filed",
+         q("SELECT COUNT(*) FROM news_channel WHERE id NOT IN "
+           "(SELECT channel_id FROM news_log WHERE channel_id IS NOT NULL)"),
+         q("SELECT COUNT(*) FROM news_channel"), url_for("list_channels"), ""),
+        ("Stories filed under no masthead",
+         q("SELECT COUNT(*) FROM news_log WHERE channel_id IS NULL"),
+         q("SELECT COUNT(*) FROM news_log"), url_for("list_news"), ""),
+    ]))
+    return groups
+
+
+@app.route("/health")
+def data_health():
+    """What is missing, what contradicts itself, and where to fix it."""
+    groups = health_checks()
+    contradictions = sum(c[1] for c in groups[0][3])
+    return render_template("health.html", groups=groups,
+                           contradictions=contradictions)
+
+
+# ===========================================================================
 #  COMPARISON
 # ===========================================================================
 
