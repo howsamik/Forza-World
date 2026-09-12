@@ -1617,8 +1617,6 @@ class TestFlagArt(unittest.TestCase):
             del ifma_app.COUNTRIES["q1"]
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class TestPureHelpers(unittest.TestCase):
@@ -1923,3 +1921,7 @@ class TestExportAndHealth(IsolatedDBTestCase):
         groups = ifma_app.health_checks()
         contradictions = dict((c[0], c[1]) for c in groups[0][3])
         self.assertEqual(contradictions["Driver stats vs their results"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
