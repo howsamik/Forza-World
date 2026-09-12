@@ -798,6 +798,19 @@ def font_file(filename):
 ALLOWED_IMG = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 MAX_UPLOAD_BYTES = 6 * 1024 * 1024  # 6 MB
 
+# Galleries are the first feature that invites uploading pictures by the
+# handful, so the request body finally gets a ceiling. Werkzeug enforces
+# it before the file reaches disk; without the handler it answers with a
+# raw 413 page instead of the app's own flash.
+app.config["MAX_CONTENT_LENGTH"] = 8 * MAX_UPLOAD_BYTES
+
+
+@app.errorhandler(413)
+def _too_large(_e):
+    flash("That upload is too large - %d MB is the limit per file."
+          % (MAX_UPLOAD_BYTES // (1024 * 1024)))
+    return redirect(request.referrer or url_for("index")), 302
+
 
 def save_upload(file_storage, prefix):
     """Persist an uploaded image and return its stored filename, or None."""
@@ -1894,7 +1907,8 @@ def index():
     stand = newsstand(db)
 
     return render_template(
-        "index.html", years=years, current_year=current_year,
+        "index.html", tl=timeline_model(),
+        years=years, current_year=current_year,
         current_year_i=current_year_i, champ_spans=champ_spans,
         live_season_count=live_season_count,
         seasons_without_rounds=seasons_without_rounds,
@@ -1973,54 +1987,163 @@ def paddock():
 #  YEARS
 # ===========================================================================
 
+def timeline_model(only_championship=None):
+    """Every championship as a lane, in year-fraction coordinates.
+
+    A season that starts in Q3 of year 4 sits at x = 3.5 and a full year
+    is 1.0 wide, so the template needs one pixels-per-year number and
+    nothing else: compact and exploded are the same markup at two values
+    of it. Pass only_championship to build a single-lane model for a hub.
+    """
+    db = get_flask_db()
+    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
+    yidx = {y["id"]: i for i, y in enumerate(years)}
+
+    seasons = db.execute("""
+        SELECT season.*, era.name AS era_name, era.id AS eid,
+               era.championship_id AS cid
+        FROM season JOIN era ON season.era_id = era.id
+        ORDER BY era.championship_id, season.season_number
+    """).fetchall()
+    champs = db.execute("""
+        SELECT c.*, (SELECT COUNT(*) FROM era e JOIN season s ON s.era_id = e.id
+                     WHERE e.championship_id = c.id) AS season_count
+        FROM championship c
+    """).fetchall()
+    eras = db.execute("SELECT * FROM era ORDER BY championship_id, id").fetchall()
+
+    # Era colours are indexed within their own championship, so a series
+    # keeps the same palette here as on its hub.
+    era_color, seen = {}, {}
+    for e in eras:
+        n = seen.get(e["championship_id"], 0)
+        era_color[e["id"]] = ERA_PALETTE[n % len(ERA_PALETTE)]
+        seen[e["championship_id"]] = n + 1
+
+    pics = {"c": {}, "s": {}}
+    for g in db.execute("SELECT * FROM gallery_image ORDER BY sort_order, id"):
+        key = "s" if g["season_id"] else "c"
+        pics[key].setdefault(g["season_id"] or g["championship_id"], []).append(
+            url_for("uploaded_file", filename=g["image"]))
+
+    def span(s):
+        """(start, end) of one season in year fractions."""
+        if s["year_id"] not in yidx:
+            return None
+        a = yidx[s["year_id"]] + ((s["start_quarter"] or 1) - 1) / 4.0
+        ey = s["end_year_id"] if s["end_year_id"] in yidx else s["year_id"]
+        b = yidx[ey] + (s["end_quarter"] or 4) / 4.0
+        return (a, max(b, a + 0.25))
+
+    by_champ = {}
+    for s in seasons:
+        sp = span(s)
+        if sp:
+            by_champ.setdefault(s["cid"], []).append((s, sp))
+
+    lanes_in = []
+    for c in champs:
+        if only_championship and c["id"] != only_championship:
+            continue
+        rows = by_champ.get(c["id"], [])
+        if not rows:
+            continue
+        x0 = min(sp[0] for _, sp in rows)
+        x1 = max(sp[1] for _, sp in rows)
+        width = max(x1 - x0, 0.25)
+        tier = c["tier"] if c["tier"] in LEAGUES else 3
+        accent = c["accent_color"] or LEAGUES[tier][1]
+
+        # Era boundaries as percentages of this championship's own span,
+        # so the ramp is invariant under zoom: the line paints one
+        # gradient and the colour turns over where the era does.
+        eb = []
+        for _, e in sorted(
+                {r[0]["eid"]: r[0] for r in rows}.items(),
+                key=lambda kv: min(sp[0] for s2, sp in rows if s2["eid"] == kv[0])):
+            mine = [sp for s2, sp in rows if s2["eid"] == e["eid"]]
+            eb.append({"id": e["eid"], "name": e["era_name"],
+                       "color": era_color[e["eid"]],
+                       "a": (min(m[0] for m in mine) - x0) / width,
+                       "b": (max(m[1] for m in mine) - x0) / width})
+        stops = []
+        for i, e in enumerate(eb):
+            lo = 0.0 if i == 0 else e["a"] * 100 + 3
+            hi = 100.0 if i == len(eb) - 1 else e["b"] * 100 - 3
+            stops.append("%s %.2f%%, %s %.2f%%" % (e["color"], lo, e["color"], hi))
+
+        ss = []
+        for s, sp in sorted(rows, key=lambda r: r[1][0]):
+            ss.append({
+                "id": s["id"], "n": s["season_number"],
+                "x": round(sp[0], 4), "w": round(sp[1] - sp[0], 4),
+                "era": s["era_name"], "color": era_color[s["eid"]],
+                "done": bool(s["is_completed"]),
+                "live": not s["is_completed"],
+                "year": years[int(sp[0])]["year_number"] if int(sp[0]) < len(years) else None,
+                "pics": pics["s"].get(s["id"], []),
+            })
+        lanes_in.append({
+            "id": c["id"], "name": c["name"], "tier": tier, "accent": accent,
+            "league": LEAGUES[tier][0], "row": c,
+            "flavour": c["flavour_text"], "showcar": c["showcar"] or "f1",
+            "x": round(x0, 4), "w": round(width, 4),
+            "end": x1, "ramp": ", ".join(stops) or (accent + " 0%, " + accent + " 100%"),
+            "eras": eb, "seasons": ss, "count": len(ss),
+            "live": any(s["live"] for s in ss),
+            "pics": pics["c"].get(c["id"], []),
+            "tint": eb[-1]["color"] if eb else accent,
+        })
+
+    # The brief's order, top to bottom: league level first, then the
+    # longer-running series, then the one that ends later (so a series
+    # that stopped sooner is pushed lower), then the name.
+    lanes_in.sort(key=lambda L: (L["tier"], -L["count"], -L["end"], L["name"].lower()))
+
+    # Greedy first-fit over that order, so two series that never overlap
+    # share a lane and the stack stays as short as the history allows.
+    lane_ends = []
+    for L in lanes_in:
+        for i, end in enumerate(lane_ends):
+            if end <= L["x"]:
+                L["lane"] = i
+                lane_ends[i] = L["end"]
+                break
+        else:
+            L["lane"] = len(lane_ends)
+            lane_ends.append(L["end"])
+
+    return {
+        "years": years, "lanes": lanes_in,
+        "lane_count": max(len(lane_ends), 1),
+        "span": len(years) or 1,
+        "now": (len(years) - 1) if years else 0,
+        "era_color": era_color,
+    }
+
+
 @app.route("/timeline")
 def timeline():
     db = get_flask_db()
-    rows = db.execute("SELECT * FROM year ORDER BY id").fetchall()
-
-    # Build the horizontal timeline: each year is 4 quarters wide; every
-    # season becomes a bar spanning (year, start_quarter) -> (year, end_quarter).
-    year_index = {c["id"]: i for i, c in enumerate(rows)}
-    seasons = db.execute("""
-        SELECT season.*, championship.name AS champ_name, championship.tier AS tier
-        FROM season
-        JOIN era ON season.era_id = era.id
-        JOIN championship ON era.championship_id = championship.id
-    """).fetchall()
-
-    bars = []
-    for s in seasons:
-        if s["year_id"] not in year_index:
-            continue
-        start = year_index[s["year_id"]] * 4 + ((s["start_quarter"] or 1) - 1)
-        end_year = s["end_year_id"] if s["end_year_id"] in year_index else s["year_id"]
-        end = year_index[end_year] * 4 + (s["end_quarter"] or 4)
-        if end <= start:
-            end = start + 1
-        bars.append({
-            "season_id": s["id"], "start": start, "span": end - start,
-            "label": f"{s['champ_name']} · S{s['season_number']}",
-            "tier": s["tier"] if s["tier"] in LEAGUES else 3,
-            "completed": s["is_completed"],
-        })
-
-    # Lane assignment: earliest first; lane 0 renders at the bottom.
-    bars.sort(key=lambda b: (b["start"], b["start"] + b["span"]))
-    lane_ends = []
-    for b in bars:
-        for lane, lane_end in enumerate(lane_ends):
-            if lane_end <= b["start"]:
-                b["lane"] = lane
-                lane_ends[lane] = b["start"] + b["span"]
-                break
-        else:
-            b["lane"] = len(lane_ends)
-            lane_ends.append(b["start"] + b["span"])
-
-    return render_template("timeline.html", years=rows, bars=bars,
-                           lane_count=max(len(lane_ends), 1))
-
-
+    m = timeline_model()
+    live = sum(1 for L in m["lanes"] for s in L["seasons"] if s["live"])
+    longest = max((L["count"] for L in m["lanes"]), default=0)
+    stats = [
+        ("Years",         len(m["years"]),                       None),
+        ("Championships", len(m["lanes"]),                       url_for("list_championships")),
+        ("Seasons",       sum(L["count"] for L in m["lanes"]),   url_for("list_seasons")),
+        ("Eras",          db.execute("SELECT COUNT(*) c FROM era").fetchone()["c"],
+                                                                 url_for("list_eras")),
+        ("Running now",   live,                                  None),
+        ("Longest run",   longest,                               None),
+    ]
+    # The fallback wallpaper: each series' own car, drawn once here
+    # rather than N times in the template, and swapped by the script as
+    # the pointer moves between lanes.
+    blueprints = {str(L["id"]): str(showcar_svg(L["showcar"], L["accent"], 1100))
+                  for L in m["lanes"]}
+    return render_template("timeline.html", m=m, stats=stats,
+                           blueprints=blueprints)
 
 def ensure_years(*numbers):
     """Make sure the calendar reaches the given year numbers.
@@ -2071,6 +2194,84 @@ def posted_year_id(field_number, field_id):
 # ===========================================================================
 #  CHAMPIONSHIPS
 # ===========================================================================
+
+
+# ===========================================================================
+#  GALLERIES
+# ===========================================================================
+# Pictures belong to a championship or to one of its seasons. The timeline
+# reads them as its wallpaper; where a subject has none it falls back to
+# the drawn car blueprint, so an empty gallery is a plain state rather
+# than a hole.
+
+def gallery_for(championship_id=None, season_id=None):
+    """Every picture attached to one championship or one season."""
+    db = get_flask_db()
+    if season_id:
+        return db.execute(
+            "SELECT * FROM gallery_image WHERE season_id = ? "
+            "ORDER BY sort_order, id", (season_id,)).fetchall()
+    return db.execute(
+        "SELECT * FROM gallery_image WHERE championship_id = ? "
+        "ORDER BY sort_order, id", (championship_id,)).fetchall()
+
+
+def _add_gallery_images(files, captions, championship_id=None, season_id=None):
+    """Store an upload batch. Returns how many landed."""
+    db = get_flask_db()
+    nxt = db.execute(
+        "SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM gallery_image "
+        "WHERE championship_id IS ? AND season_id IS ?",
+        (championship_id, season_id)).fetchone()["n"]
+    saved = 0
+    for i, fs in enumerate(files):
+        fname = save_upload(fs, "gallery")
+        if not fname:
+            continue
+        cap = (captions[i].strip() or None) if i < len(captions) else None
+        db.execute(
+            "INSERT INTO gallery_image (championship_id, season_id, image, "
+            "caption, sort_order) VALUES (?, ?, ?, ?, ?)",
+            (championship_id, season_id, fname, cap, nxt + saved))
+        saved += 1
+    db.commit()
+    return saved
+
+
+@app.route("/championships/<int:cid>/images/add", methods=["POST"])
+def add_champ_image(cid):
+    n = _add_gallery_images(request.files.getlist("images"),
+                            request.form.getlist("caption"),
+                            championship_id=cid)
+    flash(f"{n} picture{'' if n == 1 else 's'} added." if n
+          else "Nothing was added - pick a PNG, JPG, GIF or WEBP.")
+    return redirect(url_for("championship_hub", cid=cid) + "#gallery")
+
+
+@app.route("/seasons/<int:sid>/images/add", methods=["POST"])
+def add_season_image(sid):
+    n = _add_gallery_images(request.files.getlist("images"),
+                            request.form.getlist("caption"),
+                            season_id=sid)
+    flash(f"{n} picture{'' if n == 1 else 's'} added." if n
+          else "Nothing was added - pick a PNG, JPG, GIF or WEBP.")
+    return redirect(url_for("season_detail", sid=sid) + "#gallery")
+
+
+@app.route("/images/<int:gid>/delete", methods=["POST"])
+def delete_gallery_image(gid):
+    db = get_flask_db()
+    row = db.execute("SELECT * FROM gallery_image WHERE id = ?", (gid,)).fetchone()
+    if row is None:
+        flash("That picture is already gone.")
+        return redirect(request.referrer or url_for("index"))
+    db.execute("DELETE FROM gallery_image WHERE id = ?", (gid,))
+    db.commit()
+    delete_upload(row["image"])       # only after the row is certainly gone
+    flash("Picture removed.")
+    if row["season_id"]:
+        return redirect(url_for("season_detail", sid=row["season_id"]) + "#gallery")
+    return redirect(url_for("championship_hub", cid=row["championship_id"]) + "#gallery")
 
 # ===========================================================================
 #  EXPORT
@@ -3317,6 +3518,7 @@ def championship_hub(cid):
     ]
     return render_template(
         "championship_hub.html", ch=ch, lg=lg, quick=quick,
+        tl=timeline_model(only_championship=cid),
         seasons=seasons, eras=eras, era_color=era_color, latest=latest,
         year_rows=year_rows, bars=bars, lane_count=max(len(lane_ends), 1),
         era_bands=era_bands, constructors=constructors, drivers=drivers,

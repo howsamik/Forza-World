@@ -390,6 +390,27 @@ def init_db():
         )
     """)
 
+    # ── GALLERY_IMAGE ─────────────────────────────────────────────────────
+    # Pictures attached to a championship or to one season of it. The
+    # timeline uses them as its wallpaper, and the hub and season pages
+    # show them as a strip. One table with two nullable parents rather
+    # than two near-identical tables: the CHECK makes "exactly one owner"
+    # a property of the schema instead of a rule the routes remember.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS gallery_image (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            championship_id INTEGER,
+            season_id       INTEGER,
+            image           TEXT NOT NULL,
+            caption         TEXT,
+            sort_order      INTEGER NOT NULL DEFAULT 0,
+            is_seed         INTEGER NOT NULL DEFAULT 0,
+            CHECK ((championship_id IS NULL) <> (season_id IS NULL)),
+            FOREIGN KEY (championship_id) REFERENCES championship(id) ON DELETE CASCADE,
+            FOREIGN KEY (season_id)       REFERENCES season(id)       ON DELETE CASCADE
+        )
+    """)
+
     # ── APP_SETTING ───────────────────────────────────────────────────────
     cur.execute("""
         CREATE TABLE IF NOT EXISTS app_setting (
@@ -502,6 +523,8 @@ def init_db():
         "CREATE INDEX IF NOT EXISTS idx_race_result_team ON race_result(team_entry_id)",
         "CREATE INDEX IF NOT EXISTS idx_loan_team_entry ON loan(team_entry_id)",
         "CREATE INDEX IF NOT EXISTS idx_news_log_year ON news_log(year_id)",
+        "CREATE INDEX IF NOT EXISTS idx_gallery_champ ON gallery_image(championship_id)",
+        "CREATE INDEX IF NOT EXISTS idx_gallery_season ON gallery_image(season_id)",
         "CREATE INDEX IF NOT EXISTS idx_news_log_championship ON news_log(championship_id)",
         "CREATE INDEX IF NOT EXISTS idx_sponsor_team_entry ON sponsor(team_entry_id)",
         "CREATE INDEX IF NOT EXISTS idx_appointment_staff ON appointment(staff_id)",
@@ -524,7 +547,7 @@ def init_db():
 # Every table the test fill writes to. Ordered so that deleting straight
 # down the list never breaks a foreign key: children before their parents.
 SEEDABLE_TABLES = [
-    "race_result", "contract", "sponsor", "loan", "appointment", "news_log",
+    "gallery_image", "race_result", "contract", "sponsor", "loan", "appointment", "news_log",
     "race", "team_entry", "staff", "season", "era", "championship",
     "circuit", "driver", "manufacturer", "franchise", "year",
 ]

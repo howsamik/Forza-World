@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "_components.html" as ui %}
+{% import "_components.html" as ui with context %}
 {% block title %}Dashboard{% endblock %}
 {% block bodyclass %}has-hero{% endblock %}
 {% block page %}
@@ -113,36 +113,20 @@
     </div>
   </div>
 
-  {# ── Championship timeline (borderless, wide) ── #}
+  {# ── Championship timeline ──
+        The same component the /timeline page explodes, at a smaller
+        lane height: one continuous line per series, carrying its era
+        colours, opening on the latest year. ── #}
   <div class="widget borderless" data-id="timeline" style="--w:8; --h:3">
     <div class="card reveal">
       <div class="card-head" style="padding-bottom:2px">
-        <div></div>
+        <div class="card-title"><svg><use href="#i-year"/></svg>Timeline</div>
         <a class="btn btn-ghost btn-sm" href="{{ url_for('timeline') }}">Full timeline</a>
       </div>
       <div class="wbody">
-      {% if years %}
-      <div class="ctl-scroll">
-        <div class="ctl-inner" style="width:{{ years|length * 200 }}px; --ctl-h:{{ (champ_spans|length * 42) + 46 }}px">
-          <div class="ctl-head">
-            {% for c in years %}
-            <div class="ctl-yr {{ 'now' if loop.index0 == current_year_i }}">{{ c.name }}{{ ' ●' if loop.index0 == current_year_i }}</div>
-            {% endfor %}
-          </div>
-          <div style="position:relative; height:{{ (champ_spans|length * 42) + 8 }}px; margin-top:4px">
-            {% for b in champ_spans %}
-            {% set color = LEAGUES[b.tier][1] %}
-            <a class="ctl-bar" href="{{ url_for('championship_hub', cid=b.id) }}" title="{{ b.name }} · {{ b.season_count }} seasons"
-               style="left:{{ b.start * 200 + 6 }}px; width:{{ b.span * 200 - 16 }}px; top:{{ loop.index0 * 42 }}px;
-                      background:linear-gradient(120deg, {{ color }}3d, {{ color }}1a); border-color:{{ color }}80; color:{{ color }}">
-              <span class="dot" style="margin-right:8px"></span>{{ b.name }} · {{ b.season_count }}S
-            </a>
-            {% endfor %}
-            {% if not champ_spans %}<div class="empty" style="padding:16px">No championships placed yet — create seasons to populate the timeline.</div>{% endif %}
-          </div>
-        </div>
-      </div>
-      {% else %}<div class="empty"><svg><use href="#i-year"/></svg><br>No years yet.</div>{% endif %}
+      {% if tl and tl.lanes %}
+        {{ ui.mini_timeline(tl, 'compact') }}
+      {% else %}<div class="empty"><svg><use href="#i-year"/></svg><br>No seasons placed yet.</div>{% endif %}
       </div>
     </div>
   </div>

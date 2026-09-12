@@ -198,3 +198,56 @@
      aria-label="Clear search" title="Clear search">&times;</a>{% endif %}
 </form>
 {% endmacro %}
+
+{# ── The timeline, shrunk ──────────────────────────────────────────
+   The same markup and the same CSS as the timeline page, at a smaller
+   lane height and with the wallpaper and the lens left off. The point
+   is that the three timelines in this app are one component: what the
+   dashboard shows and what the hub shows are the same object the
+   /timeline page explodes.
+
+   mode: 'compact' for the dashboard (whole championships) or
+   'exploded' for a hub (every season of the one series).            #}
+{% macro mini_timeline(m, mode='compact', anchor=true) %}
+<div class="tlx mini" data-mode="{{ mode }}" data-anchor="{{ 'end' if anchor else '' }}"
+     style="--years: {{ m.years | length }}; --lanes: {{ m.lane_count }}; --now: {{ m.now }}">
+  <div class="tlx-frame" tabindex="0" aria-label="Timeline, scrolls horizontally">
+    <div class="tlx-track">
+      <div class="tlx-grid" aria-hidden="true">
+        {% for y in m.years %}<div class="tlx-col" style="--i: {{ loop.index0 }}"></div>{% endfor %}
+      </div>
+      <div class="tlx-now" aria-hidden="true"></div>
+      <div class="tlx-lanes">
+        {% for L in m.lanes %}
+        <div class="tlx-lane" style="--lane: {{ L.lane }}; --ramp: {{ L.ramp }};
+             --tint: {{ L.tint }}; --x: {{ L.x }}; --w: {{ L.w }}">
+          <a class="tlx-line" href="{{ url_for('championship_hub', cid=L.id) }}"
+             title="{{ L.name }} — {{ L.count }} season{{ '' if L.count == 1 else 's' }}">
+            <span class="tlx-lname">{{ badge(L.row, 'name', 18, L.accent) }}{{ L.name }}</span>
+          </a>
+          {% for s in L.seasons %}
+          <a class="tlx-season {{ 'live' if s.live else 'done' }}"
+             href="{{ url_for('season_detail', sid=s.id) }}"
+             title="{{ L.name }} · Season {{ s.n }} · {{ s.era }}"
+             style="--x: {{ s.x }}; --w: {{ s.w }}; --ec: {{ s.color }}">S{{ s.n }}</a>
+          {% endfor %}
+          <div class="tlx-eras" aria-hidden="true">
+            {% for e in L.eras %}
+            <div class="tlx-eralab" style="--ec: {{ e.color }};
+                 --lx: {{ (L.x + e.a * L.w) | round(4) }};
+                 --lw: {{ ((e.b - e.a) * L.w) | round(4) }}">{{ e.name }}</div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="tlx-ruler">
+        {% for y in m.years %}
+        <div class="tlx-y {{ 'now' if loop.index0 == m.now }} {{ 'fifth' if loop.index % 5 == 0 or loop.index0 == m.now }}"
+             style="--i: {{ loop.index0 }}"><span>Year {{ y.year_number or loop.index }}</span></div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endmacro %}

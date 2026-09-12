@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "_components.html" as ui %}
+{% import "_components.html" as ui with context %}
 {% block title %}{{ ch.name }}{% endblock %}
 {% block page %}
 
@@ -71,7 +71,10 @@
 
 <div class="wgrid" data-wgrid="champ" style="--accent: {{ accent }}">
 
-{# ── Timeline ───────────────────────────────────────────────────────── #}
+{# ── Timeline ──
+      The same component the dashboard and /timeline use, exploded:
+      one championship, every season, coloured by era and opening on
+      the latest year. ── #}
 <div class="widget borderless" data-id="timeline" style="--w:8; --h:3">
   <div class="card reveal" style="height:100%">
     <div class="card-head">
@@ -80,40 +83,13 @@
         {% for e in eras %}<span class="era-key" style="--ec:{{ era_color[e.id] }}">{{ e.name }}</span>{% endfor %}
       </span>
     </div>
-    {% if year_rows %}
-    <div class="card-pad tl-scroll wbody" style="padding-top:6px">
-      <div class="tl-inner" style="width: {{ year_rows|length * 256 }}px">
-        {% set lane_h = 38 %}
-        <div class="tl-lanes" style="height: {{ lane_count * lane_h + 24 }}px">
-          {% for e in era_bands %}
-          <div class="tl-era" style="--ec:{{ e.color }}; left: {{ e.start * 64 }}px; width: {{ e.span * 64 }}px">
-            <span class="tl-era-name">{{ e.name }}</span>
-          </div>
-          {% endfor %}
-          {% for b in bars %}
-          <a class="tl-bar" href="{{ url_for('season_detail', sid=b.season_id) }}" title="{{ b.title }}"
-             style="left: {{ b.start * 64 + 3 }}px; width: {{ b.span * 64 - 10 }}px;
-                    bottom: {{ b.lane * lane_h + 4 }}px;
-                    background: linear-gradient(120deg, {{ b.color }}3d, {{ b.color }}1f);
-                    border-color: {{ b.color }}80; color: {{ b.color }};
-                    {{ 'opacity:.6;' if b.completed }}">
-            <span class="tl-dot"></span>{{ b.label }}
-          </a>
-          {% endfor %}
-        </div>
-        <div class="tl-years">
-          {% for c in year_rows %}
-          <div class="tl-year">
-            <div class="tl-qs">{% for q in QUARTERS %}<div class="tl-q">Q{{ q }}</div>{% endfor %}</div>
-            <div class="tl-year-name" style="{{ 'color:' ~ c.color if c.color }}">{{ c.name }}</div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-    </div>
+    <div class="wbody">
+    {% if tl and tl.lanes %}
+      {{ ui.mini_timeline(tl, 'exploded') }}
     {% else %}
-    <div class="empty">No seasons placed on the timeline yet.</div>
+      <div class="empty">No seasons placed on the timeline yet.</div>
     {% endif %}
+    </div>
   </div>
 </div>
 

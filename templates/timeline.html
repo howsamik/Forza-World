@@ -1,82 +1,277 @@
 {% extends "base.html" %}
-{% import "_components.html" as ui %}
+{% import "_components.html" as ui with context %}
 {% block title %}Timeline{% endblock %}
+{% block bodyclass %}has-hero tl-page{% endblock %}
 {% block page %}
 
-<div class="page-head reveal">
-  <div>
-    <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
-    <h1 class="page-title">Timeline</h1>
-    <p class="page-sub">The full history of your universe — every year split into quarters, every season plotted exactly where it ran. Overlapping seasons stack in layers, earliest at the bottom.</p>
+{#  The timeline is the page. Not a widget on it, not a card inside a
+    grid - a borderless stage on a wallpaper that fills the window, with
+    the numbers underneath. Compact and exploded are the same markup at
+    two values of --yw.  #}
+<section class="tlx reveal" id="tlx" data-mode="compact"
+         style="--years: {{ m.years | length }}; --lanes: {{ m.lane_count }}; --now: {{ m.now }}">
+
+  <div class="tlx-paper" aria-hidden="true">
+    <div class="tlx-aurora"></div>
+    <div class="tlx-bp" id="tlxBp"></div>
+    <div class="tlx-shot" data-slot="a"></div>
+    <div class="tlx-shot" data-slot="b"></div>
+    <div class="hero-blur"><i></i><i></i><i></i><i></i></div>
+    <div class="hero-veil"></div>
   </div>
-  <div class="head-actions">
-    <span class="count-chip">{{ years | length }} years · {{ bars | length }} seasons</span>
-  </div>
-</div>
+  <div class="tlx-warp" aria-hidden="true"></div>
 
-<div class="toolbar bare reveal">
-  {{ ui.layout_bar('years') }}
-</div>
+  <header class="tlx-top">
+    <div>
+      <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
+      <h1 class="wordmark single"><b>TIMELINE</b></h1>
+    </div>
+    <div class="tlx-keys">
+      {% for L in m.lanes %}{% for e in L.eras %}
+      <button type="button" class="tlx-key" data-era="{{ e.id }}"
+              style="--ec: {{ e.color }}" title="{{ L.name }}">
+        <i></i>{{ e.name }}</button>
+      {% endfor %}{% endfor %}
+    </div>
+  </header>
 
-{{ ui.shelf('years', [
-    ('stat-years','Years'), ('stat-seasons','Seasons'), ('stat-span','Quarters'),
-    ('stat-live','Running'), ('timeline','Universe timeline')]) }}
+  <div class="tlx-frame" id="tlxFrame" tabindex="0" aria-label="Timeline, scrolls horizontally">
+    <div class="tlx-track">
 
-{% set live = bars | rejectattr('completed') | list %}
-
-<div class="wgrid" data-wgrid="years">
-
-{{ ui.stat_tile('stat-years', 'Years', years | length, 'i-year') }}
-{{ ui.stat_tile('stat-seasons', 'Seasons plotted', bars | length, 'i-season') }}
-{{ ui.stat_tile('stat-span', 'Quarters spanned', years | length * 4, 'i-era', sub='four per year') }}
-{{ ui.stat_tile('stat-live', 'Still running', live | length, 'i-flag') }}
-
-<div class="widget borderless" data-id="timeline" style="--w:8; --h:5">
-  <div class="card reveal" style="height:100%">
-  <div class="card-head">
-    <div class="card-title"><svg><use href="#i-year"/></svg>Universe Timeline</div>
-    <span class="sort-note">Scroll horizontally · click a bar to open the season</span>
-  </div>
-  {% if years %}
-  <div class="card-pad tl-scroll" style="padding-top:6px">
-    <div class="tl-inner" style="width: {{ years|length * 256 }}px">
-      {% set lane_h = 38 %}
-      <div class="tl-lanes" style="height: {{ lane_count * lane_h + 6 }}px">
-        {% for b in bars %}
-        {% set color = LEAGUES[b.tier][1] %}
-        <a class="tl-bar" href="{{ url_for('season_detail', sid=b.season_id) }}"
-           title="{{ b.label }}"
-           style="left: {{ b.start * 64 + 3 }}px; width: {{ b.span * 64 - 10 }}px;
-                  bottom: {{ b.lane * lane_h + 4 }}px;
-                  background: linear-gradient(120deg, {{ color }}3d, {{ color }}1f);
-                  border-color: {{ color }}80; color: {{ color }};
-                  {{ 'opacity:.55;' if b.completed }}">
-          <span class="tl-dot"></span>{{ b.label }}
-        </a>
-        {% endfor %}
-        {% if not bars %}
-        <div class="empty" style="padding:20px">No seasons placed yet — set their year and quarters in the Seasons tab.</div>
-        {% endif %}
+      <div class="tlx-grid" aria-hidden="true">
+        {% for y in m.years %}<div class="tlx-col" style="--i: {{ loop.index0 }}"></div>{% endfor %}
       </div>
-      <div class="tl-years">
-        {% for c in years %}
-        <div class="tl-year">
-          <div class="tl-qs">
-            {% for q in QUARTERS %}<div class="tl-q">Q{{ q }}</div>{% endfor %}
+      <div class="tlx-now" aria-hidden="true"></div>
+
+      <div class="tlx-lanes">
+        {% for L in m.lanes %}
+        <div class="tlx-lane" data-champ="{{ L.id }}"
+             style="--lane: {{ L.lane }}; --ramp: {{ L.ramp }}; --tint: {{ L.tint }};
+                    --x: {{ L.x }}; --w: {{ L.w }}"
+             data-pics="{{ L.pics | join('|') }}" data-accent="{{ L.accent }}">
+
+          <div class="tlx-head">
+            {{ badge(L.row, 'name', 20, L.accent) }}
+            <b>{{ L.name }}</b>
+            <span class="tlx-lg" style="color: {{ LEAGUES[L.tier][1] }}">{{ L.league }}</span>
+            {{ ui.state('live' if L.live else 'idle') }}
           </div>
-          <div class="tl-year-name">{{ c.name }}</div>
+
+          <a class="tlx-line" href="{{ url_for('championship_hub', cid=L.id) }}"
+             title="{{ L.name }} — {{ L.count }} season{{ '' if L.count == 1 else 's' }}">
+            <span class="tlx-lname">{{ badge(L.row, 'name', 22, L.accent) }}{{ L.name }}</span>
+          </a>
+
+          {% for s in L.seasons %}
+          <a class="tlx-season {{ 'live' if s.live else 'done' }}"
+             href="{{ url_for('season_detail', sid=s.id) }}"
+             data-era="{{ s.era }}" data-color="{{ s.color }}"
+             data-pics="{{ s.pics | join('|') }}"
+             title="{{ L.name }} · Season {{ s.n }} · {{ s.era }}"
+             style="--x: {{ s.x }}; --w: {{ s.w }}; --ec: {{ s.color }}">S{{ s.n }}</a>
+          {% endfor %}
+
+          <div class="tlx-eras" aria-hidden="true">
+            {% for e in L.eras %}
+            <div class="tlx-eralab" style="--ec: {{ e.color }};
+                 --lx: {{ (L.x + e.a * L.w) | round(4) }};
+                 --lw: {{ ((e.b - e.a) * L.w) | round(4) }}">{{ e.name }}</div>
+            {% endfor %}
+          </div>
         </div>
         {% endfor %}
       </div>
+
+      <div class="tlx-ruler">
+        {% for y in m.years %}
+        <div class="tlx-y {{ 'now' if loop.index0 == m.now }} {{ 'fifth' if loop.index % 5 == 0 or loop.index0 == m.now }}"
+             style="--i: {{ loop.index0 }}"><span>Year {{ y.year_number or loop.index }}</span></div>
+        {% endfor %}
+      </div>
+
     </div>
   </div>
+
+  {# The lens. Two icons, one pill, hovering over the stage. #}
+  <div class="tlx-lens" role="group" aria-label="Timeline detail">
+    <button type="button" data-lens="compact" aria-pressed="true"
+            title="Whole championships">
+      <svg><use href="#i-compact"/></svg>Compact</button>
+    <button type="button" data-lens="exploded" aria-pressed="false"
+            title="Every season">
+      <svg><use href="#i-explode"/></svg>Exploded</button>
+  </div>
+</section>
+
+<div class="quickstats tlx-stats reveal">
+  {% for label, value, href in stats %}
+  {% if href %}
+  <a class="qs" href="{{ href }}">
+    <span class="qs-n" data-count="{{ value }}">0</span><span class="qs-l">{{ label }}</span></a>
   {% else %}
-  <div class="empty"><svg><use href="#i-year"/></svg><br>No years yet — create the first era of your universe.</div>
+  <div class="qs">
+    <span class="qs-n" data-count="{{ value }}">0</span><span class="qs-l">{{ label }}</span></div>
   {% endif %}
+  {% endfor %}
 </div>
 
-</div>
+<script>
+(function () {
+  var stage = document.getElementById('tlx');
+  if (!stage) return;
+  var frame = document.getElementById('tlxFrame');
+  var bp = document.getElementById('tlxBp');
+  var shots = stage.querySelectorAll('.tlx-shot');
+  var aurora = stage.querySelector('.tlx-aurora');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var BLUEPRINTS = {{ blueprints | tojson }};
 
-</div>
+  /* ── scale ──
+     Compact fits the whole universe in the frame, with a floor so forty
+     years stay readable rather than collapsing into a smear. Exploded is
+     a fixed 256px per year, which is the 64px-per-quarter grid the rest
+     of the app already uses. */
+  function fit() {
+    if (stage.dataset.mode === 'exploded') { stage.style.removeProperty('--yw'); return; }
+    var years = parseInt(stage.style.getPropertyValue('--years'), 10) || 1;
+    var w = Math.max(frame.clientWidth - 4, 240);
+    var yw = Math.max(34, w / years);
+    stage.style.setProperty('--yw', yw.toFixed(2) + 'px');
+    stage.dataset.dense = yw < 58 ? '1' : '0';
+  }
+  fit();
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(frame);
+
+  /* ── the lens ──
+     The layout change is instant. What sells it is three compositor-only
+     animations over the top, so the track never tweens 200 chips. The
+     year under the middle of the frame is held across the change, so
+     zooming does not lose the user's place. */
+  function anchorYear() {
+    var yw = parseFloat(getComputedStyle(stage).getPropertyValue('--yw')) || 1;
+    return (frame.scrollLeft + frame.clientWidth / 2) / yw;
+  }
+  function centreOn(year) {
+    var yw = parseFloat(getComputedStyle(stage).getPropertyValue('--yw')) || 1;
+    frame.scrollLeft = Math.max(0, year * yw - frame.clientWidth / 2);
+  }
+  function setLens(mode) {
+    if (stage.dataset.mode === mode) return;
+    var at = anchorYear();
+    var out = mode === 'compact';
+    stage.classList.toggle('out', out);
+    stage.classList.remove('warping');
+    void stage.offsetWidth;                       // restart the animation
+    stage.dataset.mode = mode;
+    fit();
+    centreOn(at);
+    if (!reduce) {
+      stage.classList.add('warping');
+      setTimeout(function () { stage.classList.remove('warping'); }, 780);
+    }
+    stage.querySelectorAll('[data-lens]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.lens === mode));
+    });
+    try { localStorage.setItem('ifma-tlx-lens', mode); } catch (e) {}
+  }
+  stage.querySelectorAll('[data-lens]').forEach(function (b) {
+    b.addEventListener('click', function () { setLens(b.dataset.lens); });
+  });
+
+  /* ── the wallpaper ──
+     Two photo slots ping-pong, so the cost is two layers whether the
+     subject has three pictures or three hundred. With no pictures the
+     fallback is the series' own car blueprint over an animated colour
+     blur - which is a finished state, not a degraded one. */
+  var slot = 0, dwell = null, pinned = false, lastBp = '';
+  function paint(el) {
+    var lane = el.closest('.tlx-lane');
+    if (!lane) return;
+    var pics = (el.dataset.pics || '').split('|').filter(Boolean);
+    if (!pics.length) pics = (lane.dataset.pics || '').split('|').filter(Boolean);
+
+    /* Compact leans on the championship's colour; exploded moves it
+       toward the era being pointed at, which is the whole reason the
+       blur is animated rather than flat. */
+    var base = lane.dataset.accent;
+    var c = (stage.dataset.mode === 'exploded' && el.dataset.color) ? el.dataset.color : base;
+    aurora.style.setProperty('--w1', c);
+    aurora.style.setProperty('--w2', base);
+    aurora.style.setProperty('--w3', c);
+
+    var key = lane.dataset.champ;
+    if (BLUEPRINTS[key] && lastBp !== key) { bp.innerHTML = BLUEPRINTS[key]; lastBp = key; }
+
+    if (pics.length) {
+      var next = shots[slot ^ 1];
+      var img = new Image();
+      img.onload = function () {
+        next.style.backgroundImage = 'url("' + pics[0] + '")';
+        next.classList.add('on');
+        shots[slot].classList.remove('on');
+        slot ^= 1;
+      };
+      img.src = pics[0];
+      bp.style.opacity = '0';
+    } else {
+      shots[slot].classList.remove('on');
+      bp.style.opacity = '';
+    }
+  }
+  function watch(el) {
+    el.addEventListener('pointerenter', function () {
+      if (pinned) return;
+      clearTimeout(dwell);
+      dwell = setTimeout(function () { paint(el); }, 90);
+    });
+    el.addEventListener('focus', function () { paint(el); });
+  }
+  stage.querySelectorAll('.tlx-line, .tlx-season').forEach(watch);
+  frame.addEventListener('pointerleave', function () { clearTimeout(dwell); });
+
+  /* ── era legend as a filter ──
+     The one question a universe timeline can answer that no single
+     championship page can: what did this generation look like everywhere
+     at once. */
+  stage.querySelectorAll('.tlx-key').forEach(function (k) {
+    k.addEventListener('click', function () {
+      var on = k.classList.toggle('on');
+      stage.querySelectorAll('.tlx-key').forEach(function (o) { if (o !== k) o.classList.remove('on'); });
+      var name = k.textContent.trim();
+      stage.querySelectorAll('.tlx-season').forEach(function (s) {
+        s.style.opacity = (!on || s.dataset.era === name) ? '' : '.14';
+      });
+    });
+  });
+
+  /* ── keyboard ──
+     The page leans on hover for its best trick, which excludes anyone
+     not using a mouse. Focus drives the wallpaper the same way, and
+     these keys make the track navigable without one. */
+  frame.addEventListener('keydown', function (e) {
+    var yw = parseFloat(getComputedStyle(stage).getPropertyValue('--yw')) || 1;
+    var step = e.shiftKey ? yw * 5 : yw;
+    if (e.key === 'ArrowRight') { frame.scrollLeft += step; e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') { frame.scrollLeft -= step; e.preventDefault(); }
+    else if (e.key === 'Home') { frame.scrollLeft = 0; e.preventDefault(); }
+    else if (e.key === 'End') { frame.scrollLeft = frame.scrollWidth; e.preventDefault(); }
+    else if (e.key === ' ') {
+      setLens(stage.dataset.mode === 'compact' ? 'exploded' : 'compact');
+      e.preventDefault();
+    }
+  });
+
+  /* Open lit, not flat: the top lane's colour and car before the
+     pointer has been anywhere. */
+  var first = stage.querySelector('.tlx-line');
+  if (first) paint(first);
+
+  /* Open where it was left, and always looking at the latest year. */
+  try {
+    if (localStorage.getItem('ifma-tlx-lens') === 'exploded') setLens('exploded');
+  } catch (e) {}
+  requestAnimationFrame(function () { frame.scrollLeft = frame.scrollWidth; });
+})();
+</script>
 
 {% endblock %}
