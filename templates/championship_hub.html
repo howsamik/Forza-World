@@ -45,7 +45,7 @@
 </div>
 
 {{ ui.shelf('champ', [
-    ('timeline','Timeline'), ('constructors','Constructors'), ('drivers','Drivers'),
+    ('timeline','Timeline'), ('gallery','Pictures'), ('constructors','Constructors'), ('drivers','Drivers'),
     ('circuits','Circuits'), ('showcar','Showcar'), ('pb-drivers','Driver points records'),
     ('pb-teams','Constructor points records'), ('rules','Rules')]) }}
 
@@ -89,6 +89,19 @@
     {% else %}
       <div class="empty">No seasons placed on the timeline yet.</div>
     {% endif %}
+    </div>
+  </div>
+</div>
+
+{# ── Pictures ──────────────────────────────────────────────────────── #}
+<div class="widget" data-id="gallery" style="--w:4; --h:5">
+  <div class="card reveal" style="height:100%" id="gallery">
+    <div class="card-head">
+      <div class="card-title"><svg><use href="#i-news"/></svg>Pictures</div>
+      <span class="count-chip">{{ champ_images | length }}</span>
+    </div>
+    <div class="card-pad wbody" style="padding-top:6px">
+      {{ ui.gallery(champ_images, url_for('add_champ_image', cid=ch.id), 'this championship') }}
     </div>
   </div>
 </div>

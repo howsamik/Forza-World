@@ -251,3 +251,44 @@
   </div>
 </div>
 {% endmacro %}
+
+{# ── Pictures attached to a championship or a season ───────────────
+   The timeline reads these as its wallpaper. A subject with none is a
+   plain state, not a hole: the timeline falls back to the drawn car
+   blueprint, and this panel says so rather than showing an empty box.  #}
+{% macro gallery(rows, action, subject) %}
+<div class="gal">
+  <form class="gal-add" method="post" action="{{ action }}" enctype="multipart/form-data">
+    <label class="gal-drop">
+      <svg><use href="#i-plus"/></svg>
+      <span>Add pictures</span>
+      <input type="file" name="images" accept="image/*" multiple>
+    </label>
+    <button class="btn btn-primary btn-sm" type="submit">
+      <svg><use href="#i-check"/></svg>Upload</button>
+    <span class="sort-note">Used as the wallpaper on the timeline when you
+      hover {{ subject }}.</span>
+  </form>
+  {% if rows %}
+  <div class="gal-grid">
+    {% for g in rows %}
+    <figure class="gal-item">
+      <img src="{{ url_for('uploaded_file', filename=g.image) }}"
+           alt="{{ g.caption or subject }}" loading="lazy">
+      <form method="post" action="{{ url_for('delete_gallery_image', gid=g.id) }}"
+            data-confirm="Remove this picture?">
+        <button class="btn btn-danger btn-sm" type="submit"
+                title="Remove picture" aria-label="Remove picture">
+          <svg><use href="#i-trash"/></svg></button>
+      </form>
+      {% if g.caption %}<figcaption>{{ g.caption }}</figcaption>{% endif %}
+    </figure>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty" style="padding:18px">
+    No pictures yet — the timeline draws this series' car instead.
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}

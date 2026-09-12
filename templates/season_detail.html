@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "_components.html" as ui %}
+{% import "_components.html" as ui with context %}
 {% block title %}{{ season.champ_name }} S{{ season.season_number }}{% endblock %}
 {% block page %}
 
@@ -43,7 +43,8 @@
 {{ ui.shelf('season', [
     ('stat-rounds','Rounds'), ('stat-teams','Teams'), ('stat-drivers','Drivers'),
     ('stat-budget','Grid budget'), ('calendar','Race calendar'), ('standings','Standings'),
-    ('results','Race results'), ('teams','Entered teams'), ('staffcheck','Staff check')]) }}
+    ('results','Race results'), ('teams','Entered teams'), ('staffcheck','Staff check'),
+    ('gallery','Pictures')]) }}
 
 <div class="wgrid" data-wgrid="season" style="--accent: {{ accent }}">
 
@@ -52,6 +53,18 @@
 {{ ui.stat_tile('stat-teams', 'Teams entered', teams | length, 'i-team') }}
 {{ ui.stat_tile('stat-drivers', 'Drivers', teams | sum(attribute='driver_count'), 'i-helmet', sub='under contract') }}
 {{ ui.stat_tile('stat-budget', 'Grid budget', teams | sum(attribute='current_budget') | round | int, 'i-loan', sub='euros') }}
+
+<div class="widget" data-id="gallery" style="--w:4; --h:5">
+  <div class="card reveal" style="height:100%" id="gallery">
+    <div class="card-head">
+      <div class="card-title"><svg><use href="#i-news"/></svg>Pictures</div>
+      <span class="count-chip">{{ season_images | length }}</span>
+    </div>
+    <div class="card-pad wbody" style="padding-top:6px">
+      {{ ui.gallery(season_images, url_for('add_season_image', sid=season.id), 'this season') }}
+    </div>
+  </div>
+</div>
 
 <div class="widget" data-id="calendar" style="--w:8; --h:3">
   <div class="card reveal" style="height:100%">

@@ -1295,6 +1295,32 @@ a.tile { text-decoration: none; color: inherit; }
 .tlx.mini .tlx-eras { top: 54px; height: 15px; }
 .tlx.mini .tlx-eralab { font-size: 8.5px; letter-spacing: .1em; }
 
+/* ── Attached pictures ───────────────────────────────────────────
+   The upload target is a label wrapping a hidden file input, so it
+   takes the same tonal-well treatment as every other field instead of
+   a browser-drawn button nothing else on the page matches. */
+.gal { display: flex; flex-direction: column; gap: 14px; }
+.gal-add { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.gal-drop { display: inline-flex; align-items: center; gap: 9px; cursor: pointer;
+            padding: 9px 16px; border-radius: var(--r-pill);
+            background: var(--surface-2); border: 1px dashed var(--stroke-hi);
+            color: var(--text-2); font-size: 12.5px; font-weight: 700;
+            transition: color .2s ease, border-color .2s ease, background .2s ease; }
+.gal-drop:hover { color: #fff; border-color: var(--accent); background: var(--accent-soft); }
+.gal-drop svg { width: 15px; height: 15px; }
+.gal-drop input { display: none; }
+.gal-grid { display: grid; gap: 12px;
+            grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+.gal-item { position: relative; margin: 0; border-radius: var(--r-md);
+            overflow: hidden; background: var(--surface-1);
+            border: 1px solid var(--stroke); }
+.gal-item img { display: block; width: 100%; aspect-ratio: 16 / 10;
+                object-fit: cover; }
+.gal-item form { position: absolute; top: 8px; right: 8px; opacity: 0;
+                 transition: opacity .2s ease; }
+.gal-item:hover form, .gal-item:focus-within form { opacity: 1; }
+.gal-item figcaption { padding: 8px 10px; font-size: 11.5px; color: var(--text-2); }
+
 /* ── Glossary ─────────────────────────────────────────────────────
    The nesting diagram is the argument: three levels of "team", drawn
    inside one another so the containment is not a claim but a picture. */

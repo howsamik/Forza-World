@@ -18,8 +18,8 @@ of it exists), **Missing** (no code yet). Last measured 2026-09-08 against the
 
 The spine everything else hangs from.
 
-**Cycles** — the top-level unit of time. Each cycle divides into quarters Q1–Q4.
-Cycles order by `cycle.id`; there is no explicit ordering column. — **Built**
+**Years** — the top-level unit of time. Each year divides into quarters Q1–Q4.
+Years order by `year.id`; there is no explicit ordering column. — **Built**
 
 **Championships** — name, its own rulesets, and a league level. — **Built**
 
@@ -50,13 +50,13 @@ constructor points records (new signings start at 0); and the rulebook. —
 fastest-lap flag, which the document import rarely carried.
 
 **Eras** — named groups of seasons inside one championship where a specific
-ruleset applies. An era runs for however long it needs to, names the cycles it
+ruleset applies. An era runs for however long it needs to, names the years it
 covers, and points at the rulesets that apply during it. — **Built**
 
 **Seasons** — belong to an era. Each carries:
 
 - season number — **Built**
-- start and end position: cycle plus quarter, and optionally a later end cycle — **Built**
+- start and end position: year plus quarter, and optionally a later end year — **Built**
 - **showcar specs** — weight, power, engine. The showcar is what the
   association presents as the rules-compliant car for that season; it is
   representative, not raced. — **Built**
@@ -163,7 +163,7 @@ Name, length, circuit type, pitlane type, complexity, difficulty, prestige
 rating as five half-stars, and a track layout image. — **Built**
 
 Lap record: the time and the driver who set it. — **Built**
-**When** the record was set — **Built**, as cycle plus quarter. Left null where
+**When** the record was set — **Built**, as year plus quarter. Left null where
 unknown, and shown as "date unknown" rather than guessed.
 
 ---
@@ -199,7 +199,7 @@ Each staff member carries:
 - **founded franchise** — optional, for CEOs who founded a team
 
 **Employment is an appointment**: one staff member, one franchise, a start and
-an optional end, both expressed as cycle plus quarter. No end means still in
+an optional end, both expressed as year plus quarter. No end means still in
 post, and an open appointment covers every future season without re-entry.
 Appointments attach to the **franchise**, not to a single season's team entry,
 because staff belong to the team lineage across seasons.
@@ -210,7 +210,7 @@ own achievement; a drivers' title belongs to the driver, so it counts for less.
 Tier thresholds match the ones franchises and manufacturers use, so equal
 scores mean equal standing.
 
-An appointment requires a start (cycle plus quarter) and may not end before it
+An appointment requires a start (year plus quarter) and may not end before it
 starts. An empty end is still legal and still means "in post".
 
 **Two vocabularies, on purpose.** Staff tiers default to
@@ -240,16 +240,16 @@ whether they still hold a contract with the academy team.
 
 **Running cost**
 
-- The academy team pays **€2M per cycle** for each academy driver signed, until
+- The academy team pays **€2M per year** for each academy driver signed, until
   that driver starts racing for the team.
 - If the driver races for a **rival** team instead, the rival pays **€1M per
-  cycle** to the academy contract holder. The holder still pays its €2M, so the
+  year** to the academy contract holder. The holder still pays its €2M, so the
   cost is effectively halved.
 
 **Expiry**
 
-- **3 cycles** outside the contract-holding team, or
-- **4 cycles** racing for the team.
+- **3 years** outside the contract-holding team, or
+- **4 years** racing for the team.
 
 **Extension** — only by the team, and only where the driver has not yet had the
 chance to race for them and the team believes in the driver.
@@ -277,7 +277,7 @@ and which other championship serves as its feeder.
 **Loans** — **Built**
 
 Recorded: which team, the amount, the interest rate, whether it is repaid, the
-loan **type**, and **when** it was taken as cycle plus quarter. Type is stored
+loan **type**, and **when** it was taken as year plus quarter. Type is stored
 rather than inferred from the rate; existing rows were backfilled from it.
 
 - **Voluntary credit** — 10% interest.
@@ -308,7 +308,7 @@ settings. — **Built**
 Stories about the sport, in categories, filtered and ranked.
 
 **Built:** categories with colours, shown as selectable buttons; user-created
-custom categories (name plus colour, manual stories only); separation by cycle;
+custom categories (name plus colour, manual stories only); separation by year;
 championship tag and a worldwide view; optional season tag; an archive in
 publishing order that can be dragged into a custom order; a main feed showing
 hot stories ranked by prestige and topic; filtering in the feed; editing any
@@ -337,7 +337,7 @@ Season end, WDC and WCC winners are already automatic.
 
 ## 11. Timeline
 
-A horizontal, left-to-right timeline split by cycles, each cycle divided into
+A horizontal, left-to-right timeline split by years, each year divided into
 Q1–Q4. Every season of every championship is drawn as a bar spanning its start
 and end quarter; overlapping seasons stack in layers, earliest at the bottom.
 Clicking a bar opens that season. Horizontally scrollable, fading at both ends.
@@ -390,7 +390,15 @@ remembered; re-measure before trusting them, because the point of
 
 ### 1. Correctness risk — do these before adding anything
 
-**61 of the 70 write routes have no test.** The suite is 132 cases and
+**Test coverage moved, and one number in this audit was wrong.** The
+`unittest.main()` block sat mid-file with five classes defined after
+it, so 132 tests existed and only 104 ever ran; “132 tests pass” was
+reported on that basis. The runner moved to the end of the file on
+2026-09-12 and all 132 passed. Twelve more landed on 2026-09-13
+covering the gallery write routes and the year calendar — 144 now.
+
+**About 60 of the 70 write routes still have no test.** The suite is
+144 cases and
 covers the logic that decides what the app *says* — standings, crowns,
 entry grouping, timelines, filters, export — but only nine `client.post`
 calls exist. Write paths are where data gets corrupted silently, and
@@ -433,6 +441,10 @@ Bulk entry exists for the first three; the rest need a form or a script.
 - **written histories** — 21 of 42 lineages have none
 - **logos** — no championship and no team entry has one; the drawn
   wordmark is the fallback everywhere
+- **pictures** — 0 attached. The `gallery_image` table and the upload
+  panels on the championship hub and the season page landed
+  2026-09-13; until something is attached the timeline falls back to
+  drawing each series' car blueprint
 - **season specs** — 14 of 31 seasons have no hp/kg/engine
 - **Formula S final WCC positions** — 0 of 113 entries, so that series'
   constructor order is entirely reconstructed from points
@@ -447,8 +459,12 @@ Bulk entry exists for the first three; the rest need a form or a script.
   reads €0 and nobody can tell whether that is the starting, ending or
   remaining balance. Probably needs a second column, not just a label —
   decide the meaning first.
-- **Timeline has no navigation aids** (#11): no jump-to-current, no
-  zoom, no era or championship filter on a 5,000px-wide strip.
+- ~~**Timeline has no navigation aids**~~ (#11) — done 2026-09-13. The
+  page opens on the latest year, the compact/exploded lens is the
+  zoom and holds the year under the middle of the frame across the
+  change, the era legend filters every lane at once, arrow keys and
+  Home/End walk the track, and the latest year is washed as a “now”
+  column. Still missing: a minimap for a 40-year exploded track.
 - **Carousel has no position indicator** (#18) — on a narrow screen one
   card is visible with no sense of how many there are.
 - **Sliders are not keyboard-operable** (#19). Low value for a local
@@ -473,6 +489,12 @@ Bulk entry exists for the first three; the rest need a form or a script.
   folder names. Machine-local and gitignored, so the only cost is extra
   permission prompts.
 - The `v1.5` branch is merged into `main` and can be deleted.
+- The dead `.tl-*` quarter-grid and `.ctl-*` dashboard-strip rules are
+  still in `base.html`; the `.tlx` component replaced both. Read the
+  removal warning in CLAUDE.md first — cutting between comment banners
+  took 600 lines of unrelated rules with it once.
+- The timeline page leans on hover to drive its wallpaper. Focus does
+  the same thing, but there is no touch equivalent beyond tapping.
 
 ### 5. Earlier order, still standing
 

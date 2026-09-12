@@ -3519,6 +3519,7 @@ def championship_hub(cid):
     return render_template(
         "championship_hub.html", ch=ch, lg=lg, quick=quick,
         tl=timeline_model(only_championship=cid),
+        champ_images=gallery_for(championship_id=cid),
         seasons=seasons, eras=eras, era_color=era_color, latest=latest,
         year_rows=year_rows, bars=bars, lane_count=max(len(lane_ends), 1),
         era_bands=era_bands, constructors=constructors, drivers=drivers,
@@ -3975,6 +3976,7 @@ def season_detail(sid):
                     if states.get(r["id"])]
 
     return render_template("season_detail.html", season=season, races=races,
+                           season_images=gallery_for(season_id=sid),
                            results_by_race=results_by_race, standings=standings,
                            teams=teams, staff_in_post=staff_in_post,
                            active_rules=active_rules)

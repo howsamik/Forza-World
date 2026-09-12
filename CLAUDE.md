@@ -57,7 +57,7 @@ auto-opened tab, which is what the smoke checks use.
 ## The data model
 
 ```
-cycle → championship → era → season → race → race_result
+year → championship → era → season → race → race_result
 franchise → team_entry → contract → driver
 ```
 
@@ -110,7 +110,60 @@ Creating a franchise per season, or per name, is the specific mistake the
 **A franchise spans championships.** A team that enters both Formula X and
 Formula S is one franchise with entries in both.
 
-Cycles are ordered by `cycle.id`. There is no explicit ordering column.
+**Years are the backbone calendar, and nobody manages them.** A year is
+numbered from 1 and exists because a season entered it: there is no add,
+edit or delete route, and `year.name` is derived from `year_number`
+rather than typed. A season form names its year by NUMBER and
+`ensure_years()` fills any gap up to it, because a calendar with a hole
+in it cannot be ordered. Years still order by `year.id`, which agrees
+with `year_number` by construction.
+
+The table was called `cycle` up to v1.5. The rename runs at the TOP of
+`init_db()`, before the CREATE TABLE block rather than inside
+`_migrate()` which runs after it — otherwise `CREATE TABLE IF NOT EXISTS
+year` makes an empty table first and the rename fails against it while
+the real rows sit in `cycle`. That is not hypothetical; the dev server's
+reloader did it twice, in both directions. The guard resolves it rather
+than refusing: with two calendars present, the EMPTY one is the stray
+whichever it is, and only two populated tables need a human.
+
+
+**The timeline is one component at two scales.** `.tlx` in `base.html`
+serves the `/timeline` page, the dashboard widget and the championship
+hub; `timeline_model()` in `app.py` builds the data for all three, and
+`mini_timeline()` in `_components.html` is the shrunk variant. Compact
+and exploded are the SAME markup at two values of `--yw`, the pixels per
+year: every child is positioned in year fractions (a season starting in
+Q3 of year 4 is at `x: 3.5`), so the mode change is one width and
+nothing is rebuilt. Do not add a second component for a third placement.
+
+The line does both colour jobs. Its background is one server-built
+gradient carrying every era boundary as a plateau and a crossfade, so
+the colour turns over where the era does; exploded, the same element
+drops to 20% and becomes the wash that links that series' seasons. There
+are no era-band elements, and adding some would mean two things to keep
+in step.
+
+Lane order is league level, then more seasons, then the later-ending
+series, then the name — then greedy first-fit, so two series that never
+overlap share a lane. "Four layers by default, taller if there are
+more" is the divisor `clamp(2, var(--lanes), 4)`: up to four lanes the
+stack divides the stage, past four it stops growing so the stack runs
+taller than the window instead of squashing.
+
+A colour held in a custom property does **not** transition unless the
+property is registered with `@property`. The wallpaper's aurora moves
+between a championship's colour and an era's; without the three
+`@property --w1/2/3` declarations it snaps. The aurora is also authored
+at half size and scaled up, so an animated 30px blur rasterises a
+quarter of the viewport's pixels.
+
+**Pictures attach to a championship or a season, never both.** One
+`gallery_image` table with two nullable parents and a `CHECK
+((championship_id IS NULL) <> (season_id IS NULL))`, so "exactly one
+owner" is a property of the schema rather than a rule each route has to
+remember. The timeline reads them as its wallpaper and falls back to the
+drawn car blueprint, which is a finished state and not a degraded one.
 
 ## House rules
 
@@ -440,3 +493,10 @@ file on questions of *how* to write the code.
   A restructure is planned but is not part of any current spec.
 - All routes live in `app.py`. Splitting it into blueprints is not currently
   wanted.
+- The `.tl-*` quarter-grid rules and the `.ctl-*` dashboard strip in
+  `base.html` are dead — the `.tlx` component replaced both — but they
+  are still in the file. Remove them by matching each **rule** by its
+  selector, not by cutting between comment banners: the banners are not
+  block boundaries, and a range cut from "Year timeline" to "Vertical
+  timelines" takes Tabs, sliders, Search, Glossary and the stacked-table
+  rules with it. That happened once and was rebuilt from the commit.

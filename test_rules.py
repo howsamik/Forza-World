@@ -8,6 +8,7 @@ import os
 import shutil
 import sys
 import tempfile
+import base64
 import unittest
 import sqlite3
 
@@ -1921,6 +1922,125 @@ class TestExportAndHealth(IsolatedDBTestCase):
         groups = ifma_app.health_checks()
         contradictions = dict((c[0], c[1]) for c in groups[0][3])
         self.assertEqual(contradictions["Driver stats vs their results"], 0)
+
+
+class TestGalleries(IsolatedDBTestCase):
+    """Pictures attached to a championship or to one of its seasons.
+
+    These are write routes that put files on disk, which is exactly the
+    kind of thing that fails quietly: a rejected extension, a row with
+    no owner, a delete that removes the row and leaves the file.
+    """
+
+    # A one-pixel PNG. Base64 because escaped bytes do not survive
+    # being written through a shell.
+    PNG = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGMAAQAABQAB"
+        "DQottAAAAABJRU5ErkJggg==")
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula T', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Gen 1')")
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (1, 1, 1, 1)")
+        self.db.commit()
+
+    def _upload(self, url, name="shot.png", data=None):
+        import io as _io
+        return self.client.post(
+            url, data={"images": (_io.BytesIO(data or self.PNG), name)},
+            content_type="multipart/form-data", follow_redirects=True)
+
+    def test_a_picture_attaches_to_a_championship(self):
+        self._upload("/championships/1/images/add")
+        row = self.db.execute("SELECT * FROM gallery_image").fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row["championship_id"], 1)
+        self.assertIsNone(row["season_id"])
+        self.assertTrue(row["image"].startswith("gallery_"))
+
+    def test_a_picture_attaches_to_a_season(self):
+        self._upload("/seasons/1/images/add")
+        row = self.db.execute("SELECT * FROM gallery_image").fetchone()
+        self.assertEqual(row["season_id"], 1)
+        self.assertIsNone(row["championship_id"])
+
+    def test_a_non_image_is_refused(self):
+        self._upload("/championships/1/images/add", name="notes.txt", data=b"hello")
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) c FROM gallery_image").fetchone()["c"], 0)
+
+    def test_deleting_removes_the_row_and_the_file(self):
+        self._upload("/championships/1/images/add")
+        row = self.db.execute("SELECT * FROM gallery_image").fetchone()
+        path = os.path.join(ifma_app.UPLOAD_DIR, row["image"])
+        self.assertTrue(os.path.exists(path))
+        self.client.post("/images/%d/delete" % row["id"], follow_redirects=True)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) c FROM gallery_image").fetchone()["c"], 0)
+        self.assertFalse(os.path.exists(path))
+
+    def test_deleting_a_picture_that_is_gone_is_not_an_error(self):
+        r = self.client.post("/images/9999/delete", follow_redirects=True)
+        self.assertEqual(r.status_code, 200)
+
+    def test_the_schema_refuses_a_picture_with_no_owner(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO gallery_image (image) VALUES ('x.png')")
+
+    def test_the_schema_refuses_a_picture_with_two_owners(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO gallery_image "
+                            "(championship_id, season_id, image) VALUES (1, 1, 'x.png')")
+
+    def test_the_timeline_carries_the_pictures_it_finds(self):
+        self._upload("/seasons/1/images/add")
+        with ifma_app.app.test_request_context():
+            m = ifma_app.timeline_model()
+        self.assertEqual(len(m["lanes"]), 1)
+        self.assertEqual(len(m["lanes"][0]["seasons"][0]["pics"]), 1)
+
+
+class TestYearCalendar(IsolatedDBTestCase):
+    """Years are not managed; they exist because a season entered one."""
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula T', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Gen 1')")
+        self.db.commit()
+
+    def test_entering_a_season_into_a_new_year_creates_it(self):
+        self.client.post("/seasons/add", data={
+            "era_id": 1, "year_number": 3, "season_number": 1}, follow_redirects=True)
+        years = self.db.execute(
+            "SELECT year_number, name FROM year ORDER BY year_number").fetchall()
+        self.assertEqual([y["year_number"] for y in years], [1, 2, 3])
+        self.assertEqual([y["name"] for y in years], ["Year 1", "Year 2", "Year 3"])
+
+    def test_the_season_lands_in_the_year_it_named(self):
+        self.client.post("/seasons/add", data={
+            "era_id": 1, "year_number": 2, "season_number": 1}, follow_redirects=True)
+        n = self.db.execute(
+            "SELECT y.year_number n FROM season s JOIN year y ON y.id = s.year_id"
+        ).fetchone()["n"]
+        self.assertEqual(n, 2)
+
+    def test_an_existing_year_is_reused_not_duplicated(self):
+        for i in (1, 2):
+            self.client.post("/seasons/add", data={
+                "era_id": 1, "year_number": 2, "season_number": i},
+                follow_redirects=True)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) c FROM year").fetchone()["c"], 2)
+
+    def test_years_cannot_be_managed_by_hand_any_more(self):
+        for url in ("/years/add", "/years/1/edit", "/years/1/delete"):
+            self.assertEqual(self.client.post(url).status_code, 404)
 
 
 if __name__ == "__main__":
