@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}Timeline{% endblock %}
+{% block page %}
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
+    <h1 class="page-title">Timeline</h1>
+    <p class="page-sub">The full history of your universe — every year split into quarters, every season plotted exactly where it ran. Overlapping seasons stack in layers, earliest at the bottom.</p>
+  </div>
+  <div class="head-actions">
+    <span class="count-chip">{{ years | length }} years · {{ bars | length }} seasons</span>
+  </div>
+</div>
+
+<div class="toolbar bare reveal">
+  {{ ui.layout_bar('years') }}
+</div>
+
+{{ ui.shelf('years', [
+    ('stat-years','Years'), ('stat-seasons','Seasons'), ('stat-span','Quarters'),
+    ('stat-live','Running'), ('timeline','Universe timeline')]) }}
+
+{% set live = bars | rejectattr('completed') | list %}
+
+<div class="wgrid" data-wgrid="years">
+
+{{ ui.stat_tile('stat-years', 'Years', years | length, 'i-year') }}
+{{ ui.stat_tile('stat-seasons', 'Seasons plotted', bars | length, 'i-season') }}
+{{ ui.stat_tile('stat-span', 'Quarters spanned', years | length * 4, 'i-era', sub='four per year') }}
+{{ ui.stat_tile('stat-live', 'Still running', live | length, 'i-flag') }}
+
+<div class="widget borderless" data-id="timeline" style="--w:8; --h:5">
+  <div class="card reveal" style="height:100%">
+  <div class="card-head">
+    <div class="card-title"><svg><use href="#i-year"/></svg>Universe Timeline</div>
+    <span class="sort-note">Scroll horizontally · click a bar to open the season</span>
+  </div>
+  {% if years %}
+  <div class="card-pad tl-scroll" style="padding-top:6px">
+    <div class="tl-inner" style="width: {{ years|length * 256 }}px">
+      {% set lane_h = 38 %}
+      <div class="tl-lanes" style="height: {{ lane_count * lane_h + 6 }}px">
+        {% for b in bars %}
+        {% set color = LEAGUES[b.tier][1] %}
+        <a class="tl-bar" href="{{ url_for('season_detail', sid=b.season_id) }}"
+           title="{{ b.label }}"
+           style="left: {{ b.start * 64 + 3 }}px; width: {{ b.span * 64 - 10 }}px;
+                  bottom: {{ b.lane * lane_h + 4 }}px;
+                  background: linear-gradient(120deg, {{ color }}3d, {{ color }}1f);
+                  border-color: {{ color }}80; color: {{ color }};
+                  {{ 'opacity:.55;' if b.completed }}">
+          <span class="tl-dot"></span>{{ b.label }}
+        </a>
+        {% endfor %}
+        {% if not bars %}
+        <div class="empty" style="padding:20px">No seasons placed yet — set their year and quarters in the Seasons tab.</div>
+        {% endif %}
+      </div>
+      <div class="tl-years">
+        {% for c in years %}
+        <div class="tl-year">
+          <div class="tl-qs">
+            {% for q in QUARTERS %}<div class="tl-q">Q{{ q }}</div>{% endfor %}
+          </div>
+          <div class="tl-year-name">{{ c.name }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty"><svg><use href="#i-year"/></svg><br>No years yet — create the first era of your universe.</div>
+  {% endif %}
+</div>
+
+</div>
+
+</div>
+
+{% endblock %}

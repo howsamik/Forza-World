@@ -224,16 +224,16 @@
             </div>
             <div class="vtl">
               {% for a in posts %}
-              <div class="vtl-item {{ 'done' if a.end_cycle_id }}">
+              <div class="vtl-item {{ 'done' if a.end_year_id }}">
                 <div class="vtl-head">
                   <span class="vtl-title"><a class="plain" href="{{ url_for('staff_profile', sid=a.staff_id) }}">{{ ui.flagged(a.nationality, a.full_name) }}</a></span>
                   <span class="pill pill-grey">{{ (a.role or a.staff_role) | role }}</span>
-                  {% if not a.end_cycle_id %}<span class="pill pill-green"><span class="dot"></span>In post</span>{% endif %}
+                  {% if not a.end_year_id %}<span class="pill pill-green"><span class="dot"></span>In post</span>{% endif %}
                 </div>
                 <div class="vtl-sub">
-                  {{ a.start_cycle_name or 'unknown start' }}{% if a.start_cycle_name %} Q{{ a.start_quarter }}{% endif %}
+                  {{ a.start_year_name or 'unknown start' }}{% if a.start_year_name %} Q{{ a.start_quarter }}{% endif %}
                   →
-                  {% if a.end_cycle_name %}{{ a.end_cycle_name }} Q{{ a.end_quarter or 4 }}{% else %}<strong style="color:var(--text-1)">present</strong>{% endif %}
+                  {% if a.end_year_name %}{{ a.end_year_name }} Q{{ a.end_quarter or 4 }}{% else %}<strong style="color:var(--text-1)">present</strong>{% endif %}
                 </div>
               </div>
               {% endfor %}

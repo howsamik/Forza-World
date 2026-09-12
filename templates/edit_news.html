@@ -29,9 +29,9 @@
         <input type="hidden" id="n-cat" name="category_tag" value="{{ item.category_tag or '' }}">
       </div>
       <div class="field">
-        <label for="n-cycle">Cycle</label>
-        <select id="n-cycle" name="cycle_id" required>
-          {% for c in cycles %}<option value="{{ c.id }}" {{ 'selected' if c.id == item.cycle_id }}>{{ c.name }}</option>{% endfor %}
+        <label for="n-year">Year</label>
+        <select id="n-year" name="year_id" required>
+          {% for c in years %}<option value="{{ c.id }}" {{ 'selected' if c.id == item.year_id }}>{{ c.name }}</option>{% endfor %}
         </select>
       </div>
       <div class="field">
@@ -45,7 +45,7 @@
         <label for="n-season">Season (optional)</label>
         <select id="n-season" name="season_id">
           <option value="">— None —</option>
-          {% for s in seasons %}<option value="{{ s.id }}" {{ 'selected' if s.id == item.season_id }}>{{ s.champ_name }} S{{ s.season_number }} · {{ s.cycle_name }}</option>{% endfor %}
+          {% for s in seasons %}<option value="{{ s.id }}" {{ 'selected' if s.id == item.season_id }}>{{ s.champ_name }} S{{ s.season_number }} · {{ s.year_name }}</option>{% endfor %}
         </select>
       </div>
     </div>

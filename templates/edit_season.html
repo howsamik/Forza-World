@@ -28,10 +28,10 @@
         <input id="s-num" type="number" name="season_number" min="1" value="{{ season.season_number }}" required>
       </div>
       <div class="field">
-        <label for="s-cycle">Starts in cycle</label>
-        <select id="s-cycle" name="cycle_id" required>
-          {% for c in cycles %}
-          <option value="{{ c.id }}" {{ 'selected' if c.id == season.cycle_id }}>{{ c.name }}</option>
+        <label for="s-year">Starts in year</label>
+        <select id="s-year" name="year_id" required>
+          {% for c in years %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == season.year_id }}>{{ c.name }}</option>
           {% endfor %}
         </select>
       </div>
@@ -42,11 +42,11 @@
         </select>
       </div>
       <div class="field">
-        <label for="s-ec">Ends in cycle</label>
-        <select id="s-ec" name="end_cycle_id">
-          <option value="">— Same cycle —</option>
-          {% for c in cycles %}
-          <option value="{{ c.id }}" {{ 'selected' if c.id == season.end_cycle_id }}>{{ c.name }}</option>
+        <label for="s-ec">Ends in year</label>
+        <select id="s-ec" name="end_year_id">
+          <option value="">— Same year —</option>
+          {% for c in years %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == season.end_year_id }}>{{ c.name }}</option>
           {% endfor %}
         </select>
       </div>

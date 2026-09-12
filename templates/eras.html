@@ -7,7 +7,7 @@
   <div>
     <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
     <h1 class="page-title">Eras</h1>
-    <p class="page-sub">Rule templates that seasons inherit from — each era covers a run of cycles of its championship, independently of other series.</p>
+    <p class="page-sub">Rule templates that seasons inherit from — each era covers a run of years of its championship, independently of other series.</p>
   </div>
   <div class="head-actions">
     <span class="count-chip">{{ eras | length }} defined</span>
@@ -41,17 +41,17 @@
             </select>
           </div>
           <div class="field">
-            <label for="e-start">Covers from cycle</label>
-            <select id="e-start" name="start_cycle_id">
+            <label for="e-start">Covers from year</label>
+            <select id="e-start" name="start_year_id">
               <option value="">— Unset —</option>
-              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+              {% for c in years %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
             </select>
           </div>
           <div class="field">
-            <label for="e-end">Until cycle</label>
-            <select id="e-end" name="end_cycle_id">
+            <label for="e-end">Until year</label>
+            <select id="e-end" name="end_year_id">
               <option value="">— Ongoing —</option>
-              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+              {% for c in years %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
             </select>
           </div>
           <div class="field span-2">
@@ -68,14 +68,14 @@
   </div>
 </div>
 
-{% set open_e = eras | rejectattr('end_cycle_id') | list %}
+{% set open_e = eras | rejectattr('end_year_id') | list %}
 {% set ch = eras | map(attribute='champ_name') | unique | list %}
 
 <div class="wgrid" data-wgrid="eras">
 
 {{ ui.stat_tile('stat-total', 'Eras', eras | length, 'i-era') }}
 {{ ui.stat_tile('stat-champs', 'Championships', ch | length, 'i-trophy') }}
-{{ ui.stat_tile('stat-open', 'Still open', open_e | length, 'i-flag', sub='no end cycle set') }}
+{{ ui.stat_tile('stat-open', 'Still open', open_e | length, 'i-flag', sub='no end year set') }}
 {{ ui.stat_tile('stat-seasons', 'Seasons covered', eras | sum(attribute='seasons'), 'i-season') }}
 
 <div class="widget" data-id="table" style="--w:8; --h:6">
@@ -83,7 +83,7 @@
   {% if eras %}
   <div class="table-wrap wbody">
     <table class="tbl">
-      <thead><tr><th>#</th><th>Era</th><th>Championship</th><th>Cycle Coverage</th><th>Base Rules</th><th class="t-right">Actions</th></tr></thead>
+      <thead><tr><th>#</th><th>Era</th><th>Championship</th><th>Year Coverage</th><th>Base Rules</th><th class="t-right">Actions</th></tr></thead>
       <tbody data-reorder="eras">
         {% for e in eras %}
         <tr data-id="{{ e.id }}">
@@ -91,8 +91,8 @@
           <td class="t-strong">{{ e.name }}</td>
           <td><span class="pill pill-violet">{{ e.champ_name }}</span></td>
           <td>
-            {% if e.start_cycle_name or e.end_cycle_name %}
-              <span class="pill pill-cyan">{{ e.start_cycle_name or '…' }} → {{ e.end_cycle_name or 'ongoing' }}</span>
+            {% if e.start_year_name or e.end_year_name %}
+              <span class="pill pill-cyan">{{ e.start_year_name or '…' }} → {{ e.end_year_name or 'ongoing' }}</span>
             {% else %}—{% endif %}
           </td>
           <td style="white-space:normal; max-width:340px">{{ (e.base_rules or '—') | truncate(70) }}</td>

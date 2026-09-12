@@ -41,7 +41,7 @@
             <label for="co-team">Team entry (live seasons)</label>
             <select id="co-team" name="team_entry_id" required>
               <option value="">— Select —</option>
-              {% for t in teams %}<option value="{{ t.id }}">{{ t.team_name }} · {{ t.cycle_name }} S{{ t.season_number }}</option>{% endfor %}
+              {% for t in teams %}<option value="{{ t.id }}">{{ t.team_name }} · {{ t.year_name }} S{{ t.season_number }}</option>{% endfor %}
             </select>
           </div>
           <div class="field">
@@ -111,7 +111,7 @@
           <td class="t-strong">{{ c.driver_name }}</td>
           <td><span class="num-plate" style="min-width:30px;height:30px;font-size:13px">{{ c.race_number if c.race_number is not none else '—' }}</span></td>
           <td>{{ c.team_name }}</td>
-          <td><span class="pill pill-violet">{{ c.cycle_name }} S{{ c.season_number }}</span></td>
+          <td><span class="pill pill-violet">{{ c.year_name }} S{{ c.season_number }}</span></td>
           <td>{{ c.role or '—' }}</td>
           <td>{% if c.priority_order %}<span class="pos {{ 'pos-1' if c.priority_order == 1 else 'pos-2' }}">{{ c.priority_order }}</span>{% else %}<span class="pill pill-grey">Reserve</span>{% endif %}</td>
           <td class="t-right"><span class="money">{{ c.salary | money }}</span></td>

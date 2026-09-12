@@ -41,10 +41,10 @@
             <input id="s-num" type="number" name="season_number" min="1" required>
           </div>
           <div class="field">
-            <label for="s-cycle">Starts in cycle</label>
-            <select id="s-cycle" name="cycle_id" required>
+            <label for="s-year">Starts in year</label>
+            <select id="s-year" name="year_id" required>
               <option value="">— Select —</option>
-              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+              {% for c in years %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
             </select>
           </div>
           <div class="field">
@@ -54,10 +54,10 @@
             </select>
           </div>
           <div class="field">
-            <label for="s-ec">Ends in cycle</label>
-            <select id="s-ec" name="end_cycle_id">
-              <option value="">— Same cycle —</option>
-              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            <label for="s-ec">Ends in year</label>
+            <select id="s-ec" name="end_year_id">
+              <option value="">— Same year —</option>
+              {% for c in years %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
             </select>
           </div>
           <div class="field">
@@ -138,7 +138,7 @@
           <td class="t-strong">{{ s.champ_name }}</td>
           <td>{{ s.era_name }}</td>
           <td><span class="pill pill-violet">S{{ s.season_number }}</span></td>
-          <td><span class="pill pill-cyan">{{ s.cycle_name }} Q{{ s.start_quarter or 1 }} → Q{{ s.end_quarter or 4 }}</span></td>
+          <td><span class="pill pill-cyan">{{ s.year_name }} Q{{ s.start_quarter or 1 }} → Q{{ s.end_quarter or 4 }}</span></td>
           <td>
             {{ s.spec_hp ~ ' hp' if s.spec_hp else '' }}{{ ' · ' if s.spec_hp and s.spec_kg }}{{ s.spec_kg ~ ' kg' if s.spec_kg }}
             {{ '· ' ~ s.spec_engine if s.spec_engine }}{{ '—' if not (s.spec_hp or s.spec_kg or s.spec_engine) }}

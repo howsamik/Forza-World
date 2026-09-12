@@ -28,11 +28,11 @@
         <div class="hint">Emergency loans are the forced ones taken at season end to clear a negative budget; voluntary loans are the ones granted on request.</div>
       </div>
       <div class="field">
-        <label for="l-cycle">Taken in cycle</label>
-        <select id="l-cycle" name="taken_cycle_id">
+        <label for="l-year">Taken in year</label>
+        <select id="l-year" name="taken_year_id">
           <option value="">— date unknown —</option>
-          {% for c in cycles %}
-          <option value="{{ c.id }}" {{ 'selected' if loan.taken_cycle_id == c.id }}>{{ c.name }}</option>
+          {% for c in years %}
+          <option value="{{ c.id }}" {{ 'selected' if loan.taken_year_id == c.id }}>{{ c.name }}</option>
           {% endfor %}
         </select>
       </div>
@@ -44,7 +44,7 @@
           <option value="{{ q }}" {{ 'selected' if loan.taken_quarter == q }}>Q{{ q }}</option>
           {% endfor %}
         </select>
-        <div class="hint">Cycle plus quarter, the same dating seasons and appointments use.</div>
+        <div class="hint">Year plus quarter, the same dating seasons and appointments use.</div>
       </div>
     </div>
     <div class="form-actions">

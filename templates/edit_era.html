@@ -28,23 +28,23 @@
         </select>
       </div>
       <div class="field">
-        <label for="e-start">Covers from cycle</label>
-        <select id="e-start" name="start_cycle_id">
+        <label for="e-start">Covers from year</label>
+        <select id="e-start" name="start_year_id">
           <option value="">— Unset —</option>
-          {% for c in cycles %}
-          <option value="{{ c.id }}" {{ 'selected' if c.id == era.start_cycle_id }}>{{ c.name }}</option>
+          {% for c in years %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == era.start_year_id }}>{{ c.name }}</option>
           {% endfor %}
         </select>
       </div>
       <div class="field">
-        <label for="e-end">Until cycle</label>
-        <select id="e-end" name="end_cycle_id">
+        <label for="e-end">Until year</label>
+        <select id="e-end" name="end_year_id">
           <option value="">— Ongoing —</option>
-          {% for c in cycles %}
-          <option value="{{ c.id }}" {{ 'selected' if c.id == era.end_cycle_id }}>{{ c.name }}</option>
+          {% for c in years %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == era.end_year_id }}>{{ c.name }}</option>
           {% endfor %}
         </select>
-        <div class="hint">Eras run over cycles independently per championship — leave "Ongoing" for the current era.</div>
+        <div class="hint">Eras run over years independently per championship — leave "Ongoing" for the current era.</div>
       </div>
       <div class="field span-2">
         <label for="e-rules">Base rules</label>

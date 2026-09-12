@@ -20,7 +20,7 @@
       <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center">
         <span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a">{{ lg[0] }}</span>
         <span class="pill pill-violet">{{ team.champ_name }} S{{ team.season_number }}</span>
-        <span class="pill pill-cyan">{{ team.cycle_name }}</span>
+        <span class="pill pill-cyan">{{ team.year_name }}</span>
         {% if team.is_completed %}<span class="pill pill-grey">Completed</span>{% else %}<span class="pill pill-green"><span class="dot"></span>Live</span>{% endif %}
         <span class="swatch-row" style="margin-left:4px">
           <span class="swatch" style="background:{{ cp }}"></span>
@@ -185,7 +185,7 @@
               <span class="pill pill-violet">{{ (a.role or a.staff_role) | role }}</span>
               <span class="pill pill-green"><span class="dot"></span>In post</span>
             </div>
-            <div class="vtl-sub">Since {{ a.start_cycle_name or 'unknown' }}{% if a.start_cycle_name %} Q{{ a.start_quarter }}{% endif %}</div>
+            <div class="vtl-sub">Since {{ a.start_year_name or 'unknown' }}{% if a.start_year_name %} Q{{ a.start_quarter }}{% endif %}</div>
           </div>
           {% endfor %}
         </div>
@@ -203,8 +203,8 @@
               <span class="pill pill-violet">{{ (a.role or a.staff_role) | role }}</span>
             </div>
             <div class="vtl-sub">
-              {{ a.start_cycle_name or 'unknown' }}{% if a.start_cycle_name %} Q{{ a.start_quarter }}{% endif %}
-              → {{ a.end_cycle_name }} Q{{ a.end_quarter or 4 }}
+              {{ a.start_year_name or 'unknown' }}{% if a.start_year_name %} Q{{ a.start_quarter }}{% endif %}
+              → {{ a.end_year_name }} Q{{ a.end_quarter or 4 }}
             </div>
           </div>
           {% endfor %}

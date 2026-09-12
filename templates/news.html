@@ -22,7 +22,7 @@
 </div>
 
 {{ ui.shelf('news', [('stat-total','Stories'), ('stat-cats','Categories'), ('stat-seasons','Seasons tagged'),
-    ('stat-recent','Latest cycle')]) }}
+    ('stat-recent','Latest year')]) }}
 
 
 <div class="collapse" id="cat-panel">
@@ -69,10 +69,10 @@
             <input type="hidden" id="n-cat" name="category_tag" value="">
           </div>
           <div class="field">
-            <label for="n-cycle">Cycle</label>
-            <select id="n-cycle" name="cycle_id" required>
+            <label for="n-year">Year</label>
+            <select id="n-year" name="year_id" required>
               <option value="">— Select —</option>
-              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+              {% for c in years %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
             </select>
           </div>
           <div class="field">
@@ -86,7 +86,7 @@
             <label for="n-season">Season (optional)</label>
             <select id="n-season" name="season_id">
               <option value="">— None —</option>
-              {% for s in seasons %}<option value="{{ s.id }}">{{ s.champ_name }} S{{ s.season_number }} · {{ s.cycle_name }}</option>{% endfor %}
+              {% for s in seasons %}<option value="{{ s.id }}">{{ s.champ_name }} S{{ s.season_number }} · {{ s.year_name }}</option>{% endfor %}
             </select>
           </div>
         </div>
@@ -108,7 +108,7 @@
       {% if n.category_tag %}<span class="pill" style="color:{{ n.cat_color }}; border-color:{{ n.cat_color }}66; background:{{ n.cat_color }}1a">{{ n.category_tag }}</span>{% endif %}
       {% if n.champ_name %}<span class="pill pill-violet">{{ n.champ_name }}</span>{% endif %}
       {% if n.season_number %}<span class="pill pill-grey">S{{ n.season_number }}</span>{% endif %}
-      {% if n.cycle_name %}<span class="pill pill-cyan">{{ n.cycle_name }}</span>{% endif %}
+      {% if n.year_name %}<span class="pill pill-cyan">{{ n.year_name }}</span>{% endif %}
     </div>
   </div>
   <div class="t-actions" style="align-self:center">
@@ -161,8 +161,8 @@
 
   <div class="tab-panel" data-panel="world">
     {% if worldwide %}
-      {% for cycle_name, items in worldwide %}
-      <div class="card-pad" style="padding:12px 26px 4px"><span class="pill pill-cyan">{{ cycle_name }}</span></div>
+      {% for year_name, items in worldwide %}
+      <div class="card-pad" style="padding:12px 26px 4px"><span class="pill pill-cyan">{{ year_name }}</span></div>
       <div class="feed">{% for n in items %}{{ story(n) }}{% endfor %}</div>
       {% endfor %}
     {% else %}<div class="empty">No worldwide stories — every story so far belongs to a championship.</div>{% endif %}

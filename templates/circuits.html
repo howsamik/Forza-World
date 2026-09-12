@@ -73,9 +73,9 @@
           </div>
           <div class="field">
             <label for="ci-reccy">Record set in</label>
-            <select id="ci-reccy" name="lap_record_cycle_id">
+            <select id="ci-reccy" name="lap_record_year_id">
               <option value="">— date unknown —</option>
-              {% for c in cycles %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+              {% for c in years %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
             </select>
           </div>
           <div class="field">
@@ -139,7 +139,7 @@
           <td>{% if c.difficulty_score %}<span style="white-space:nowrap">{{ COMPLEXITY_EMOJI.get(c.difficulty_score,'') }} {{ DIFFICULTY_LABELS.get(c.difficulty_score, '') }}</span>{% else %}{{ '' | unset }}{% endif %}</td>
           <td>
             {% if c.lap_record_time %}<span class="t-strong t-num">{{ c.lap_record_time }}</span>{% if c.record_holder %}<span style="color:var(--text-3)"> · {{ c.record_holder }}</span>{% endif %}
-              <div class="sort-note">{% if c.record_cycle_name %}{{ c.record_cycle_name }}{% if c.lap_record_quarter %} Q{{ c.lap_record_quarter }}{% endif %}{% else %}date unknown{% endif %}</div>
+              <div class="sort-note">{% if c.record_year_name %}{{ c.record_year_name }}{% if c.lap_record_quarter %} Q{{ c.lap_record_quarter }}{% endif %}{% else %}date unknown{% endif %}</div>
             {% else %}—{% endif %}
           </td>
           <td>{% if c.rating %}<span class="stars-wrap small"><span class="fill" style="width: {{ c.rating / 5 * 100 }}%">★★★★★</span>★★★★★</span>{% else %}—{% endif %}</td>

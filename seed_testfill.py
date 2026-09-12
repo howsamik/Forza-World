@@ -73,11 +73,11 @@ db.execute("DELETE FROM sqlite_sequence WHERE name IN (%s)"
            % ",".join("?" * len(DOMAIN)), DOMAIN)
 
 # ---------------------------------------------------------------------------
-# Cycles
+# Years
 # ---------------------------------------------------------------------------
-CYCLES = ["Cycle 2026", "Cycle 2027", "Cycle 2028"]
-for i, name in enumerate(CYCLES, start=1):
-    db.execute("INSERT INTO cycle (id, name) VALUES (?, ?)", (i, name))
+YEARS = ["Year 2026", "Year 2027", "Year 2028"]
+for i, name in enumerate(YEARS, start=1):
+    db.execute("INSERT INTO year (id, name) VALUES (?, ?)", (i, name))
 
 # ---------------------------------------------------------------------------
 # Championships + eras
@@ -92,7 +92,7 @@ for cid, name, tier, era_name in CHAMPS:
     db.execute("INSERT INTO championship (id, name, tier, slp_rules_preset) "
                "VALUES (?, ?, ?, ?)", (cid, name, tier, "standard"))
     db.execute("INSERT INTO era (id, championship_id, name, base_rules, "
-               "start_cycle_id, end_cycle_id) VALUES (?, ?, ?, ?, 1, NULL)",
+               "start_year_id, end_year_id) VALUES (?, ?, ?, ?, 1, NULL)",
                (cid, cid, era_name, "Open development, cost cap in force."))
 
 # ---------------------------------------------------------------------------
@@ -190,7 +190,7 @@ GRIDS = {
     3: [1, 4, 6, 7, 8],
     4: [3, 5, 7, 8],
 }
-# championship -> (cycle, season_number) pairs
+# championship -> (year, season_number) pairs
 SCHEDULE = {
     1: [(1, 1), (2, 2), (3, 3)],
     2: [(1, 1), (2, 2)],
@@ -206,28 +206,28 @@ driver_pool = list(range(1, len(DRIVERS) + 1))
 seasons_meta = []
 
 for cid, _name, _tier, _era in CHAMPS:
-    for cycle_id, number in SCHEDULE[cid]:
+    for year_id, number in SCHEDULE[cid]:
         season_id += 1
-        # Championship 4 runs long: starts cycle 2 Q3, ends cycle 3 Q2.
+        # Championship 4 runs long: starts year 2 Q3, ends year 3 Q2.
         if cid == 4:
             db.execute(
-                "INSERT INTO season (id, era_id, cycle_id, season_number, "
-                "start_quarter, end_quarter, end_cycle_id, is_completed, "
+                "INSERT INTO season (id, era_id, year_id, season_number, "
+                "start_quarter, end_quarter, end_year_id, is_completed, "
                 "spec_kg, spec_hp, spec_engine) "
                 "VALUES (?, ?, ?, ?, 3, 2, 3, 1, ?, ?, ?)",
-                (season_id, cid, cycle_id, number, 820, 720, "V6 hybrid"))
+                (season_id, cid, year_id, number, 820, 720, "V6 hybrid"))
         else:
-            completed = 1 if cycle_id < 3 else 0
+            completed = 1 if year_id < 3 else 0
             db.execute(
-                "INSERT INTO season (id, era_id, cycle_id, season_number, "
+                "INSERT INTO season (id, era_id, year_id, season_number, "
                 "start_quarter, end_quarter, is_completed, spec_kg, spec_hp, "
                 "spec_engine) VALUES (?, ?, ?, ?, 1, 4, ?, ?, ?, ?)",
-                (season_id, cid, cycle_id, number, completed,
+                (season_id, cid, year_id, number, completed,
                  random.choice([740, 795, 850]),
                  random.choice([650, 780, 900, 1000]),
                  random.choice(["V6 turbo", "V8 NA", "V10 NA", "V6 hybrid"])))
             completed_flag = completed
-        seasons_meta.append((season_id, cid, cycle_id, number))
+        seasons_meta.append((season_id, cid, year_id, number))
 
         # --- entries -------------------------------------------------------
         season_entries = []
@@ -350,11 +350,11 @@ for i, (name, role, nat, exp, founded) in enumerate(STAFF, start=1):
          if i % 3 == 0 else None,
          founded, "retired" if i == 4 else "active"))
 
-# (staff_id, franchise_id, role override, start cycle, start Q, end cycle, end Q)
+# (staff_id, franchise_id, role override, start year, start Q, end year, end Q)
 APPOINTMENTS = [
     (1, 1, None,               1, 1, None, None),   # open, founder still there
     (2, 2, None,               1, 1, None, None),   # open
-    (3, 3, None,               1, 1, 2,    4),      # left after cycle 2
+    (3, 3, None,               1, 1, 2,    4),      # left after year 2
     (3, 7, "Team Principal",   3, 1, None, None),   # moved to another team
     (4, 4, None,               1, 1, 1,    4),      # defunct franchise
     (4, 5, None,               2, 1, None, None),   # carried into the successor
@@ -369,7 +369,7 @@ APPOINTMENTS = [
 for sid, fid, role, sc, sq, ec, eq in APPOINTMENTS:
     db.execute(
         "INSERT INTO appointment (staff_id, franchise_id, role, "
-        "start_cycle_id, start_quarter, end_cycle_id, end_quarter) "
+        "start_year_id, start_quarter, end_year_id, end_quarter) "
         "VALUES (?, ?, ?, ?, ?, ?, ?)", (sid, fid, role, sc, sq, ec, eq))
 
 # ---------------------------------------------------------------------------
@@ -420,7 +420,7 @@ db.close()
 import app as ifma_app
 with ifma_app.app.test_request_context():
     fdb = ifma_app.get_flask_db()
-    for sid, cid, cycle_id, number in seasons_meta:
+    for sid, cid, year_id, number in seasons_meta:
         season = fdb.execute("SELECT is_completed FROM season WHERE id = ?",
                              (sid,)).fetchone()
         if not season["is_completed"]:
@@ -433,9 +433,9 @@ with ifma_app.app.test_request_context():
         fdb.execute("UPDATE franchise SET stat_championships = "
                     "stat_championships + 1 WHERE id = ?", (row["franchise_id"],))
         fdb.execute(
-            "INSERT INTO news_log (cycle_id, championship_id, season_id, "
+            "INSERT INTO news_log (year_id, championship_id, season_id, "
             "description, category_tag) VALUES (?, ?, ?, ?, ?)",
-            (cycle_id, cid, sid,
+            (year_id, cid, sid,
              "%s takes the constructors' crown in season #%d."
              % (teams[0]["name"], number), "record"))
     fdb.commit()
@@ -445,10 +445,10 @@ with ifma_app.app.test_request_context():
         (1, 1, "Cost cap tightened by 4% ahead of the new era.", "rule"),
         (2, 2, "Trellis Autosport folds; assets acquired by Trellis Reborn.", "record"),
         (2, 1, "Mount Sabre returns to the calendar after a decade away.", "record"),
-        (3, 3, "Spec chassis extended for a further two cycles.", "rule"),
+        (3, 3, "Spec chassis extended for a further two years.", "rule"),
     ]:
         fdb.execute(
-            "INSERT INTO news_log (cycle_id, championship_id, description, "
+            "INSERT INTO news_log (year_id, championship_id, description, "
             "category_tag) VALUES (?, ?, ?, ?)", (cyc, cid, text, tag))
     fdb.commit()
 
@@ -470,7 +470,7 @@ assert unflagged == 0, "%d rows escaped the seed flag" % unflagged
 # ---------------------------------------------------------------------------
 print("\nTest world written to", database.DATABASE_PATH)
 print()
-for t in ["cycle", "championship", "era", "season", "franchise", "manufacturer",
+for t in ["year", "championship", "era", "season", "franchise", "manufacturer",
           "circuit", "driver", "team_entry", "contract", "race", "race_result",
           "sponsor", "loan", "staff", "appointment", "news_log"]:
     print("  %-14s %4d" % (t, db.execute("SELECT COUNT(*) FROM " + t).fetchone()[0]))

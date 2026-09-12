@@ -75,7 +75,7 @@
             {{ ui.span(it) }}
           </div>
           <div class="vtl-sub">
-            {{ c.cycle_name }}{{ ' · #' ~ c.race_number if c.race_number }}
+            {{ c.year_name }}{{ ' · #' ~ c.race_number if c.race_number }}
             {% if races %}<br>{{ races | sum }} races · {{ wins | sum }} wins · {{ pods | sum }} podiums · {{ dnfs | sum }} DNF{% endif %}
           </div>
         </div>

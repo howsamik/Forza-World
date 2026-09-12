@@ -41,7 +41,7 @@
             <label for="r-season">Season (live only)</label>
             <select id="r-season" name="season_id" required>
               <option value="">— Select —</option>
-              {% for s in seasons %}<option value="{{ s.id }}">{{ s.cycle_name }} · {{ s.champ_name }} · S{{ s.season_number }}</option>{% endfor %}
+              {% for s in seasons %}<option value="{{ s.id }}">{{ s.year_name }} · {{ s.champ_name }} · S{{ s.season_number }}</option>{% endfor %}
             </select>
           </div>
           <div class="field">
@@ -101,7 +101,7 @@
         <span class="pos">{{ r.round_number }}</span>
         <div>
           <div style="font-size:15px">{{ r.circuit_name }}</div>
-          <div style="font-size:11px; color:var(--text-3); font-weight:600; margin-top:2px">{{ r.champ_name }} · {{ r.cycle_name }} · S{{ r.season_number }}</div>
+          <div style="font-size:11px; color:var(--text-3); font-weight:600; margin-top:2px">{{ r.champ_name }} · {{ r.year_name }} · S{{ r.season_number }}</div>
         </div>
       </div>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap">

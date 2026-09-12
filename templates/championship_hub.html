@@ -64,7 +64,7 @@
 
 {% macro season_heads() %}
   {% for s in seasons %}
-  <th class="pc-h"><a href="{{ url_for('season_detail', sid=s.id) }}" title="{{ s.era_name }} · {{ s.cycle_name }}"
+  <th class="pc-h"><a href="{{ url_for('season_detail', sid=s.id) }}" title="{{ s.era_name }} · {{ s.year_name }}"
         style="color:{{ era_color[s.era_id] }}">S{{ s.season_number }}</a></th>
   {% endfor %}
 {% endmacro %}
@@ -75,14 +75,14 @@
 <div class="widget borderless" data-id="timeline" style="--w:8; --h:3">
   <div class="card reveal" style="height:100%">
     <div class="card-head">
-      <div class="card-title"><svg><use href="#i-cycle"/></svg>Timeline</div>
+      <div class="card-title"><svg><use href="#i-year"/></svg>Timeline</div>
       <span class="sort-note">
         {% for e in eras %}<span class="era-key" style="--ec:{{ era_color[e.id] }}">{{ e.name }}</span>{% endfor %}
       </span>
     </div>
-    {% if cycle_rows %}
+    {% if year_rows %}
     <div class="card-pad tl-scroll wbody" style="padding-top:6px">
-      <div class="tl-inner" style="width: {{ cycle_rows|length * 256 }}px">
+      <div class="tl-inner" style="width: {{ year_rows|length * 256 }}px">
         {% set lane_h = 38 %}
         <div class="tl-lanes" style="height: {{ lane_count * lane_h + 24 }}px">
           {% for e in era_bands %}
@@ -101,11 +101,11 @@
           </a>
           {% endfor %}
         </div>
-        <div class="tl-cycles">
-          {% for c in cycle_rows %}
-          <div class="tl-cycle">
+        <div class="tl-years">
+          {% for c in year_rows %}
+          <div class="tl-year">
             <div class="tl-qs">{% for q in QUARTERS %}<div class="tl-q">Q{{ q }}</div>{% endfor %}</div>
-            <div class="tl-cycle-name" style="{{ 'color:' ~ c.color if c.color }}">{{ c.name }}</div>
+            <div class="tl-year-name" style="{{ 'color:' ~ c.color if c.color }}">{{ c.name }}</div>
           </div>
           {% endfor %}
         </div>
@@ -250,7 +250,7 @@
             <td>
               {% if c.lap_record_time %}<span class="t-strong">{{ c.lap_record_time }}</span>
                 {% if c.rec_driver %}· <a class="plain" href="{{ url_for('driver_profile', did=c.lap_record_driver_id) }}">{{ c.rec_driver }}</a>{% endif %}
-                {% if c.rec_cycle %}<span class="sort-note">· {{ c.rec_cycle }}{{ ' Q' ~ c.lap_record_quarter if c.lap_record_quarter }}</span>{% endif %}
+                {% if c.rec_year %}<span class="sort-note">· {{ c.rec_year }}{{ ' Q' ~ c.lap_record_quarter if c.lap_record_quarter }}</span>{% endif %}
               {% else %}·{% endif %}
             </td>
             <td>

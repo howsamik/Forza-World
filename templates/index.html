@@ -118,15 +118,15 @@
     <div class="card reveal">
       <div class="card-head" style="padding-bottom:2px">
         <div></div>
-        <a class="btn btn-ghost btn-sm" href="{{ url_for('list_cycles') }}">Full timeline</a>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('timeline') }}">Full timeline</a>
       </div>
       <div class="wbody">
-      {% if cycles %}
+      {% if years %}
       <div class="ctl-scroll">
-        <div class="ctl-inner" style="width:{{ cycles|length * 200 }}px; --ctl-h:{{ (champ_spans|length * 42) + 46 }}px">
+        <div class="ctl-inner" style="width:{{ years|length * 200 }}px; --ctl-h:{{ (champ_spans|length * 42) + 46 }}px">
           <div class="ctl-head">
-            {% for c in cycles %}
-            <div class="ctl-cyc {{ 'now' if loop.index0 == current_cycle_i }}">{{ c.name }}{{ ' ●' if loop.index0 == current_cycle_i }}</div>
+            {% for c in years %}
+            <div class="ctl-yr {{ 'now' if loop.index0 == current_year_i }}">{{ c.name }}{{ ' ●' if loop.index0 == current_year_i }}</div>
             {% endfor %}
           </div>
           <div style="position:relative; height:{{ (champ_spans|length * 42) + 8 }}px; margin-top:4px">
@@ -142,7 +142,7 @@
           </div>
         </div>
       </div>
-      {% else %}<div class="empty"><svg><use href="#i-cycle"/></svg><br>No cycles yet.</div>{% endif %}
+      {% else %}<div class="empty"><svg><use href="#i-year"/></svg><br>No years yet.</div>{% endif %}
       </div>
     </div>
   </div>
@@ -205,7 +205,7 @@
             </div>
             <div class="cu-facts">
               <span title="Circuit length"><svg><use href="#i-circuit"/></svg>{{ '%.2f' % r.length_km if r.length_km else '—' }} km</span>
-              <span title="Race distance"><svg><use href="#i-cycle"/></svg>{{ r.laps_count or '—' }} laps</span>
+              <span title="Race distance"><svg><use href="#i-year"/></svg>{{ r.laps_count or '—' }} laps</span>
               <span class="cu-gl" title="{{ wx[1] }}">{{ wx[0] }}</span>
               <span class="cu-gl" title="{{ td[1] }}">{{ td[0] }}</span>
             </div>
@@ -276,14 +276,14 @@
   {{ statw('circuits', 'Circuits', counts.circuits, 'i-circuit') }}
   {{ statw('drivers', 'Drivers', counts.drivers, 'i-helmet') }}
 
-  {# ── Races widget (this cycle + all-time) ── #}
+  {# ── Races widget (this year + all-time) ── #}
   <div class="widget" data-id="races" style="--w:2; --h:3">
     <div class="card reveal" style="height:100%">
       <div class="card-pad" style="display:flex;flex-direction:column;height:100%;gap:14px;justify-content:center">
         <div class="stat-icon"><svg><use href="#i-flag"/></svg></div>
         <div>
-          <div class="stat-num" data-count="{{ counts.races_cycle }}" style="font-size:26px">0</div>
-          <div class="stat-label">Races this cycle</div>
+          <div class="stat-num" data-count="{{ counts.races_year }}" style="font-size:26px">0</div>
+          <div class="stat-label">Races this year</div>
         </div>
         <div class="divider" style="margin:2px 0"></div>
         <div>
@@ -303,7 +303,7 @@
     <div class="card reveal" style="height:100%">
       <div class="card-head"><div class="card-title"><svg><use href="#i-bolt"/></svg>Quick Links</div></div>
       <div class="wbody card-pad" style="display:flex;gap:8px;flex-wrap:wrap">
-        {% for label, ep in [('Timeline','list_cycles'),('Seasons','list_seasons'),('Race Results','list_results'),
+        {% for label, ep in [('Timeline','timeline'),('Seasons','list_seasons'),('Race Results','list_results'),
             ('Teams','list_teams'),('Drivers','list_drivers'),('Newsroom','list_news'),('Settings','settings')] %}
         <a class="btn btn-ghost btn-sm" href="{{ url_for(ep) }}">{{ label }}</a>
         {% endfor %}
@@ -350,7 +350,7 @@
                 <div class="ns-meta">
                   {% if n.champ_name %}<span>{{ n.champ_name }}</span>{% endif %}
                   {% if n.season_number %}<span>S{{ n.season_number }}</span>{% endif %}
-                  {% if n.cycle_name %}<span>{{ n.cycle_name }}</span>{% endif %}
+                  {% if n.year_name %}<span>{{ n.year_name }}</span>{% endif %}
                 </div>
               </li>
               {% endfor %}

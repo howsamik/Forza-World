@@ -182,7 +182,7 @@
                 'done': 'This season has finished',
                 'idle': 'Nothing is running in this series at the moment',
                 'soon': 'Scheduled but not started'} -%}
-<span class="state s-{{ kind }}" title="{{ tip.get(kind, '') }}"><i></i>{{ text.get(kind, kind) }}</span>
+<span class="state s-{{ kind }}" title="{{ tip.get(kind, '') }}"><i></i><b>{{ text.get(kind, kind) }}</b></span>
 {% endmacro %}
 
 {# A search box that filters the list on the server. GET, so the result

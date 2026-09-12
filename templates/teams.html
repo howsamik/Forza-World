@@ -45,7 +45,7 @@
             <label for="t-season">Season (live only)</label>
             <select id="t-season" name="season_id" required>
               <option value="">— Select —</option>
-              {% for s in seasons %}<option value="{{ s.id }}">{{ s.cycle_name }} · {{ s.champ_name }} · S{{ s.season_number }}</option>{% endfor %}
+              {% for s in seasons %}<option value="{{ s.id }}">{{ s.year_name }} · {{ s.champ_name }} · S{{ s.season_number }}</option>{% endfor %}
             </select>
           </div>
           <div class="field">
@@ -130,7 +130,7 @@
           </span></td>
           <td>{{ t.franchise_name }}</td>
           <td>{{ t.manufacturer_name }}</td>
-          <td><span class="pill pill-violet">{{ t.cycle_name }} S{{ t.season_number }}</span></td>
+          <td><span class="pill pill-violet">{{ t.year_name }} S{{ t.season_number }}</span></td>
           <td class="t-right"><span class="money {{ 'neg-val' if t.current_budget < 0 else 'pos-val' }}">{{ t.current_budget | money }}</span></td>
           <td class="t-right">{% if t.strikes > 0 %}<span class="pill pill-red">{{ t.strikes }} ⚠</span>{% else %}<span class="t-num">0</span>{% endif %}</td>
           <td>

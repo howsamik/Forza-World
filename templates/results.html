@@ -49,7 +49,7 @@
         <select id="pick-race" name="race_id" onchange="this.form.submit()">
           <option value="">— Choose a race —</option>
           {% for r in races %}
-          <option value="{{ r.id }}" {{ 'selected' if grid_race and grid_race.id == r.id }}>{{ r.cycle_name }} · S{{ r.season_number }} · R{{ r.round_number }} — {{ r.circuit_name }}</option>
+          <option value="{{ r.id }}" {{ 'selected' if grid_race and grid_race.id == r.id }}>{{ r.year_name }} · S{{ r.season_number }} · R{{ r.round_number }} — {{ r.circuit_name }}</option>
           {% endfor %}
         </select>
       </div>
@@ -138,7 +138,7 @@
           <td class="t-strong">{{ r.driver_name }}</td>
           <td>{{ r.team_name }}</td>
           <td>R{{ r.round_number }} · {{ r.circuit_name }}</td>
-          <td><span class="pill pill-violet">{{ r.cycle_name }} S{{ r.season_number }}</span></td>
+          <td><span class="pill pill-violet">{{ r.year_name }} S{{ r.season_number }}</span></td>
           <td>
             {% if r.status == 'classified' %}<span class="pill pill-green">Classified</span>
             {% elif r.status in ('DNF','DSQ') %}<span class="pill pill-red">{{ r.status }}</span>

@@ -33,8 +33,8 @@ from database import SEEDABLE_TABLES, init_db
 # Fixed mappings
 # ===========================================================================
 
-# Cycles are the shared clock.  Formula X ran one season per cycle from the
-# start, so cycle N == Formula X season N.
+# Years are the shared clock.  Formula X ran one season per year from the
+# start, so year N == Formula X season N.
 FX_SEASONS = list(range(1, 20))
 FS_SEASONS = list(range(1, 12))
 
@@ -43,9 +43,9 @@ FS_SEASONS = list(range(1, 12))
 # Formula X news archive: the champion of a Formula S season joins Formula X
 # the following season (Kimi Antonelli, FS S4 -> FX S12; Mick Schumacher,
 # FS S10 -> FX S19; Alex Arnoux, FS S11 -> not yet in FX).
-FS_CYCLE = {1: 1, 2: 2, 3: 3, 4: 11, 5: 12, 6: 14,
+FS_YEAR = {1: 1, 2: 2, 3: 3, 4: 11, 5: 12, 6: 14,
             7: 15, 8: 16, 9: 17, 10: 18, 11: 19}
-FS_END_CYCLE = {5: 13}   # "Season 5 of Formula S will not have fixed date start"
+FS_END_YEAR = {5: 13}   # "Season 5 of Formula S will not have fixed date start"
 
 # Points scales, read off the race grids themselves (see the analysis in
 # scale_for_season).  Positions outside the scale score nothing.
@@ -773,7 +773,7 @@ class Importer:
     def __init__(self, conn, lines):
         self.db = conn
         self.L = lines
-        self.cycle = {}
+        self.year = {}
         self.champ = {}
         self.era = {}
         self.season = {}          # (champ_name, season_number) -> id
@@ -809,8 +809,8 @@ class Importer:
 
     def build_structure(self):
         for n in FX_SEASONS:
-            cur = self.x("INSERT INTO cycle (name) VALUES (?)", (f"Cycle {n}",))
-            self.cycle[n] = cur.lastrowid
+            cur = self.x("INSERT INTO year (name) VALUES (?)", (f"Year {n}",))
+            self.year[n] = cur.lastrowid
         for name, tier in CHAMPIONSHIPS:
             cur = self.x(
                 "INSERT INTO championship (name, tier, slp_rules_preset) "
@@ -820,30 +820,30 @@ class Importer:
         regs = read_regulations(self.L)
         for name, eras, cyc_of in (
             ("Formula X", FX_ERAS, lambda s: s),
-            ("Formula S", FS_ERAS, lambda s: FS_CYCLE[s]),
+            ("Formula S", FS_ERAS, lambda s: FS_YEAR[s]),
         ):
             for era_name, lo, hi, rules in eras:
                 cur = self.x(
                     "INSERT INTO era (championship_id, name, base_rules, "
-                    "start_cycle_id, end_cycle_id) VALUES (?, ?, ?, ?, ?)",
+                    "start_year_id, end_year_id) VALUES (?, ?, ?, ?, ?)",
                     (self.champ[name], era_name, rules,
-                     self.cycle[cyc_of(lo)], self.cycle[cyc_of(hi)]))
+                     self.year[cyc_of(lo)], self.year[cyc_of(hi)]))
                 self.era[(name, era_name)] = cur.lastrowid
                 for s in range(lo, hi + 1):
                     if name == "Formula X":
                         reg = regs.get(s, {})
-                        cyc, end_cyc = self.cycle[s], None
+                        cyc, end_cyc = self.year[s], None
                         hp, engine, text = (reg.get("hp"), reg.get("engine"),
                                             reg.get("text"))
                     else:
-                        cyc = self.cycle[FS_CYCLE[s]]
-                        end_cyc = (self.cycle[FS_END_CYCLE[s]]
-                                   if s in FS_END_CYCLE else None)
+                        cyc = self.year[FS_YEAR[s]]
+                        end_cyc = (self.year[FS_END_YEAR[s]]
+                                   if s in FS_END_YEAR else None)
                         hp = engine = text = None
                     scur = self.x(
-                        "INSERT INTO season (era_id, cycle_id, season_number, "
+                        "INSERT INTO season (era_id, year_id, season_number, "
                         "extra_rules, spec_hp, spec_engine, is_completed, "
-                        "start_quarter, end_quarter, end_cycle_id) "
+                        "start_quarter, end_quarter, end_year_id) "
                         "VALUES (?, ?, ?, ?, ?, ?, 1, 1, 4, ?)",
                         (self.era[(name, era_name)],
                          cyc, s, text, hp, engine, end_cyc))
@@ -1025,7 +1025,7 @@ class Importer:
                                self.manufacturer_id(maker),
                                strikes=info.get("strikes") or 0)
                 if info.get("ceo"):
-                    self.add_staff_season(fid, FS_CYCLE[s], info["ceo"], "ceo")
+                    self.add_staff_season(fid, FS_YEAR[s], info["ceo"], "ceo")
         # a Formula S team that never returns is dormant, not active
         for key, fid in seen.items():
             last = max((s for s in grids
@@ -1066,10 +1066,10 @@ class Importer:
             for lo, hi in contiguous(sorted(seasons)):
                 self.x(
                     "INSERT INTO appointment (staff_id, franchise_id, role, "
-                    "start_cycle_id, start_quarter, end_cycle_id, end_quarter) "
+                    "start_year_id, start_quarter, end_year_id, end_quarter) "
                     "VALUES (?, ?, ?, ?, 1, ?, 4)",
-                    (sid, fid, role, self.cycle[lo],
-                     None if hi == max(FX_SEASONS) else self.cycle[hi]))
+                    (sid, fid, role, self.year[lo],
+                     None if hi == max(FX_SEASONS) else self.year[hi]))
 
     # -- contracts ---------------------------------------------------------
     def build_fx_contracts(self):
@@ -1181,25 +1181,25 @@ class Importer:
         for season, text in read_news(self.L):
             s = max(season, 1)
             self.x(
-                "INSERT INTO news_log (cycle_id, championship_id, description,"
+                "INSERT INTO news_log (year_id, championship_id, description,"
                 " category_tag, season_id) VALUES (?, ?, ?, 'info', ?)",
-                (self.cycle[s], self.champ["Formula X"], text,
+                (self.year[s], self.champ["Formula X"], text,
                  self.season[("Formula X", s)]))
             n += 1
         for season, text in read_fs_news(self.L):
-            if season not in FS_CYCLE:
+            if season not in FS_YEAR:
                 continue
             self.x(
-                "INSERT INTO news_log (cycle_id, championship_id, description,"
+                "INSERT INTO news_log (year_id, championship_id, description,"
                 " category_tag, season_id) VALUES (?, ?, ?, 'info', ?)",
-                (self.cycle[FS_CYCLE[season]], self.champ["Formula S"], text,
+                (self.year[FS_YEAR[season]], self.champ["Formula S"], text,
                  self.season[("Formula S", season)]))
             n += 1
         REPORT.counts["news entries"] = n
 
     # -- finishing touches -------------------------------------------------
     def apply_lap_records(self):
-        """Attach each circuit's record holder and the cycle it was set in."""
+        """Attach each circuit's record holder and the year it was set in."""
         done = 0
         for tag, text in self.circuit_records.items():
             cid = self.circuit_by_tag.get(tag)
@@ -1210,12 +1210,12 @@ class Importer:
                 continue
             did = self.driver.get(codex.fold(canon_driver(m.group(1))))
             season = int(m.group(2))
-            if not did or season not in self.cycle:
+            if not did or season not in self.year:
                 continue
             self.x(
                 "UPDATE circuit SET lap_record_driver_id = ?, "
-                "lap_record_cycle_id = ?, lap_record_quarter = 1 WHERE id = ?",
-                (did, self.cycle[season], cid))
+                "lap_record_year_id = ?, lap_record_quarter = 1 WHERE id = ?",
+                (did, self.year[season], cid))
             done += 1
         REPORT.counts["circuit lap records"] = done
 
@@ -1391,7 +1391,7 @@ def make_team_lookup(imp, champ):
 
 def summarise(conn):
     print("\n=== Imported ===")
-    for table in ["cycle", "championship", "era", "season", "circuit", "driver",
+    for table in ["year", "championship", "era", "season", "circuit", "driver",
                   "manufacturer", "franchise", "team_entry", "contract",
                   "staff", "appointment", "race", "race_result", "news_log"]:
         n = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]

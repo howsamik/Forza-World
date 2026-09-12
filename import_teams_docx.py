@@ -42,8 +42,8 @@ NARRATIVE_ALIAS = {
 # Formula S list and the database both write it closed up.
 TEAM_ALIAS = {"Alpha Tauri": "AlphaTauri"}
 
-# Season 20 is a fresh cycle at the end of the GEN 5 era.
-SEASON_20 = {"number": 20, "cycle_name": "Cycle 20", "era_name": "GEN 5 - Blown Turbo V12 era"}
+# Season 20 is a fresh year at the end of the GEN 5 era.
+SEASON_20 = {"number": 20, "year_name": "Year 20", "era_name": "GEN 5 - Blown Turbo V12 era"}
 
 
 def load(name):
@@ -85,21 +85,21 @@ def add_season_20(db, seasons):
         print("season 20: already present (id %d)" % existing["id"])
         return existing["id"]
 
-    cycle = db.execute("SELECT id FROM cycle WHERE name = ?",
-                       (SEASON_20["cycle_name"],)).fetchone()
-    if cycle is None:
-        cur = db.execute("INSERT INTO cycle (name) VALUES (?)", (SEASON_20["cycle_name"],))
-        cycle_id = cur.lastrowid
+    year = db.execute("SELECT id FROM year WHERE name = ?",
+                       (SEASON_20["year_name"],)).fetchone()
+    if year is None:
+        cur = db.execute("INSERT INTO year (name) VALUES (?)", (SEASON_20["year_name"],))
+        year_id = cur.lastrowid
     else:
-        cycle_id = cycle["id"]
+        year_id = year["id"]
 
     cur = db.execute(
-        "INSERT INTO season (era_id, cycle_id, season_number, is_completed, "
+        "INSERT INTO season (era_id, year_id, season_number, is_completed, "
         "start_quarter, end_quarter, spec_engine) VALUES (?, ?, ?, 0, 1, 4, ?)",
-        (era["id"], cycle_id, SEASON_20["number"], era["name"]))
+        (era["id"], year_id, SEASON_20["number"], era["name"]))
     season_id = cur.lastrowid
-    # The era now runs one cycle longer.
-    db.execute("UPDATE era SET end_cycle_id = ? WHERE id = ?", (cycle_id, era["id"]))
+    # The era now runs one year longer.
+    db.execute("UPDATE era SET end_year_id = ? WHERE id = ?", (year_id, era["id"]))
 
     made_entries = made_contracts = 0
     for e in entries:

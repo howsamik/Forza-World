@@ -81,7 +81,7 @@ class TestIFMALogic(IsolatedDBTestCase):
     # Helper: seed base data shared by most tests
     # ------------------------------------------------------------------
     def _seed_base(self):
-        self.db.execute("INSERT INTO cycle (name) VALUES ('Cycle 2026')")
+        self.db.execute("INSERT INTO year (name) VALUES ('Year 2026')")
         self.db.execute("INSERT INTO championship (name, tier) VALUES ('Formula 1', 1)")
         self.db.execute("INSERT INTO era (championship_id, name) VALUES (1, 'Hybrid Era')")
         self.db.execute("INSERT INTO franchise (original_name) VALUES ('Scuderia Ferrari')")
@@ -94,7 +94,7 @@ class TestIFMALogic(IsolatedDBTestCase):
     def test_priority_order_db_constraint(self):
         self._seed_base()
         self.db.execute(
-            "INSERT INTO season (era_id, cycle_id, season_number) VALUES (1, 1, 1)"
+            "INSERT INTO season (era_id, year_id, season_number) VALUES (1, 1, 1)"
         )
         self.db.execute(
             "INSERT INTO team_entry (franchise_id, season_id, manufacturer_id, team_name, current_budget) "
@@ -119,7 +119,7 @@ class TestIFMALogic(IsolatedDBTestCase):
     def test_priority_order_app_handling(self):
         self._seed_base()
         self.db.execute(
-            "INSERT INTO season (era_id, cycle_id, season_number) VALUES (1, 1, 1)"
+            "INSERT INTO season (era_id, year_id, season_number) VALUES (1, 1, 1)"
         )
         self.db.execute(
             "INSERT INTO team_entry (franchise_id, season_id, manufacturer_id, team_name, current_budget) "
@@ -151,7 +151,7 @@ class TestIFMALogic(IsolatedDBTestCase):
     def test_process_season_end_driver_value_payout(self):
         self._seed_base()
         self.db.execute(
-            "INSERT INTO season (era_id, cycle_id, season_number) VALUES (1, 1, 1)"
+            "INSERT INTO season (era_id, year_id, season_number) VALUES (1, 1, 1)"
         )
         # Initial budget: 10M
         self.db.execute(
@@ -193,7 +193,7 @@ class TestIFMALogic(IsolatedDBTestCase):
     def test_forced_emergency_loan(self):
         self._seed_base()
         self.db.execute(
-            "INSERT INTO season (era_id, cycle_id, season_number) VALUES (1, 1, 1)"
+            "INSERT INTO season (era_id, year_id, season_number) VALUES (1, 1, 1)"
         )
         self.db.execute(
             "INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, team_name, current_budget) "
@@ -222,10 +222,10 @@ class TestIFMALogic(IsolatedDBTestCase):
     def test_prior_loan_repayment(self):
         self._seed_base()
         self.db.execute(
-            "INSERT INTO season (id, era_id, cycle_id, season_number, is_completed) VALUES (1, 1, 1, 1, 1)"
+            "INSERT INTO season (id, era_id, year_id, season_number, is_completed) VALUES (1, 1, 1, 1, 1)"
         )
         self.db.execute(
-            "INSERT INTO season (id, era_id, cycle_id, season_number, is_completed) VALUES (2, 1, 1, 2, 0)"
+            "INSERT INTO season (id, era_id, year_id, season_number, is_completed) VALUES (2, 1, 1, 2, 0)"
         )
         # Team Entry S1 (historical) - need different franchise for UNIQUE(franchise_id, season_id)
         # Actually same franchise different season is fine since season_id differs
@@ -260,7 +260,7 @@ class TestIFMALogic(IsolatedDBTestCase):
     def test_double_end_season_blocked(self):
         self._seed_base()
         self.db.execute(
-            "INSERT INTO season (era_id, cycle_id, season_number) VALUES (1, 1, 1)"
+            "INSERT INTO season (era_id, year_id, season_number) VALUES (1, 1, 1)"
         )
         self.db.execute(
             "INSERT INTO team_entry (franchise_id, season_id, manufacturer_id, team_name, current_budget) "
@@ -296,7 +296,7 @@ class TestIFMALogic(IsolatedDBTestCase):
     # ==================================================================
     def test_no_duplicate_loan_repayment(self):
         """
-        If a franchise has team entries in 2 championships (same cycle),
+        If a franchise has team entries in 2 championships (same year),
         prior loans should only be repaid once.
         """
         self._seed_base()
@@ -306,15 +306,15 @@ class TestIFMALogic(IsolatedDBTestCase):
 
         # Season 1 (completed) and Season 2 (active, both championships)
         self.db.execute(
-            "INSERT INTO season (id, era_id, cycle_id, season_number, is_completed) VALUES (1, 1, 1, 1, 1)"
+            "INSERT INTO season (id, era_id, year_id, season_number, is_completed) VALUES (1, 1, 1, 1, 1)"
         )
         # Season 2 = F1 active season
         self.db.execute(
-            "INSERT INTO season (id, era_id, cycle_id, season_number, is_completed) VALUES (2, 1, 1, 2, 0)"
+            "INSERT INTO season (id, era_id, year_id, season_number, is_completed) VALUES (2, 1, 1, 2, 0)"
         )
         # Season 3 = F2 active season
         self.db.execute(
-            "INSERT INTO season (id, era_id, cycle_id, season_number, is_completed) VALUES (3, 2, 1, 1, 0)"
+            "INSERT INTO season (id, era_id, year_id, season_number, is_completed) VALUES (3, 2, 1, 1, 0)"
         )
 
         # Same franchise in S1 (historical), S2 (F1 active), S3 (F2 active)
@@ -358,7 +358,7 @@ class TestIFMALogic(IsolatedDBTestCase):
 
 
 # ======================================================================
-#  Staff: cycle+quarter range overlap
+#  Staff: year+quarter range overlap
 #
 #  Pure logic, no database. This is the only fiddly rule in the staff
 #  feature: it decides which seasons an appointment covers, and therefore
@@ -372,7 +372,7 @@ class TestRangeOverlap(unittest.TestCase):
     def test_identical_ranges_overlap(self):
         self.assertTrue(self.overlap((1, 1), (1, 4), (1, 1), (1, 4)))
 
-    def test_fully_disjoint_cycles_do_not_overlap(self):
+    def test_fully_disjoint_years_do_not_overlap(self):
         self.assertFalse(self.overlap((1, 1), (1, 4), (5, 1), (5, 4)))
         self.assertFalse(self.overlap((5, 1), (5, 4), (1, 1), (1, 4)))
 
@@ -380,8 +380,8 @@ class TestRangeOverlap(unittest.TestCase):
         # one ends exactly where the other starts -> they share that quarter
         self.assertTrue(self.overlap((1, 1), (2, 2), (2, 2), (3, 4)))
 
-    def test_quarter_granularity_within_one_cycle(self):
-        # Q1-Q2 and Q3-Q4 of the same cycle must not overlap
+    def test_quarter_granularity_within_one_year(self):
+        # Q1-Q2 and Q3-Q4 of the same year must not overlap
         self.assertFalse(self.overlap((1, 1), (1, 2), (1, 3), (1, 4)))
         # Q1-Q3 and Q3-Q4 do
         self.assertTrue(self.overlap((1, 1), (1, 3), (1, 3), (1, 4)))
@@ -394,17 +394,17 @@ class TestRangeOverlap(unittest.TestCase):
         self.assertFalse(self.overlap((5, 1), None, (1, 1), (1, 4)))
 
     def test_open_start_reaches_back(self):
-        # null start_cycle_id: unbounded in the past
+        # null start_year_id: unbounded in the past
         self.assertTrue(self.overlap(None, (3, 4), (1, 1), (1, 4)))
 
-    def test_season_spanning_two_cycles(self):
-        # season runs cycle 1 Q3 -> cycle 2 Q2
+    def test_season_spanning_two_years(self):
+        # season runs year 1 Q3 -> year 2 Q2
         season = ((1, 3), (2, 2))
-        # an appointment living wholly inside cycle 2 Q1 still catches it
+        # an appointment living wholly inside year 2 Q1 still catches it
         self.assertTrue(self.overlap((2, 1), (2, 1), *season))
-        # cycle 1 Q1-Q2 ends before it starts
+        # year 1 Q1-Q2 ends before it starts
         self.assertFalse(self.overlap((1, 1), (1, 2), *season))
-        # cycle 2 Q3 onwards begins after it ended
+        # year 2 Q3 onwards begins after it ended
         self.assertFalse(self.overlap((2, 3), None, *season))
 
 
@@ -414,9 +414,9 @@ class TestRangeOverlap(unittest.TestCase):
 class TestStaffPrestige(IsolatedDBTestCase):
 
     def _seed(self):
-        """Two cycles, one franchise, one staff member."""
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (2, 'Cycle 2')")
+        """Two years, one franchise, one staff member."""
+        self.db.execute("INSERT INTO year (id, name) VALUES (1, 'Year 1')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (2, 'Year 2')")
         self.db.execute("INSERT INTO championship (name, tier) VALUES ('Formula 1', 1)")
         self.db.execute("INSERT INTO era (championship_id, name) VALUES (1, 'Era')")
         self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Ferrari')")
@@ -425,11 +425,11 @@ class TestStaffPrestige(IsolatedDBTestCase):
             "INSERT INTO staff (id, full_name, role) VALUES (1, 'Jean Todt', 'ceo')")
         self.db.commit()
 
-    def _season(self, sid, cycle_id, number, start_q=1, end_q=4, end_cycle_id=None):
+    def _season(self, sid, year_id, number, start_q=1, end_q=4, end_year_id=None):
         self.db.execute(
-            "INSERT INTO season (id, era_id, cycle_id, season_number, "
-            "start_quarter, end_quarter, end_cycle_id) VALUES (?, 1, ?, ?, ?, ?, ?)",
-            (sid, cycle_id, number, start_q, end_q, end_cycle_id),
+            "INSERT INTO season (id, era_id, year_id, season_number, "
+            "start_quarter, end_quarter, end_year_id) VALUES (?, 1, ?, ?, ?, ?, ?)",
+            (sid, year_id, number, start_q, end_q, end_year_id),
         )
         self.db.execute(
             "INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
@@ -438,11 +438,11 @@ class TestStaffPrestige(IsolatedDBTestCase):
         )
         self.db.commit()
 
-    def _appoint(self, start_cycle_id, start_q=1, end_cycle_id=None, end_q=None):
+    def _appoint(self, start_year_id, start_q=1, end_year_id=None, end_q=None):
         self.db.execute(
-            "INSERT INTO appointment (staff_id, franchise_id, start_cycle_id, "
-            "start_quarter, end_cycle_id, end_quarter) VALUES (1, 1, ?, ?, ?, ?)",
-            (start_cycle_id, start_q, end_cycle_id, end_q),
+            "INSERT INTO appointment (staff_id, franchise_id, start_year_id, "
+            "start_quarter, end_year_id, end_quarter) VALUES (1, 1, ?, ?, ?, ?)",
+            (start_year_id, start_q, end_year_id, end_q),
         )
         self.db.commit()
 
@@ -451,9 +451,9 @@ class TestStaffPrestige(IsolatedDBTestCase):
     def test_open_appointment_covers_every_later_season(self):
         """No end date -> both seasons count, with nothing re-entered."""
         self._seed()
-        self._season(1, cycle_id=1, number=1)
-        self._season(2, cycle_id=2, number=2)
-        self._appoint(start_cycle_id=1, start_q=1)  # open-ended
+        self._season(1, year_id=1, number=1)
+        self._season(2, year_id=2, number=2)
+        self._appoint(start_year_id=1, start_q=1)  # open-ended
 
         covered = ifma_app.staff_season_entries(1)
         self.assertEqual(len(covered), 2)
@@ -462,19 +462,19 @@ class TestStaffPrestige(IsolatedDBTestCase):
 
     def test_closed_appointment_covers_only_its_window(self):
         self._seed()
-        self._season(1, cycle_id=1, number=1)
-        self._season(2, cycle_id=2, number=2)
-        self._appoint(start_cycle_id=1, start_q=1, end_cycle_id=1, end_q=4)
+        self._season(1, year_id=1, number=1)
+        self._season(2, year_id=2, number=2)
+        self._appoint(start_year_id=1, start_q=1, end_year_id=1, end_q=4)
 
         covered = ifma_app.staff_season_entries(1)
         self.assertEqual([s["id"] for _a, s in covered], [1])
         self.assertEqual(ifma_app.staff_prestige(1), 5)
 
-    def test_season_spanning_two_cycles_is_caught(self):
-        """Season runs cycle 1 Q3 -> cycle 2 Q2; the post starts in cycle 2."""
+    def test_season_spanning_two_years_is_caught(self):
+        """Season runs year 1 Q3 -> year 2 Q2; the post starts in year 2."""
         self._seed()
-        self._season(1, cycle_id=1, number=1, start_q=3, end_q=2, end_cycle_id=2)
-        self._appoint(start_cycle_id=2, start_q=1)
+        self._season(1, year_id=1, number=1, start_q=3, end_q=2, end_year_id=2)
+        self._appoint(start_year_id=2, start_q=1)
 
         covered = ifma_app.staff_season_entries(1)
         self.assertEqual(len(covered), 1)
@@ -482,8 +482,8 @@ class TestStaffPrestige(IsolatedDBTestCase):
 
     def test_appointment_ending_before_the_season_counts_nothing(self):
         self._seed()
-        self._season(1, cycle_id=2, number=1)
-        self._appoint(start_cycle_id=1, start_q=1, end_cycle_id=1, end_q=4)
+        self._season(1, year_id=2, number=1)
+        self._appoint(start_year_id=1, start_q=1, end_year_id=1, end_q=4)
 
         self.assertEqual(ifma_app.staff_season_entries(1), [])
         self.assertEqual(ifma_app.staff_prestige(1), 0)
@@ -491,8 +491,8 @@ class TestStaffPrestige(IsolatedDBTestCase):
     def test_results_feed_the_score(self):
         """A win in a covered season adds wins, podiums and both titles."""
         self._seed()
-        self._season(1, cycle_id=1, number=1)
-        self._appoint(start_cycle_id=1, start_q=1)
+        self._season(1, year_id=1, number=1)
+        self._appoint(start_year_id=1, start_q=1)
 
         self.db.execute("INSERT INTO circuit (name) VALUES ('Monza')")
         self.db.execute(
@@ -513,8 +513,8 @@ class TestStaffPrestige(IsolatedDBTestCase):
     def test_wcc_without_wdc(self):
         """Team tops the standings while a rival's driver takes the WDC."""
         self._seed()
-        self._season(1, cycle_id=1, number=1)
-        self._appoint(start_cycle_id=1, start_q=1)
+        self._season(1, year_id=1, number=1)
+        self._appoint(start_year_id=1, start_q=1)
 
         # A second team, so the two titles can split.
         self.db.execute("INSERT INTO franchise (id, original_name) VALUES (2, 'Rivals')")
@@ -575,9 +575,9 @@ class TestStaffPrestige(IsolatedDBTestCase):
 
     def test_two_appointments_at_one_franchise_do_not_double_count(self):
         self._seed()
-        self._season(1, cycle_id=1, number=1)
-        self._appoint(start_cycle_id=1, start_q=1, end_cycle_id=1, end_q=2)
-        self._appoint(start_cycle_id=1, start_q=3, end_cycle_id=1, end_q=4)
+        self._season(1, year_id=1, number=1)
+        self._appoint(start_year_id=1, start_q=1, end_year_id=1, end_q=2)
+        self._appoint(start_year_id=1, start_q=3, end_year_id=1, end_q=4)
 
         covered = ifma_app.staff_season_entries(1)
         self.assertEqual(len(covered), 1)
@@ -636,8 +636,8 @@ class TestAppointmentValidation(IsolatedDBTestCase):
 
     def setUp(self):
         super().setUp()
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (2, 'Cycle 2')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (1, 'Year 1')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (2, 'Year 2')")
         self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'F1', 1)")
         self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Era')")
         self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Ferrari')")
@@ -645,7 +645,7 @@ class TestAppointmentValidation(IsolatedDBTestCase):
         self.db.execute(
             "INSERT INTO staff (id, full_name, role) VALUES (1, 'Jean Todt', 'ceo')")
         self.db.execute(
-            "INSERT INTO season (id, era_id, cycle_id, season_number) VALUES (1, 1, 1, 1)")
+            "INSERT INTO season (id, era_id, year_id, season_number) VALUES (1, 1, 1, 1)")
         self.db.execute(
             "INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
             "team_name, current_budget) VALUES (1, 1, 1, 1, 'Ferrari', 1000000)")
@@ -653,8 +653,8 @@ class TestAppointmentValidation(IsolatedDBTestCase):
         self.client = ifma_app.app.test_client()
 
     def _post(self, **overrides):
-        data = {"franchise_id": 1, "role_select": "", "start_cycle_id": 1,
-                "start_quarter": 1, "end_cycle_id": "", "end_quarter": ""}
+        data = {"franchise_id": 1, "role_select": "", "start_year_id": 1,
+                "start_quarter": 1, "end_year_id": "", "end_quarter": ""}
         data.update(overrides)
         return self.client.post("/staff/1/appointments/add", data=data)
 
@@ -665,27 +665,27 @@ class TestAppointmentValidation(IsolatedDBTestCase):
     # -- rejections ----------------------------------------------------
 
     def test_missing_start_is_rejected(self):
-        r = self._post(start_cycle_id="")
+        r = self._post(start_year_id="")
         self.assertEqual(r.status_code, 400)
-        self.assertIn(b"Start cycle is required", r.data)
+        self.assertIn(b"Start year is required", r.data)
         self.assertEqual(self._count(), 0)
 
     def test_end_before_start_is_rejected(self):
-        r = self._post(start_cycle_id=2, start_quarter=3,
-                       end_cycle_id=1, end_quarter=4)
+        r = self._post(start_year_id=2, start_quarter=3,
+                       end_year_id=1, end_quarter=4)
         self.assertEqual(r.status_code, 400)
         self.assertIn(b"cannot end before it starts", r.data)
         self.assertEqual(self._count(), 0)
 
-    def test_end_before_start_within_one_cycle_is_rejected(self):
-        r = self._post(start_cycle_id=1, start_quarter=4,
-                       end_cycle_id=1, end_quarter=2)
+    def test_end_before_start_within_one_year_is_rejected(self):
+        r = self._post(start_year_id=1, start_quarter=4,
+                       end_year_id=1, end_quarter=2)
         self.assertEqual(r.status_code, 400)
         self.assertEqual(self._count(), 0)
 
     def test_bad_quarter_is_rejected(self):
         self.assertEqual(self._post(start_quarter=9).status_code, 400)
-        self.assertEqual(self._post(end_cycle_id=2, end_quarter=0).status_code, 400)
+        self.assertEqual(self._post(end_year_id=2, end_quarter=0).status_code, 400)
         self.assertEqual(self._count(), 0)
 
     def test_missing_team_is_rejected(self):
@@ -695,8 +695,8 @@ class TestAppointmentValidation(IsolatedDBTestCase):
 
     def test_rejected_input_comes_back(self):
         """The form is re-rendered with what was typed, not emptied."""
-        r = self._post(start_cycle_id=2, start_quarter=2,
-                       end_cycle_id=1, end_quarter=1,
+        r = self._post(start_year_id=2, start_quarter=2,
+                       end_year_id=1, end_quarter=1,
                        role_select="__custom", role_custom="Team Principal")
         self.assertEqual(r.status_code, 400)
         self.assertIn(b"Team Principal", r.data)
@@ -706,100 +706,100 @@ class TestAppointmentValidation(IsolatedDBTestCase):
 
     def test_open_end_still_saves(self):
         """An empty end stays legal - it is what carries a post forward."""
-        r = self._post(end_cycle_id="", end_quarter="")
+        r = self._post(end_year_id="", end_quarter="")
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self._count(), 1)
         row = self.db.execute("SELECT * FROM appointment").fetchone()
-        self.assertIsNone(row["end_cycle_id"])
+        self.assertIsNone(row["end_year_id"])
         self.assertIsNone(row["end_quarter"])
 
     def test_open_end_still_scores(self):
-        self._post(end_cycle_id="", end_quarter="")
+        self._post(end_year_id="", end_quarter="")
         self.assertEqual(len(ifma_app.staff_season_entries(1)), 1)
         self.assertEqual(ifma_app.staff_prestige(1), 5)
 
     def test_end_equal_to_start_is_allowed(self):
-        r = self._post(start_cycle_id=1, start_quarter=2,
-                       end_cycle_id=1, end_quarter=2)
+        r = self._post(start_year_id=1, start_quarter=2,
+                       end_year_id=1, end_quarter=2)
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self._count(), 1)
 
     def test_a_stray_end_quarter_is_not_stored(self):
-        """An end quarter with no end cycle would be half a date."""
-        self._post(end_cycle_id="", end_quarter=3)
+        """An end quarter with no end year would be half a date."""
+        self._post(end_year_id="", end_quarter=3)
         row = self.db.execute("SELECT * FROM appointment").fetchone()
-        self.assertIsNone(row["end_cycle_id"])
+        self.assertIsNone(row["end_year_id"])
         self.assertIsNone(row["end_quarter"])
 
     # -- edit route ----------------------------------------------------
 
     def test_edit_rejects_end_before_start(self):
-        self._post(start_cycle_id=1, start_quarter=1)
+        self._post(start_year_id=1, start_quarter=1)
         aid = self.db.execute("SELECT id FROM appointment").fetchone()["id"]
         r = self.client.post(f"/appointments/{aid}/edit", data={
-            "franchise_id": 1, "role_select": "", "start_cycle_id": 2,
-            "start_quarter": 4, "end_cycle_id": 1, "end_quarter": 1,
+            "franchise_id": 1, "role_select": "", "start_year_id": 2,
+            "start_quarter": 4, "end_year_id": 1, "end_quarter": 1,
         })
         self.assertEqual(r.status_code, 400)
         self.assertIn(b"cannot end before it starts", r.data)
         row = self.db.execute("SELECT * FROM appointment WHERE id = ?",
                               (aid,)).fetchone()
-        self.assertEqual(row["start_cycle_id"], 1, "the stored row is untouched")
-        self.assertIsNone(row["end_cycle_id"])
+        self.assertEqual(row["start_year_id"], 1, "the stored row is untouched")
+        self.assertIsNone(row["end_year_id"])
 
     def test_edit_rejects_missing_start(self):
         self._post()
         aid = self.db.execute("SELECT id FROM appointment").fetchone()["id"]
         r = self.client.post(f"/appointments/{aid}/edit", data={
-            "franchise_id": 1, "role_select": "", "start_cycle_id": "",
-            "start_quarter": 1, "end_cycle_id": "", "end_quarter": "",
+            "franchise_id": 1, "role_select": "", "start_year_id": "",
+            "start_quarter": 1, "end_year_id": "", "end_quarter": "",
         })
         self.assertEqual(r.status_code, 400)
-        self.assertIn(b"Start cycle is required", r.data)
+        self.assertIn(b"Start year is required", r.data)
 
     def test_edit_accepts_a_valid_change(self):
         self._post()
         aid = self.db.execute("SELECT id FROM appointment").fetchone()["id"]
         r = self.client.post(f"/appointments/{aid}/edit", data={
-            "franchise_id": 1, "role_select": "", "start_cycle_id": 1,
-            "start_quarter": 2, "end_cycle_id": 2, "end_quarter": 3,
+            "franchise_id": 1, "role_select": "", "start_year_id": 1,
+            "start_quarter": 2, "end_year_id": 2, "end_quarter": 3,
         })
         self.assertEqual(r.status_code, 302)
         row = self.db.execute("SELECT * FROM appointment WHERE id = ?",
                               (aid,)).fetchone()
-        self.assertEqual((row["start_quarter"], row["end_cycle_id"],
+        self.assertEqual((row["start_quarter"], row["end_year_id"],
                           row["end_quarter"]), (2, 2, 3))
 
     # -- the /end shortcut obeys the same rule --------------------------
 
     def test_end_route_rejects_ending_before_the_start(self):
-        self._post(start_cycle_id=2, start_quarter=2)
+        self._post(start_year_id=2, start_quarter=2)
         aid = self.db.execute("SELECT id FROM appointment").fetchone()["id"]
         self.client.post(f"/appointments/{aid}/end",
-                         data={"end_cycle_id": 1, "end_quarter": 1})
+                         data={"end_year_id": 1, "end_quarter": 1})
         row = self.db.execute("SELECT * FROM appointment WHERE id = ?",
                               (aid,)).fetchone()
-        self.assertIsNone(row["end_cycle_id"], "the post should still be open")
+        self.assertIsNone(row["end_year_id"], "the post should still be open")
 
     def test_end_route_accepts_a_later_end(self):
-        self._post(start_cycle_id=1, start_quarter=1)
+        self._post(start_year_id=1, start_quarter=1)
         aid = self.db.execute("SELECT id FROM appointment").fetchone()["id"]
         self.client.post(f"/appointments/{aid}/end",
-                         data={"end_cycle_id": 2, "end_quarter": 2})
+                         data={"end_year_id": 2, "end_quarter": 2})
         row = self.db.execute("SELECT * FROM appointment WHERE id = ?",
                               (aid,)).fetchone()
-        self.assertEqual((row["end_cycle_id"], row["end_quarter"]), (2, 2))
+        self.assertEqual((row["end_year_id"], row["end_quarter"]), (2, 2))
 
     # -- rows that predate the rule are left alone ----------------------
 
     def test_existing_null_start_row_is_not_touched(self):
         """_migrate rewrites nothing; a legacy null start still loads."""
         self.db.execute(
-            "INSERT INTO appointment (staff_id, franchise_id, start_cycle_id, "
+            "INSERT INTO appointment (staff_id, franchise_id, start_year_id, "
             "start_quarter) VALUES (1, 1, NULL, 1)")
         self.db.commit()
         row = self.db.execute("SELECT * FROM appointment").fetchone()
-        self.assertIsNone(row["start_cycle_id"])
+        self.assertIsNone(row["start_year_id"])
         # and it still renders
         self.assertEqual(self.client.get("/staff/1").status_code, 200)
 
@@ -814,13 +814,13 @@ class TestAppointmentValidation(IsolatedDBTestCase):
 class TestCrownStat(IsolatedDBTestCase):
 
     def _world(self):
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (1, 'Year 1')")
         self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'F1', 1)")
         self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Era')")
         self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Ours')")
         self.db.execute("INSERT INTO franchise (id, original_name) VALUES (2, 'Rivals')")
         self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
-        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number) "
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
                         "VALUES (1, 1, 1, 1)")
         self.db.execute("INSERT INTO circuit (id, name) VALUES (1, 'Monza')")
         for rnd in (1, 2):
@@ -916,8 +916,8 @@ class TestSeedRemoval(IsolatedDBTestCase):
 
     def _mixed_world(self):
         """Two of everything: one seeded, one not."""
-        self.db.execute("INSERT INTO cycle (id, name, is_seed) VALUES (1, 'Fake', 1)")
-        self.db.execute("INSERT INTO cycle (id, name, is_seed) VALUES (2, 'Real', 0)")
+        self.db.execute("INSERT INTO year (id, name, is_seed) VALUES (1, 'Fake', 1)")
+        self.db.execute("INSERT INTO year (id, name, is_seed) VALUES (2, 'Real', 0)")
         self.db.execute("INSERT INTO driver (id, full_name, base_value, is_seed) "
                         "VALUES (1, 'Invented', 1500000, 1)")
         self.db.execute("INSERT INTO driver (id, full_name, base_value, is_seed) "
@@ -939,11 +939,11 @@ class TestSeedRemoval(IsolatedDBTestCase):
     def test_removes_only_seeded_rows(self):
         self._mixed_world()
         self._remove()
-        for table, keep in [("cycle", "Real"), ("driver", "Genuine"),
+        for table, keep in [("year", "Real"), ("driver", "Genuine"),
                             ("circuit", "Real Ring"), ("staff", "Genuine CEO")]:
             rows = self.db.execute(f"SELECT * FROM {table}").fetchall()
             self.assertEqual(len(rows), 1, table)
-            name = rows[0]["name"] if table in ("cycle", "circuit") else rows[0]["full_name"]
+            name = rows[0]["name"] if table in ("year", "circuit") else rows[0]["full_name"]
             self.assertEqual(name, keep, table)
 
     def test_wrong_confirmation_deletes_nothing(self):
@@ -977,13 +977,13 @@ class TestSeedRemoval(IsolatedDBTestCase):
 
     def test_a_real_row_pointing_at_seed_data_blocks_removal(self):
         """Better to refuse than to half-delete."""
-        self.db.execute("INSERT INTO cycle (id, name, is_seed) VALUES (1, 'Fake', 1)")
+        self.db.execute("INSERT INTO year (id, name, is_seed) VALUES (1, 'Fake', 1)")
         self.db.execute("INSERT INTO championship (id, name, tier, is_seed) "
                         "VALUES (1, 'Fake Champ', 1, 1)")
         self.db.execute("INSERT INTO era (id, championship_id, name, is_seed) "
                         "VALUES (1, 1, 'Fake Era', 1)")
         # A real season hanging off the seeded era.
-        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number, "
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number, "
                         "is_seed) VALUES (1, 1, 1, 1, 0)")
         self.db.commit()
 
@@ -1012,7 +1012,7 @@ class TestSeedRemoval(IsolatedDBTestCase):
         self.assertLess(order.index("season"), order.index("era"))
         self.assertLess(order.index("era"), order.index("championship"))
         self.assertLess(order.index("circuit"), order.index("driver"))
-        self.assertLess(order.index("season"), order.index("cycle"))
+        self.assertLess(order.index("season"), order.index("year"))
 
 
 # ======================================================================
@@ -1025,13 +1025,13 @@ class TestNewFields(IsolatedDBTestCase):
         self.client = ifma_app.app.test_client()
 
     def _base(self):
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (2, 'Cycle 2')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (1, 'Year 1')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (2, 'Year 2')")
         self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'F1', 1)")
         self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Era')")
         self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Ferrari')")
         self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
-        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number, "
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number, "
                         "start_quarter) VALUES (1, 1, 2, 1, 3)")
         self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, "
                         "manufacturer_id, team_name, current_budget) "
@@ -1069,9 +1069,9 @@ class TestNewFields(IsolatedDBTestCase):
         self.assertEqual(rows[1]["loan_type"], "emergency", "20% is emergency")
         self.assertEqual(rows[2]["loan_type"], "voluntary", "10% is voluntary")
         # Dated from the season the team entry belongs to.
-        self.assertEqual(rows[1]["taken_cycle_id"], 2)
+        self.assertEqual(rows[1]["taken_year_id"], 2)
         self.assertEqual(rows[1]["taken_quarter"], 3)
-        self.assertEqual(rows[2]["taken_cycle_id"], 2)
+        self.assertEqual(rows[2]["taken_year_id"], 2)
 
     def test_backfill_does_not_rerun_and_overwrite_edits(self):
         """It runs when the column appears, not on every launch."""
@@ -1097,14 +1097,14 @@ class TestNewFields(IsolatedDBTestCase):
         ifma_app.process_season_end(1)
         loan = self.db.execute("SELECT * FROM loan").fetchone()
         self.assertEqual(loan["loan_type"], "emergency")
-        self.assertEqual(loan["taken_cycle_id"], 2)
+        self.assertEqual(loan["taken_year_id"], 2)
 
     def test_voluntary_loan_records_its_type_and_date(self):
         self._base()
         ifma_app.take_voluntary_loan(1, 4000000)
         loan = self.db.execute("SELECT * FROM loan").fetchone()
         self.assertEqual(loan["loan_type"], "voluntary")
-        self.assertEqual(loan["taken_cycle_id"], 2)
+        self.assertEqual(loan["taken_year_id"], 2)
         self.assertEqual(loan["taken_quarter"], 3)
 
     def test_loan_can_be_corrected(self):
@@ -1112,10 +1112,10 @@ class TestNewFields(IsolatedDBTestCase):
         ifma_app.take_voluntary_loan(1, 4000000)
         lid = self.db.execute("SELECT id FROM loan").fetchone()["id"]
         r = self.client.post(f"/loans/{lid}/edit", data={
-            "loan_type": "emergency", "taken_cycle_id": 1, "taken_quarter": 4})
+            "loan_type": "emergency", "taken_year_id": 1, "taken_quarter": 4})
         self.assertEqual(r.status_code, 302)
         row = self.db.execute("SELECT * FROM loan WHERE id = ?", (lid,)).fetchone()
-        self.assertEqual((row["loan_type"], row["taken_cycle_id"],
+        self.assertEqual((row["loan_type"], row["taken_year_id"],
                           row["taken_quarter"]), ("emergency", 1, 4))
 
     def test_loan_type_is_validated(self):
@@ -1164,12 +1164,12 @@ class TestNewFields(IsolatedDBTestCase):
         self.db.commit()
         self.client.post("/circuits/1/edit", data={
             "name": "Dated Ring", "lap_record_time": "1:19.500",
-            "lap_record_cycle_id": 2, "lap_record_quarter": 3})
+            "lap_record_year_id": 2, "lap_record_quarter": 3})
         row = self.db.execute("SELECT * FROM circuit WHERE id = 1").fetchone()
-        self.assertEqual((row["lap_record_cycle_id"], row["lap_record_quarter"]),
+        self.assertEqual((row["lap_record_year_id"], row["lap_record_quarter"]),
                          (2, 3))
         page = self.client.get("/circuits")
-        self.assertIn(b"Cycle 2 Q3", page.data)
+        self.assertIn(b"Year 2 Q3", page.data)
 
 
 # ======================================================================
@@ -1180,8 +1180,8 @@ class TestSeasonRules(IsolatedDBTestCase):
     def setUp(self):
         super().setUp()
         self.client = ifma_app.app.test_client()
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (2, 'Cycle 2')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (1, 'Year 1')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (2, 'Year 2')")
         self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'F1', 1)")
         self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Era A')")
         self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (2, 1, 'Era B')")
@@ -1194,9 +1194,9 @@ class TestSeasonRules(IsolatedDBTestCase):
         return self.db.execute("SELECT id FROM season_rule WHERE name = ?",
                                (name,)).fetchone()["id"]
 
-    def _season(self, sid, era_id=1, cycle_id=1, number=1):
-        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number) "
-                        "VALUES (?, ?, ?, ?)", (sid, era_id, cycle_id, number))
+    def _season(self, sid, era_id=1, year_id=1, number=1):
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (?, ?, ?, ?)", (sid, era_id, year_id, number))
         self.db.commit()
 
     def _set(self, season_id, rule_id, on=1):
@@ -1268,7 +1268,7 @@ class TestSeasonRules(IsolatedDBTestCase):
         b = self._rule("Tyre war")
         self._season(1)
         self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "cycle_id": 1, "season_number": 1,
+            "era_id": 1, "year_id": 1, "season_number": 1,
             "rule_%d" % a: "1",     # b left off
         })
         states = ifma_app.season_rule_states(1)
@@ -1279,9 +1279,9 @@ class TestSeasonRules(IsolatedDBTestCase):
         a = self._rule("Refuelling")
         self._season(1)
         self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "cycle_id": 1, "season_number": 1, "rule_%d" % a: "1"})
+            "era_id": 1, "year_id": 1, "season_number": 1, "rule_%d" % a: "1"})
         self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "cycle_id": 1, "season_number": 1})
+            "era_id": 1, "year_id": 1, "season_number": 1})
         self.assertFalse(ifma_app.season_rule_states(1)[a])
 
     def test_free_note_is_kept_untouched(self):
@@ -1289,7 +1289,7 @@ class TestSeasonRules(IsolatedDBTestCase):
         self._season(1)
         note = "Anything at all, written by hand.\nSecond line."
         self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "cycle_id": 1, "season_number": 1, "extra_rules": note})
+            "era_id": 1, "year_id": 1, "season_number": 1, "extra_rules": note})
         row = self.db.execute("SELECT extra_rules FROM season WHERE id = 1").fetchone()
         self.assertEqual(row["extra_rules"], note)
 
@@ -1298,12 +1298,12 @@ class TestSeasonRules(IsolatedDBTestCase):
     def test_a_new_season_inherits_the_previous_one_in_its_era(self):
         a = self._rule("Refuelling")
         b = self._rule("Tyre war")
-        self._season(1, era_id=1, cycle_id=1, number=1)
+        self._season(1, era_id=1, year_id=1, number=1)
         self._set(1, a, 1)
         self._set(1, b, 0)
 
         self.client.post("/seasons/add", data={
-            "era_id": 1, "cycle_id": 2, "season_number": 2})
+            "era_id": 1, "year_id": 2, "season_number": 2})
         new_id = self.db.execute(
             "SELECT id FROM season WHERE season_number = 2").fetchone()["id"]
         states = ifma_app.season_rule_states(new_id)
@@ -1312,11 +1312,11 @@ class TestSeasonRules(IsolatedDBTestCase):
 
     def test_inheritance_does_not_cross_eras(self):
         a = self._rule("Refuelling")
-        self._season(1, era_id=1, cycle_id=1, number=1)
+        self._season(1, era_id=1, year_id=1, number=1)
         self._set(1, a, 1)
 
         self.client.post("/seasons/add", data={
-            "era_id": 2, "cycle_id": 2, "season_number": 1})
+            "era_id": 2, "year_id": 2, "season_number": 1})
         new_id = self.db.execute(
             "SELECT id FROM season WHERE era_id = 2").fetchone()["id"]
         self.assertEqual(ifma_app.season_rule_states(new_id), {})
@@ -1324,18 +1324,18 @@ class TestSeasonRules(IsolatedDBTestCase):
     def test_the_first_season_of_an_era_inherits_nothing(self):
         self._rule("Refuelling")
         self.client.post("/seasons/add", data={
-            "era_id": 1, "cycle_id": 1, "season_number": 1})
+            "era_id": 1, "year_id": 1, "season_number": 1})
         new_id = self.db.execute("SELECT id FROM season").fetchone()["id"]
         self.assertEqual(ifma_app.season_rule_states(new_id), {})
 
     def test_the_form_wins_over_inheritance(self):
         """A create form that posted toggles is the user's choice."""
         a = self._rule("Refuelling")
-        self._season(1, era_id=1, cycle_id=1, number=1)
+        self._season(1, era_id=1, year_id=1, number=1)
         self._set(1, a, 1)
 
         self.client.post("/seasons/add", data={
-            "era_id": 1, "cycle_id": 2, "season_number": 2,
+            "era_id": 1, "year_id": 2, "season_number": 2,
             "rules_present": "1",       # form shown, checkbox left off
         })
         new_id = self.db.execute(
@@ -1344,13 +1344,13 @@ class TestSeasonRules(IsolatedDBTestCase):
 
     def test_inheritance_takes_the_latest_season_not_the_first(self):
         a = self._rule("Refuelling")
-        self._season(1, era_id=1, cycle_id=1, number=1)
+        self._season(1, era_id=1, year_id=1, number=1)
         self._set(1, a, 1)
-        self._season(2, era_id=1, cycle_id=2, number=2)
+        self._season(2, era_id=1, year_id=2, number=2)
         self._set(2, a, 0)
 
         self.client.post("/seasons/add", data={
-            "era_id": 1, "cycle_id": 2, "season_number": 3})
+            "era_id": 1, "year_id": 2, "season_number": 3})
         new_id = self.db.execute(
             "SELECT id FROM season WHERE season_number = 3").fetchone()["id"]
         self.assertFalse(ifma_app.season_rule_states(new_id)[a],
@@ -1377,12 +1377,12 @@ class TestCleanupRegressions(IsolatedDBTestCase):
     def setUp(self):
         super().setUp()
         self.client = ifma_app.app.test_client()
-        self.db.execute("INSERT INTO cycle (id, name, is_seed) VALUES (1, 'Fake', 1)")
+        self.db.execute("INSERT INTO year (id, name, is_seed) VALUES (1, 'Fake', 1)")
         self.db.execute("INSERT INTO championship (id, name, tier, is_seed) "
                         "VALUES (1, 'Fake Champ', 1, 1)")
         self.db.execute("INSERT INTO era (id, championship_id, name, is_seed) "
                         "VALUES (1, 1, 'Fake Era', 1)")
-        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number, "
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number, "
                         "is_seed) VALUES (1, 1, 1, 1, 1)")
         self.db.commit()
 
@@ -1427,7 +1427,7 @@ class TestCleanupRegressions(IsolatedDBTestCase):
 
     def test_rule_state_on_a_real_season_is_untouched(self):
         rid = self._rule("Refuelling")
-        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number, "
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number, "
                         "is_seed) VALUES (2, 1, 1, 2, 0)")
         self.db.execute("INSERT INTO season_rule_state (season_id, "
                         "season_rule_id, is_on) VALUES (2, ?, 1)", (rid,))
@@ -1455,7 +1455,7 @@ class TestCleanupRegressions(IsolatedDBTestCase):
 
         # Submit with the box unticked, exactly as the form would.
         self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "cycle_id": 1, "season_number": 1,
+            "era_id": 1, "year_id": 1, "season_number": 1,
             "rules_shown": str(rid),
         })
         self.assertFalse(ifma_app.season_rule_states(1).get(rid),
@@ -1471,7 +1471,7 @@ class TestCleanupRegressions(IsolatedDBTestCase):
         self.db.commit()
 
         self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "cycle_id": 1, "season_number": 1,
+            "era_id": 1, "year_id": 1, "season_number": 1,
             "rules_shown": str(shown),      # only this one was on the page
         })
         states = ifma_app.season_rule_states(1)
@@ -1482,7 +1482,7 @@ class TestCleanupRegressions(IsolatedDBTestCase):
         """Back-compat: fall back to the non-archived catalogue."""
         rid = self._rule("Refuelling")
         self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "cycle_id": 1, "season_number": 1,
+            "era_id": 1, "year_id": 1, "season_number": 1,
             "rule_%d" % rid: "1",
         })
         self.assertTrue(ifma_app.season_rule_states(1)[rid])
@@ -1490,7 +1490,7 @@ class TestCleanupRegressions(IsolatedDBTestCase):
     def test_rules_shown_ignores_rubbish(self):
         rid = self._rule("Refuelling")
         self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "cycle_id": 1, "season_number": 1,
+            "era_id": 1, "year_id": 1, "season_number": 1,
             "rules_shown": "abc,,%d, ,999x" % rid,
             "rule_%d" % rid: "1",
         })
@@ -1505,8 +1505,8 @@ class TestFranchiseLineage(IsolatedDBTestCase):
         self.client = ifma_app.app.test_client()
         # Velocity -> Vanwall -> Successor, plus a second child on Vanwall so
         # the chain walker has a fork to choose from.
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (2, 'Cycle 2')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (1, 'Year 1')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (2, 'Year 2')")
         self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
         self.db.execute("INSERT INTO championship (id, name, tier) VALUES (2, 'Formula S', 3)")
         self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
@@ -1519,7 +1519,7 @@ class TestFranchiseLineage(IsolatedDBTestCase):
             self.db.execute("INSERT INTO franchise (id, original_name, "
                             "parent_franchise_id) VALUES (?, ?, ?)", (fid, name, parent))
         for sid, era, cyc, num in [(1, 1, 1, 1), (2, 1, 2, 2), (3, 2, 1, 1)]:
-            self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number) "
+            self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
                             "VALUES (?, ?, ?, ?)", (sid, era, cyc, num))
         self.db.commit()
 
@@ -1540,7 +1540,7 @@ class TestFranchiseLineage(IsolatedDBTestCase):
         with ifma_app.app.test_request_context():
             self.assertEqual(len(ifma_app.franchise_chain(9)), 1)
 
-    def test_chain_survives_a_parent_cycle(self):
+    def test_chain_survives_a_parent_year(self):
         """A franchise pointing at its own descendant must not hang."""
         self.db.execute("UPDATE franchise SET parent_franchise_id = 4 WHERE id = 1")
         self.db.commit()
@@ -1727,10 +1727,10 @@ class TestStandingsPrecedence(IsolatedDBTestCase):
 
     def setUp(self):
         super().setUp()
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (1, 'Year 1')")
         self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
         self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
-        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number, "
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number, "
                         "is_completed) VALUES (1, 1, 1, 1, 1)")
         self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
         for fid, nm in ((1, "Alpha"), (2, "Beta")):
@@ -1788,10 +1788,10 @@ class TestStandingsCache(IsolatedDBTestCase):
 
     def setUp(self):
         super().setUp()
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'Cycle 1')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (1, 'Year 1')")
         self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'FX', 1)")
         self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'E')")
-        self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number) "
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
                         "VALUES (1, 1, 1, 1)")
         self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'P')")
         self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'A')")
@@ -1829,7 +1829,7 @@ class TestFranchiseEntries(IsolatedDBTestCase):
 
     def setUp(self):
         super().setUp()
-        self.db.execute("INSERT INTO cycle (id, name) VALUES (1, 'C1')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (1, 'C1')")
         self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
         self.db.execute("INSERT INTO championship (id, name, tier) VALUES (2, 'Formula S', 3)")
         self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'E1')")
@@ -1837,7 +1837,7 @@ class TestFranchiseEntries(IsolatedDBTestCase):
         self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'P')")
         self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Lineage')")
         for sid, era, num in ((1, 1, 1), (2, 1, 2), (3, 1, 3), (4, 2, 1)):
-            self.db.execute("INSERT INTO season (id, era_id, cycle_id, season_number) "
+            self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
                             "VALUES (?, ?, 1, ?)", (sid, era, num))
         self.db.commit()
 

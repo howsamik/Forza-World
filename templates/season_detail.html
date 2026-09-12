@@ -9,7 +9,7 @@
 {% set accent = season.champ_accent or lg[1] %}
 <header class="page-head reveal" style="--accent: {{ accent }}; --tone: {{ accent }}">
   <div class="cx-main">
-    <div class="eyebrow"><i class="tone-dot"></i> {{ season.era_name }} · {{ season.cycle_name }} Q{{ season.start_quarter or 1 }} → {{ season.end_cycle_name or season.cycle_name }} Q{{ season.end_quarter or 4 }}</div>
+    <div class="eyebrow"><i class="tone-dot"></i> {{ season.era_name }} · {{ season.year_name }} Q{{ season.start_quarter or 1 }} → {{ season.end_year_name or season.year_name }} Q{{ season.end_quarter or 4 }}</div>
     <div class="cx-title-row">
       <h1 class="page-title cx-name">
         <a class="plain" href="{{ url_for('championship_hub', cid=season.champ_id) }}">{{ season.champ_name }}</a>
@@ -221,9 +221,9 @@
             <span class="sort-note">({{ (a.role or a.staff_role) | role }})</span>
             <form method="post" action="{{ url_for('end_appointment', aid=a.id) }}"
                   style="display:inline-flex; gap:4px; align-items:center; margin:0 10px 6px 4px">
-              <select name="end_cycle_id" required style="height:26px; padding:0 4px; font-size:12px">
+              <select name="end_year_id" required style="height:26px; padding:0 4px; font-size:12px">
                 <option value="">End at…</option>
-                <option value="{{ season.cycle_id }}">{{ season.cycle_name }}</option>
+                <option value="{{ season.year_id }}">{{ season.year_name }}</option>
               </select>
               <input type="hidden" name="end_quarter" value="{{ season.end_quarter or 4 }}">
               <button class="btn btn-ghost btn-sm" type="submit">End</button>

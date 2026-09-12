@@ -22,16 +22,108 @@ def get_db():
     return conn
 
 
+# Every column that pointed at the old `cycle` table, and what it is
+# called now. Order does not matter; each rename is checked first.
+_YEAR_COLUMN_RENAMES = [
+    ("season",      "cycle_id",            "year_id"),
+    ("season",      "end_cycle_id",        "end_year_id"),
+    ("era",         "start_cycle_id",      "start_year_id"),
+    ("era",         "end_cycle_id",        "end_year_id"),
+    ("news_log",    "cycle_id",            "year_id"),
+    ("appointment", "start_cycle_id",      "start_year_id"),
+    ("appointment", "end_cycle_id",        "end_year_id"),
+    ("loan",        "taken_cycle_id",      "taken_year_id"),
+    ("circuit",     "lap_record_cycle_id", "lap_record_year_id"),
+]
+
+
+def _rename_cycles_to_years(cur):
+    """Rename the v1.5 `cycle` calendar to `year`, in place.
+
+    This has to run before the CREATE TABLE block rather than inside
+    _migrate(), which runs after it: `CREATE TABLE IF NOT EXISTS year`
+    would make an empty table first, and the rename would then fail
+    against it while the real data sat in `cycle`.
+
+    Foreign keys are ON for this connection, which is what makes SQLite
+    rewrite the REFERENCES clauses that point at the old name. Every
+    branch is guarded, so the second start is a no-op.
+    """
+    def tables():
+        return {r[0] for r in cur.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'")}
+
+    def cols(table):
+        return {r[1] for r in cur.execute(f"PRAGMA table_info({table})")}
+
+    have = tables()
+    if "cycle" in have and "year" in have:
+        # Two calendars. This happens when a build whose CREATE TABLE
+        # block disagrees with this migration touches the file: an old
+        # binary recreates an empty `cycle`, a new one an empty `year`.
+        # Either way the empty table is the stray and the populated one
+        # is the calendar. Only a genuine tie needs a human.
+        n_cycle = cur.execute("SELECT COUNT(*) FROM cycle").fetchone()[0]
+        n_year = cur.execute("SELECT COUNT(*) FROM year").fetchone()[0]
+        if n_cycle and n_year:
+            raise RuntimeError(
+                "This database has a populated `cycle` table AND a "
+                "populated `year` table, so there is no safe way to tell "
+                "which one holds the calendar. Restore a backup rather "
+                "than guessing.")
+        cur.execute("DROP TABLE " + ("cycle" if not n_cycle else "year"))
+        have = tables()
+
+    if "cycle" in have:
+        cur.execute("ALTER TABLE cycle RENAME TO year")
+
+    if "year" not in tables():
+        return                       # new database; the CREATE below makes it
+
+    for table, old, new in _YEAR_COLUMN_RENAMES:
+        if table in tables():
+            c = cols(table)
+            if old in c and new not in c:
+                cur.execute(
+                    f"ALTER TABLE {table} RENAME COLUMN {old} TO {new}")
+
+    # RENAME COLUMN rewrites the column inside an index but keeps the
+    # index's own name, so idx_season_cycle would survive pointing at
+    # season(year_id) and the CREATE INDEX below would build a second
+    # index over the same column. Drop the old names and let it rebuild.
+    for idx in ("idx_season_cycle", "idx_news_log_cycle"):
+        cur.execute(f"DROP INDEX IF EXISTS {idx}")
+
+    if "year_number" not in cols("year"):
+        cur.execute("ALTER TABLE year ADD COLUMN year_number INTEGER")
+
+    # Years are numbered from 1 in the order they were created, and the
+    # name is derived from the number: there is nothing here for a user
+    # to name, so there is nothing to disagree with. Rows are only
+    # written where they actually differ.
+    for n, row in enumerate(cur.execute("SELECT id FROM year ORDER BY id")
+                            .fetchall(), start=1):
+        cur.execute(
+            "UPDATE year SET year_number = ?, name = ? "
+            "WHERE id = ? AND (year_number IS NOT ? OR name IS NOT ?)",
+            (n, f"Year {n}", row[0], n, f"Year {n}"))
+
+
 def init_db():
     """Create all tables if they don't exist."""
     conn = get_db()
     cur = conn.cursor()
 
-    # ── CYCLE ────────────────────────────────────────────────────────────
+    # Before any CREATE TABLE: a database written by v1.5 or earlier
+    # still calls the calendar "cycle".
+    _rename_cycles_to_years(cur)
+
+    # ── YEAR ────────────────────────────────────────────────────────────
     cur.execute("""
-        CREATE TABLE IF NOT EXISTS cycle (
+        CREATE TABLE IF NOT EXISTS year (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
-            name            TEXT NOT NULL
+            name            TEXT NOT NULL,
+            year_number     INTEGER
         )
     """)
 
@@ -46,7 +138,7 @@ def init_db():
     """)
 
     # ── ERA ───────────────────────────────────────────────────────────────
-    # start/end cycle mark which cycles of its championship the era covers
+    # start/end year mark which years of its championship the era covers
     # (end NULL = ongoing).
     cur.execute("""
         CREATE TABLE IF NOT EXISTS era (
@@ -54,22 +146,22 @@ def init_db():
             championship_id INTEGER NOT NULL,
             name            TEXT NOT NULL,
             base_rules      TEXT,
-            start_cycle_id  INTEGER,
-            end_cycle_id    INTEGER,
+            start_year_id  INTEGER,
+            end_year_id    INTEGER,
             FOREIGN KEY (championship_id) REFERENCES championship(id),
-            FOREIGN KEY (start_cycle_id)  REFERENCES cycle(id),
-            FOREIGN KEY (end_cycle_id)    REFERENCES cycle(id)
+            FOREIGN KEY (start_year_id)  REFERENCES year(id),
+            FOREIGN KEY (end_year_id)    REFERENCES year(id)
         )
     """)
 
     # ── SEASON ────────────────────────────────────────────────────────────
-    # start/end quarters position the season on the cycle timeline; a season
-    # may end in a later cycle via end_cycle_id (NULL = same as cycle_id).
+    # start/end quarters position the season on the year timeline; a season
+    # may end in a later year via end_year_id (NULL = same as year_id).
     cur.execute("""
         CREATE TABLE IF NOT EXISTS season (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
             era_id          INTEGER NOT NULL,
-            cycle_id        INTEGER NOT NULL,
+            year_id        INTEGER NOT NULL,
             season_number   INTEGER NOT NULL,
             extra_rules     TEXT,
             spec_kg         INTEGER,
@@ -78,10 +170,10 @@ def init_db():
             is_completed    INTEGER NOT NULL DEFAULT 0,
             start_quarter   INTEGER NOT NULL DEFAULT 1,
             end_quarter     INTEGER NOT NULL DEFAULT 4,
-            end_cycle_id    INTEGER,
+            end_year_id    INTEGER,
             FOREIGN KEY (era_id)   REFERENCES era(id),
-            FOREIGN KEY (cycle_id) REFERENCES cycle(id),
-            FOREIGN KEY (end_cycle_id) REFERENCES cycle(id)
+            FOREIGN KEY (year_id) REFERENCES year(id),
+            FOREIGN KEY (end_year_id) REFERENCES year(id)
         )
     """)
 
@@ -239,12 +331,12 @@ def init_db():
     cur.execute("""
         CREATE TABLE IF NOT EXISTS news_log (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
-            cycle_id        INTEGER NOT NULL,
+            year_id        INTEGER NOT NULL,
             championship_id INTEGER,
             description     TEXT NOT NULL,
             category_tag    TEXT,
             season_id       INTEGER,
-            FOREIGN KEY (cycle_id)        REFERENCES cycle(id),
+            FOREIGN KEY (year_id)        REFERENCES year(id),
             FOREIGN KEY (championship_id) REFERENCES championship(id),
             FOREIGN KEY (season_id)       REFERENCES season(id)
         )
@@ -345,9 +437,9 @@ def init_db():
     """)
 
     # ── APPOINTMENT ───────────────────────────────────────────────────────
-    # One staff member's spell at one franchise, as a cycle+quarter range.
+    # One staff member's spell at one franchise, as a year+quarter range.
     # Attaches to the franchise, not a team_entry: staff belong to the team
-    # lineage across seasons.  end_cycle_id NULL means still in post, and an
+    # lineage across seasons.  end_year_id NULL means still in post, and an
     # open appointment covers every future season with nothing to re-enter.
     cur.execute("""
         CREATE TABLE IF NOT EXISTS appointment (
@@ -355,14 +447,14 @@ def init_db():
             staff_id       INTEGER NOT NULL,
             franchise_id   INTEGER NOT NULL,
             role           TEXT,
-            start_cycle_id INTEGER,
+            start_year_id INTEGER,
             start_quarter  INTEGER NOT NULL DEFAULT 1,
-            end_cycle_id   INTEGER,
+            end_year_id   INTEGER,
             end_quarter    INTEGER,
             FOREIGN KEY (staff_id)       REFERENCES staff(id),
             FOREIGN KEY (franchise_id)   REFERENCES franchise(id),
-            FOREIGN KEY (start_cycle_id) REFERENCES cycle(id),
-            FOREIGN KEY (end_cycle_id)   REFERENCES cycle(id)
+            FOREIGN KEY (start_year_id) REFERENCES year(id),
+            FOREIGN KEY (end_year_id)   REFERENCES year(id)
         )
     """)
 
@@ -397,7 +489,7 @@ def init_db():
     index_statements = [
         "CREATE INDEX IF NOT EXISTS idx_era_championship ON era(championship_id)",
         "CREATE INDEX IF NOT EXISTS idx_season_era ON season(era_id)",
-        "CREATE INDEX IF NOT EXISTS idx_season_cycle ON season(cycle_id)",
+        "CREATE INDEX IF NOT EXISTS idx_season_year ON season(year_id)",
         "CREATE INDEX IF NOT EXISTS idx_race_season ON race(season_id)",
         "CREATE INDEX IF NOT EXISTS idx_race_circuit ON race(circuit_id)",
         "CREATE INDEX IF NOT EXISTS idx_team_entry_season ON team_entry(season_id)",
@@ -409,7 +501,7 @@ def init_db():
         "CREATE INDEX IF NOT EXISTS idx_race_result_driver ON race_result(driver_id)",
         "CREATE INDEX IF NOT EXISTS idx_race_result_team ON race_result(team_entry_id)",
         "CREATE INDEX IF NOT EXISTS idx_loan_team_entry ON loan(team_entry_id)",
-        "CREATE INDEX IF NOT EXISTS idx_news_log_cycle ON news_log(cycle_id)",
+        "CREATE INDEX IF NOT EXISTS idx_news_log_year ON news_log(year_id)",
         "CREATE INDEX IF NOT EXISTS idx_news_log_championship ON news_log(championship_id)",
         "CREATE INDEX IF NOT EXISTS idx_sponsor_team_entry ON sponsor(team_entry_id)",
         "CREATE INDEX IF NOT EXISTS idx_appointment_staff ON appointment(staff_id)",
@@ -434,7 +526,7 @@ def init_db():
 SEEDABLE_TABLES = [
     "race_result", "contract", "sponsor", "loan", "appointment", "news_log",
     "race", "team_entry", "staff", "season", "era", "championship",
-    "circuit", "driver", "manufacturer", "franchise", "cycle",
+    "circuit", "driver", "manufacturer", "franchise", "year",
 ]
 
 
@@ -446,9 +538,9 @@ def _migrate(conn, cur):
     additions = [
         ("season",     "start_quarter",    "INTEGER NOT NULL DEFAULT 1"),
         ("season",     "end_quarter",      "INTEGER NOT NULL DEFAULT 4"),
-        ("season",     "end_cycle_id",     "INTEGER"),
-        ("era",        "start_cycle_id",   "INTEGER"),
-        ("era",        "end_cycle_id",     "INTEGER"),
+        ("season",     "end_year_id",     "INTEGER"),
+        ("era",        "start_year_id",   "INTEGER"),
+        ("era",        "end_year_id",     "INTEGER"),
         ("driver",     "preferred_number", "INTEGER"),
         ("driver",     "status",           "TEXT NOT NULL DEFAULT 'active'"),
         ("team_entry", "color_primary",    "TEXT"),
@@ -461,9 +553,9 @@ def _migrate(conn, cur):
         # A team's country belongs to the lineage, not to one season's entry.
         ("franchise",  "country",          "TEXT"),
         ("loan",       "loan_type",        "TEXT NOT NULL DEFAULT 'voluntary'"),
-        ("loan",       "taken_cycle_id",   "INTEGER"),
+        ("loan",       "taken_year_id",   "INTEGER"),
         ("loan",       "taken_quarter",    "INTEGER"),
-        ("circuit",    "lap_record_cycle_id", "INTEGER"),
+        ("circuit",    "lap_record_year_id", "INTEGER"),
         ("circuit",    "lap_record_quarter",  "INTEGER"),
         # The written team history. Belongs to the lineage, not to a season.
         ("franchise",  "history",          "TEXT"),
@@ -520,9 +612,9 @@ def _migrate(conn, cur):
             "WHERE ROUND(interest_rate, 3) = 0.2",
         ],
         # The loan belongs to a team entry, which belongs to a season.
-        ("loan", "taken_cycle_id"): [
-            "UPDATE loan SET taken_cycle_id = ("
-            "  SELECT s.cycle_id FROM team_entry te"
+        ("loan", "taken_year_id"): [
+            "UPDATE loan SET taken_year_id = ("
+            "  SELECT s.year_id FROM team_entry te"
             "  JOIN season s ON te.season_id = s.id"
             "  WHERE te.id = loan.team_entry_id)",
         ],

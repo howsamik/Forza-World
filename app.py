@@ -713,7 +713,14 @@ def wordmark_svg(name, size=44, color=None, radius=None):
         'role="img" aria-label="%s">'
         '<defs><linearGradient id="%s" x1="0" y1="0" x2="1" y2="1">'
         '<stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/>'
-        '</linearGradient></defs>'
+        '</linearGradient>'
+        # The decoration is drawn wider than the plate on purpose, so it
+        # runs off the edges instead of stopping short. Without this clip
+        # it also fills the rounded corners the plate cuts away, and the
+        # mark reads as a rounded square with square corners pinned to it.
+        '<clipPath id="p%s"><rect width="64" height="64" rx="%d"/></clipPath>'
+        '</defs>'
+        '<g clip-path="url(#p%s)">'
         '<rect width="64" height="64" rx="%d" fill="url(#%s)"/>'
         '<path d="M-4 44 L34 30 L26 40 L70 26 L70 64 L-4 64 Z" fill="#000" opacity=".16"/>'
         '<path d="M2 20 L30 12 L22 20 L46 14" stroke="#fff" stroke-opacity=".38" '
@@ -722,8 +729,9 @@ def wordmark_svg(name, size=44, color=None, radius=None):
         'font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="%.1f" '
         'font-weight="900" font-style="italic" fill="#fff" '
         'letter-spacing="-1">%s</text>'
-        '</svg>'
+        '</g></svg>'
         % (size, size, escape(name or "Unnamed"), uid, c1, c2,
+           uid, round(r * 64.0 / max(size, 1)), uid,
            round(r * 64.0 / max(size, 1)), uid, fs * 64.0 / max(size, 1),
            escape(label)))
 
@@ -976,11 +984,11 @@ def staff_tier_names():
 
 
 def ranges_overlap(a_start, a_end, b_start, b_end):
-    """True when two (cycle_id, quarter) ranges share any ground.
+    """True when two (year_id, quarter) ranges share any ground.
 
-    Each bound is a (cycle_id, quarter) tuple, or None for open-ended: a None
-    start reaches back indefinitely, a None end means still running. Cycles
-    order by cycle.id (CLAUDE.md), so the pairs compare directly.
+    Each bound is a (year_id, quarter) tuple, or None for open-ended: a None
+    start reaches back indefinitely, a None end means still running. Years
+    order by year.id (CLAUDE.md), so the pairs compare directly.
 
     Two ranges overlap when each starts on or before the other ends.
     """
@@ -993,21 +1001,21 @@ def ranges_overlap(a_start, a_end, b_start, b_end):
 
 def season_span(season):
     """(start, end) position pair for a season row. A season may run into a
-    later cycle, in which case end_cycle_id carries it."""
-    start = (season["cycle_id"], season["start_quarter"] or 1)
-    end = (season["end_cycle_id"] or season["cycle_id"], season["end_quarter"] or 4)
+    later year, in which case end_year_id carries it."""
+    start = (season["year_id"], season["start_quarter"] or 1)
+    end = (season["end_year_id"] or season["year_id"], season["end_quarter"] or 4)
     return start, end
 
 
 def appointment_span(appt):
     """(start, end) position pair for an appointment row.
 
-    A null end_cycle_id means still in post, which is what makes an open
+    A null end_year_id means still in post, which is what makes an open
     appointment cover every future season with nothing to re-enter."""
-    start = (None if appt["start_cycle_id"] is None
-             else (appt["start_cycle_id"], appt["start_quarter"] or 1))
-    end = (None if appt["end_cycle_id"] is None
-           else (appt["end_cycle_id"], appt["end_quarter"] or 4))
+    start = (None if appt["start_year_id"] is None
+             else (appt["start_year_id"], appt["start_quarter"] or 1))
+    end = (None if appt["end_year_id"] is None
+           else (appt["end_year_id"], appt["end_quarter"] or 4))
     return start, end
 
 
@@ -1402,7 +1410,7 @@ def process_season_end(season_id):
     if season["is_completed"]:
         return {"error": "Season is already completed."}
 
-    cycle_id = season["cycle_id"]
+    year_id = season["year_id"]
 
     # Fetch championship_id via era for news logging
     era = db.execute(
@@ -1491,9 +1499,9 @@ def process_season_end(season_id):
                     f"debt.  Driver is BANNED for the next season."
                 )
                 db.execute(
-                    "INSERT INTO news_log (cycle_id, championship_id, season_id, description, category_tag) "
+                    "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
                     "VALUES (?, ?, ?, ?, ?)",
-                    (cycle_id, championship_id, season_id,
+                    (year_id, championship_id, season_id,
                      f"Driver '{driver['full_name']}' enters OUT-season after negative value.",
                      "driver_ban"),
                 )
@@ -1524,10 +1532,10 @@ def process_season_end(season_id):
             loan_amount = abs(budget)
             db.execute(
                 "INSERT INTO loan (team_entry_id, principal_amount, interest_rate, "
-                "is_paid, loan_type, taken_cycle_id, taken_quarter) "
+                "is_paid, loan_type, taken_year_id, taken_quarter) "
                 "VALUES (?, ?, ?, 0, 'emergency', ?, ?)",
                 (te_id, loan_amount, EMERGENCY_LOAN_RATE,
-                 cycle_id, season["end_quarter"]),
+                 year_id, season["end_quarter"]),
             )
             budget += loan_amount  # clears to zero
             db.execute(
@@ -1540,9 +1548,9 @@ def process_season_end(season_id):
                 f"{EMERGENCY_LOAN_RATE*100:.0f}% interest."
             )
             db.execute(
-                "INSERT INTO news_log (cycle_id, championship_id, season_id, description, category_tag) "
+                "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
                 "VALUES (?, ?, ?, ?, ?)",
-                (cycle_id, championship_id, season_id,
+                (year_id, championship_id, season_id,
                  f"Team '{te['team_name']}' forced into emergency loan ({loan_amount:,.0f}).",
                  "emergency_loan"),
             )
@@ -1634,9 +1642,9 @@ def process_season_end(season_id):
             f"({champ_driver['points']} pts) and receives {champion_points} SLP."
         )
         db.execute(
-            "INSERT INTO news_log (cycle_id, championship_id, season_id, description, category_tag) "
+            "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
             "VALUES (?, ?, ?, ?, ?)",
-            (cycle_id, championship_id, season_id,
+            (year_id, championship_id, season_id,
              f"{champ_driver['name']} crowned Drivers' Champion of Season "
              f"#{season['season_number']} ({LEAGUES[tier][0]}).",
              "record"),
@@ -1661,9 +1669,9 @@ def process_season_end(season_id):
                 f"a {prize:,.0f} prize."
             )
             db.execute(
-                "INSERT INTO news_log (cycle_id, championship_id, season_id, description, category_tag) "
+                "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
                 "VALUES (?, ?, ?, ?, ?)",
-                (cycle_id, championship_id, season_id,
+                (year_id, championship_id, season_id,
                  f"{champ_team['name']} crowned Teams' Champion of Season "
                  f"#{season['season_number']} — prize {prize:,.0f}.",
                  "record"),
@@ -1675,9 +1683,9 @@ def process_season_end(season_id):
     )
 
     db.execute(
-        "INSERT INTO news_log (cycle_id, championship_id, season_id, description, category_tag) "
+        "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
         "VALUES (?, ?, ?, ?, ?)",
-        (cycle_id, championship_id, season_id,
+        (year_id, championship_id, season_id,
          f"Season #{season['season_number']} has been officially completed.",
          "season_end"),
     )
@@ -1707,15 +1715,15 @@ def take_voluntary_loan(team_entry_id, amount):
         return "Team is in debt -- voluntary loans are not available (emergency loan required)."
 
     when = db.execute("""
-        SELECT s.cycle_id, s.start_quarter FROM team_entry te
+        SELECT s.year_id, s.start_quarter FROM team_entry te
         JOIN season s ON te.season_id = s.id WHERE te.id = ?
     """, (team_entry_id,)).fetchone()
     db.execute(
         "INSERT INTO loan (team_entry_id, principal_amount, interest_rate, "
-        "is_paid, loan_type, taken_cycle_id, taken_quarter) "
+        "is_paid, loan_type, taken_year_id, taken_quarter) "
         "VALUES (?, ?, ?, 0, 'voluntary', ?, ?)",
         (team_entry_id, amount, VOLUNTARY_LOAN_RATE,
-         when["cycle_id"] if when else None,
+         when["year_id"] if when else None,
          when["start_quarter"] if when else None),
     )
     db.execute(
@@ -1751,29 +1759,29 @@ def index():
     """Command Centre dashboard: championship timeline, live sessions,
     standings and stat widgets — all draggable/editable client-side."""
     db = get_flask_db()
-    cycles = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
-    cycle_index = {c["id"]: i for i, c in enumerate(cycles)}
-    current_cycle = cycles[-1] if cycles else None
-    current_cycle_i = len(cycles) - 1 if cycles else 0
+    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
+    year_index = {c["id"]: i for i, c in enumerate(years)}
+    current_year = years[-1] if years else None
+    current_year_i = len(years) - 1 if years else 0
 
-    # Championship spans across cycles (founding -> latest activity). No seasons.
+    # Championship spans across years (founding -> latest activity). No seasons.
     champ_rows = db.execute("""
         SELECT championship.id, championship.name, championship.tier,
-               MIN(cycle.id) AS first_cycle, MAX(cycle.id) AS last_cycle,
+               MIN(year.id) AS first_year, MAX(year.id) AS last_year,
                COUNT(DISTINCT season.id) AS season_count
         FROM championship
         LEFT JOIN era    ON era.championship_id = championship.id
         LEFT JOIN season ON season.era_id = era.id
-        LEFT JOIN cycle  ON season.cycle_id = cycle.id
+        LEFT JOIN year  ON season.year_id = year.id
         GROUP BY championship.id
         ORDER BY championship.tier, championship.name
     """).fetchall()
     champ_spans = []
     for c in champ_rows:
-        if c["first_cycle"] is None:
+        if c["first_year"] is None:
             continue
-        start = cycle_index.get(c["first_cycle"], 0)
-        end = cycle_index.get(c["last_cycle"], start)
+        start = year_index.get(c["first_year"], 0)
+        end = year_index.get(c["last_year"], start)
         champ_spans.append({
             "id": c["id"], "name": c["name"],
             "tier": c["tier"] if c["tier"] in LEAGUES else 3,
@@ -1782,16 +1790,16 @@ def index():
         })
 
     live_sessions = db.execute("""
-        SELECT season.*, era.name AS era_name, cycle.name AS cycle_name,
+        SELECT season.*, era.name AS era_name, year.name AS year_name,
                championship.name AS champ_name, championship.tier AS champ_tier,
                (SELECT COUNT(*) FROM race WHERE race.season_id = season.id) AS race_count,
                (SELECT COUNT(*) FROM team_entry WHERE team_entry.season_id = season.id) AS team_count
         FROM season
         JOIN era   ON season.era_id  = era.id
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN championship ON era.championship_id = championship.id
         WHERE season.is_completed = 0
-        ORDER BY cycle.id DESC, championship.tier, season.season_number
+        ORDER BY year.id DESC, championship.tier, season.season_number
         LIMIT 8
     """).fetchall()
 
@@ -1809,10 +1817,10 @@ def index():
                   JOIN season ON season.id = race.season_id
                   JOIN era ON era.id = season.era_id
                 WHERE era.championship_id = championship.id) AS race_count,
-               (SELECT MIN(cycle.name) FROM era
+               (SELECT MIN(year.name) FROM era
                   JOIN season ON season.era_id = era.id
-                  JOIN cycle ON season.cycle_id = cycle.id
-                WHERE era.championship_id = championship.id) AS founded_cycle,
+                  JOIN year ON season.year_id = year.id
+                WHERE era.championship_id = championship.id) AS founded_year,
                (SELECT COUNT(*) FROM season
                   JOIN era ON era.id = season.era_id
                 WHERE era.championship_id = championship.id
@@ -1835,7 +1843,7 @@ def index():
     seasons_without_rounds = ["%s S%s" % (r["champ_name"], r["season_number"])
                               for r in running if not r["rounds"]]
 
-    cur_id = current_cycle["id"] if current_cycle else -1
+    cur_id = current_year["id"] if current_year else -1
     counts = {
         "circuits":      db.execute("SELECT COUNT(*) AS c FROM circuit").fetchone()["c"],
         "drivers":       db.execute("SELECT COUNT(*) AS c FROM driver").fetchone()["c"],
@@ -1844,9 +1852,9 @@ def index():
         "teams":         db.execute("SELECT COUNT(*) AS c FROM team_entry").fetchone()["c"],
         "seasons":       db.execute("SELECT COUNT(*) AS c FROM season").fetchone()["c"],
         "races_all":     db.execute("SELECT COUNT(*) AS c FROM race").fetchone()["c"],
-        "races_cycle":   db.execute(
+        "races_year":   db.execute(
             "SELECT COUNT(*) AS c FROM race JOIN season ON race.season_id = season.id "
-            "WHERE season.cycle_id = ?", (cur_id,)).fetchone()["c"],
+            "WHERE season.year_id = ?", (cur_id,)).fetchone()["c"],
         "championships": db.execute("SELECT COUNT(*) AS c FROM championship").fetchone()["c"],
         # Races actually run, not races scheduled: a round with no result
         # has not been raced.
@@ -1886,8 +1894,8 @@ def index():
     stand = newsstand(db)
 
     return render_template(
-        "index.html", cycles=cycles, current_cycle=current_cycle,
-        current_cycle_i=current_cycle_i, champ_spans=champ_spans,
+        "index.html", years=years, current_year=current_year,
+        current_year_i=current_year_i, champ_spans=champ_spans,
         live_season_count=live_season_count,
         seasons_without_rounds=seasons_without_rounds,
         live_sessions=live_sessions, championships=championships, counts=counts,
@@ -1962,17 +1970,17 @@ def paddock():
 
 
 # ===========================================================================
-#  CYCLES
+#  YEARS
 # ===========================================================================
 
-@app.route("/cycles")
-def list_cycles():
+@app.route("/timeline")
+def timeline():
     db = get_flask_db()
-    rows = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
+    rows = db.execute("SELECT * FROM year ORDER BY id").fetchall()
 
-    # Build the horizontal timeline: each cycle is 4 quarters wide; every
-    # season becomes a bar spanning (cycle, start_quarter) -> (cycle, end_quarter).
-    cycle_index = {c["id"]: i for i, c in enumerate(rows)}
+    # Build the horizontal timeline: each year is 4 quarters wide; every
+    # season becomes a bar spanning (year, start_quarter) -> (year, end_quarter).
+    year_index = {c["id"]: i for i, c in enumerate(rows)}
     seasons = db.execute("""
         SELECT season.*, championship.name AS champ_name, championship.tier AS tier
         FROM season
@@ -1982,11 +1990,11 @@ def list_cycles():
 
     bars = []
     for s in seasons:
-        if s["cycle_id"] not in cycle_index:
+        if s["year_id"] not in year_index:
             continue
-        start = cycle_index[s["cycle_id"]] * 4 + ((s["start_quarter"] or 1) - 1)
-        end_cycle = s["end_cycle_id"] if s["end_cycle_id"] in cycle_index else s["cycle_id"]
-        end = cycle_index[end_cycle] * 4 + (s["end_quarter"] or 4)
+        start = year_index[s["year_id"]] * 4 + ((s["start_quarter"] or 1) - 1)
+        end_year = s["end_year_id"] if s["end_year_id"] in year_index else s["year_id"]
+        end = year_index[end_year] * 4 + (s["end_quarter"] or 4)
         if end <= start:
             end = start + 1
         bars.append({
@@ -2009,46 +2017,56 @@ def list_cycles():
             b["lane"] = len(lane_ends)
             lane_ends.append(b["start"] + b["span"])
 
-    return render_template("cycles.html", cycles=rows, bars=bars,
+    return render_template("timeline.html", years=rows, bars=bars,
                            lane_count=max(len(lane_ends), 1))
 
 
-@app.route("/cycles/add", methods=["POST"])
-def add_cycle():
-    name = request.form.get("name", "").strip()
-    if not name:
-        flash("Cycle name is required.")
-        return redirect(url_for("list_cycles"))
+
+def ensure_years(*numbers):
+    """Make sure the calendar reaches the given year numbers.
+
+    Years are not managed by hand: they exist because a season entered
+    one. Asking for year 23 when the calendar stops at 20 creates 21, 22
+    and 23, because a calendar with a hole in it cannot be ordered. The
+    numbers are 1-based and a year's name is derived from its number, so
+    there is nothing to name and nothing to get wrong.
+
+    Returns {year_number: year_id} for every number asked for.
+    """
+    wanted = sorted({int(n) for n in numbers if n and int(n) > 0})
     db = get_flask_db()
-    db.execute("INSERT INTO cycle (name) VALUES (?)", (name,))
-    db.commit()
-    flash(f"Cycle '{name}' created.")
-    return redirect(url_for("list_cycles"))
+    if not wanted:
+        return {}
+    have = {r["year_number"]: r["id"] for r in
+            db.execute("SELECT id, year_number FROM year ORDER BY id")}
+    highest = max(have) if have else 0
+    for n in range(highest + 1, max(wanted) + 1):
+        cur = db.execute("INSERT INTO year (name, year_number) VALUES (?, ?)",
+                         (f"Year {n}", n))
+        have[n] = cur.lastrowid
+    return {n: have[n] for n in wanted if n in have}
 
 
-@app.route("/cycles/<int:cid>/edit", methods=["GET", "POST"])
-def edit_cycle(cid):
-    db = get_flask_db()
-    if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        if not name:
-            flash("Cycle name is required.")
-            return redirect(url_for("edit_cycle", cid=cid))
-        db.execute("UPDATE cycle SET name = ? WHERE id = ?", (name, cid))
-        db.commit()
-        flash(f"Cycle updated.")
-        return redirect(url_for("list_cycles"))
-    row = db.execute("SELECT * FROM cycle WHERE id = ?", (cid,)).fetchone()
-    if row is None:
-        flash("Cycle not found.")
-        return redirect(url_for("list_cycles"))
-    return render_template("edit_cycle.html", cycle=row)
+def year_id_for(number):
+    """The id of the year with this number, creating it if it is new."""
+    if not number:
+        return None
+    return ensure_years(number).get(int(number))
 
+def posted_year_id(field_number, field_id):
+    """Resolve a posted year, creating it if the season reaches past the end.
 
-@app.route("/cycles/<int:cid>/delete", methods=["POST"])
-def delete_cycle(cid):
-    return _safe_delete("cycle", "id", cid, "list_cycles")
-
+    A season form names the year by its NUMBER, because that is what a
+    human knows — "season 21 runs in year 21". Entering a number the
+    calendar has not reached yet is how a new year comes into existence;
+    there is no other way to make one. The _id field is still read as a
+    fallback, because several older forms and the tests address a year by
+    its row id.
+    """
+    n = request.form.get(field_number, type=int)
+    if n:
+        return year_id_for(n)
+    return request.form.get(field_id, type=int) or None
 
 # ===========================================================================
 #  CHAMPIONSHIPS
@@ -2684,15 +2702,15 @@ def bulk_laps():
 # on its own. Grouped, because "team" is ambiguous until you know which of
 # three levels is meant.
 GLOSSARY = [
-    ("The shape of time", "i-cycle", [
-        ("Cycle", "The top-level unit of time, divided into quarters Q1–Q4. "
-                  "Everything is dated by cycle and quarter, not by year."),
+    ("The shape of time", "i-year", [
+        ("Year", "The top-level unit of time, divided into quarters Q1–Q4. "
+                  "Everything is dated by year and quarter, not by year."),
         ("Championship", "A racing series with its own rules and a league "
                          "level — Formula X, Formula S."),
         ("Era", "A named run of seasons inside one championship where one "
                 "ruleset applies. Eras colour the timeline."),
         ("Season", "One championship year. Belongs to an era, starts and "
-                   "ends at a cycle and quarter."),
+                   "ends at a year and quarter."),
         ("Round", "One race in a season's calendar. A round with no result "
                   "has not been run yet."),
     ]),
@@ -2895,15 +2913,15 @@ def championship_hub(cid):
 
     seasons = db.execute("""
         SELECT season.*, era.id AS era_id, era.name AS era_name,
-               cycle.name AS cycle_name
+               year.name AS year_name
         FROM season
         JOIN era   ON era.id = season.era_id
-        JOIN cycle ON cycle.id = season.cycle_id
+        JOIN year ON year.id = season.year_id
         WHERE era.championship_id = ?
         ORDER BY season.season_number, season.id
     """, (cid,)).fetchall()
     eras = db.execute(
-        "SELECT * FROM era WHERE championship_id = ? ORDER BY start_cycle_id, id",
+        "SELECT * FROM era WHERE championship_id = ? ORDER BY start_year_id, id",
         (cid,)).fetchall()
     era_color = {e["id"]: ERA_PALETTE[i % len(ERA_PALETTE)] for i, e in enumerate(eras)}
     by_sid = {s["id"]: s for s in seasons}
@@ -3173,10 +3191,10 @@ def championship_hub(cid):
     if visits:
         marks = ",".join("?" * len(visits))
         for c in db.execute(f"""
-            SELECT circuit.*, d.full_name AS rec_driver, cyc.name AS rec_cycle
+            SELECT circuit.*, d.full_name AS rec_driver, cyc.name AS rec_year
             FROM circuit
             LEFT JOIN driver d ON d.id = circuit.lap_record_driver_id
-            LEFT JOIN cycle cyc ON cyc.id = circuit.lap_record_cycle_id
+            LEFT JOIN year cyc ON cyc.id = circuit.lap_record_year_id
             WHERE circuit.id IN ({marks})
             ORDER BY circuit.name
         """, list(visits)):
@@ -3197,25 +3215,25 @@ def championship_hub(cid):
             circuits.append(row)
 
     # ── Timeline: this championship's window of the universe ──────────
-    cycles = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
-    cidx = {c["id"]: i for i, c in enumerate(cycles)}
+    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
+    cidx = {c["id"]: i for i, c in enumerate(years)}
     bounds = []
     for s in seasons:
-        if s["cycle_id"] in cidx:
-            bounds.append(cidx[s["cycle_id"]])
-            bounds.append(cidx.get(s["end_cycle_id"], cidx[s["cycle_id"]]))
+        if s["year_id"] in cidx:
+            bounds.append(cidx[s["year_id"]])
+            bounds.append(cidx.get(s["end_year_id"], cidx[s["year_id"]]))
     for e in eras:
-        for k in ("start_cycle_id", "end_cycle_id"):
+        for k in ("start_year_id", "end_year_id"):
             if e[k] in cidx:
                 bounds.append(cidx[e[k]])
-    lo, hi = (min(bounds), max(bounds)) if bounds else (0, max(len(cycles) - 1, 0))
+    lo, hi = (min(bounds), max(bounds)) if bounds else (0, max(len(years) - 1, 0))
     off = lo * 4
     bars = []
     for s in seasons:
-        if s["cycle_id"] not in cidx:
+        if s["year_id"] not in cidx:
             continue
-        start = cidx[s["cycle_id"]] * 4 + ((s["start_quarter"] or 1) - 1) - off
-        endc = s["end_cycle_id"] if s["end_cycle_id"] in cidx else s["cycle_id"]
+        start = cidx[s["year_id"]] * 4 + ((s["start_quarter"] or 1) - 1) - off
+        endc = s["end_year_id"] if s["end_year_id"] in cidx else s["year_id"]
         end = cidx[endc] * 4 + (s["end_quarter"] or 4) - off
         if end <= start:
             end = start + 1
@@ -3235,23 +3253,23 @@ def championship_hub(cid):
             lane_ends.append(b["start"] + b["span"])
     era_bands = []
     for e in eras:
-        own = [s for s in seasons if s["era_id"] == e["id"] and s["cycle_id"] in cidx]
-        a = cidx[e["start_cycle_id"]] if e["start_cycle_id"] in cidx else \
-            (min(cidx[s["cycle_id"]] for s in own) if own else None)
-        z = cidx[e["end_cycle_id"]] if e["end_cycle_id"] in cidx else \
-            (max(cidx.get(s["end_cycle_id"], cidx[s["cycle_id"]]) for s in own) if own else None)
+        own = [s for s in seasons if s["era_id"] == e["id"] and s["year_id"] in cidx]
+        a = cidx[e["start_year_id"]] if e["start_year_id"] in cidx else \
+            (min(cidx[s["year_id"]] for s in own) if own else None)
+        z = cidx[e["end_year_id"]] if e["end_year_id"] in cidx else \
+            (max(cidx.get(s["end_year_id"], cidx[s["year_id"]]) for s in own) if own else None)
         if a is None:
             continue
         if z is None or z < a:
             z = a
         era_bands.append({"id": e["id"], "name": e["name"], "color": era_color[e["id"]],
                           "start": a * 4 - off, "span": (z - a + 1) * 4})
-    cycle_color = {}
+    year_color = {}
     for band in era_bands:
         for q in range(band["start"], band["start"] + band["span"], 4):
-            cycle_color.setdefault((q + off) // 4, band["color"])
-    cycle_rows = [{"id": c["id"], "name": c["name"], "color": cycle_color.get(i)}
-                  for i, c in enumerate(cycles) if lo <= i <= hi]
+            year_color.setdefault((q + off) // 4, band["color"])
+    year_rows = [{"id": c["id"], "name": c["name"], "color": year_color.get(i)}
+                  for i, c in enumerate(years) if lo <= i <= hi]
 
     # ── Showcars ──────────────────────────────────────────────────────
     showcars = db.execute("""
@@ -3300,7 +3318,7 @@ def championship_hub(cid):
     return render_template(
         "championship_hub.html", ch=ch, lg=lg, quick=quick,
         seasons=seasons, eras=eras, era_color=era_color, latest=latest,
-        cycle_rows=cycle_rows, bars=bars, lane_count=max(len(lane_ends), 1),
+        year_rows=year_rows, bars=bars, lane_count=max(len(lane_ends), 1),
         era_bands=era_bands, constructors=constructors, drivers=drivers,
         circuits=circuits, showcars=showcars, current_showcar=current,
         pb_drivers=pb_drivers, pb_teams=pb_teams)
@@ -3419,18 +3437,18 @@ def list_eras():
     db = get_flask_db()
     rows = db.execute("""
         SELECT era.*, championship.name AS champ_name,
-               sc.name AS start_cycle_name, ec.name AS end_cycle_name,
+               sc.name AS start_year_name, ec.name AS end_year_name,
                (SELECT COUNT(*) FROM season WHERE season.era_id = era.id) AS seasons
         FROM era
         JOIN championship ON era.championship_id = championship.id
-        LEFT JOIN cycle sc ON era.start_cycle_id = sc.id
-        LEFT JOIN cycle ec ON era.end_cycle_id = ec.id
+        LEFT JOIN year sc ON era.start_year_id = sc.id
+        LEFT JOIN year ec ON era.end_year_id = ec.id
         ORDER BY championship.name, era.name
     """).fetchall()
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
-    cycles = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
     return render_template("eras.html", eras=rows, championships=championships,
-                           cycles=cycles)
+                           years=years)
 
 
 @app.route("/eras/add", methods=["POST"])
@@ -3438,16 +3456,16 @@ def add_era():
     name = request.form.get("name", "").strip()
     champ_id = request.form.get("championship_id", type=int)
     base_rules = request.form.get("base_rules", "").strip() or None
-    start_cycle = request.form.get("start_cycle_id", type=int) or None
-    end_cycle = request.form.get("end_cycle_id", type=int) or None
+    start_year = request.form.get("start_year_id", type=int) or None
+    end_year = request.form.get("end_year_id", type=int) or None
     if not name or not champ_id:
         flash("Era name and championship are required.")
         return redirect(url_for("list_eras"))
     db = get_flask_db()
     db.execute(
-        "INSERT INTO era (championship_id, name, base_rules, start_cycle_id, end_cycle_id) "
+        "INSERT INTO era (championship_id, name, base_rules, start_year_id, end_year_id) "
         "VALUES (?, ?, ?, ?, ?)",
-        (champ_id, name, base_rules, start_cycle, end_cycle),
+        (champ_id, name, base_rules, start_year, end_year),
     )
     db.commit()
     flash(f"Era '{name}' created.")
@@ -3461,15 +3479,15 @@ def edit_era(eid):
         name = request.form.get("name", "").strip()
         champ_id = request.form.get("championship_id", type=int)
         base_rules = request.form.get("base_rules", "").strip() or None
-        start_cycle = request.form.get("start_cycle_id", type=int) or None
-        end_cycle = request.form.get("end_cycle_id", type=int) or None
+        start_year = request.form.get("start_year_id", type=int) or None
+        end_year = request.form.get("end_year_id", type=int) or None
         if not name or not champ_id:
             flash("Era name and championship are required.")
             return redirect(url_for("edit_era", eid=eid))
         db.execute(
             "UPDATE era SET championship_id = ?, name = ?, base_rules = ?, "
-            "start_cycle_id = ?, end_cycle_id = ? WHERE id = ?",
-            (champ_id, name, base_rules, start_cycle, end_cycle, eid),
+            "start_year_id = ?, end_year_id = ? WHERE id = ?",
+            (champ_id, name, base_rules, start_year, end_year, eid),
         )
         db.commit()
         flash("Era updated.")
@@ -3479,9 +3497,9 @@ def edit_era(eid):
         flash("Era not found.")
         return redirect(url_for("list_eras"))
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
-    cycles = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
     return render_template("edit_era.html", era=row, championships=championships,
-                           cycles=cycles)
+                           years=years)
 
 
 @app.route("/eras/<int:eid>/delete", methods=["POST"])
@@ -3551,7 +3569,7 @@ def inherit_season_rules(new_season_id, era_id):
     db = get_flask_db()
     previous = db.execute("""
         SELECT s.id FROM season s
-        JOIN cycle c ON s.cycle_id = c.id
+        JOIN year c ON s.year_id = c.id
         WHERE s.era_id = ? AND s.id != ?
         ORDER BY c.id DESC, s.season_number DESC
         LIMIT 1
@@ -3570,28 +3588,28 @@ def inherit_season_rules(new_season_id, era_id):
 def list_seasons():
     db = get_flask_db()
     rows = db.execute("""
-        SELECT season.*, era.name AS era_name, cycle.name AS cycle_name,
+        SELECT season.*, era.name AS era_name, year.name AS year_name,
                championship.name AS champ_name
         FROM season
         JOIN era ON season.era_id = era.id
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN championship ON era.championship_id = championship.id
-        ORDER BY cycle.id, championship.name, season.season_number
+        ORDER BY year.id, championship.name, season.season_number
     """).fetchall()
     eras = db.execute("""
         SELECT era.*, championship.name AS champ_name
         FROM era JOIN championship ON era.championship_id = championship.id
         ORDER BY championship.name, era.name
     """).fetchall()
-    cycles = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
     return render_template("seasons.html", seasons=rows, eras=eras,
-                           cycles=cycles, rules=season_rules())
+                           years=years, rules=season_rules())
 
 
 @app.route("/seasons/add", methods=["POST"])
 def add_season():
     era_id = request.form.get("era_id", type=int)
-    cycle_id = request.form.get("cycle_id", type=int)
+    year_id = posted_year_id("year_number", "year_id")
     season_number = request.form.get("season_number", type=int)
     extra_rules = request.form.get("extra_rules", "").strip() or None
     spec_kg = request.form.get("spec_kg", type=int)
@@ -3599,17 +3617,17 @@ def add_season():
     spec_engine = request.form.get("spec_engine", "").strip() or None
     start_quarter = request.form.get("start_quarter", 1, type=int)
     end_quarter = request.form.get("end_quarter", 4, type=int)
-    end_cycle_id = request.form.get("end_cycle_id", type=int) or None
-    if not era_id or not cycle_id or season_number is None:
-        flash("Era, cycle, and season number are required.")
+    end_year_id = posted_year_id("end_year_number", "end_year_id")
+    if not era_id or not year_id or season_number is None:
+        flash("Era, year, and season number are required.")
         return redirect(url_for("list_seasons"))
     db = get_flask_db()
     db.execute(
-        "INSERT INTO season (era_id, cycle_id, season_number, extra_rules, "
-        "spec_kg, spec_hp, spec_engine, start_quarter, end_quarter, end_cycle_id) "
+        "INSERT INTO season (era_id, year_id, season_number, extra_rules, "
+        "spec_kg, spec_hp, spec_engine, start_quarter, end_quarter, end_year_id) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (era_id, cycle_id, season_number, extra_rules, spec_kg, spec_hp,
-         spec_engine, start_quarter, end_quarter, end_cycle_id),
+        (era_id, year_id, season_number, extra_rules, spec_kg, spec_hp,
+         spec_engine, start_quarter, end_quarter, end_year_id),
     )
     new_id = db.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
 
@@ -3630,7 +3648,7 @@ def edit_season(sid):
     db = get_flask_db()
     if request.method == "POST":
         era_id = request.form.get("era_id", type=int)
-        cycle_id = request.form.get("cycle_id", type=int)
+        year_id = posted_year_id("year_number", "year_id")
         season_number = request.form.get("season_number", type=int)
         extra_rules = request.form.get("extra_rules", "").strip() or None
         spec_kg = request.form.get("spec_kg", type=int)
@@ -3638,13 +3656,13 @@ def edit_season(sid):
         spec_engine = request.form.get("spec_engine", "").strip() or None
         start_quarter = request.form.get("start_quarter", 1, type=int)
         end_quarter = request.form.get("end_quarter", 4, type=int)
-        end_cycle_id = request.form.get("end_cycle_id", type=int) or None
+        end_year_id = posted_year_id("end_year_number", "end_year_id")
         db.execute(
-            "UPDATE season SET era_id=?, cycle_id=?, season_number=?, extra_rules=?, "
+            "UPDATE season SET era_id=?, year_id=?, season_number=?, extra_rules=?, "
             "spec_kg=?, spec_hp=?, spec_engine=?, start_quarter=?, end_quarter=?, "
-            "end_cycle_id=? WHERE id=?",
-            (era_id, cycle_id, season_number, extra_rules, spec_kg, spec_hp,
-             spec_engine, start_quarter, end_quarter, end_cycle_id, sid),
+            "end_year_id=? WHERE id=?",
+            (era_id, year_id, season_number, extra_rules, spec_kg, spec_hp,
+             spec_engine, start_quarter, end_quarter, end_year_id, sid),
         )
         save_season_rule_states(sid, request.form)
         db.commit()
@@ -3659,14 +3677,14 @@ def edit_season(sid):
         FROM era JOIN championship ON era.championship_id = championship.id
         ORDER BY championship.name, era.name
     """).fetchall()
-    cycles = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
     states = season_rule_states(sid)
     # Archived rules stay visible on a season that actually used one.
     shown = list(season_rules())
     shown += [r for r in season_rules(include_archived=True)
               if r["is_archived"] and states.get(r["id"])]
     return render_template("edit_season.html", season=row, eras=eras,
-                           cycles=cycles, rules=shown, rule_states=states)
+                           years=years, rules=shown, rule_states=states)
 
 
 @app.route("/seasons/<int:sid>/delete", methods=["POST"])
@@ -3679,14 +3697,14 @@ def season_detail(sid):
     """Season hub: races timeline, per-race result widgets, interval standings."""
     db = get_flask_db()
     season = db.execute("""
-        SELECT season.*, era.name AS era_name, cycle.name AS cycle_name,
-               ec.name AS end_cycle_name,
+        SELECT season.*, era.name AS era_name, year.name AS year_name,
+               ec.name AS end_year_name,
                championship.name AS champ_name, championship.tier AS champ_tier,
                championship.id AS champ_id, championship.accent_color AS champ_accent
         FROM season
         JOIN era   ON season.era_id  = era.id
-        JOIN cycle ON season.cycle_id = cycle.id
-        LEFT JOIN cycle ec ON season.end_cycle_id = ec.id
+        JOIN year ON season.year_id = year.id
+        LEFT JOIN year ec ON season.end_year_id = ec.id
         JOIN championship ON era.championship_id = championship.id
         WHERE season.id = ?
     """, (sid,)).fetchone()
@@ -3781,11 +3799,11 @@ def list_circuits():
     db = get_flask_db()
     rows = db.execute("""
         SELECT circuit.*, driver.full_name AS record_holder,
-               cycle.name AS record_cycle_name,
+               year.name AS record_year_name,
                (SELECT COUNT(*) FROM race WHERE race.circuit_id = circuit.id) AS races
         FROM circuit
         LEFT JOIN driver ON circuit.lap_record_driver_id = driver.id
-        LEFT JOIN cycle ON circuit.lap_record_cycle_id = cycle.id
+        LEFT JOIN year ON circuit.lap_record_year_id = year.id
         ORDER BY circuit.name
     """).fetchall()
     drivers = db.execute("SELECT id, full_name FROM driver ORDER BY full_name").fetchall()
@@ -3793,7 +3811,7 @@ def list_circuits():
     rows = search_rows(rows, q, "name", "circuit_type", "pitlane_type")
     return render_template(
         "circuits.html", circuits=rows, drivers=drivers, q=q,
-        cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall())
+        years=db.execute("SELECT * FROM year ORDER BY id").fetchall())
 
 
 @app.route("/circuits/add", methods=["POST"])
@@ -3807,7 +3825,7 @@ def add_circuit():
     db.execute(
         "INSERT INTO circuit (name, length_km, circuit_type, pitlane_type, "
         "complexity_score, difficulty_score, lap_record_time, lap_record_driver_id, "
-        "rating, layout_image, lap_record_cycle_id, lap_record_quarter) "
+        "rating, layout_image, lap_record_year_id, lap_record_quarter) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             name,
@@ -3820,7 +3838,7 @@ def add_circuit():
             request.form.get("lap_record_driver_id", type=int) or None,
             request.form.get("rating", type=float),
             layout,
-            request.form.get("lap_record_cycle_id", type=int) or None,
+            request.form.get("lap_record_year_id", type=int) or None,
             request.form.get("lap_record_quarter", type=int) or None,
         ),
     )
@@ -3846,7 +3864,7 @@ def edit_circuit(cid):
             "UPDATE circuit SET name=?, length_km=?, circuit_type=?, pitlane_type=?, "
             "complexity_score=?, difficulty_score=?, lap_record_time=?, "
             "lap_record_driver_id=?, rating=?, layout_image=?, "
-            "lap_record_cycle_id=?, lap_record_quarter=? WHERE id=?",
+            "lap_record_year_id=?, lap_record_quarter=? WHERE id=?",
             (
                 request.form.get("name", "").strip(),
                 request.form.get("length_km", type=float),
@@ -3858,7 +3876,7 @@ def edit_circuit(cid):
                 request.form.get("lap_record_driver_id", type=int) or None,
                 request.form.get("rating", type=float),
                 layout,
-                request.form.get("lap_record_cycle_id", type=int) or None,
+                request.form.get("lap_record_year_id", type=int) or None,
                 request.form.get("lap_record_quarter", type=int) or None,
                 cid,
             ),
@@ -3873,7 +3891,7 @@ def edit_circuit(cid):
     drivers = db.execute("SELECT id, full_name FROM driver ORDER BY full_name").fetchall()
     return render_template(
         "edit_circuit.html", circuit=row, drivers=drivers,
-        cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall())
+        years=db.execute("SELECT * FROM year ORDER BY id").fetchall())
 
 
 @app.route("/circuits/<int:cid>/delete", methods=["POST"])
@@ -3983,16 +4001,16 @@ def driver_profile(did):
         SELECT c.*, te.team_name, te.entry_name, te.color_primary, te.id AS te_id,
                te.franchise_id,
                season.season_number, season.id AS season_id, season.is_completed,
-               cycle.name AS cycle_name, championship.name AS champ_name,
+               year.name AS year_name, championship.name AS champ_name,
                championship.id AS champ_id, championship.tier AS champ_tier
         FROM contract c
         JOIN team_entry te ON c.team_entry_id = te.id
         JOIN season ON te.season_id = season.id
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         WHERE c.driver_id = ?
-        ORDER BY cycle.id, season.season_number
+        ORDER BY year.id, season.season_number
     """, (did,)).fetchall()
 
     season_stats = {}
@@ -4016,17 +4034,17 @@ def driver_profile(did):
         number_history = db.execute("""
             SELECT d.full_name AS driver_name, d.id AS driver_id,
                    te.team_name, te.entry_name, season.season_number,
-                   cycle.name AS cycle_name, championship.name AS champ_name,
+                   year.name AS year_name, championship.name AS champ_name,
                    championship.id AS champ_id, championship.tier AS champ_tier
             FROM contract c
             JOIN driver d ON c.driver_id = d.id
             JOIN team_entry te ON c.team_entry_id = te.id
             JOIN season ON te.season_id = season.id
-            JOIN cycle ON season.cycle_id = cycle.id
+            JOIN year ON season.year_id = year.id
             JOIN era ON season.era_id = era.id
             JOIN championship ON era.championship_id = championship.id
             WHERE COALESCE(c.race_number, d.preferred_number) = ?
-            ORDER BY cycle.id, season.season_number
+            ORDER BY year.id, season.season_number
         """, (driver["preferred_number"],)).fetchall()
 
     career_lanes = timeline_lanes(career, entry_key)
@@ -4090,16 +4108,16 @@ def _staff_role_from_form():
 
 def _appointment_form_values(form):
     """Everything the appointment forms post, parsed but not yet judged."""
-    end_cycle = form.get("end_cycle_id", type=int) or None
+    end_year = form.get("end_year_id", type=int) or None
     return {
         "franchise_id":   form.get("franchise_id", type=int),
         "role_select":    (form.get("role_select") or "").strip(),
         "role_custom":    (form.get("role_custom") or "").strip(),
-        "start_cycle_id": form.get("start_cycle_id", type=int) or None,
+        "start_year_id": form.get("start_year_id", type=int) or None,
         "start_quarter":  form.get("start_quarter", type=int),
-        "end_cycle_id":   end_cycle,
-        # A quarter with no end cycle would be a dangling half-date.
-        "end_quarter":    form.get("end_quarter", type=int) if end_cycle else None,
+        "end_year_id":   end_year,
+        # A quarter with no end year would be a dangling half-date.
+        "end_quarter":    form.get("end_quarter", type=int) if end_year else None,
     }
 
 
@@ -4108,40 +4126,40 @@ def _validate_appointment(v):
 
     A missing END stays legal: an open appointment is what carries staff
     into every future season with nothing to re-enter. Only a missing
-    START is rejected. Positions compare as (cycle order, quarter), the
-    same pairing ranges_overlap uses - cycles order by cycle.id."""
+    START is rejected. Positions compare as (year order, quarter), the
+    same pairing ranges_overlap uses - years order by year.id."""
     if not v["franchise_id"]:
         return "Pick a team for the appointment."
-    if not v["start_cycle_id"]:
-        return "Start cycle is required."
+    if not v["start_year_id"]:
+        return "Start year is required."
     if v["start_quarter"] not in QUARTERS:
         return "Start quarter must be Q1-Q4."
-    if v["end_cycle_id"]:
+    if v["end_year_id"]:
         if v["end_quarter"] not in QUARTERS:
             return "End quarter must be Q1-Q4."
-        if ((v["end_cycle_id"], v["end_quarter"])
-                < (v["start_cycle_id"], v["start_quarter"])):
+        if ((v["end_year_id"], v["end_quarter"])
+                < (v["start_year_id"], v["start_quarter"])):
             return "The appointment cannot end before it starts."
     return None
 
 
 def _appointment_rows(staff_id):
-    """A staff member's posts, oldest first, with cycle names resolved."""
+    """A staff member's posts, oldest first, with year names resolved."""
     db = get_flask_db()
     return db.execute("""
         SELECT a.*, f.original_name AS franchise_name,
-               sc.name AS start_cycle_name, ec.name AS end_cycle_name
+               sc.name AS start_year_name, ec.name AS end_year_name
         FROM appointment a
         JOIN franchise f ON a.franchise_id = f.id
-        LEFT JOIN cycle sc ON a.start_cycle_id = sc.id
-        LEFT JOIN cycle ec ON a.end_cycle_id = ec.id
+        LEFT JOIN year sc ON a.start_year_id = sc.id
+        LEFT JOIN year ec ON a.end_year_id = ec.id
         WHERE a.staff_id = ?
-        ORDER BY a.start_cycle_id, a.start_quarter
+        ORDER BY a.start_year_id, a.start_quarter
     """, (staff_id,)).fetchall()
 
 
 def franchise_appointments(franchise_ids, open_only=False):
-    """Appointments at one or more franchises, with staff and cycle names.
+    """Appointments at one or more franchises, with staff and year names.
 
     Ordered so current posts read first, then most recent history."""
     ids = [franchise_ids] if isinstance(franchise_ids, int) else list(franchise_ids)
@@ -4149,19 +4167,19 @@ def franchise_appointments(franchise_ids, open_only=False):
         return []
     db = get_flask_db()
     marks = ",".join("?" * len(ids))
-    clause = "AND a.end_cycle_id IS NULL" if open_only else ""
+    clause = "AND a.end_year_id IS NULL" if open_only else ""
     return db.execute(f"""
         SELECT a.*, s.full_name, s.role AS staff_role, s.status AS staff_status,
                s.nationality, s.prestige_override,
                f.original_name AS franchise_name,
-               sc.name AS start_cycle_name, ec.name AS end_cycle_name
+               sc.name AS start_year_name, ec.name AS end_year_name
         FROM appointment a
         JOIN staff s ON a.staff_id = s.id
         JOIN franchise f ON a.franchise_id = f.id
-        LEFT JOIN cycle sc ON a.start_cycle_id = sc.id
-        LEFT JOIN cycle ec ON a.end_cycle_id = ec.id
+        LEFT JOIN year sc ON a.start_year_id = sc.id
+        LEFT JOIN year ec ON a.end_year_id = ec.id
         WHERE a.franchise_id IN ({marks}) {clause}
-        ORDER BY (a.end_cycle_id IS NOT NULL), a.start_cycle_id DESC,
+        ORDER BY (a.end_year_id IS NOT NULL), a.start_year_id DESC,
                  a.start_quarter DESC
     """, ids).fetchall()
 
@@ -4400,14 +4418,14 @@ def franchise_name_history(fid):
     db = get_flask_db()
     rows = db.execute("""
         SELECT te.team_name, season.season_number, championship.name AS champ_name,
-               championship.id AS champ_id, cycle.id AS cycle_order
+               championship.id AS champ_id, year.id AS year_order
         FROM team_entry te
         JOIN season ON te.season_id = season.id
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         WHERE te.franchise_id = ?
-        ORDER BY championship.id, cycle.id, season.season_number
+        ORDER BY championship.id, year.id, season.season_number
     """, (fid,)).fetchall()
 
     spans = []
@@ -4458,8 +4476,8 @@ def list_staff():
             SELECT f.original_name AS franchise_name, f.id AS franchise_id, a.role
             FROM appointment a
             JOIN franchise f ON a.franchise_id = f.id
-            WHERE a.staff_id = ? AND a.end_cycle_id IS NULL
-            ORDER BY a.start_cycle_id DESC, a.start_quarter DESC
+            WHERE a.staff_id = ? AND a.end_year_id IS NULL
+            ORDER BY a.start_year_id DESC, a.start_quarter DESC
         """, (s["id"],)).fetchone()
         meta[s["id"]] = {
             "tier": label, "color": color, "overridden": overridden,
@@ -4529,12 +4547,12 @@ def _staff_profile_page(sid, appt_form=None, status=200):
     covered = []
     for appt, s in staff_season_entries(sid):
         te = db.execute("""
-            SELECT te.team_name, te.id AS te_id, cycle.name AS cycle_name,
+            SELECT te.team_name, te.id AS te_id, year.name AS year_name,
                    championship.name AS champ_name, championship.tier AS champ_tier,
                    season.season_number, season.is_completed
             FROM team_entry te
             JOIN season ON te.season_id = season.id
-            JOIN cycle ON season.cycle_id = cycle.id
+            JOIN year ON season.year_id = year.id
             JOIN era ON season.era_id = era.id
             JOIN championship ON era.championship_id = championship.id
             WHERE te.id = ?
@@ -4559,7 +4577,7 @@ def _staff_profile_page(sid, appt_form=None, status=200):
         record=staff_record(sid), appt_form=appt_form,
         franchises=db.execute(
             "SELECT * FROM franchise ORDER BY original_name").fetchall(),
-        cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall(),
+        years=db.execute("SELECT * FROM year ORDER BY id").fetchall(),
     ), status
 
 
@@ -4619,14 +4637,14 @@ def add_appointment(sid):
         # Hand the input back with the panel open, rather than dropping it.
         return _staff_profile_page(sid, appt_form=values, status=400)
     db.execute(
-        "INSERT INTO appointment (staff_id, franchise_id, role, start_cycle_id, "
-        "start_quarter, end_cycle_id, end_quarter) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, "
+        "start_quarter, end_year_id, end_quarter) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (
             sid, values["franchise_id"],
             _staff_role_from_form(),
-            values["start_cycle_id"],
+            values["start_year_id"],
             values["start_quarter"],
-            values["end_cycle_id"],
+            values["end_year_id"],
             values["end_quarter"],
         ),
     )
@@ -4651,8 +4669,8 @@ def edit_appointment(aid):
             # Re-render with what was typed, not with what is stored.
             kept = dict(appt)
             kept.update({k: values[k] for k in
-                         ("franchise_id", "start_cycle_id", "start_quarter",
-                          "end_cycle_id", "end_quarter")})
+                         ("franchise_id", "start_year_id", "start_quarter",
+                          "end_year_id", "end_quarter")})
             kept["role"] = _staff_role_from_form()
             return render_template(
                 "edit_appointment.html", appt=kept,
@@ -4660,17 +4678,17 @@ def edit_appointment(aid):
                                   (appt["staff_id"],)).fetchone(),
                 franchises=db.execute(
                     "SELECT * FROM franchise ORDER BY original_name").fetchall(),
-                cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall(),
+                years=db.execute("SELECT * FROM year ORDER BY id").fetchall(),
             ), 400
         db.execute(
-            "UPDATE appointment SET franchise_id=?, role=?, start_cycle_id=?, "
-            "start_quarter=?, end_cycle_id=?, end_quarter=? WHERE id=?",
+            "UPDATE appointment SET franchise_id=?, role=?, start_year_id=?, "
+            "start_quarter=?, end_year_id=?, end_quarter=? WHERE id=?",
             (
                 values["franchise_id"],
                 _staff_role_from_form(),
-                values["start_cycle_id"],
+                values["start_year_id"],
                 values["start_quarter"],
-                values["end_cycle_id"],
+                values["end_year_id"],
                 values["end_quarter"],
                 aid,
             ),
@@ -4685,7 +4703,7 @@ def edit_appointment(aid):
                           (appt["staff_id"],)).fetchone(),
         franchises=db.execute(
             "SELECT * FROM franchise ORDER BY original_name").fetchall(),
-        cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall(),
+        years=db.execute("SELECT * FROM year ORDER BY id").fetchall(),
     )
 
 
@@ -4697,22 +4715,22 @@ def end_appointment(aid):
     if appt is None:
         flash("Appointment not found.")
         return redirect(url_for("list_staff"))
-    end_cycle = request.form.get("end_cycle_id", type=int)
-    if not end_cycle:
-        flash("Pick the cycle the post ended in.")
+    end_year = request.form.get("end_year_id", type=int)
+    if not end_year:
+        flash("Pick the year the post ended in.")
         return redirect(url_for("staff_profile", sid=appt["staff_id"]))
     end_quarter = request.form.get("end_quarter", 4, type=int)
     if end_quarter not in QUARTERS:
         flash("End quarter must be Q1-Q4.")
         return redirect(url_for("staff_profile", sid=appt["staff_id"]))
-    if appt["start_cycle_id"] and ((end_cycle, end_quarter)
-                                   < (appt["start_cycle_id"],
+    if appt["start_year_id"] and ((end_year, end_quarter)
+                                   < (appt["start_year_id"],
                                       appt["start_quarter"] or 1)):
         flash("The appointment cannot end before it starts.")
         return redirect(url_for("staff_profile", sid=appt["staff_id"]))
     db.execute(
-        "UPDATE appointment SET end_cycle_id = ?, end_quarter = ? WHERE id = ?",
-        (end_cycle, end_quarter, aid),
+        "UPDATE appointment SET end_year_id = ?, end_quarter = ? WHERE id = ?",
+        (end_year, end_quarter, aid),
     )
     db.commit()
     flash("Appointment ended.")
@@ -4786,7 +4804,7 @@ def franchise_profile(fid):
     timeline = db.execute("""
         SELECT te.*, season.season_number, season.is_completed,
                season.id AS season_id,
-               cycle.name AS cycle_name, cycle.id AS cycle_order,
+               year.name AS year_name, year.id AS year_order,
                championship.name AS champ_name, championship.id AS champ_id,
                championship.tier AS champ_tier,
                manufacturer.name AS manufacturer_name,
@@ -4801,12 +4819,12 @@ def franchise_profile(fid):
                 WHERE c.team_entry_id = te.id)                        AS drivers
         FROM team_entry te
         JOIN season ON te.season_id = season.id
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         JOIN manufacturer ON te.manufacturer_id = manufacturer.id
         WHERE te.franchise_id = ?
-        ORDER BY cycle.id, season.season_number
+        ORDER BY year.id, season.season_number
     """, (fid,)).fetchall()
 
     children = db.execute(
@@ -4924,7 +4942,7 @@ def manufacturer_profile(mid):
 
     timeline = db.execute("""
         SELECT te.*, season.season_number, season.is_completed,
-               cycle.name AS cycle_name,
+               year.name AS year_name,
                championship.name AS champ_name, championship.tier AS champ_tier,
                franchise.original_name AS franchise_name,
                (SELECT COUNT(*) FROM race_result rr JOIN race r ON rr.race_id = r.id
@@ -4935,12 +4953,12 @@ def manufacturer_profile(mid):
                   AND rr.status = 'classified')                       AS podiums
         FROM team_entry te
         JOIN season ON te.season_id = season.id
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         JOIN franchise ON te.franchise_id = franchise.id
         WHERE te.manufacturer_id = ?
-        ORDER BY cycle.id, season.season_number
+        ORDER BY year.id, season.season_number
     """, (mid,)).fetchall()
 
     prestige = manufacturer_prestige(manufacturer, len(timeline))
@@ -4992,31 +5010,31 @@ def list_teams():
                manufacturer.name       AS manufacturer_name,
                season.season_number,
                season.is_completed,
-               cycle.name              AS cycle_name,
+               year.name              AS year_name,
                championship.name       AS champ_name
         FROM team_entry te
         JOIN franchise    ON te.franchise_id    = franchise.id
         JOIN manufacturer ON te.manufacturer_id = manufacturer.id
         JOIN season       ON te.season_id       = season.id
-        JOIN cycle        ON season.cycle_id    = cycle.id
+        JOIN year        ON season.year_id    = year.id
         JOIN era          ON season.era_id      = era.id
         JOIN championship ON era.championship_id = championship.id
-        ORDER BY cycle.id DESC, championship.name, te.team_name
+        ORDER BY year.id DESC, championship.name, te.team_name
     """).fetchall()
     franchises = db.execute("SELECT * FROM franchise ORDER BY original_name").fetchall()
     manufacturers = db.execute("SELECT * FROM manufacturer ORDER BY name").fetchall()
     seasons = db.execute("""
-        SELECT season.*, cycle.name AS cycle_name, championship.name AS champ_name
+        SELECT season.*, year.name AS year_name, championship.name AS champ_name
         FROM season
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         WHERE season.is_completed = 0
-        ORDER BY cycle.id DESC, championship.name
+        ORDER BY year.id DESC, championship.name
     """).fetchall()
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "team_name", "franchise_name", "manufacturer_name",
-                       "cycle_name")
+                       "year_name")
     return render_template(
         "teams.html", teams=rows, franchises=franchises,
         manufacturers=manufacturers, seasons=seasons, q=q,
@@ -5062,13 +5080,13 @@ def team_profile(tid):
                franchise.id AS fr_id,
                manufacturer.name AS manufacturer_name,
                season.season_number, season.is_completed, season.id AS season_id,
-               cycle.name AS cycle_name,
+               year.name AS year_name,
                championship.name AS champ_name, championship.tier AS champ_tier
         FROM team_entry te
         JOIN franchise ON te.franchise_id = franchise.id
         JOIN manufacturer ON te.manufacturer_id = manufacturer.id
         JOIN season ON te.season_id = season.id
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         WHERE te.id = ?
@@ -5097,7 +5115,7 @@ def team_profile(tid):
 
     # Franchise lineage timeline: every entry of the same franchise.
     franchise_timeline = db.execute("""
-        SELECT te.*, season.season_number, cycle.name AS cycle_name,
+        SELECT te.*, season.season_number, year.name AS year_name,
                championship.name AS champ_name, championship.tier AS champ_tier,
                manufacturer.name AS manufacturer_name,
                (SELECT COUNT(*) FROM race_result rr JOIN race r ON rr.race_id = r.id
@@ -5111,12 +5129,12 @@ def team_profile(tid):
                 WHERE c.team_entry_id = te.id)   AS drivers
         FROM team_entry te
         JOIN season ON te.season_id = season.id
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         JOIN manufacturer ON te.manufacturer_id = manufacturer.id
         WHERE te.franchise_id = ?
-        ORDER BY cycle.id, season.season_number
+        ORDER BY year.id, season.season_number
     """, (team["fr_id"],)).fetchall()
 
     loans = db.execute(
@@ -5141,8 +5159,8 @@ def team_profile(tid):
     """, (tid,)).fetchall()
 
     all_staff = franchise_appointments(team["fr_id"])
-    staff_current = [a for a in all_staff if a["end_cycle_id"] is None]
-    staff_past = [a for a in all_staff if a["end_cycle_id"] is not None]
+    staff_current = [a for a in all_staff if a["end_year_id"] is None]
+    staff_past = [a for a in all_staff if a["end_year_id"] is not None]
 
     return render_template("team_profile.html", team=team, roster=roster,
                            results=results, franchise_timeline=franchise_timeline,
@@ -5286,23 +5304,23 @@ def list_contracts():
                driver.full_name   AS driver_name,
                te.team_name       AS team_name,
                season.season_number,
-               cycle.name         AS cycle_name
+               year.name         AS year_name
         FROM contract
         JOIN driver     ON contract.driver_id     = driver.id
         JOIN team_entry te ON contract.team_entry_id = te.id
         JOIN season     ON te.season_id            = season.id
-        JOIN cycle      ON season.cycle_id         = cycle.id
-        ORDER BY cycle.id DESC, te.team_name,
+        JOIN year      ON season.year_id         = year.id
+        ORDER BY year.id DESC, te.team_name,
                  (contract.priority_order IS NULL), contract.priority_order
     """).fetchall()
     drivers = db.execute(
         "SELECT id, full_name, preferred_number FROM driver ORDER BY full_name"
     ).fetchall()
     teams = db.execute("""
-        SELECT te.id, te.team_name, season.season_number, cycle.name AS cycle_name
+        SELECT te.id, te.team_name, season.season_number, year.name AS year_name
         FROM team_entry te
         JOIN season ON te.season_id = season.id
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         WHERE season.is_completed = 0
         ORDER BY te.team_name
     """).fetchall()
@@ -5428,12 +5446,12 @@ def list_races():
     only = request.args.get("season_id", type=int)
     rows = db.execute("""
         SELECT race.*, circuit.name AS circuit_name,
-               season.season_number, cycle.name AS cycle_name,
+               season.season_number, year.name AS year_name,
                championship.name AS champ_name, season.id AS season_id
         FROM race
         JOIN circuit      ON race.circuit_id  = circuit.id
         JOIN season       ON race.season_id   = season.id
-        JOIN cycle        ON season.cycle_id  = cycle.id
+        JOIN year        ON season.year_id  = year.id
         JOIN era          ON season.era_id    = era.id
         JOIN championship ON era.championship_id = championship.id
         WHERE (? IS NULL OR season.id = ?)
@@ -5446,14 +5464,14 @@ def list_races():
         WHERE season.id = ?""", (only,)).fetchone() if only else None
     circuits = db.execute("SELECT id, name FROM circuit ORDER BY name").fetchall()
     seasons = db.execute("""
-        SELECT season.id, season.season_number, cycle.name AS cycle_name,
+        SELECT season.id, season.season_number, year.name AS year_name,
                championship.name AS champ_name
         FROM season
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         WHERE season.is_completed = 0
-        ORDER BY cycle.id DESC
+        ORDER BY year.id DESC
     """).fetchall()
     results_by_race = {}
     for r in db.execute("""
@@ -5565,12 +5583,12 @@ def list_results():
     if race_id:
         grid_race = db.execute("""
             SELECT race.*, circuit.name AS circuit_name, season.season_number,
-                   season.id AS season_id, cycle.name AS cycle_name,
+                   season.id AS season_id, year.name AS year_name,
                    championship.name AS champ_name
             FROM race
             JOIN circuit ON race.circuit_id = circuit.id
             JOIN season ON race.season_id = season.id
-            JOIN cycle ON season.cycle_id = cycle.id
+            JOIN year ON season.year_id = year.id
             JOIN era ON season.era_id = era.id
             JOIN championship ON era.championship_id = championship.id
             WHERE race.id = ?
@@ -5601,29 +5619,29 @@ def list_results():
                circuit.name     AS circuit_name,
                race.round_number,
                season.season_number,
-               cycle.name       AS cycle_name
+               year.name       AS year_name
         FROM race_result rr
         JOIN driver     ON rr.driver_id     = driver.id
         JOIN team_entry te ON rr.team_entry_id = te.id
         JOIN race       ON rr.race_id       = race.id
         JOIN circuit    ON race.circuit_id   = circuit.id
         JOIN season     ON race.season_id    = season.id
-        JOIN cycle      ON season.cycle_id   = cycle.id
+        JOIN year      ON season.year_id   = year.id
         WHERE (? IS NULL OR season.id = ?)
-        ORDER BY cycle.id DESC, race.round_number, rr.finish_position
+        ORDER BY year.id DESC, race.round_number, rr.finish_position
     """, (season_id, season_id)).fetchall()
     races = db.execute("""
         SELECT race.id, race.round_number, circuit.name AS circuit_name,
-               season.season_number, cycle.name AS cycle_name
+               season.season_number, year.name AS year_name
         FROM race
         JOIN circuit ON race.circuit_id = circuit.id
         JOIN season  ON race.season_id  = season.id
-        JOIN cycle   ON season.cycle_id = cycle.id
+        JOIN year   ON season.year_id = year.id
         JOIN era     ON era.id = season.era_id
         JOIN championship ON championship.id = era.championship_id
         WHERE (? IS NULL OR season.id = ?)
-        -- Championship, then season, then round. Ordering by cycle first
-        -- interleaved two series that share a cycle: S19 R1, S11 R1,
+        -- Championship, then season, then round. Ordering by year first
+        -- interleaved two series that share a year: S19 R1, S11 R1,
         -- S19 R2, S11 R2 ...
         ORDER BY championship.name, season.season_number, race.round_number
     """, (season_id, season_id)).fetchall()
@@ -5788,10 +5806,10 @@ def list_loans():
     db = get_flask_db()
     rows = db.execute("""
         SELECT loan.*, te.team_name, te.current_budget,
-               cycle.name AS taken_cycle_name
+               year.name AS taken_year_name
         FROM loan
         JOIN team_entry te ON loan.team_entry_id = te.id
-        LEFT JOIN cycle ON loan.taken_cycle_id = cycle.id
+        LEFT JOIN year ON loan.taken_year_id = year.id
         ORDER BY loan.is_paid, loan.id DESC
     """).fetchall()
     return render_template("loans.html", loans=rows)
@@ -5813,10 +5831,10 @@ def edit_loan(lid):
     if request.method == "POST":
         loan_type = request.form.get("loan_type", "voluntary")
         db.execute(
-            "UPDATE loan SET loan_type=?, taken_cycle_id=?, taken_quarter=? "
+            "UPDATE loan SET loan_type=?, taken_year_id=?, taken_quarter=? "
             "WHERE id=?",
             (loan_type if loan_type in LOAN_TYPES else "voluntary",
-             request.form.get("taken_cycle_id", type=int) or None,
+             request.form.get("taken_year_id", type=int) or None,
              request.form.get("taken_quarter", type=int) or None,
              lid),
         )
@@ -5828,7 +5846,7 @@ def edit_loan(lid):
         "edit_loan.html", loan=loan,
         team=db.execute("SELECT team_name FROM team_entry WHERE id = ?",
                         (loan["team_entry_id"],)).fetchone(),
-        cycles=db.execute("SELECT * FROM cycle ORDER BY id").fetchall(),
+        years=db.execute("SELECT * FROM year ORDER BY id").fetchall(),
     )
 
 
@@ -5867,13 +5885,13 @@ def terminate_loan(lid):
 def _news_query(db):
     """All news with joined names, category colour and hotness score."""
     return db.execute("""
-        SELECT news_log.*, cycle.name AS cycle_name,
+        SELECT news_log.*, year.name AS year_name,
                championship.name AS champ_name,
                season.season_number,
                nc.color AS cat_color, COALESCE(nc.weight, 2) AS cat_weight,
                (COALESCE(nc.weight, 2) * 100000 + news_log.id) AS hotness
         FROM news_log
-        LEFT JOIN cycle        ON news_log.cycle_id        = cycle.id
+        LEFT JOIN year        ON news_log.year_id        = year.id
         LEFT JOIN championship ON news_log.championship_id = championship.id
         LEFT JOIN season       ON news_log.season_id       = season.id
         LEFT JOIN news_category nc ON news_log.category_tag = nc.name
@@ -5910,12 +5928,12 @@ def newsstand(db, per_channel=3):
     for ch in channels:
         stories = db.execute("""
             SELECT news_log.id, news_log.description, news_log.category_tag,
-                   cycle.name AS cycle_name,
+                   year.name AS year_name,
                    championship.name AS champ_name,
                    season.season_number,
                    COALESCE(nc.weight, 2) AS cat_weight
             FROM news_log
-            LEFT JOIN cycle        ON cycle.id = news_log.cycle_id
+            LEFT JOIN year        ON year.id = news_log.year_id
             LEFT JOIN championship ON championship.id = news_log.championship_id
             LEFT JOIN season       ON season.id = news_log.season_id
             LEFT JOIN news_category nc ON nc.name = news_log.category_tag
@@ -5932,7 +5950,7 @@ def newsstand(db, per_channel=3):
 
 def build_newsroom(db, pick_limit=8):
     """Return (latest_picks, champ_tabs, worldwide) for the newsroom views.
-    Championship news groups by season; worldwide groups by cycle."""
+    Championship news groups by season; worldwide groups by year."""
     rows = _news_query(db)
     latest_picks = sorted(rows, key=lambda r: -r["hotness"])[:pick_limit]
 
@@ -5957,7 +5975,7 @@ def build_newsroom(db, pick_limit=8):
     world_groups, world_order = {}, []
     for n in rows:
         if not n["championship_id"]:
-            key = n["cycle_name"] or "Unplaced"
+            key = n["year_name"] or "Unplaced"
             if key not in world_groups:
                 world_groups[key] = []
                 world_order.append(key)
@@ -6054,42 +6072,42 @@ def list_news():
     db = get_flask_db()
     rows, latest_picks, champ_tabs, worldwide = build_newsroom(db)
 
-    cycles = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
     seasons = db.execute("""
-        SELECT season.id, season.season_number, cycle.name AS cycle_name,
+        SELECT season.id, season.season_number, year.name AS year_name,
                championship.name AS champ_name
         FROM season
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
-        ORDER BY cycle.id DESC, season.season_number DESC
+        ORDER BY year.id DESC, season.season_number DESC
     """).fetchall()
     categories = db.execute("SELECT * FROM news_category ORDER BY id").fetchall()
 
     q = request.args.get("q", "").strip()
-    rows = search_rows(rows, q, "description", "champ_name", "cycle_name", "category_tag")
+    rows = search_rows(rows, q, "description", "champ_name", "year_name", "category_tag")
     return render_template("news.html", news=rows, latest_picks=latest_picks,
                            champ_tabs=champ_tabs, worldwide=worldwide,
-                           cycles=cycles, championships=championships,
+                           years=years, championships=championships,
                            seasons=seasons, categories=categories, q=q)
 
 
 @app.route("/news/add", methods=["POST"])
 def add_news():
     desc = request.form.get("description", "").strip()
-    cycle_id = request.form.get("cycle_id", type=int)
+    year_id = request.form.get("year_id", type=int)
     champ_id = request.form.get("championship_id", type=int) or None
     season_id = request.form.get("season_id", type=int) or None
     tag = request.form.get("category_tag", "").strip() or None
-    if not desc or not cycle_id:
-        flash("Description and cycle are required.")
+    if not desc or not year_id:
+        flash("Description and year are required.")
         return redirect(url_for("list_news"))
     db = get_flask_db()
     db.execute(
-        "INSERT INTO news_log (cycle_id, championship_id, season_id, description, category_tag) "
+        "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
         "VALUES (?, ?, ?, ?, ?)",
-        (cycle_id, champ_id, season_id, desc, tag),
+        (year_id, champ_id, season_id, desc, tag),
     )
     db.commit()
     flash("News story published.")
@@ -6101,17 +6119,17 @@ def edit_news(nid):
     db = get_flask_db()
     if request.method == "POST":
         desc = request.form.get("description", "").strip()
-        cycle_id = request.form.get("cycle_id", type=int)
+        year_id = request.form.get("year_id", type=int)
         champ_id = request.form.get("championship_id", type=int) or None
         season_id = request.form.get("season_id", type=int) or None
         tag = request.form.get("category_tag", "").strip() or None
-        if not desc or not cycle_id:
-            flash("Description and cycle are required.")
+        if not desc or not year_id:
+            flash("Description and year are required.")
             return redirect(url_for("edit_news", nid=nid))
         db.execute(
-            "UPDATE news_log SET cycle_id=?, championship_id=?, season_id=?, "
+            "UPDATE news_log SET year_id=?, championship_id=?, season_id=?, "
             "description=?, category_tag=? WHERE id=?",
-            (cycle_id, champ_id, season_id, desc, tag, nid),
+            (year_id, champ_id, season_id, desc, tag, nid),
         )
         db.commit()
         flash("News story updated.")
@@ -6120,19 +6138,19 @@ def edit_news(nid):
     if row is None:
         flash("News story not found.")
         return redirect(url_for("list_news"))
-    cycles = db.execute("SELECT * FROM cycle ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
     seasons = db.execute("""
-        SELECT season.id, season.season_number, cycle.name AS cycle_name,
+        SELECT season.id, season.season_number, year.name AS year_name,
                championship.name AS champ_name
         FROM season
-        JOIN cycle ON season.cycle_id = cycle.id
+        JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
-        ORDER BY cycle.id DESC, season.season_number DESC
+        ORDER BY year.id DESC, season.season_number DESC
     """).fetchall()
     categories = db.execute("SELECT * FROM news_category ORDER BY id").fetchall()
-    return render_template("edit_news.html", item=row, cycles=cycles,
+    return render_template("edit_news.html", item=row, years=years,
                            championships=championships, seasons=seasons,
                            categories=categories)
 

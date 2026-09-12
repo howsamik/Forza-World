@@ -38,10 +38,10 @@
                value="{{ '' if is_known else (appt.role or '') }}" placeholder="e.g. Technical Director">
       </div>
       <div class="field">
-        <label for="a-sc">Start cycle</label>
-        <select id="a-sc" name="start_cycle_id" required>
-          <option value="">— pick a cycle —</option>
-          {% for c in cycles %}<option value="{{ c.id }}" {{ 'selected' if appt.start_cycle_id == c.id }}>{{ c.name }}</option>{% endfor %}
+        <label for="a-sc">Start year</label>
+        <select id="a-sc" name="start_year_id" required>
+          <option value="">— pick a year —</option>
+          {% for c in years %}<option value="{{ c.id }}" {{ 'selected' if appt.start_year_id == c.id }}>{{ c.name }}</option>{% endfor %}
         </select>
         <div class="hint">Required — a post needs a start to know which seasons it covers.</div>
       </div>
@@ -52,10 +52,10 @@
         </select>
       </div>
       <div class="field">
-        <label for="a-ec">End cycle</label>
-        <select id="a-ec" name="end_cycle_id">
-          <option value="" {{ 'selected' if not appt.end_cycle_id }}>— still in post —</option>
-          {% for c in cycles %}<option value="{{ c.id }}" {{ 'selected' if appt.end_cycle_id == c.id }}>{{ c.name }}</option>{% endfor %}
+        <label for="a-ec">End year</label>
+        <select id="a-ec" name="end_year_id">
+          <option value="" {{ 'selected' if not appt.end_year_id }}>— still in post —</option>
+          {% for c in years %}<option value="{{ c.id }}" {{ 'selected' if appt.end_year_id == c.id }}>{{ c.name }}</option>{% endfor %}
         </select>
         <div class="hint">An open post covers every future season automatically.</div>
       </div>
