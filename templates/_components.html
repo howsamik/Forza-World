@@ -207,7 +207,7 @@
    /timeline page explodes.
 
    mode: 'compact' for the dashboard (whole championships) or
-   'exploded' for a hub (every season of the one series).            #}
+   'seasons' for a hub (every season of the one series).             #}
 {% macro mini_timeline(m, mode='compact', anchor=true) %}
 <div class="tlx mini" data-mode="{{ mode }}" data-anchor="{{ 'end' if anchor else '' }}"
      style="--years: {{ m.years | length }}; --lanes: {{ m.lane_count }}; --now: {{ m.now }}">
@@ -221,10 +221,9 @@
         {% for L in m.lanes %}
         <div class="tlx-lane" style="--lane: {{ L.lane }}; --ramp: {{ L.ramp }};
              --tint: {{ L.tint }}; --x: {{ L.x }}; --w: {{ L.w }}">
+          <div class="tlx-head"><i class="tlx-pip {{ 'on' if L.live }}"></i><b>{{ L.name }}</b></div>
           <a class="tlx-line" href="{{ url_for('championship_hub', cid=L.id) }}"
-             title="{{ L.name }} — {{ L.count }} season{{ '' if L.count == 1 else 's' }}">
-            <span class="tlx-lname">{{ badge(L.row, 'name', 18, L.accent) }}{{ L.name }}</span>
-          </a>
+             title="{{ L.name }} — {{ L.count }} season{{ '' if L.count == 1 else 's' }}"></a>
           {% for s in L.seasons %}
           <a class="tlx-season {{ 'live' if s.live else 'done' }}"
              href="{{ url_for('season_detail', sid=s.id) }}"
@@ -244,7 +243,7 @@
       <div class="tlx-ruler">
         {% for y in m.years %}
         <div class="tlx-y {{ 'now' if loop.index0 == m.now }} {{ 'fifth' if loop.index % 5 == 0 or loop.index0 == m.now }}"
-             style="--i: {{ loop.index0 }}"><span>Year {{ y.year_number or loop.index }}</span></div>
+             style="--i: {{ loop.index0 }}"><span>{{ 'Year ' if loop.index0 == m.now }}{{ y.year_number or loop.index }}</span></div>
         {% endfor %}
       </div>
     </div>

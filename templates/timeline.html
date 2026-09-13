@@ -26,13 +26,6 @@
       <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
       <h1 class="wordmark single"><b>TIMELINE</b></h1>
     </div>
-    <div class="tlx-keys">
-      {% for L in m.lanes %}{% for e in L.eras %}
-      <button type="button" class="tlx-key" data-era="{{ e.id }}"
-              style="--ec: {{ e.color }}" title="{{ L.name }}">
-        <i></i>{{ e.name }}</button>
-      {% endfor %}{% endfor %}
-    </div>
   </header>
 
   <div class="tlx-frame" id="tlxFrame" tabindex="0" aria-label="Timeline, scrolls horizontally">
@@ -50,22 +43,19 @@
                     --x: {{ L.x }}; --w: {{ L.w }}"
              data-pics="{{ L.pics | join('|') }}" data-accent="{{ L.accent }}">
 
+          {#  The only place the series is named. No logo and no title on
+              the bar itself, so a bar stays a band of colour.  #}
           <div class="tlx-head">
-            {{ badge(L.row, 'name', 20, L.accent) }}
-            <b>{{ L.name }}</b>
-            <span class="tlx-lg" style="color: {{ LEAGUES[L.tier][1] }}">{{ L.league }}</span>
-            {{ ui.state('live' if L.live else 'idle') }}
+            <i class="tlx-pip {{ 'on' if L.live }}"></i><b>{{ L.name }}</b>
           </div>
 
           <a class="tlx-line" href="{{ url_for('championship_hub', cid=L.id) }}"
-             title="{{ L.name }} — {{ L.count }} season{{ '' if L.count == 1 else 's' }}">
-            <span class="tlx-lname">{{ badge(L.row, 'name', 22, L.accent) }}{{ L.name }}</span>
-          </a>
+             title="{{ L.name }} — {{ L.count }} season{{ '' if L.count == 1 else 's' }}"></a>
 
           {% for s in L.seasons %}
           <a class="tlx-season {{ 'live' if s.live else 'done' }}"
              href="{{ url_for('season_detail', sid=s.id) }}"
-             data-era="{{ s.era }}" data-color="{{ s.color }}"
+             data-season="{{ s.id }}" data-era="{{ s.era }}" data-color="{{ s.color }}"
              data-pics="{{ s.pics | join('|') }}"
              title="{{ L.name }} · Season {{ s.n }} · {{ s.era }}"
              style="--x: {{ s.x }}; --w: {{ s.w }}; --ec: {{ s.color }}">S{{ s.n }}</a>
@@ -85,21 +75,43 @@
       <div class="tlx-ruler">
         {% for y in m.years %}
         <div class="tlx-y {{ 'now' if loop.index0 == m.now }} {{ 'fifth' if loop.index % 5 == 0 or loop.index0 == m.now }}"
-             style="--i: {{ loop.index0 }}"><span>Year {{ y.year_number or loop.index }}</span></div>
+             style="--i: {{ loop.index0 }}"><span>{{ 'Year ' if loop.index0 == m.now }}{{ y.year_number or loop.index }}</span></div>
         {% endfor %}
       </div>
 
     </div>
   </div>
 
+
+  {#  One tether and one card, reused by every season, so the cost does
+      not grow with the calendar.  #}
+  <div class="tlx-tether" id="tlxTether" aria-hidden="true"></div>
+  <div class="tlx-card" id="tlxCard" role="tooltip">
+    <div class="tlx-card-top">
+      <div class="tlx-shotwrap"><div class="tlx-cshot"></div><div class="tlx-cshot"></div></div>
+      <div class="tlx-card-car"></div>
+      <span class="tlx-card-season"></span>
+      <span class="tlx-card-era"></span>
+      <div class="tlx-card-id">
+        <span class="tlx-card-logo"></span>
+        <span class="tlx-card-ttl"><b></b><span class="tlx-card-lg"></span></span>
+      </div>
+    </div>
+    <p class="tlx-card-tldr"></p>
+    <div class="tlx-pods">
+      <div class="tlx-pod" data-pod="d"><h4>Drivers</h4><ol></ol></div>
+      <div class="tlx-pod" data-pod="t"><h4>Constructors</h4><ol></ol></div>
+    </div>
+  </div>
+
   {# The lens. Two icons, one pill, hovering over the stage. #}
   <div class="tlx-lens" role="group" aria-label="Timeline detail">
     <button type="button" data-lens="compact" aria-pressed="true"
-            title="Whole championships">
-      <svg><use href="#i-compact"/></svg>Compact</button>
-    <button type="button" data-lens="exploded" aria-pressed="false"
-            title="Every season">
-      <svg><use href="#i-explode"/></svg>Exploded</button>
+            title="Whole championships, one line each">
+      <svg><use href="#i-compact"/></svg>Overview</button>
+    <button type="button" data-lens="seasons" aria-pressed="false"
+            title="Every season, one block each">
+      <svg><use href="#i-explode"/></svg>Seasons</button>
   </div>
 </section>
 
@@ -132,7 +144,7 @@
      a fixed 256px per year, which is the 64px-per-quarter grid the rest
      of the app already uses. */
   function fit() {
-    if (stage.dataset.mode === 'exploded') { stage.style.removeProperty('--yw'); return; }
+    if (stage.dataset.mode !== 'compact') { stage.style.removeProperty('--yw'); return; }
     var years = parseInt(stage.style.getPropertyValue('--years'), 10) || 1;
     var w = Math.max(frame.clientWidth - 4, 240);
     var yw = Math.max(34, w / years);
@@ -163,6 +175,7 @@
     stage.classList.remove('warping');
     void stage.offsetWidth;                       // restart the animation
     stage.dataset.mode = mode;
+    hideCard();
     fit();
     centreOn(at);
     if (!reduce) {
@@ -194,7 +207,7 @@
        toward the era being pointed at, which is the whole reason the
        blur is animated rather than flat. */
     var base = lane.dataset.accent;
-    var c = (stage.dataset.mode === 'exploded' && el.dataset.color) ? el.dataset.color : base;
+    var c = (stage.dataset.mode !== 'compact' && el.dataset.color) ? el.dataset.color : base;
     aurora.style.setProperty('--w1', c);
     aurora.style.setProperty('--w2', base);
     aurora.style.setProperty('--w3', c);
@@ -218,31 +231,137 @@
       bp.style.opacity = '';
     }
   }
+
+  /* ── the season card ──
+     Pointing at a season draws a line out of it and the line arrives at
+     a card. Doing it in that order is the whole idea: the line is what
+     says the card belongs to THAT block. Only in the seasons lens,
+     because in the overview a bar is a whole championship and the hub
+     is a click away. */
+  var CARDS = {{ cards | tojson }};
+  var card = document.getElementById('tlxCard');
+  var tether = document.getElementById('tlxTether');
+  var cardTimer = null, shotTimer = null, cardFor = null, shotSlot = 0;
+
+  function podHtml(rows) {
+    if (!rows || !rows.length) return '<li class="none">No result recorded</li>';
+    return rows.map(function (r, i) {
+      return '<li><i>' + (i + 1) + '</i><b>' + esc(r.name) + '</b>' +
+             '<span>' + r.pts + '</span></li>';
+    }).join('');
+  }
+  function esc(t) {
+    return String(t == null ? '' : t)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function fillCard(d) {
+    card.style.setProperty('--accent', d.accent);
+    card.style.setProperty('--ec', d.eraColor);
+    tether.style.setProperty('--ec', d.eraColor);
+    card.querySelector('.tlx-card-logo').innerHTML = d.logo;
+    card.querySelector('.tlx-card-ttl b').textContent = d.champ;
+    var lg = card.querySelector('.tlx-card-lg');
+    lg.textContent = d.league; lg.style.color = d.leagueColor;
+    card.querySelector('.tlx-card-season').textContent =
+      'Season ' + d.n + (d.year ? '  \u00b7  Year ' + d.year : '');
+    card.querySelector('.tlx-card-era').textContent = d.era || '';
+    var tldr = card.querySelector('.tlx-card-tldr');
+    tldr.textContent = d.summary || 'No summary written for this season yet.';
+    tldr.classList.toggle('none', !d.summary);
+    card.querySelector('[data-pod="d"] ol').innerHTML = podHtml(d.podD);
+    card.querySelector('[data-pod="t"] ol').innerHTML = podHtml(d.podT);
+
+    /* The picture. Several cycle; none falls back to the series' car,
+       so the card has a face either way. */
+    var shots = card.querySelectorAll('.tlx-cshot');
+    var carBox = card.querySelector('.tlx-card-car');
+    clearInterval(shotTimer); shotTimer = null;
+    shots.forEach(function (el) { el.classList.remove('on'); });
+    if (d.pics && d.pics.length) {
+      carBox.innerHTML = '';
+      shotSlot = 0;
+      shots[0].style.backgroundImage = 'url("' + d.pics[0] + '")';
+      shots[0].classList.add('on');
+      if (d.pics.length > 1) {
+        var i = 0;
+        shotTimer = setInterval(function () {
+          i = (i + 1) % d.pics.length;
+          var next = shots[shotSlot ^ 1];
+          next.style.backgroundImage = 'url("' + d.pics[i] + '")';
+          next.classList.add('on');
+          shots[shotSlot].classList.remove('on');
+          shotSlot ^= 1;
+        }, 3200);
+      }
+    } else {
+      carBox.innerHTML = d.showcar;
+    }
+  }
+
+  function showCard(el) {
+    var d = CARDS[el.dataset.season];
+    if (!d) return;
+    cardFor = el;
+    fillCard(d);
+
+    /* Placed against the viewport, not the stage. The stage is taller
+       than the window and scrolls in two directions at once, and every
+       attempt to express this in stage coordinates put the card off the
+       top of the screen on some scroll position. Viewport coordinates
+       have one frame of reference and can simply be clamped to it. */
+    var rb = el.getBoundingClientRect();
+    var GAP = 54, W = 336, H = card.offsetHeight || 330;
+    var TOP = 96;                       // under the floating bar
+    var vw = document.documentElement.clientWidth;
+    var vh = document.documentElement.clientHeight;
+    var midX = rb.left + rb.width / 2;
+
+    // Below the block when the window has room under it, else above.
+    var below = (vh - rb.bottom) > (H + GAP + 16);
+    tether.classList.toggle('up', !below);
+    tether.style.left = (midX - 1) + 'px';
+    tether.style.height = GAP + 'px';
+    tether.style.top = (below ? rb.bottom : rb.top - GAP) + 'px';
+
+    card.style.left = Math.max(12, Math.min(midX - W / 2, vw - W - 12)) + 'px';
+    card.style.top = Math.max(TOP, below ? rb.bottom + GAP
+                                         : rb.top - GAP - H) + 'px';
+    card.style.bottom = 'auto';
+
+    tether.classList.add('on');
+    // The card lands as the line finishes, not alongside it.
+    cardTimer = setTimeout(function () { card.classList.add('on'); }, 300);
+  }
+
+  function hideCard() {
+    clearTimeout(cardTimer);
+    clearInterval(shotTimer); shotTimer = null;
+    card.classList.remove('on');
+    tether.classList.remove('on');
+    cardFor = null;
+  }
+
   function watch(el) {
-    el.addEventListener('pointerenter', function () {
+    function enter() {
       if (pinned) return;
       clearTimeout(dwell);
       dwell = setTimeout(function () { paint(el); }, 90);
-    });
-    el.addEventListener('focus', function () { paint(el); });
+      if (el.classList.contains('tlx-season') && stage.dataset.mode === 'seasons') {
+        clearTimeout(cardTimer);
+        if (cardFor !== el) { hideCard(); showCard(el); }
+      }
+    }
+    el.addEventListener('pointerenter', enter);
+    el.addEventListener('focus', enter);
   }
   stage.querySelectorAll('.tlx-line, .tlx-season').forEach(watch);
-  frame.addEventListener('pointerleave', function () { clearTimeout(dwell); });
-
-  /* ── era legend as a filter ──
-     The one question a universe timeline can answer that no single
-     championship page can: what did this generation look like everywhere
-     at once. */
-  stage.querySelectorAll('.tlx-key').forEach(function (k) {
-    k.addEventListener('click', function () {
-      var on = k.classList.toggle('on');
-      stage.querySelectorAll('.tlx-key').forEach(function (o) { if (o !== k) o.classList.remove('on'); });
-      var name = k.textContent.trim();
-      stage.querySelectorAll('.tlx-season').forEach(function (s) {
-        s.style.opacity = (!on || s.dataset.era === name) ? '' : '.14';
-      });
-    });
+  frame.addEventListener('pointerleave', function () {
+    clearTimeout(dwell); hideCard();
   });
+  // Scrolling or switching lens detaches the card from its block, so it
+  // goes rather than floating somewhere meaningless.
+  frame.addEventListener('scroll', hideCard, { passive: true });
 
   /* ── keyboard ──
      The page leans on hover for its best trick, which excludes anyone
@@ -256,7 +375,7 @@
     else if (e.key === 'Home') { frame.scrollLeft = 0; e.preventDefault(); }
     else if (e.key === 'End') { frame.scrollLeft = frame.scrollWidth; e.preventDefault(); }
     else if (e.key === ' ') {
-      setLens(stage.dataset.mode === 'compact' ? 'exploded' : 'compact');
+      setLens(stage.dataset.mode === 'compact' ? 'seasons' : 'compact');
       e.preventDefault();
     }
   });
@@ -268,7 +387,7 @@
 
   /* Open where it was left, and always looking at the latest year. */
   try {
-    if (localStorage.getItem('ifma-tlx-lens') === 'exploded') setLens('exploded');
+    if (localStorage.getItem('ifma-tlx-lens') === 'seasons') setLens('seasons');
   } catch (e) {}
   requestAnimationFrame(function () { frame.scrollLeft = frame.scrollWidth; });
 })();

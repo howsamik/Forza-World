@@ -128,6 +128,17 @@ than refusing: with two calendars present, the EMPTY one is the stray
 whichever it is, and only two populated tables need a human.
 
 
+**Inter is preloaded and does not swap.** The two faces are ~880KB
+each. Declared with `font-display: swap` and discovered only when the
+stylesheet is parsed, the upright face arrived after first paint and
+re-laid the page - which on a 76px hero wordmark reads as the whole
+page flinching, and shifted every link in the bar as their text widths
+changed. The upright face is now `<link rel="preload">`ed in the head
+and set to `font-display: optional`, so a load either starts in Inter
+or stays in the fallback, never both. The italic face is used for short
+runs only and is left on swap rather than spending another 900KB of
+critical path.
+
 **The timeline is one component at two scales.** `.tlx` in `base.html`
 serves the `/timeline` page, the dashboard widget and the championship
 hub; `timeline_model()` in `app.py` builds the data for all three, and
@@ -143,6 +154,24 @@ the colour turns over where the era does; exploded, the same element
 drops to 20% and becomes the wash that links that series' seasons. There
 are no era-band elements, and adding some would mean two things to keep
 in step.
+
+A bar carries no logo and no title - it is a band of colour, muted in
+the overview so six eras across one line read as a history rather than
+a heat map. The series is named once, in a sticky label at the left of
+its lane. The scale sits above the lanes, and the year rules are drawn
+several times heavier than the quarter ticks inside them, because the
+year is the structure and the quarter is a subdivision.
+
+The two lenses are "Overview" (one line per championship) and "Seasons"
+(one block per season, which is also what the hub embeds). Pointing at
+a season in the Seasons lens draws a tether out of the block and lands
+a card at the end of it: the series' identity over the season's own
+picture, the hand-written `season.summary`, and the top three of both
+standings. The tether is the point - a panel that merely appears nearby
+does not say which block it belongs to. Card and tether are positioned
+in VIEWPORT coordinates, not stage coordinates: the stage is taller
+than the window and scrolls in two directions, and stage-relative maths
+put the card off the top of the screen at some scroll positions.
 
 Lane order is league level, then more seasons, then the later-ending
 series, then the name — then greedy first-fit, so two series that never

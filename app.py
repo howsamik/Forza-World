@@ -2082,6 +2082,7 @@ def timeline_model(only_championship=None):
                 "live": not s["is_completed"],
                 "year": years[int(sp[0])]["year_number"] if int(sp[0]) < len(years) else None,
                 "pics": pics["s"].get(s["id"], []),
+                "summary": s["summary"],
             })
         lanes_in.append({
             "id": c["id"], "name": c["name"], "tier": tier, "accent": accent,
@@ -2122,6 +2123,38 @@ def timeline_model(only_championship=None):
     }
 
 
+def timeline_cards(m):
+    """What the hover card shows: a season in a sentence, and two podiums.
+
+    Only the timeline page asks for this. It walks compute_standings for
+    every season on the stage, which is the same work the championship
+    hub already does for one series, memoised per request.
+    """
+    cards = {}
+    for L in m["lanes"]:
+        logo = str(badge(L["row"], "name", 34, L["accent"]))
+        for s in L["seasons"]:
+            drivers, teams, _, _ = compute_standings(s["id"])
+            cards[str(s["id"])] = {
+                "champ": L["name"], "league": L["league"],
+                "leagueColor": LEAGUES[L["tier"]][1], "accent": L["accent"],
+                "logo": logo, "n": s["n"], "year": s["year"],
+                "era": s["era"], "eraColor": s["color"], "live": s["live"],
+                "summary": s["summary"],
+                # Season pictures first; the championship's own are the
+                # fallback so a card is never a blank rectangle.
+                "pics": s["pics"] or L["pics"],
+                "showcar": str(showcar_svg(L["showcar"], L["accent"], 420)),
+                "podD": [{"name": r["name"], "sub": r["team"] or "",
+                          "pts": r["points"], "href": url_for("driver_profile", did=r["id"])}
+                         for r in drivers[:3]],
+                "podT": [{"name": r["name"], "sub": "",
+                          "pts": r["points"], "href": url_for("team_profile", tid=r["id"])}
+                         for r in teams[:3]],
+                "href": url_for("season_detail", sid=s["id"]),
+            }
+    return cards
+
 @app.route("/timeline")
 def timeline():
     db = get_flask_db()
@@ -2143,7 +2176,7 @@ def timeline():
     blueprints = {str(L["id"]): str(showcar_svg(L["showcar"], L["accent"], 1100))
                   for L in m["lanes"]}
     return render_template("timeline.html", m=m, stats=stats,
-                           blueprints=blueprints)
+                           blueprints=blueprints, cards=timeline_cards(m))
 
 def ensure_years(*numbers):
     """Make sure the calendar reaches the given year numbers.
@@ -3853,6 +3886,7 @@ def edit_season(sid):
         era_id = request.form.get("era_id", type=int)
         year_id = posted_year_id("year_number", "year_id")
         season_number = request.form.get("season_number", type=int)
+        summary = request.form.get("summary", "").strip() or None
         extra_rules = request.form.get("extra_rules", "").strip() or None
         spec_kg = request.form.get("spec_kg", type=int)
         spec_hp = request.form.get("spec_hp", type=int)
@@ -3863,9 +3897,9 @@ def edit_season(sid):
         db.execute(
             "UPDATE season SET era_id=?, year_id=?, season_number=?, extra_rules=?, "
             "spec_kg=?, spec_hp=?, spec_engine=?, start_quarter=?, end_quarter=?, "
-            "end_year_id=? WHERE id=?",
+            "end_year_id=?, summary=? WHERE id=?",
             (era_id, year_id, season_number, extra_rules, spec_kg, spec_hp,
-             spec_engine, start_quarter, end_quarter, end_year_id, sid),
+             spec_engine, start_quarter, end_quarter, end_year_id, summary, sid),
         )
         save_season_rule_states(sid, request.form)
         db.commit()

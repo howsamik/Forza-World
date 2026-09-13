@@ -69,6 +69,12 @@
         <input id="s-engine" type="text" name="spec_engine" value="{{ season.spec_engine or '' }}">
       </div>
       <div class="field span-2">
+        <label for="s-sum">Season summary</label>
+        <textarea id="s-sum" name="summary" rows="2"
+          placeholder="A sentence or two — what this season was about.">{{ season.summary or '' }}</textarea>
+        <span class="hint">Shown on the timeline when you point at this season.</span>
+      </div>
+      <div class="field span-2">
         <label for="s-rules">Free note</label>
         <textarea id="s-rules" name="extra_rules">{{ season.extra_rules or '' }}</textarea>
         <div class="hint">Plain text, kept as written and never parsed. The toggles below are the structured version; this is for anything they do not cover.</div>

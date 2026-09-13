@@ -72,8 +72,8 @@
 <div class="wgrid" data-wgrid="champ" style="--accent: {{ accent }}">
 
 {# ── Timeline ──
-      The same component the dashboard and /timeline use, exploded:
-      one championship, every season, coloured by era and opening on
+      The same component the dashboard and /timeline use, in the
+      seasons lens: every season coloured by era, opening on
       the latest year. ── #}
 <div class="widget borderless" data-id="timeline" style="--w:8; --h:3">
   <div class="card reveal" style="height:100%">
@@ -85,7 +85,7 @@
     </div>
     <div class="wbody">
     {% if tl and tl.lanes %}
-      {{ ui.mini_timeline(tl, 'exploded') }}
+      {{ ui.mini_timeline(tl, 'seasons') }}
     {% else %}
       <div class="empty">No seasons placed on the timeline yet.</div>
     {% endif %}

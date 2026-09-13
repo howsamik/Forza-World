@@ -559,6 +559,9 @@ def _migrate(conn, cur):
         return {row[1] for row in cur.execute(f"PRAGMA table_info({table})").fetchall()}
 
     additions = [
+        # A season in a sentence or two, written by hand. The timeline's
+        # hover card leads with it; nothing derives it.
+        ("season",     "summary",          "TEXT"),
         ("season",     "start_quarter",    "INTEGER NOT NULL DEFAULT 1"),
         ("season",     "end_quarter",      "INTEGER NOT NULL DEFAULT 4"),
         ("season",     "end_year_id",     "INTEGER"),

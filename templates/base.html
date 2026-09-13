@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{% block title %}IFMA{% endblock %} · IFMA Motorsport</title>
+{#  The upright face is fetched with the document rather than after the
+    stylesheet is parsed. It is 875KB, and discovering it late is what
+    made the hero wordmark and every link in the bar visibly re-lay
+    themselves a moment after the page appeared.  #}
+<link rel="preload" as="font" type="font/ttf" crossorigin
+      href="{{ url_for('font_file', filename='Inter.ttf') }}">
 <style>
 /* ════════════════════════════════════════════════════════════════════
    IFMA v1.5 — Design System
@@ -18,7 +24,12 @@
        url("{{ url_for('font_file', filename='Inter.ttf') }}") format("truetype");
   font-weight: 100 900;
   font-style: normal;
-  font-display: swap;
+  /* optional, not swap: swap guarantees a re-layout the moment the face
+     arrives, which on a 76px wordmark reads as the page flinching.
+     optional gives the font a short window and then declines to swap
+     at all, so a load either starts in Inter or stays in the fallback -
+     never both. Preloaded and local, it wins that race in practice. */
+  font-display: optional;
 }
 @font-face {
   font-family: "Inter";
@@ -969,7 +980,7 @@ a.tile { text-decoration: none; color: inherit; }
 
 /* ════════════════════════════════════════════════════════════════
    The timeline stage
-   Compact and exploded are the SAME markup at two values of --yw,
+   The overview and the seasons lens are the SAME markup at two
    the pixels per year. Every child is positioned in year fractions -
    a season starting in Q3 of year 4 is at x:3.5 - so changing one
    number re-lays the whole timeline and nothing is rebuilt. That is
@@ -978,15 +989,15 @@ a.tile { text-decoration: none; color: inherit; }
    ════════════════════════════════════════════════════════════════ */
 .tlx {
   --yw: 72px;                 /* pixels per year, the only scale knob */
-  --lane-gap: 14px;
-  /* "Four layers by default, taller if there are more" is this divisor.
-     Up to four lanes the stack divides the stage between them; past
-     four the divisor stops growing, so the lane height stays put and
-     the stack simply runs taller than the window at every point of
-     scroll. The cap stops two championships becoming two fat bands. */
-  --space: calc(100svh - 340px);
-  --lane-h: clamp(92px, calc(var(--space) / clamp(2, var(--lanes), 4)), 178px);
-  --ruler-h: 34px;
+  /* Lanes are a fixed height and sit close together. Dividing the stage
+     between however many there are gave two championships two bands a
+     centimetre thick with a gulf between them; a timeline reads better
+     as a tight stack with air around it than as a stretched one. Four
+     lanes still fit the default view, and a fifth simply makes the
+     stack taller. */
+  --lane-gap: 6px;
+  --lane-h: 58px;
+  --ruler-h: 30px;
   position: relative; isolation: isolate; overflow: hidden;
   /* Break the page gutters the way .hero does, so the stage is
      borderless and the wallpaper reaches the window edges. */
@@ -997,7 +1008,7 @@ a.tile { text-decoration: none; color: inherit; }
   display: grid; grid-template-rows: auto 1fr;
   border-radius: 0;
 }
-.tlx[data-mode="exploded"] { --yw: 256px; }
+.tlx[data-mode="seasons"] { --yw: 256px; --lane-h: 104px; --lane-gap: 10px; }
 
 /* ── The wallpaper, four layers whose cost does not grow with the
       number of pictures: two photo slots ping-pong, one aurora, one
@@ -1060,19 +1071,6 @@ a.tile { text-decoration: none; color: inherit; }
            gap: 24px; flex-wrap: wrap; padding-bottom: 14px; }
 .tlx-top .wordmark { margin: 0; }
 .tlx-top .wordmark b { font-size: min(var(--wm, 76px), 7.4vw); }
-.tlx-keys { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: flex-end;
-            max-width: 58%; }
-.tlx-key { display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
-           font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
-           text-transform: uppercase; color: var(--text-2);
-           background: rgba(9,11,17,.5); border: 1px solid var(--stroke);
-           border-radius: var(--r-pill); padding: 4px 10px 4px 7px;
-           transition: color .2s ease, border-color .2s ease; }
-.tlx-key i { width: 8px; height: 8px; border-radius: 50%; corner-shape: round;
-             background: var(--ec); box-shadow: 0 0 8px var(--ec); }
-.tlx-key:hover, .tlx-key.on { color: #fff; border-color: color-mix(in srgb, var(--ec) 60%, transparent); }
-
-/* ── Row 2: the scroller ── */
 .tlx-frame { position: relative; overflow: auto; overscroll-behavior-x: contain;
              scrollbar-width: thin; min-height: 0; }
 .tlx-track { position: relative; height: 100%;
@@ -1080,21 +1078,24 @@ a.tile { text-decoration: none; color: inherit; }
              width: calc(var(--years) * var(--yw)); min-width: 100%; }
 
 /* Year columns: the background the championships sit in front of. */
-.tlx-grid { position: absolute; inset: 0 0 var(--ruler-h); z-index: 0;
-            opacity: .34; pointer-events: none;
+.tlx-grid { position: absolute; inset: var(--ruler-h) 0 0; z-index: 0;
+            opacity: .5; pointer-events: none;
             -webkit-mask-image: linear-gradient(180deg, transparent, #000 10%, #000 88%, transparent);
             mask-image: linear-gradient(180deg, transparent, #000 10%, #000 88%, transparent); }
+/* The year boundary is the structure of the page, so it is a real
+   line; the quarter ticks inside it are a whisper by comparison. When
+   both were drawn at the same weight the grid read as graph paper. */
 .tlx-col { position: absolute; top: 0; bottom: 0; width: var(--yw);
            left: calc(var(--i) * var(--yw));
-           border-left: 1px solid rgba(255,255,255,.10); }
-.tlx[data-mode="exploded"] .tlx-col::after {
+           border-left: 1px solid rgba(255,255,255,.26); }
+.tlx[data-mode="seasons"] .tlx-col::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(90deg,
     transparent 0 calc(var(--yw) / 4 - 1px),
-    rgba(255,255,255,.055) calc(var(--yw) / 4 - 1px) calc(var(--yw) / 4));
+    rgba(255,255,255,.045) calc(var(--yw) / 4 - 1px) calc(var(--yw) / 4));
 }
 /* The latest year, washed so "now" is findable in under a second. */
-.tlx-now { position: absolute; top: 0; bottom: var(--ruler-h); z-index: 1;
+.tlx-now { position: absolute; top: var(--ruler-h); bottom: 0; z-index: 1;
            left: calc(var(--now) * var(--yw)); width: var(--yw);
            pointer-events: none;
            border-left: 2px solid color-mix(in srgb, var(--tone, var(--a2)) 80%, transparent);
@@ -1106,7 +1107,7 @@ a.tile { text-decoration: none; color: inherit; }
 .tlx-lanes {
   position: absolute; left: 0; right: 0; z-index: 2;
   height: calc(var(--lanes) * (var(--lane-h) + var(--lane-gap)) - var(--lane-gap));
-  top: max(0px, calc((100% - var(--ruler-h)
+  top: max(var(--ruler-h), calc(var(--ruler-h) + (100% - var(--ruler-h)
         - (var(--lanes) * (var(--lane-h) + var(--lane-gap)) - var(--lane-gap))) / 2));
 }
 .tlx-lane { position: absolute; left: 0; right: 0; height: var(--lane-h);
@@ -1126,45 +1127,51 @@ a.tile { text-decoration: none; color: inherit; }
 .tlx-line {
   position: absolute; z-index: 2; text-decoration: none; color: #fff;
   left: calc(var(--x) * var(--yw)); width: calc(var(--w) * var(--yw));
-  top: 34px; height: 46px; border-radius: var(--r-pill);
+  top: 26px; height: 16px; border-radius: var(--r-pill);
   background: linear-gradient(90deg, var(--ramp));
-  box-shadow: 0 10px 30px -14px var(--tint), inset 0 1px 0 rgba(255,255,255,.24);
-  display: flex; align-items: center; gap: 9px; padding: 0 12px;
+  /* Muted in the overview. At full strength six eras across one bar
+     read as a heat map rather than as a history, and the point of the
+     colour is to show WHERE the rules changed, not to shout. */
+  filter: saturate(.62) brightness(.92); opacity: .82;
+  box-shadow: 0 6px 18px -12px var(--tint);
   overflow: hidden;
   transition: opacity .42s var(--ease-out), height .42s var(--ease-out),
               top .42s var(--ease-out), border-radius .42s var(--ease-out),
               filter .2s ease, transform .2s ease;
 }
-.tlx-line:hover { transform: translateY(-2px); filter: saturate(1.22) brightness(1.07); }
+.tlx-line:hover { transform: translateY(-2px);
+                  filter: saturate(1) brightness(1.06); opacity: 1; }
 .tlx-line:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.tlx-lname { position: sticky; left: 4px; display: inline-flex; align-items: center;
-             gap: 9px; font-size: 15px; font-weight: 800; letter-spacing: -.01em;
-             white-space: nowrap; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
-.tlx[data-mode="exploded"] .tlx-line {
-  top: 30px; height: 58px; border-radius: var(--r-sm);
-  opacity: .2; pointer-events: none;
+.tlx[data-mode="seasons"] .tlx-line {
+  top: 26px; height: 54px; border-radius: var(--r-sm);
+  filter: none; opacity: .18; pointer-events: none;
 }
-.tlx[data-mode="exploded"] .tlx-lname { opacity: 0; }
 
-/* Lane heading. Sticky rather than absolute: the track is wider than
-   the window, and a lane whose name has scrolled off is an unlabelled
+/* Lane heading. The only place a championship is named on the stage -
+   the bars themselves carry no logo and no title, so a bar is a band of
+   colour and nothing else. Sticky, because the track is wider than the
+   window and a lane whose name has scrolled off is an unlabelled
    stripe. */
 .tlx-head { position: sticky; left: 4px; top: 2px; z-index: 4; display: flex;
             align-items: center; gap: 8px; width: max-content;
-            padding: 0 12px 0 2px; height: 26px; pointer-events: none;
+            padding: 0 12px 0 2px; height: 22px; pointer-events: none;
             transition: opacity .3s ease; }
-.tlx-head b { font-size: 13px; font-weight: 800; letter-spacing: -.01em; color: #fff;
-              text-shadow: 0 1px 8px rgba(0,0,0,.7); }
-.tlx-head .tlx-lg { font-size: 9.5px; font-weight: 800; letter-spacing: .16em;
-                    text-transform: uppercase; }
-.tlx-head .state { pointer-events: auto; }
-.tlx[data-mode="compact"] .tlx-head { opacity: 0; }
+.tlx-head b { font-size: 12px; font-weight: 700; letter-spacing: .01em;
+              color: rgba(255,255,255,.92);
+              text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+/* A live series gets a lit pip beside its name - the one piece of state
+   the stage carries, since the pill would be furniture. */
+.tlx-pip { width: 6px; height: 6px; border-radius: 50%; corner-shape: round;
+           background: var(--text-3); flex-shrink: 0; }
+.tlx-pip.on { background: #7cf2c8; box-shadow: 0 0 8px #7cf2c8; }
+/* Shown in both modes now: with no title on the bar it is the only
+   thing that says which series a band belongs to. */
 
-/* ── Seasons: only in exploded. ── */
+/* ── Seasons: only in the seasons lens. ── */
 .tlx-season {
   position: absolute; z-index: 3; display: none; text-decoration: none;
   left: calc(var(--x) * var(--yw)); width: calc(var(--w) * var(--yw) - 5px);
-  top: 38px; height: 44px; border-radius: var(--r-xs);
+  top: 30px; height: 46px; border-radius: var(--r-xs);
   align-items: center; justify-content: center;
   font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--ec) 32%, transparent);
@@ -1173,17 +1180,17 @@ a.tile { text-decoration: none; color: inherit; }
   box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--ec) 70%, transparent);
   transition: transform .18s var(--ease-out), background .18s ease;
 }
-.tlx[data-mode="exploded"] .tlx-season { display: flex; }
+.tlx[data-mode="seasons"] .tlx-season { display: flex; }
 .tlx-season.done { opacity: .74; }
 .tlx-season.live { box-shadow: inset 0 -2px 0 var(--ec), 0 0 20px -6px var(--ec); }
 .tlx-season:hover { transform: translateY(-2px);
                     background: color-mix(in srgb, var(--ec) 48%, transparent); }
 .tlx-season:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-/* Era captions, under the seasons in exploded. */
-.tlx-eras { position: absolute; left: 0; right: 0; top: 90px; height: 18px;
+/* Era captions, under the season chips. */
+.tlx-eras { position: absolute; left: 0; right: 0; top: 82px; height: 18px;
             z-index: 3; display: none; pointer-events: none; }
-.tlx[data-mode="exploded"] .tlx-eras { display: block; }
+.tlx[data-mode="seasons"] .tlx-eras { display: block; }
 .tlx-eralab { position: absolute; font-size: 9.5px; font-weight: 800;
               letter-spacing: .14em; text-transform: uppercase;
               white-space: nowrap; overflow: hidden; color: var(--ec);
@@ -1192,9 +1199,11 @@ a.tile { text-decoration: none; color: inherit; }
               padding-top: 3px; opacity: .9; }
 
 /* ── The ruler ── */
-.tlx-ruler { position: absolute; left: 0; bottom: 0; height: var(--ruler-h);
+/* Above the lanes, where a reader looks for a scale, and sticky so it
+   stays put when the stack is taller than the frame. */
+.tlx-ruler { position: sticky; top: 0; left: 0; height: var(--ruler-h);
              width: calc(var(--years) * var(--yw)); z-index: 3;
-             border-top: 1px solid var(--stroke); }
+             border-bottom: 1px solid var(--stroke); }
 .tlx-y { position: absolute; top: 0; bottom: 0; width: var(--yw);
          left: calc(var(--i) * var(--yw)); padding: 7px 0 0 8px;
          font-size: 11px; font-weight: 700; color: var(--text-3);
@@ -1259,7 +1268,6 @@ a.tile { text-decoration: none; color: inherit; }
 .tlx-stats { margin-top: 30px; }
 
 @media (max-width: 860px) {
-  .tlx-keys { max-width: 100%; justify-content: flex-start; }
   .tlx-top .wordmark b { font-size: 12vw; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1276,24 +1284,137 @@ a.tile { text-decoration: none; color: inherit; }
       dragged taller gives the lanes more room rather than leaving a
       void under them. */
 .tlx.mini {
-  --lane-gap: 8px; --ruler-h: 24px;
-  --lane-h: clamp(64px, calc((100% - var(--ruler-h)) / clamp(1, var(--lanes), 4)), 104px);
+  --lane-gap: 6px; --ruler-h: 22px; --lane-h: 46px;
   margin: 0; padding: 0; min-height: 0; height: 100%;
   border-radius: var(--r-md); display: block; overflow: hidden;
 }
 .tlx.mini .tlx-paper, .tlx.mini .tlx-lens, .tlx.mini .tlx-top,
-.tlx.mini .tlx-warp, .tlx.mini .tlx-head { display: none; }
+.tlx.mini .tlx-warp { display: none; }
+.tlx.mini .tlx-head { height: 18px; }
+.tlx.mini .tlx-head b { font-size: 11px; }
 .tlx.mini .tlx-frame {
   height: 100%;
-  min-height: calc(var(--lanes) * 72px + var(--ruler-h) + 8px);
+  min-height: calc(var(--lanes) * (var(--lane-h) + var(--lane-gap))
+                   + var(--ruler-h) + 10px);
 }
 .tlx.mini .tlx-track { min-height: 100%; }
-.tlx.mini .tlx-line { top: 12px; height: 32px; }
-.tlx.mini[data-mode="exploded"] .tlx-line { top: 10px; height: 44px; }
-.tlx.mini .tlx-lname { font-size: 13px; }
-.tlx.mini .tlx-season { top: 14px; height: 36px; font-size: 11px; }
-.tlx.mini .tlx-eras { top: 54px; height: 15px; }
+.tlx.mini .tlx-line { top: 22px; height: 14px; }
+.tlx.mini[data-mode="seasons"] { --lane-h: 82px; }
+.tlx.mini[data-mode="seasons"] .tlx-line { top: 20px; height: 42px; }
+.tlx.mini .tlx-season { top: 22px; height: 38px; font-size: 11px; }
+.tlx.mini .tlx-eras { top: 64px; height: 15px; }
 .tlx.mini .tlx-eralab { font-size: 8.5px; letter-spacing: .1em; }
+
+/* ── The season card ─────────────────────────────────────────────
+   Pointing at a season in the seasons lens draws a line out of the
+   block, and the line arrives at a card. The line is what makes the
+   card belong to that block; a panel that simply appears nearby does
+   not say which thing it is about. Both are one element each, reused
+   for every season, so the cost does not grow with the calendar. */
+.tlx-tether {
+  position: fixed; z-index: 95; width: 2px; pointer-events: none;
+  background: linear-gradient(180deg, var(--ec, var(--a2)),
+              color-mix(in srgb, var(--ec, var(--a2)) 20%, transparent));
+  transform-origin: top center; transform: scaleY(0); opacity: 0;
+  border-radius: 2px;
+}
+.tlx-tether.up { transform-origin: bottom center;
+                 background: linear-gradient(0deg, var(--ec, var(--a2)),
+                 color-mix(in srgb, var(--ec, var(--a2)) 20%, transparent)); }
+.tlx-tether.on { transform: scaleY(1); opacity: 1;
+  transition: transform .46s var(--ease-out), opacity .18s ease; }
+/* The bead that leaves the block and runs down the line. */
+.tlx-tether::after {
+  content: ""; position: absolute; left: 50%; top: 0; width: 7px; height: 7px;
+  margin-left: -3.5px; margin-top: -3.5px; border-radius: 50%;
+  corner-shape: round; background: var(--ec, var(--a2));
+  box-shadow: 0 0 10px var(--ec, var(--a2));
+}
+
+.tlx-card {
+  position: fixed; z-index: 95; width: 336px; pointer-events: none;
+  border-radius: var(--r-lg); overflow: hidden;
+  background: var(--glass-solid);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  border: 1px solid var(--stroke-hi);
+  box-shadow: 0 30px 70px -28px rgba(0,0,0,.95),
+              inset 0 1px 0 rgba(255,255,255,.12);
+  opacity: 0; transform: translateY(8px) scale(.97);
+  transition: opacity .26s ease, transform .34s var(--ease-out);
+}
+.tlx-card.on { opacity: 1; transform: none; }
+
+/* Top section: the season's own picture, with the series' identity on
+   it. With no picture the series' car is drawn instead, so the card
+   has a face either way. */
+.tlx-card-top { position: relative; height: 132px; overflow: hidden;
+                background: linear-gradient(140deg,
+                  color-mix(in srgb, var(--accent) 34%, #12141c),
+                  color-mix(in srgb, var(--accent) 8%, #0d0f16)); }
+.tlx-shotwrap { position: absolute; inset: 0; }
+.tlx-cshot { position: absolute; inset: 0; opacity: 0;
+             background-size: cover; background-position: center;
+             transition: opacity .6s var(--ease-out); }
+.tlx-cshot.on { opacity: 1; }
+.tlx-card-car { position: absolute; right: -14px; bottom: 4px; opacity: .3; }
+.tlx-card-car svg { width: 300px; height: auto; }
+.tlx-card-top::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(8,9,14,.12) 0%,
+              rgba(8,9,14,.55) 58%, rgba(8,9,14,.92) 100%);
+}
+.tlx-card-id { position: absolute; left: 14px; right: 14px; bottom: 11px;
+               z-index: 2; display: flex; align-items: flex-end; gap: 11px; }
+.tlx-card-id .mark-svg, .tlx-card-id .badge-img { flex-shrink: 0; }
+.tlx-card-ttl { min-width: 0; }
+.tlx-card-ttl b { display: block; font-size: 16px; font-weight: 800;
+                  letter-spacing: -.01em; color: #fff;
+                  text-shadow: 0 1px 10px rgba(0,0,0,.8);
+                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tlx-card-lg { font-size: 9.5px; font-weight: 800; letter-spacing: .16em;
+               text-transform: uppercase; }
+.tlx-card-season { position: absolute; top: 12px; left: 14px; z-index: 2;
+                   display: inline-flex; align-items: center; gap: 7px;
+                   padding: 4px 11px; border-radius: var(--r-pill);
+                   background: rgba(8,9,14,.62); border: 1px solid rgba(255,255,255,.18);
+                   font-size: 11px; font-weight: 800; color: #fff; }
+.tlx-card-era { position: absolute; top: 12px; right: 14px; z-index: 2;
+                font-size: 9.5px; font-weight: 800; letter-spacing: .12em;
+                text-transform: uppercase; color: var(--ec);
+                background: rgba(8,9,14,.62); padding: 4px 9px;
+                border-radius: var(--r-pill); max-width: 46%;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.tlx-card-tldr { margin: 0; padding: 13px 15px 3px; font-size: 12.5px;
+                 line-height: 1.55; color: var(--text-2); }
+.tlx-card-tldr.none { color: var(--text-3); font-style: italic; }
+
+/* Two podiums, three deep. Enough to say who the season belonged to
+   without becoming the standings table. */
+.tlx-pods { display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
+            padding: 10px 15px 14px; }
+.tlx-pod h4 { margin: 0 0 7px; font-size: 9.5px; font-weight: 800;
+              letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
+.tlx-pod ol { margin: 0; padding: 0; list-style: none;
+              display: flex; flex-direction: column; gap: 5px; }
+.tlx-pod li { display: flex; align-items: baseline; gap: 7px; font-size: 11.5px; }
+.tlx-pod i { width: 15px; height: 15px; flex-shrink: 0; border-radius: 5px;
+             display: grid; place-items: center; font-style: normal;
+             font-size: 9px; font-weight: 900; color: #1a1206; }
+.tlx-pod li:nth-child(1) i { background: linear-gradient(180deg, #ffdf7e, #e0a93b); }
+.tlx-pod li:nth-child(2) i { background: linear-gradient(180deg, #e8edf6, #a8b2c4); }
+.tlx-pod li:nth-child(3) i { background: linear-gradient(180deg, #e5a97a, #b9773f); }
+.tlx-pod b { font-weight: 700; color: var(--text-1); min-width: 0;
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tlx-pod span { margin-left: auto; color: var(--text-3);
+                font-variant-numeric: tabular-nums; font-size: 11px; }
+.tlx-pod .none { color: var(--text-3); font-size: 11px; font-style: italic; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tlx-tether.on { transition: none; }
+  .tlx-card { transition: opacity .12s ease; }
+}
 
 /* ── Attached pictures ───────────────────────────────────────────
    The upload target is a label wrapping a hidden file input, so it
@@ -2169,7 +2290,7 @@ a.hub-card { text-decoration: none; color: inherit; }
               -webkit-line-clamp: 4; }
 /* The car is pinned to the card, not to the end of the paragraph, so the
    wheels always sit the same few pixels above the bottom edge. */
-.cb-car { position: absolute; left: 18px; bottom: 12px; z-index: 2;
+.cb-car { position: absolute; left: 18px; bottom: 5px; z-index: 2;
           transform: translateX(-18px); }
 .champ-btn.open .cb-car { transform: none; }
 /* The widget's height is draggable, so the car is capped by the room it
@@ -3933,7 +4054,7 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
 /* ═══ The timeline, shrunk ════════════════════════════════════════
    The dashboard and the championship hub embed the same component the
    /timeline page uses. All they need is the scale: compact fits the
-   whole span into the widget, exploded keeps the app's 64px quarter so
+   whole span into the widget, the seasons lens keeps the 64px quarter so
    a season is a readable block, and both open looking at the latest
    year rather than at the beginning of history. */
 (function () {
@@ -3943,7 +4064,7 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
     var frame = el.querySelector('.tlx-frame');
     if (!frame) return;
     var years = parseInt(el.style.getPropertyValue('--years'), 10) || 1;
-    if (el.dataset.mode === 'exploded') {
+    if (el.dataset.mode !== 'compact') {
       el.style.removeProperty('--yw');
     } else {
       var yw = Math.max(30, (frame.clientWidth - 4) / years);
