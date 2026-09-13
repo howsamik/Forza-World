@@ -1328,7 +1328,7 @@ a.tile { text-decoration: none; color: inherit; }
 }
 
 .tlx-card {
-  position: fixed; z-index: 95; width: 336px; pointer-events: none;
+  position: fixed; z-index: 95; width: 404px; pointer-events: none;
   border-radius: var(--r-lg); overflow: hidden;
   background: var(--glass-solid);
   backdrop-filter: blur(26px) saturate(160%);
@@ -1397,23 +1397,30 @@ a.tile { text-decoration: none; color: inherit; }
 
 /* Two podiums, three deep. Enough to say who the season belonged to
    without becoming the standings table. */
-.tlx-pods { display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
+.tlx-pods { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px;
             padding: 10px 15px 14px; }
 .tlx-pod h4 { margin: 0 0 7px; font-size: 9.5px; font-weight: 800;
               letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
 .tlx-pod ol { margin: 0; padding: 0; list-style: none;
               display: flex; flex-direction: column; gap: 5px; }
-.tlx-pod li { display: flex; align-items: baseline; gap: 7px; font-size: 11.5px; }
-.tlx-pod i { width: 15px; height: 15px; flex-shrink: 0; border-radius: 5px;
+/* medal | name | points. The name takes the slack and is allowed to
+   wrap rather than being cut: most fit on one line at this width, and
+   the handful that do not - "Aston Martin RedBull Racing" is the
+   longest in the data at 27 characters - take a second line instead of
+   losing their ending. */
+.tlx-pod li { display: grid; grid-template-columns: 15px 1fr auto;
+              gap: 4px 7px; align-items: start; font-size: 11.5px;
+              line-height: 1.35; }
+.tlx-pod i { width: 15px; height: 15px; border-radius: 5px; margin-top: 1px;
              display: grid; place-items: center; font-style: normal;
              font-size: 9px; font-weight: 900; color: #1a1206; }
 .tlx-pod li:nth-child(1) i { background: linear-gradient(180deg, #ffdf7e, #e0a93b); }
 .tlx-pod li:nth-child(2) i { background: linear-gradient(180deg, #e8edf6, #a8b2c4); }
 .tlx-pod li:nth-child(3) i { background: linear-gradient(180deg, #e5a97a, #b9773f); }
 .tlx-pod b { font-weight: 700; color: var(--text-1); min-width: 0;
-             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tlx-pod span { margin-left: auto; color: var(--text-3);
-                font-variant-numeric: tabular-nums; font-size: 11px; }
+             overflow-wrap: anywhere; }
+.tlx-pod span { color: var(--text-3); font-variant-numeric: tabular-nums;
+                font-size: 11px; white-space: nowrap; }
 .tlx-pod .none { color: var(--text-3); font-size: 11px; font-style: italic; }
 
 @media (prefers-reduced-motion: reduce) {
