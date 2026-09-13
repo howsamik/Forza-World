@@ -173,6 +173,20 @@ in VIEWPORT coordinates, not stage coordinates: the stage is taller
 than the window and scrolls in two directions, and stage-relative maths
 put the card off the top of the screen at some scroll positions.
 
+**The telescope is scripted, not a CSS class.** It was a class plus a
+`setTimeout` whose handle was never kept, so switching lens twice
+quickly let the FIRST switch's timer fire during the SECOND switch's
+animation and strip the class off it - and because the animation was
+declared `both`, losing the class mid-flight froze the track at
+whatever keyframe it had reached. It runs through `element.animate()`
+now and every switch cancels what is still running: a cancelled
+Animation reverts its element to that element's own style immediately,
+so there is no fill to leave behind and no timer to go stale. Verified
+by clicking the toggle fourteen times at 40ms - far faster than the
+520ms animation - and asserting the track settles to `transform: none`,
+`filter: none`, `opacity: 1`. Any animation added here should follow
+the same rule; a class plus a timer cannot survive being interrupted.
+
 Lane order is league level, then more seasons, then the later-ending
 series, then the name — then greedy first-fit, so two series that never
 overlap share a lane. "Four layers by default, taller if there are

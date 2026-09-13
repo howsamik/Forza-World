@@ -1241,28 +1241,15 @@ a.tile { text-decoration: none; color: inherit; }
   box-shadow: 0 2px 8px -2px rgba(0,0,0,.5);
 }
 
-/* ── The telescope. The layout change is instant; what animates is
-      three compositor-only things, so a 240-chip track never tweens. ── */
-.tlx.warping .tlx-track { animation: tlx-tele .52s var(--ease-out) both; }
-.tlx.warping.out .tlx-track { animation-name: tlx-tele-out; }
-@keyframes tlx-tele {
-  0%   { transform: scale(.88); filter: blur(7px); opacity: 0; }
-  42%  { opacity: 1; }
-  100% { transform: none; filter: blur(0); opacity: 1; }
-}
-@keyframes tlx-tele-out {
-  0%   { transform: scale(1.14); filter: blur(7px); opacity: 0; }
-  42%  { opacity: 1; }
-  100% { transform: none; filter: blur(0); opacity: 1; }
-}
-.tlx.warping .tlx-paper { animation: tlx-dolly .72s var(--ease-oneui) both; }
-@keyframes tlx-dolly { from { transform: scale(1.055); } to { transform: none; } }
-.tlx.warping .tlx-warp { animation: tlx-streak .62s var(--ease-out) both; }
-@keyframes tlx-streak {
-  0%   { transform: scale(.35); opacity: 0; }
-  30%  { opacity: .5; }
-  100% { transform: scale(2.1); opacity: 0; }
-}
+/* ── The telescope ──
+      The layout change is instant; what animates is three
+      compositor-only things over the top, so a 240-chip track never
+      tweens. Driven from script rather than by a class, because a
+      class plus a timer cannot survive being switched mid-flight: the
+      old timer stripped the class off the NEW animation. A scripted
+      animation is cancelled outright, and a cancelled animation leaves
+      nothing behind. The keyframes live in the script beside the
+      cancel that owns them. */
 
 /* ── The numbers, borderless, below the stage ── */
 .tlx-stats { margin-top: 30px; }
@@ -1272,10 +1259,10 @@ a.tile { text-decoration: none; color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tlx-aurora { animation: none; }
-  .tlx.warping .tlx-track,
-  .tlx.warping .tlx-paper,
-  .tlx.warping .tlx-warp { animation: none; }
+  /* The telescope is scripted and checks this query itself before it
+     starts, so there is no class here to switch off. */
   .tlx-shot { transition: none; }
+  .tlx-tether { transition: opacity .12s ease; }
 }
 
 /* ── The same component, shrunk, for the dashboard and the hub ──
@@ -1313,16 +1300,17 @@ a.tile { text-decoration: none; color: inherit; }
    for every season, so the cost does not grow with the calendar. */
 .tlx-tether {
   position: fixed; z-index: 95; width: 2px; pointer-events: none;
+  height: var(--len, 84px);
   background: linear-gradient(180deg, var(--ec, var(--a2)),
               color-mix(in srgb, var(--ec, var(--a2)) 20%, transparent));
-  transform-origin: top center; transform: scaleY(0); opacity: 0;
-  border-radius: 2px;
+  /* Anchored at the block and rotated, so it leaves the tile on the
+     diagonal and grows along its own length rather than dropping. */
+  transform-origin: top center;
+  transform: rotate(var(--ang, 45deg)) scaleY(0);
+  opacity: 0; border-radius: 2px;
+  transition: transform .44s var(--ease-out), opacity .2s ease;
 }
-.tlx-tether.up { transform-origin: bottom center;
-                 background: linear-gradient(0deg, var(--ec, var(--a2)),
-                 color-mix(in srgb, var(--ec, var(--a2)) 20%, transparent)); }
-.tlx-tether.on { transform: scaleY(1); opacity: 1;
-  transition: transform .46s var(--ease-out), opacity .18s ease; }
+.tlx-tether.on { transform: rotate(var(--ang, 45deg)) scaleY(1); opacity: 1; }
 /* The bead that leaves the block and runs down the line. */
 .tlx-tether::after {
   content: ""; position: absolute; left: 50%; top: 0; width: 7px; height: 7px;

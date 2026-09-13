@@ -167,21 +167,52 @@
     var yw = parseFloat(getComputedStyle(stage).getPropertyValue('--yw')) || 1;
     frame.scrollLeft = Math.max(0, year * yw - frame.clientWidth / 2);
   }
+  /* Every running piece of the telescope, so a new switch can cancel
+     the lot. A cancelled Animation reverts its element to that
+     element's own style immediately - which is why this cannot leave
+     a half-finished transform behind however fast the toggle is
+     clicked. The previous version kept no handle on its timer, so the
+     first switch's timer fired during the second switch's animation
+     and stripped it. */
+  var warping = [];
+  function cancelWarp() {
+    for (var i = 0; i < warping.length; i++) {
+      try { warping[i].cancel(); } catch (e) {}
+    }
+    warping.length = 0;
+  }
+  function warp(zoomOut) {
+    cancelWarp();
+    if (reduce || !stage.animate) return;
+    var EASE = 'cubic-bezier(.22,1,.36,1)';
+    var track = stage.querySelector('.tlx-track');
+    var paper = stage.querySelector('.tlx-paper');
+    var streak = stage.querySelector('.tlx-warp');
+    var from = zoomOut ? 1.14 : 0.88;
+    if (track) warping.push(track.animate([
+      { transform: 'scale(' + from + ')', filter: 'blur(7px)', opacity: 0 },
+      { opacity: 1, offset: .42 },
+      { transform: 'scale(1)', filter: 'blur(0px)', opacity: 1 }
+    ], { duration: 520, easing: EASE }));
+    if (paper) warping.push(paper.animate([
+      { transform: 'scale(' + (zoomOut ? 0.965 : 1.055) + ')' },
+      { transform: 'scale(1)' }
+    ], { duration: 720, easing: EASE }));
+    if (streak) warping.push(streak.animate([
+      { transform: 'scale(' + (zoomOut ? 2.1 : .35) + ')', opacity: 0 },
+      { opacity: .5, offset: .3 },
+      { transform: 'scale(' + (zoomOut ? .35 : 2.1) + ')', opacity: 0 }
+    ], { duration: 620, easing: EASE }));
+  }
+
   function setLens(mode) {
     if (stage.dataset.mode === mode) return;
     var at = anchorYear();
-    var out = mode === 'compact';
-    stage.classList.toggle('out', out);
-    stage.classList.remove('warping');
-    void stage.offsetWidth;                       // restart the animation
     stage.dataset.mode = mode;
     hideCard();
     fit();
     centreOn(at);
-    if (!reduce) {
-      stage.classList.add('warping');
-      setTimeout(function () { stage.classList.remove('warping'); }, 780);
-    }
+    warp(mode === 'compact');
     stage.querySelectorAll('[data-lens]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.lens === mode));
     });
@@ -242,6 +273,7 @@
   var card = document.getElementById('tlxCard');
   var tether = document.getElementById('tlxTether');
   var cardTimer = null, shotTimer = null, cardFor = null, shotSlot = 0;
+  var leaveTimer = null;
 
   function podHtml(rows) {
     if (!rows || !rows.length) return '<li class="none">No result recorded</li>';
@@ -311,23 +343,37 @@
        top of the screen on some scroll position. Viewport coordinates
        have one frame of reference and can simply be clamped to it. */
     var rb = el.getBoundingClientRect();
-    var GAP = 54, W = 336, H = card.offsetHeight || 330;
+    var W = 336, H = card.offsetHeight || 330;
     var TOP = 96;                       // under the floating bar
     var vw = document.documentElement.clientWidth;
     var vh = document.documentElement.clientHeight;
-    var midX = rb.left + rb.width / 2;
 
-    // Below the block when the window has room under it, else above.
-    var below = (vh - rb.bottom) > (H + GAP + 16);
-    tether.classList.toggle('up', !below);
-    tether.style.left = (midX - 1) + 'px';
-    tether.style.height = GAP + 'px';
-    tether.style.top = (below ? rb.bottom : rb.top - GAP) + 'px';
+    /* The line leaves the block at 45 degrees, down and to the left,
+       and the card hangs from its far end by its top-right corner. */
+    var RUN = 62;                       // the 45-degree leg, in each axis
+    var ax = rb.left + Math.min(16, rb.width / 2);
+    var ay = rb.bottom;
+    var left = ax - RUN - W;
+    var top = ay + RUN;
 
-    card.style.left = Math.max(12, Math.min(midX - W / 2, vw - W - 12)) + 'px';
-    card.style.top = Math.max(TOP, below ? rb.bottom + GAP
-                                         : rb.top - GAP - H) + 'px';
+    // Clamped to the window; the line is then drawn to wherever the
+    // card actually ended up, so it always meets the corner even when
+    // the ideal 45 degrees would have put the card off-screen.
+    left = Math.max(12, Math.min(left, vw - W - 12));
+    top = Math.max(TOP, Math.min(top, vh - H - 12));
+    card.style.left = left + 'px';
+    card.style.top = top + 'px';
     card.style.bottom = 'auto';
+
+    var dx = (left + W) - ax, dy = top - ay;
+    var len = Math.max(12, Math.sqrt(dx * dx + dy * dy));
+    // The bar points down at 0deg, and a positive CSS rotation carries
+    // it round through down-left, so this is atan2(-dx, dy).
+    var ang = Math.atan2(-dx, dy) * 180 / Math.PI;
+    tether.style.left = (ax - 1) + 'px';
+    tether.style.top = ay + 'px';
+    tether.style.setProperty('--len', len + 'px');
+    tether.style.setProperty('--ang', ang + 'deg');
 
     tether.classList.add('on');
     // The card lands as the line finishes, not alongside it.
@@ -336,6 +382,7 @@
 
   function hideCard() {
     clearTimeout(cardTimer);
+    clearTimeout(leaveTimer);
     clearInterval(shotTimer); shotTimer = null;
     card.classList.remove('on');
     tether.classList.remove('on');
@@ -345,6 +392,7 @@
   function watch(el) {
     function enter() {
       if (pinned) return;
+      clearTimeout(leaveTimer);
       clearTimeout(dwell);
       dwell = setTimeout(function () { paint(el); }, 90);
       if (el.classList.contains('tlx-season') && stage.dataset.mode === 'seasons') {
@@ -352,8 +400,17 @@
         if (cardFor !== el) { hideCard(); showCard(el); }
       }
     }
+    /* Leaving the block retracts the card, not leaving the whole
+       timeline. The short grace period is what stops a sweep across a
+       row of seasons from flickering: the next block cancels it. */
+    function leave() {
+      clearTimeout(leaveTimer);
+      leaveTimer = setTimeout(hideCard, 70);
+    }
     el.addEventListener('pointerenter', enter);
+    el.addEventListener('pointerleave', leave);
     el.addEventListener('focus', enter);
+    el.addEventListener('blur', leave);
   }
   stage.querySelectorAll('.tlx-line, .tlx-season').forEach(watch);
   frame.addEventListener('pointerleave', function () {
