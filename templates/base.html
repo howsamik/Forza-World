@@ -1308,13 +1308,14 @@ a.tile { text-decoration: none; color: inherit; }
   transform-origin: top center;
   transform: rotate(var(--ang, 45deg)) scaleY(0);
   opacity: 0; border-radius: 2px;
-  transition: transform .44s var(--ease-out), opacity .2s ease;
+  transition: transform .44s var(--ease-out), opacity .18s ease;
 }
 .tlx-tether.on { transform: rotate(var(--ang, 45deg)) scaleY(1); opacity: 1; }
-/* The bead that leaves the block and runs down the line. */
+/* The bead sits in the middle of the block the line is about, which
+   is where the line now starts from. */
 .tlx-tether::after {
-  content: ""; position: absolute; left: 50%; top: 0; width: 7px; height: 7px;
-  margin-left: -3.5px; margin-top: -3.5px; border-radius: 50%;
+  content: ""; position: absolute; left: 50%; top: 0; width: 8px; height: 8px;
+  margin-left: -4px; margin-top: -4px; border-radius: 50%;
   corner-shape: round; background: var(--ec, var(--a2));
   box-shadow: 0 0 10px var(--ec, var(--a2));
 }
@@ -1328,8 +1329,14 @@ a.tile { text-decoration: none; color: inherit; }
   border: 1px solid var(--stroke-hi);
   box-shadow: 0 30px 70px -28px rgba(0,0,0,.95),
               inset 0 1px 0 rgba(255,255,255,.12);
-  opacity: 0; transform: translateY(8px) scale(.97);
-  transition: opacity .26s ease, transform .34s var(--ease-out);
+  opacity: 0; transform: scale(.93);
+  /* The origin is set from script to whichever corner the tether
+     arrives at, so the card unfolds from the end of the line rather
+     than fading in beside it. The delay is shorter than the tether's
+     travel on purpose: the card should be arriving while the line is
+     still drawing, not after it has stopped. */
+  transform-origin: top right;
+  transition: opacity .3s ease .1s, transform .42s var(--ease-out) .1s;
 }
 .tlx-card.on { opacity: 1; transform: none; }
 

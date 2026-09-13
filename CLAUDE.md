@@ -173,6 +173,21 @@ in VIEWPORT coordinates, not stage coordinates: the stage is taller
 than the window and scrolls in two directions, and stage-relative maths
 put the card off the top of the screen at some scroll positions.
 
+**Measure a moving element with offsetWidth, not a bounding rect.**
+The season card carries a `scale(.93)` while it arrives, and
+`getBoundingClientRect()` reports the *transformed* box - so aiming the
+tether at a rect-derived corner aimed at a card 23px narrower than the
+one that settles, which tilted the line off 45 degrees and buried its
+end deep inside the card. `offsetWidth`/`offsetHeight` are layout
+values and ignore transforms.
+
+And when checking an animation in a browser pane, confirm it with a
+screenshot. A hidden pane is not rendered, and Chrome suspends style
+updates for a page it is not painting: transitions freeze at their
+start values and `getComputedStyle` reports opacity 0 and the entry
+transform forever. Geometry probes (inline styles, bounding rects) stay
+valid; timing probes do not.
+
 **The telescope is scripted, not a CSS class.** It was a class plus a
 `setTimeout` whose handle was never kept, so switching lens twice
 quickly let the FIRST switch's timer fire during the SECOND switch's

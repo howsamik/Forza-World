@@ -272,7 +272,7 @@
   var CARDS = {{ cards | tojson }};
   var card = document.getElementById('tlxCard');
   var tether = document.getElementById('tlxTether');
-  var cardTimer = null, shotTimer = null, cardFor = null, shotSlot = 0;
+  var shotTimer = null, cardFor = null, shotSlot = 0;
   var leaveTimer = null;
 
   function podHtml(rows) {
@@ -343,45 +343,72 @@
        top of the screen on some scroll position. Viewport coordinates
        have one frame of reference and can simply be clamped to it. */
     var rb = el.getBoundingClientRect();
-    var W = 336, H = card.offsetHeight || 330;
     var TOP = 96;                       // under the floating bar
     var vw = document.documentElement.clientWidth;
     var vh = document.documentElement.clientHeight;
 
-    /* The line leaves the block at 45 degrees, down and to the left,
-       and the card hangs from its far end by its top-right corner. */
-    var RUN = 62;                       // the 45-degree leg, in each axis
-    var ax = rb.left + Math.min(16, rb.width / 2);
-    var ay = rb.bottom;
-    var left = ax - RUN - W;
-    var top = ay + RUN;
+    // A block scrolled out of the frame has nothing to tether to. This
+    // is reachable by focus and by script even when it is not by mouse.
+    if (rb.bottom < TOP || rb.top > vh || rb.right < 0 || rb.left > vw) return;
 
-    // Clamped to the window; the line is then drawn to wherever the
-    // card actually ended up, so it always meets the corner even when
-    // the ideal 45 degrees would have put the card off-screen.
+    /* The line leaves the MIDDLE of the block - the bead sits on the
+       thing being described - and runs 45 degrees down and to the left
+       to the card. Up and to the left instead when the window has no
+       room underneath. */
+    var RUN = 78;                       // the 45-degree leg, in each axis
+    var ax = rb.left + rb.width / 2;
+    var ay = rb.top + rb.height / 2;
+
+    /* Measured, never assumed: the card's width comes from the
+       stylesheet and its height from its own content, so a hardcoded
+       guess at either lands the line beside the card instead of on it.
+       offsetWidth/offsetHeight rather than a bounding rect, because the
+       card carries a scale(.93) while it is arriving and a rect would
+       report the shrunken box - which is what tilted the line off 45
+       degrees and buried its end deep inside the settled card. */
+    var W = card.offsetWidth, H = card.offsetHeight;
+
+    var below = (vh - rb.bottom) > (H + RUN + 20);
+    var left = ax - RUN - W;
+    var top = below ? ay + RUN : ay - RUN - H;
+
+    // Clamped to the window, and the line is then drawn to wherever the
+    // card actually ended up, so it still meets it when the ideal 45
+    // degrees would have put the card off-screen.
     left = Math.max(12, Math.min(left, vw - W - 12));
     top = Math.max(TOP, Math.min(top, vh - H - 12));
     card.style.left = left + 'px';
     card.style.top = top + 'px';
     card.style.bottom = 'auto';
 
-    var dx = (left + W) - ax, dy = top - ay;
+    /* Aim a little way INSIDE the card, not at its corner point: a card
+       with a 20px radius has no paint at the corner, so a line stopping
+       there stops in open space. The card paints after the tether and
+       covers the overlap, which makes the join exact rather than close. */
+    var up = (top + H) < ay;
+    var INSET = 16;
+    var cx = left + W - INSET;
+    var cy = up ? top + H - INSET : top + INSET;
+    card.style.transformOrigin = up ? 'bottom right' : 'top right';
+
+    var dx = cx - ax, dy = cy - ay;
     var len = Math.max(12, Math.sqrt(dx * dx + dy * dy));
-    // The bar points down at 0deg, and a positive CSS rotation carries
-    // it round through down-left, so this is atan2(-dx, dy).
+    // The bar points down at 0deg and a positive CSS rotation carries it
+    // round through down-left, so the angle is atan2(-dx, dy).
     var ang = Math.atan2(-dx, dy) * 180 / Math.PI;
     tether.style.left = (ax - 1) + 'px';
     tether.style.top = ay + 'px';
     tether.style.setProperty('--len', len + 'px');
     tether.style.setProperty('--ang', ang + 'deg');
 
+    /* Both in the same frame. The card's own transition carries a
+       100ms delay, so it starts while the line is still travelling
+       instead of waiting for it to stop - one movement, not two. */
     tether.classList.add('on');
-    // The card lands as the line finishes, not alongside it.
-    cardTimer = setTimeout(function () { card.classList.add('on'); }, 300);
+    card.classList.add('on');
   }
 
   function hideCard() {
-    clearTimeout(cardTimer);
     clearTimeout(leaveTimer);
     clearInterval(shotTimer); shotTimer = null;
     card.classList.remove('on');
@@ -396,7 +423,6 @@
       clearTimeout(dwell);
       dwell = setTimeout(function () { paint(el); }, 90);
       if (el.classList.contains('tlx-season') && stage.dataset.mode === 'seasons') {
-        clearTimeout(cardTimer);
         if (cardFor !== el) { hideCard(); showCard(el); }
       }
     }
