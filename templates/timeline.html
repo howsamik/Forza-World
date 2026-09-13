@@ -13,7 +13,7 @@
 
   <div class="tlx-paper" aria-hidden="true">
     <div class="tlx-aurora"></div>
-    <div class="tlx-bp" id="tlxBp"></div>
+    <div class="tlx-bp" id="tlxBp"><div class="tlx-bpl"></div><div class="tlx-bpl"></div></div>
     <div class="tlx-shot" data-slot="a"></div>
     <div class="tlx-shot" data-slot="b"></div>
     <div class="hero-blur"><i></i><i></i><i></i><i></i></div>
@@ -159,13 +159,30 @@
      animations over the top, so the track never tweens 200 chips. The
      year under the middle of the frame is held across the change, so
      zooming does not lose the user's place. */
-  function anchorYear() {
-    var yw = parseFloat(getComputedStyle(stage).getPropertyValue('--yw')) || 1;
-    return (frame.scrollLeft + frame.clientWidth / 2) / yw;
+  function scale() {
+    return parseFloat(getComputedStyle(stage).getPropertyValue('--yw')) || 1;
   }
-  function centreOn(year) {
-    var yw = parseFloat(getComputedStyle(stage).getPropertyValue('--yw')) || 1;
-    frame.scrollLeft = Math.max(0, year * yw - frame.clientWidth / 2);
+  /* Where the pointer last was, in years, and how far into the frame it
+     was sitting. Zooming keeps that year under that same spot, which is
+     what zooming about the cursor means. Centring the frame instead was
+     wrong in the overview specifically: the whole span fits there, so
+     the middle of the frame is the middle of HISTORY, and every switch
+     to Seasons landed on year ten. */
+  var atYear = null, atX = 0;
+  frame.addEventListener('pointermove', function (e) {
+    var fb = frame.getBoundingClientRect();
+    atX = e.clientX - fb.left;
+    atYear = (frame.scrollLeft + atX) / scale();
+  }, { passive: true });
+
+  function keepPlace() {
+    if (atYear == null) {
+      // Nothing has been pointed at - a keyboard switch, or the stored
+      // lens on load. The latest year is the useful default.
+      frame.scrollLeft = frame.scrollWidth;
+      return;
+    }
+    frame.scrollLeft = Math.max(0, atYear * scale() - atX);
   }
   /* Every running piece of the telescope, so a new switch can cancel
      the lot. A cancelled Animation reverts its element to that
@@ -207,11 +224,10 @@
 
   function setLens(mode) {
     if (stage.dataset.mode === mode) return;
-    var at = anchorYear();
     stage.dataset.mode = mode;
     hideCard();
     fit();
-    centreOn(at);
+    keepPlace();
     warp(mode === 'compact');
     stage.querySelectorAll('[data-lens]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.lens === mode));
@@ -228,6 +244,7 @@
      fallback is the series' own car blueprint over an animated colour
      blur - which is a finished state, not a degraded one. */
   var slot = 0, dwell = null, pinned = false, lastBp = '';
+  var bpl = bp.querySelectorAll('.tlx-bpl'), bpSlot = 0;
   function paint(el) {
     var lane = el.closest('.tlx-lane');
     if (!lane) return;
@@ -243,8 +260,18 @@
     aurora.style.setProperty('--w2', base);
     aurora.style.setProperty('--w3', c);
 
+    /* The car cross-fades between two layers. Replacing innerHTML
+       swapped it between two frames, which made it the one change of
+       background on this page that was a cut rather than a fade. */
     var key = lane.dataset.champ;
-    if (BLUEPRINTS[key] && lastBp !== key) { bp.innerHTML = BLUEPRINTS[key]; lastBp = key; }
+    if (BLUEPRINTS[key] && lastBp !== key) {
+      var nextBp = bpl[bpSlot ^ 1];
+      nextBp.innerHTML = BLUEPRINTS[key];
+      nextBp.classList.add('on');
+      bpl[bpSlot].classList.remove('on');
+      bpSlot ^= 1;
+      lastBp = key;
+    }
 
     if (pics.length) {
       var next = shots[slot ^ 1];
@@ -273,7 +300,7 @@
   var card = document.getElementById('tlxCard');
   var tether = document.getElementById('tlxTether');
   var shotTimer = null, cardFor = null, shotSlot = 0;
-  var leaveTimer = null;
+  var leaveTimer = null, swapTimer = null;
 
   function podHtml(rows) {
     if (!rows || !rows.length) return '<li class="none">No result recorded</li>';
@@ -351,14 +378,6 @@
     // is reachable by focus and by script even when it is not by mouse.
     if (rb.bottom < TOP || rb.top > vh || rb.right < 0 || rb.left > vw) return;
 
-    /* The line leaves the MIDDLE of the block - the bead sits on the
-       thing being described - and runs 45 degrees down and to the left
-       to the card. Up and to the left instead when the window has no
-       room underneath. */
-    var RUN = 78;                       // the 45-degree leg, in each axis
-    var ax = rb.left + rb.width / 2;
-    var ay = rb.top + rb.height / 2;
-
     /* Measured, never assumed: the card's width comes from the
        stylesheet and its height from its own content, so a hardcoded
        guess at either lands the line beside the card instead of on it.
@@ -368,9 +387,28 @@
        degrees and buried its end deep inside the settled card. */
     var W = card.offsetWidth, H = card.offsetHeight;
 
-    var below = (vh - rb.bottom) > (H + RUN + 20);
+    /* The line leaves the middle of the EDGE it exits through - the
+       bottom edge going down, the top edge going up - rather than the
+       block's centre, so it starts on the outline instead of under it.
+       45 degrees down and to the left, or up and to the left when the
+       window has no room underneath. */
+    var RUN = 78;                       // the 45-degree leg, in each axis
+    // The block lifts 2px under the pointer, and the rect is measured
+    // while that is still running, so the lift is taken back out: the
+    // line should meet the edge where it settles, not where it was.
+    var lift = 0;
+    var tf = getComputedStyle(el).transform;
+    if (tf && tf !== 'none') {
+      // DOMMatrixReadOnly throws on the string "none", which is what a
+      // block that has not started its hover lift yet computes to.
+      try { lift = new DOMMatrixReadOnly(tf).f || 0; } catch (e) { lift = 0; }
+    }
+    var roomBelow = (vh - rb.bottom) > (H + RUN + 20);
+    var ax = rb.left + rb.width / 2;
+    var ay = (roomBelow ? rb.bottom : rb.top) - lift;
+
     var left = ax - RUN - W;
-    var top = below ? ay + RUN : ay - RUN - H;
+    var top = roomBelow ? ay + RUN : ay - RUN - H;
 
     // Clamped to the window, and the line is then drawn to wherever the
     // card actually ended up, so it still meets it when the ideal 45
@@ -408,8 +446,28 @@
     card.classList.add('on');
   }
 
+  /* Removing a class and adding it back in the same task produces no
+     transition at all: the browser only computes style once, at the
+     end, and never sees the intermediate state. That is why moving
+     between seasons used to snap. A card that is already up is
+     therefore faded OUT first, and the next one is shown once it has
+     gone. */
+  function requestCard(el) {
+    if (cardFor === el) return;
+    clearTimeout(swapTimer);
+    if (card.classList.contains('on')) {
+      card.classList.remove('on');
+      tether.classList.remove('on');
+      cardFor = null;
+      swapTimer = setTimeout(function () { showCard(el); }, 170);
+    } else {
+      showCard(el);
+    }
+  }
+
   function hideCard() {
     clearTimeout(leaveTimer);
+    clearTimeout(swapTimer);
     clearInterval(shotTimer); shotTimer = null;
     card.classList.remove('on');
     tether.classList.remove('on');
@@ -423,7 +481,7 @@
       clearTimeout(dwell);
       dwell = setTimeout(function () { paint(el); }, 90);
       if (el.classList.contains('tlx-season') && stage.dataset.mode === 'seasons') {
-        if (cardFor !== el) { hideCard(); showCard(el); }
+        requestCard(el);
       }
     }
     /* Leaving the block retracts the card, not leaving the whole
@@ -472,7 +530,10 @@
   try {
     if (localStorage.getItem('ifma-tlx-lens') === 'seasons') setLens('seasons');
   } catch (e) {}
-  requestAnimationFrame(function () { frame.scrollLeft = frame.scrollWidth; });
+  requestAnimationFrame(function () {
+    frame.scrollLeft = frame.scrollWidth;
+    atYear = null;                      // nothing has been pointed at yet
+  });
 })();
 </script>
 

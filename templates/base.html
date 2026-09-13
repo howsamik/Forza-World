@@ -1040,17 +1040,22 @@ a.tile { text-decoration: none; color: inherit; }
 @property --w2 { syntax: '<color>'; inherits: true; initial-value: #241b3a; }
 @property --w3 { syntax: '<color>'; inherits: true; initial-value: #101425; }
 
-.tlx-bp { position: absolute; inset: 0; z-index: -4;
-          display: grid; place-items: center; opacity: .16;
-          transition: opacity .32s ease;
+.tlx-bp { position: absolute; inset: 0; z-index: -4; opacity: .16;
+          transition: opacity .42s ease;
           -webkit-mask-image: radial-gradient(58% 52% at 50% 46%, #000 30%, transparent 78%);
           mask-image: radial-gradient(58% 52% at 50% 46%, #000 30%, transparent 78%); }
+/* Two layers that ping-pong, so swapping the car is a cross-fade
+   rather than an innerHTML replacement happening between two frames.
+   Every change of background on this page is a transition. */
+.tlx-bpl { position: absolute; inset: 0; display: grid; place-items: center;
+           opacity: 0; transition: opacity .5s var(--ease-out); }
+.tlx-bpl.on { opacity: 1; }
 .tlx-bp svg { width: min(1100px, 78%); height: auto; }
 
 .tlx-shot { position: absolute; inset: -2%; z-index: -3; opacity: 0;
             background-size: cover; background-position: center;
             transform: scale(1.04);
-            transition: opacity .52s var(--ease-out); }
+            transition: opacity .55s var(--ease-out); }
 .tlx-shot.on { opacity: 1; }
 .tlx .hero-blur { z-index: -2; }
 .tlx .hero-veil { z-index: -1; }
@@ -1308,9 +1313,11 @@ a.tile { text-decoration: none; color: inherit; }
   transform-origin: top center;
   transform: rotate(var(--ang, 45deg)) scaleY(0);
   opacity: 0; border-radius: 2px;
-  transition: transform .44s var(--ease-out), opacity .18s ease;
+  /* Retracting is quick; the .on rule carries the slower travel. */
+  transition: transform .2s var(--ease-out), opacity .14s ease;
 }
-.tlx-tether.on { transform: rotate(var(--ang, 45deg)) scaleY(1); opacity: 1; }
+.tlx-tether.on { transform: rotate(var(--ang, 45deg)) scaleY(1); opacity: 1;
+  transition: transform .44s var(--ease-out), opacity .18s ease; }
 /* The bead sits in the middle of the block the line is about, which
    is where the line now starts from. */
 .tlx-tether::after {
@@ -1336,9 +1343,12 @@ a.tile { text-decoration: none; color: inherit; }
      travel on purpose: the card should be arriving while the line is
      still drawing, not after it has stopped. */
   transform-origin: top right;
-  transition: opacity .3s ease .1s, transform .42s var(--ease-out) .1s;
+  /* Leaving is quicker than arriving, and has no delay: a card being
+     replaced should be gone before the next one starts drawing. */
+  transition: opacity .16s ease, transform .2s var(--ease-out);
 }
-.tlx-card.on { opacity: 1; transform: none; }
+.tlx-card.on { opacity: 1; transform: none;
+  transition: opacity .3s ease .1s, transform .44s var(--ease-out) .1s; }
 
 /* Top section: the season's own picture, with the series' identity on
    it. With no picture the series' car is drawn instead, so the card

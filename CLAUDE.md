@@ -173,6 +173,20 @@ in VIEWPORT coordinates, not stage coordinates: the stage is taller
 than the window and scrolls in two directions, and stage-relative maths
 put the card off the top of the screen at some scroll positions.
 
+**A class removed and added back in one task produces no transition.**
+The browser computes style once, at the end of the task, and never sees
+the intermediate state - so swapping the season card from one block to
+the next by calling hide() then show() made it snap, and looked like
+the card simply had no animation. Anything that replaces a visible
+element with a different one has to let the first state be painted:
+fade out, then show the next on a timer.
+
+**The lens zooms about the pointer, not the centre of the frame.** In
+the overview the whole span fits, so the middle of the frame is the
+middle of HISTORY and every switch to Seasons landed on year ten. The
+last pointer position over the track is kept in years and restored to
+the same screen offset; with no pointer it goes to the latest year.
+
 **Measure a moving element with offsetWidth, not a bounding rect.**
 The season card carries a `scale(.93)` while it arrives, and
 `getBoundingClientRect()` reports the *transformed* box - so aiming the
