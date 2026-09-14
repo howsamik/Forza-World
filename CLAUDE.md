@@ -14,7 +14,7 @@ Single user, runs locally, no network, no authentication.
 - **Flask** serving pages to `http://127.0.0.1:8080`. Flask is the only
   third-party dependency (`requirements.txt`).
 - **SQLite**, one file: `ifma.db`, next to the app.
-- `app.py` — every route and all business logic (~2,700 lines, 70 routes).
+- `app.py` — every route and all business logic (~7,300 lines, 104 routes).
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
 - `templates/` — Jinja2 templates. All of them extend `base.html`, which also
   holds the entire stylesheet and all client-side JavaScript inline.
@@ -481,13 +481,75 @@ with a `dead` class any more — `ui.state(kind)` renders live / done /
 idle / soon with the word visible, because a struck-through "LIVE" on a
 finished season reads as a rendering fault rather than a state.
 
-**Big lists open scoped, and say so.** `/results` opens on the newest
-season that has results (6.4 MB and 6,699 rows became 332 KB and 145);
-`?all=1` still shows everything and the `.scope-bar` banner links to it.
-`/races` and `/results` both accept `season_id`, and the season page
-passes it, so "Manage races" from a season means that season's rounds.
-Any filter the customer cannot see is a filter they will report as a
-bug — always render the banner with the way out.
+**Big lists open scoped, and say so.** `/races` accepts `season_id`
+and the season page passes it, so "Manage rounds" from a season means
+that season's rounds, and the `.scope-bar` banner says so with the way
+out. Any filter the customer cannot see is a filter they will report as
+a bug — always render the banner. The page this rule was written for,
+`/results` at 6,698 rows, is gone: scoping a list nobody wanted to read
+was treating the symptom. Results are entered against their season now.
+
+**A season has an address, and one page answers for it.**
+`/formula-x/season12` — the championship and the season number, which
+are the two things that identify a season to a person. `/seasons/<id>`
+forwards to it. Every caller still says which season it means by `sid`;
+one `@app.url_defaults` hook (`_season_pretty_url`) turns that into the
+pretty form, so the dozen call sites keep one spelling and there is no
+second way to build the URL that could drift. Werkzeug matches a static
+first segment ahead of the rule, so `/uploads/season1` and
+`/fonts/season2` still reach their files — check the URL map, not your
+intuition, before adding another top-level rule. The `/seasons` list
+page is gone; the timeline is the index of seasons, and the create form
+lives on the championship hub with the era list scoped to that series.
+
+**`season_board()` computes the season page in one pass.** The grand
+table, the constructors' table, the progressive leaderboards and the
+awards are four views of the same results. Computing them apart is how
+two tables on one page come to print different placings — the bug
+`constructor_ranks()` exists to end — so they come out of one function
+and the template only formats them. The full-distance order is the one
+`compute_standings` already gave every other page, and the constructor
+order is `constructor_ranks()`.
+
+`season_splits(total)` decides how a season divides, first rule wins:
+under six rounds the full season only; six to fifteen a half then full;
+sixteen and up, quarters if it divides by four, thirds if by three, and
+otherwise an estimated half. Twenty-four rounds are quarters, not
+thirds, because quarters are listed first. `compute_standings` takes
+`upto`, an exact round count, for exactly this — `fraction` could only
+ever say "the first ceil(n x f) rounds".
+
+**Penalty points are a tally, not a deduction.** `race_result.penalty`
+is the reason in free text; `race_result.penalty_pts` is the number the
+table totals. They sit in their own column beside the fastest-lap points
+and change nobody's championship points, because nothing in the recorded
+history says they ever did. Both columns appear only when the season
+switches them on.
+
+**An empty cell in the grand table is not a DNS.** The recorded history
+keeps only the scoring finishers of each round — twelve rows per race in
+a twenty-driver field — so a blank cell means "no result recorded" and
+prints a faint dot. A dash is a *recorded* DNS. `read_status()` is the
+vocabulary: classified, DNF, DNS, DSQ, DNQ, and "no entry" for anything
+it does not recognise.
+
+**Results are entered against the season.** `/results` listed every
+result in the database with a grid for one race bolted on the side, and
+is deleted along with `/results/add`, `/results/<id>/edit` and
+`/results/<id>/delete`. The grid is at
+`/<championship>/season<n>/results`: the rounds are a rail across the
+top, the round's own conditions — circuit, laps, weather, time of day —
+are edited beside its results because they are what the season table's
+column heading is made of, and saving offers the next round. Clearing
+every field on a row deletes that result, which is what the old grid
+already did.
+
+**A sticky cell has to be opaque.** `--surface-1` is a 6% white film and
+a card is glass, so sticky columns painted with it let the round columns
+scroll visibly through the driver names — it read as the text having
+doubled. `.gt` mixes its own `--sticky` from the page ground, and the
+row-hover rule restates it or the bleed-through returns on the row under
+the pointer.
 
 **Correcting the user's own data: word boundaries, and know when to
 stop.** The 2026-09-10 pass fixed six marque spellings (`Maseratti`,

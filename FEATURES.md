@@ -68,13 +68,26 @@ covers, and points at the rulesets that apply during it. — **Built**
   alongside as a free note, unparsed.
 - race calendar — round number, circuit, and the top three drivers and teams
   per race — **Built**
+- its own page, at `/<championship>/season<n>` — **Built**. The calendar
+  and the results as one grand table: a column per round headed by the
+  circuit's GP tag and its weather and time-of-day icons, a row per
+  driver in standings order, the totals on the right. Beside it the
+  constructors' table, the progressive leaderboards (quarters, thirds or
+  a half, by round count) with movement and points gained, and the
+  awards. The ground is the era's colour with the season's pictures
+  cycling over it.
+- **per-season scoring** — the points scheme, the fastest-lap point and
+  penalty points are properties of the season, not of the app — **Built**
 
 **Races** — season, circuit, round number in the calendar, lap count, weather,
 time of day, and results. — **Built**
 
-**Results** — per driver per race: finishing position, status, fastest lap,
-penalty, Super Licence points gained. Entered on a pre-built grid where every
-contracted driver already has a row. — **Built**
+**Results** — per driver per race: finishing position, status (classified,
+DNF, DNS, DSQ, DNQ), fastest lap, penalty reason and penalty points,
+Super Licence points gained. Entered at
+`/<championship>/season<n>/results` on a pre-built grid where every
+contracted driver already has a row, with the rounds as a rail across
+the top and the round's own conditions edited beside them. — **Built**
 
 ---
 
@@ -397,14 +410,14 @@ reported on that basis. The runner moved to the end of the file on
 2026-09-12 and all 132 passed. Twelve more landed on 2026-09-13
 covering the gallery write routes and the year calendar — 144 now.
 
-**About 60 of the 70 write routes still have no test.** The suite is
-144 cases and
+**Most write routes still have no test.** The suite is 193 cases and
 covers the logic that decides what the app *says* — standings, crowns,
-entry grouping, timelines, filters, export — but only nine `client.post`
-calls exist. Write paths are where data gets corrupted silently, and
-`bulk_results` alone can now delete results. Cover the destructive ones
-first: `bulk_results`, `add_result` / `edit_result` / `delete_result`,
-`process_season_end`, the three `/bulk/*` savers, and `_safe_delete`.
+entry grouping, timelines, filters, export, the season board — but the
+write paths are where data gets corrupted silently. The results grid is
+now covered, including the case that deletes: a row that comes back
+empty. `add_result` / `edit_result` / `delete_result` are gone with
+`/results`. Still to cover: `process_season_end`, the three `/bulk/*`
+savers, and `_safe_delete`.
 
 ~~**Nine race numbers are shared inside one season**~~ — resolved
 2026-09-11. Ridzon took 13, Kayes 91, Ymo 71, Senna 24; Afarina kept 27.
@@ -479,12 +492,13 @@ Bulk entry exists for the first three; the rest need a form or a script.
 
 ### 4. Engineering debt
 
-- `templates/base.html` is 3,561 lines and holds every rule and all the
-  script; `app.py` is 6,350 lines and 106 routes. Both were already
-  noted as deliberately deferred and both grew again in v1.5. Splitting
-  the stylesheet into a served static file is the cheaper half and would
-  not disturb the exe, since `uploads/` and `fonts/` already prove the
-  pattern.
+- `templates/base.html` is 4,507 lines and holds every rule and all the
+  script; `app.py` is 7,305 lines and 104 routes. Both were already
+  noted as deliberately deferred and both grew again in v1.5 — the
+  season page added most of this round, and deleting `/results` gave
+  back about 250 lines. Splitting the stylesheet into a served static
+  file is the cheaper half and would not disturb the exe, since
+  `uploads/` and `fonts/` already prove the pattern.
 - `.claude/settings.local.json` still holds eight paths from the old
   folder names. Machine-local and gitignored, so the only cost is extra
   permission prompts.
