@@ -526,12 +526,16 @@ and change nobody's championship points, because nothing in the recorded
 history says they ever did. Both columns appear only when the season
 switches them on.
 
-**An empty cell in the grand table is not a DNS.** The recorded history
-keeps only the scoring finishers of each round — twelve rows per race in
-a twenty-driver field — so a blank cell means "no result recorded" and
-prints a faint dot. A dash is a *recorded* DNS. `read_status()` is the
+**An empty cell in the grand table IS a DNS.** Twelve drivers take the
+start of a round and every one of them gets a row; anything that goes
+wrong after the start is a DNF. So the absence of a row is not missing
+data, it is the record of a driver who did not start, and the cell
+prints a dash. (This paragraph said the opposite until 2026-09-14 — the
+twelve-rows-per-race shape was read as "only the scorers are kept". It
+is not; twelve is the field that started.) `read_status()` is the
 vocabulary: classified, DNF, DNS, DSQ, DNQ, and "no entry" for anything
-it does not recognise.
+it does not recognise. Disqualified prints DSQ, which is what the rows
+store and what the word means.
 
 **Results are entered against the season.** `/results` listed every
 result in the database with a grid for one race bolted on the side, and
@@ -543,6 +547,45 @@ are edited beside its results because they are what the season table's
 column heading is made of, and saving offers the next round. Clearing
 every field on a row deletes that result, which is what the old grid
 already did.
+
+
+
+**A penalty is a catalogue entry, and the points follow from it.** A
+penalty used to be free text with a number typed beside it, which lets
+one offence be worth two points in one round and three in the next with
+nothing to say which was meant. `penalty_kind` is the list the user
+writes — name, points, description, archivable — and a result names one
+through `race_result.penalty_kind_id`. `race_result.penalty` survives as
+a free-text note for the circumstances.
+
+`race_result.penalty_pts` is a **snapshot**, taken when the result is
+saved, not a lookup through the catalogue. Editing a tariff must not
+rewrite a season that has already been raced — a raced season is a
+record, not a query — and the settings card says so in as many words.
+The entry grid still lets the number be typed over for a one-off that
+differs from the tariff; whatever is in the field is what is stored.
+
+**`season.penalty_threshold` bans, and the ban is reported rather than
+enforced.** Reach the threshold during a season and you miss the next
+season *of that championship*: `season_neighbours()` finds the next
+season that EXISTS, not the next number, so a gap in the numbering
+cannot swallow a ban or serve it twice. `season_bans()` is who this
+season bans; `season_ban_list()` is who is banned from it;
+`banned_but_racing()` is the overlap with who actually holds a contract,
+which the season page says in a banner and `/health` counts. Nothing
+refuses to save a contract: the app declining a signing because of a
+threshold typed last month is a worse afternoon than a line of text that
+can be read and overruled. A season with no threshold still tallies
+penalties, it just never bans.
+
+**An index on a migrated column belongs after `_migrate()`.**
+`init_db()` builds its index block before calling `_migrate()`, so
+`CREATE INDEX ... ON race_result(penalty_kind_id)` in that block is a
+hard error on every existing database — the app will not open at all.
+There is a second, short index block after the `_migrate()` call for
+exactly this. The dry run against a copy caught it; running the
+migration straight at `ifma.db` would not have been recoverable without
+the backup.
 
 **A sticky cell has to be opaque.** `--surface-1` is a 6% white film and
 a card is glass, so sticky columns painted with it let the round columns

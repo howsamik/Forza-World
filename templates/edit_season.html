@@ -90,6 +90,15 @@
                  {{ 'checked' if season.penalty_points }}>
           <span>Penalty points are counted</span></label>
       </div>
+      <div class="field">
+        <label for="s-pen">Ban at</label>
+        <input id="s-pen" type="number" name="penalty_threshold" min="0"
+               value="{{ season.penalty_threshold or '' }}" placeholder="No ban">
+        <span class="hint">Reach this many penalty points during the season and
+          the driver misses the next season of this championship. Leave empty
+          for no ban. The offences and what each one costs are in
+          <a href="{{ url_for('settings') }}" style="color:var(--a3)">Settings</a>.</span>
+      </div>
       <div class="field span-2">
         <label for="s-sum">Season summary</label>
         <textarea id="s-sum" name="summary" rows="2"

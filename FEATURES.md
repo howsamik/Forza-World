@@ -78,12 +78,19 @@ covers, and points at the rulesets that apply during it. — **Built**
   cycling over it.
 - **per-season scoring** — the points scheme, the fastest-lap point and
   penalty points are properties of the season, not of the app — **Built**
+- **penalty threshold** — the penalty points that earn a ban from the
+  next season of the championship — **Built**. The offences themselves
+  are a catalogue in Settings, each worth a fixed number of points;
+  entering a result picks one and the points follow. The ban is
+  reported on both seasons and counted on `/health`, never enforced by
+  refusing a contract.
 
 **Races** — season, circuit, round number in the calendar, lap count, weather,
 time of day, and results. — **Built**
 
 **Results** — per driver per race: finishing position, status (classified,
-DNF, DNS, DSQ, DNQ), fastest lap, penalty reason and penalty points,
+DNF, DNS, DSQ, DNQ), fastest lap, the penalty from the catalogue and the
+points it carries,
 Super Licence points gained. Entered at
 `/<championship>/season<n>/results` on a pre-built grid where every
 contracted driver already has a row, with the rounds as a rail across
@@ -410,7 +417,7 @@ reported on that basis. The runner moved to the end of the file on
 2026-09-12 and all 132 passed. Twelve more landed on 2026-09-13
 covering the gallery write routes and the year calendar — 144 now.
 
-**Most write routes still have no test.** The suite is 193 cases and
+**Most write routes still have no test.** The suite is 214 cases and
 covers the logic that decides what the app *says* — standings, crowns,
 entry grouping, timelines, filters, export, the season board — but the
 write paths are where data gets corrupted silently. The results grid is
@@ -449,6 +456,8 @@ Bulk entry exists for the first three; the rest need a form or a script.
   one is the obvious next entry-tooling job.
 - **fastest laps** — 536 of 560 rounds have none recorded, which is why
   super wins are near zero everywhere
+- **penalties** — none recorded, and the offence catalogue is empty
+  until the first one is written in Settings
 - **staff nationality** — 38 of 79, all invented characters; deliberately
   left unset and *not* backlog
 - **written histories** — 21 of 42 lineages have none

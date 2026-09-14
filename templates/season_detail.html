@@ -71,6 +71,18 @@
 </header>
 
 
+{% if board.banned_racing %}
+{#  Reported, not enforced. The app refusing to save a contract because
+    of a threshold typed last month is a worse afternoon than a line of
+    text that can be read and overruled.  #}
+<div class="scope-bar reveal" style="--accent:var(--warn)">
+  <svg><use href="#i-shield"/></svg>
+  <span>{{ board.banned_racing | map(attribute='name') | join(', ') }}
+    {{ 'is' if board.banned_racing | length == 1 else 'are' }} under contract this
+    season despite a penalty ban from Season {{ board.banned_racing[0].from_season.season_number }}.</span>
+</div>
+{% endif %}
+
 <div class="toolbar bare reveal">
   {{ ui.layout_bar('season') }}
 </div>
@@ -80,6 +92,7 @@
     ('stat-makes','Manufacturers'), ('stat-budget','Grid budget'),
     ('grand','Season results'), ('constructors','Constructors'),
     ('progress','Season progression'), ('awards','Awards'),
+    ('penalties','Penalties'), ('bans','Bans'),
     ('calendar','Race calendar'), ('gallery','Pictures'),
     ('standings','Part-season standings'), ('results','Race results'),
     ('teams','Entered teams'), ('staffcheck','Staff check')]) }}
@@ -159,10 +172,10 @@
             {% for r in board.rounds %}
             {% set c = d.cells.get(r.id) %}
             {% if not c %}
-            {#  No row at all. Not the same thing as a recorded DNS:
-                this season's history only keeps the scoring finishers,
-                so an empty cell means "no result recorded". #}
-            <td class="gt-c blank" title="No result recorded">·</td>
+            {#  No row at all means the driver did not start. Everyone who
+                took the start has a result, and anything that went wrong
+                after it is a DNF - so the absence of a row IS the DNS.  #}
+            <td class="gt-c dns" title="Round {{ r.n }} · {{ r.circuit }} · did not start">&mdash;</td>
             {% elif c.status == 'classified' %}
             <td class="gt-c {{ 'p' ~ c.pos if c.pos and c.pos <= 3 }} {{ 'fl' if c.fl }}"
                 title="Round {{ r.n }} · {{ r.circuit }} · P{{ c.pos or '—' }}{{ ' · fastest lap' if c.fl }}{{ ' · ' ~ c.pen if c.pen }} · {{ c.pts }} pt{{ '' if c.pts == 1 else 's' }}">
@@ -348,6 +361,81 @@
   </div>
 </div>
 
+
+
+{# ══ Penalties ════════════════════════════════════════════════════
+      Who collected what, and who it bans. The threshold belongs to the
+      season; reaching it means missing the next season of this
+      championship. A season with no threshold still tallies, it just
+      never bans. ══ #}
+<div class="widget" data-id="penalties" style="--w:4; --h:5">
+  <div class="card reveal" style="height:100%">
+    <div class="card-head">
+      <div class="card-title"><svg><use href="#i-shield"/></svg>Penalties</div>
+      <span class="sort-note">
+        {% if board.threshold %}Ban at {{ board.threshold }} points
+        {% else %}No threshold set{% endif %}</span>
+    </div>
+    {% if board.penalties %}
+    <div class="card-pad wbody" style="padding-top:2px">
+      {% for p in board.penalties %}
+      <div class="pen-row {{ 'over' if p.over }}">
+        <div class="pen-top">
+          <a class="pen-name" href="{{ url_for('driver_profile', did=p.id) }}">{{ p.name }}</a>
+          <span class="pen-pts">{{ p.points }}{% if board.threshold %}<i>/{{ board.threshold }}</i>{% endif %}</span>
+        </div>
+        {% if board.threshold %}
+        <div class="pen-bar"><i style="width:{{ [100, (p.points / board.threshold * 100) | round | int] | min }}%"></i></div>
+        {% endif %}
+        <div class="pen-list">
+          {% for k in p.kinds %}
+          <span class="pen-chip" title="Round {{ k.round }}">{{ k.name }}{% if k.pts %} · {{ k.pts }}{% endif %}</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty"><svg><use href="#i-shield"/></svg><br>
+      No penalties recorded this season.
+      {% if not board.threshold %}<br><span class="sort-note">Set a ban threshold on
+        <a href="{{ url_for('edit_season', sid=season.id) }}" style="color:var(--a3)">the season</a>
+        to have them count toward one.</span>{% endif %}</div>
+    {% endif %}
+  </div>
+</div>
+
+{# ══ Bans ═════════════════════════════════════════════════════════ #}
+{% if board.bans or board.serving %}
+<div class="widget" data-id="bans" style="--w:4; --h:3">
+  <div class="card reveal" style="height:100%">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-flag"/></svg>Bans</div></div>
+    <div class="card-pad wbody" style="padding-top:2px">
+      {% for b in board.bans %}
+      <div class="ban-row out">
+        <span class="ban-tag">Banned</span>
+        <div style="min-width:0">
+          <a class="pen-name" href="{{ url_for('driver_profile', did=b.id) }}">{{ b.name }}</a>
+          <div class="sort-note">{{ b.points }} penalty points, threshold {{ b.threshold }} —
+            {% if b.misses %}misses Season {{ b.misses.season_number }}
+            {% else %}there is no later season to miss{% endif %}</div>
+        </div>
+      </div>
+      {% endfor %}
+      {% for b in board.serving %}
+      <div class="ban-row in">
+        <span class="ban-tag serving">Serving</span>
+        <div style="min-width:0">
+          <a class="pen-name" href="{{ url_for('driver_profile', did=b.id) }}">{{ b.name }}</a>
+          <div class="sort-note">banned from this season by Season {{ b.from_season.season_number }}
+            ({{ b.points }} of {{ b.threshold }} penalty points)</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
 
 {# ══ Race calendar ════════════════════════════════════════════════ #}
 <div class="widget" data-id="calendar" style="--w:8; --h:3">

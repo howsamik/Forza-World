@@ -226,6 +226,85 @@
   </div>
 </div>
 
+
+<div class="card reveal" style="margin-top:18px">
+  <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Penalties</div>
+    <span class="count-chip">{{ penalties | selectattr('is_archived', 'equalto', 0) | list | length }} active</span></div>
+  <div class="card-pad">
+    <div class="hint" style="margin-bottom:12px">
+      The offences, and what each one costs in penalty points. Entering a result
+      picks one from this list and the points follow from it, so the same offence
+      cannot be worth two points in one round and three in the next. A season then
+      names the total that earns a ban, on the season's own form.
+      <br><strong style="color:var(--text-1)">Changing the points here affects
+      results entered from now on.</strong> Results already recorded keep the
+      number they were given, because a season that has been raced is a record
+      rather than a query.
+    </div>
+
+    {% if penalties %}
+    <div class="table-wrap"><table class="tbl">
+      <thead><tr><th>Penalty</th><th class="t-right">Points</th><th>Description</th>
+        <th class="t-right">Results</th><th class="t-right">Actions</th></tr></thead>
+      <tbody>
+        {% for p in penalties %}
+        <tr>
+          <td class="t-strong">{{ p.name }}
+            {% if p.is_archived %}<span class="pill pill-grey">Archived</span>{% endif %}</td>
+          <td class="t-right t-num t-strong">{{ p.points }}</td>
+          <td><span class="sort-note">{{ p.description or '—' }}</span></td>
+          <td class="t-right t-num fade">{{ penalty_usage.get(p.id, 0) }}</td>
+          <td>
+            <div class="t-actions">
+              <form method="post" action="{{ url_for('edit_penalty_kind', pid=p.id) }}"
+                    style="display:flex; gap:6px; align-items:center">
+                <input type="text" name="name" value="{{ p.name }}" required
+                       style="height:30px; padding:0 6px; width:130px">
+                <input type="number" name="points" value="{{ p.points }}" min="0"
+                       style="height:30px; padding:0 6px; width:62px" aria-label="Points">
+                <input type="text" name="description" value="{{ p.description or '' }}"
+                       placeholder="description" style="height:30px; padding:0 6px; width:160px">
+                <button class="btn btn-ghost btn-sm" type="submit" title="Save" aria-label="Save"><svg><use href="#i-check"/></svg></button>
+              </form>
+              <form method="post" action="{{ url_for('archive_penalty_kind', pid=p.id) }}">
+                <button class="btn btn-ghost btn-sm" type="submit">{{ 'Restore' if p.is_archived else 'Archive' }}</button>
+              </form>
+              {% if not penalty_usage.get(p.id, 0) %}
+              <form method="post" action="{{ url_for('delete_penalty_kind', pid=p.id) }}"
+                    data-confirm="Delete the penalty '{{ p.name }}'? No result uses it.">
+                <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">No penalties yet — add the first one below.</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('add_penalty_kind') }}"
+          style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-top:14px">
+      <div class="field" style="max-width:220px">
+        <label for="pen-name">New penalty</label>
+        <input id="pen-name" type="text" name="name" placeholder="e.g. Causing a collision" required>
+      </div>
+      <div class="field" style="max-width:110px">
+        <label for="pen-pts">Points</label>
+        <input id="pen-pts" type="number" name="points" min="0" value="1" required>
+      </div>
+      <div class="field" style="max-width:300px; flex:1">
+        <label for="pen-desc">Description</label>
+        <input id="pen-desc" type="text" name="description" placeholder="Optional — when it applies">
+      </div>
+      <button class="btn btn-primary" type="submit" style="margin-bottom:2px">
+        <svg><use href="#i-plus"/></svg>Add penalty</button>
+    </form>
+  </div>
+</div>
+
 <div class="card reveal" style="margin-top:18px">
   <div class="card-head"><div class="card-title"><svg><use href="#i-trash"/></svg>Test Data</div>
     <span class="count-chip">{{ seed_rows }} seeded rows</span></div>

@@ -2634,5 +2634,272 @@ class TestSeasonResultsEntry(IsolatedDBTestCase):
         self.assertEqual(r.status_code, 404)
 
 
+# ======================================================================
+#  Penalties, thresholds and bans
+# ======================================================================
+class TestPenalties(IsolatedDBTestCase):
+    """An offence is a catalogue entry; the points follow from it.
+
+    The two things worth pinning: a result keeps the number it was given
+    when it was saved, so editing the tariff cannot rewrite a season that
+    has been raced; and the ban lands on the next season of the SAME
+    championship that actually exists.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (2, 'Formula S', 3)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (2, 2, 'Junior')")
+        # Three seasons of Formula X, numbered with a GAP: 1, 2, 5.
+        for sid, num in ((1, 1), (2, 2), (3, 5)):
+            self.db.execute(
+                "INSERT INTO season (id, era_id, year_id, season_number, "
+                "penalty_points, penalty_threshold) VALUES (?, 1, 1, ?, 1, 5)",
+                (sid, num))
+        # One season of the other series, to prove a ban does not cross.
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number, "
+                        "penalty_points, penalty_threshold) VALUES (4, 2, 1, 1, 1, 5)")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        self.db.execute("INSERT INTO circuit (id, name) VALUES (1, 'Track')")
+        for sid in (1, 2, 3, 4):
+            for rnd in (1, 2):
+                self.db.execute(
+                    "INSERT INTO race (season_id, circuit_id, round_number) "
+                    "VALUES (?, 1, ?)", (sid, rnd))
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Alpha')")
+        for sid in (1, 2, 3, 4):
+            self.db.execute(
+                "INSERT INTO team_entry (id, franchise_id, season_id, "
+                "manufacturer_id, team_name) VALUES (?, 1, ?, 1, 'Alpha')", (sid, sid))
+        for did, nm in ((1, "Reckless"), (2, "Clean")):
+            self.db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (did, nm))
+        for sid in (1, 2, 3, 4):
+            for did in (1, 2):
+                self.db.execute(
+                    "INSERT INTO contract (driver_id, team_entry_id, priority_order) "
+                    "VALUES (?, ?, ?)", (did, sid, did))
+        self.db.commit()
+
+    def _kind(self, name, points):
+        self.client.post("/penalties/add", data={"name": name, "points": points})
+        return self.db.execute(
+            "SELECT id FROM penalty_kind WHERE name = ?", (name,)).fetchone()[0]
+
+    def _races(self, sid):
+        return [r[0] for r in self.db.execute(
+            "SELECT id FROM race WHERE season_id = ? ORDER BY round_number",
+            (sid,)).fetchall()]
+
+    def _give(self, sid, race_id, driver_id, kind_id, points=None):
+        """Post the grid for one round with a penalty on one driver."""
+        form = {"race_id": race_id, "circuit_id": 1}
+        for c in self.db.execute(
+                "SELECT c.id, c.driver_id FROM contract c "
+                "JOIN team_entry te ON te.id = c.team_entry_id "
+                "WHERE te.season_id = ?", (sid,)).fetchall():
+            form["status_%d" % c[0]] = "classified"
+            form["pos_%d" % c[0]] = str(c[1])
+            if c[1] == driver_id:
+                form["penkind_%d" % c[0]] = kind_id
+                if points is not None:
+                    form["penpts_%d" % c[0]] = points
+        return self.client.post("/seasons/%d/results/save" % sid, data=form)
+
+    # -- the catalogue -------------------------------------------------
+
+    def test_a_penalty_carries_its_points(self):
+        pid = self._kind("Causing a collision", 3)
+        row = self.db.execute("SELECT * FROM penalty_kind WHERE id = ?", (pid,)).fetchone()
+        self.assertEqual((row["name"], row["points"]), ("Causing a collision", 3))
+
+    def test_an_offence_sets_the_points_on_the_result(self):
+        pid = self._kind("Causing a collision", 3)
+        self._give(1, self._races(1)[0], 1, pid)
+        row = self.db.execute(
+            "SELECT penalty_kind_id, penalty_pts FROM race_result WHERE driver_id = 1"
+        ).fetchone()
+        self.assertEqual((row[0], row[1]), (pid, 3))
+
+    def test_a_typed_number_beats_the_tariff(self):
+        """A one-off can differ from the catalogue without editing it."""
+        pid = self._kind("Causing a collision", 3)
+        self._give(1, self._races(1)[0], 1, pid, points=7)
+        self.assertEqual(self.db.execute(
+            "SELECT penalty_pts FROM race_result WHERE driver_id = 1").fetchone()[0], 7)
+
+    def test_editing_the_tariff_does_not_rewrite_history(self):
+        pid = self._kind("Causing a collision", 3)
+        self._give(1, self._races(1)[0], 1, pid)
+        self.client.post("/penalties/%d/edit" % pid,
+                         data={"name": "Causing a collision", "points": "9"})
+        self.assertEqual(self.db.execute(
+            "SELECT penalty_pts FROM race_result WHERE driver_id = 1").fetchone()[0], 3)
+
+    def test_a_used_penalty_cannot_be_deleted(self):
+        pid = self._kind("Causing a collision", 3)
+        self._give(1, self._races(1)[0], 1, pid)
+        self.client.post("/penalties/%d/delete" % pid)
+        self.assertTrue(self.db.execute(
+            "SELECT 1 FROM penalty_kind WHERE id = ?", (pid,)).fetchone())
+
+    def test_an_unused_penalty_can_be_deleted(self):
+        pid = self._kind("Unsafe release", 2)
+        self.client.post("/penalties/%d/delete" % pid)
+        self.assertIsNone(self.db.execute(
+            "SELECT 1 FROM penalty_kind WHERE id = ?", (pid,)).fetchone())
+
+    def test_archiving_keeps_it_off_the_list_but_on_the_result(self):
+        pid = self._kind("Track limits", 1)
+        self._give(1, self._races(1)[0], 1, pid)
+        self.client.post("/penalties/%d/archive" % pid)
+        with ifma_app.app.test_request_context():
+            live = [k["id"] for k in ifma_app.penalty_kinds()]
+            everything = [k["id"] for k in ifma_app.penalty_kinds(include_archived=True)]
+        self.assertNotIn(pid, live)
+        self.assertIn(pid, everything)
+        self.assertEqual(self.db.execute(
+            "SELECT penalty_kind_id FROM race_result WHERE driver_id = 1").fetchone()[0],
+            pid)
+
+    # -- the tally -----------------------------------------------------
+
+    def test_the_tally_adds_a_season_up(self):
+        three = self._kind("Causing a collision", 3)
+        two = self._kind("Ignoring blue flags", 2)
+        races = self._races(1)
+        self._give(1, races[0], 1, three)
+        self._give(1, races[1], 1, two)
+        with ifma_app.app.test_request_context():
+            tally = ifma_app.season_penalty_tally(1)
+        self.assertEqual(tally[1]["points"], 5)
+        self.assertEqual(tally[1]["count"], 2)
+        self.assertNotIn(2, tally)
+
+    def test_the_tally_counts_even_when_the_switch_is_off(self):
+        """The switch decides what the page prints, not what happened."""
+        self.db.execute("UPDATE season SET penalty_points = 0 WHERE id = 1")
+        self.db.commit()
+        pid = self._kind("Track limits", 1)
+        self._give(1, self._races(1)[0], 1, pid)
+        with ifma_app.app.test_request_context():
+            self.assertEqual(ifma_app.season_penalty_tally(1)[1]["points"], 1)
+
+    # -- the ban -------------------------------------------------------
+
+    def test_reaching_the_threshold_bans_from_the_next_season(self):
+        three = self._kind("Causing a collision", 3)
+        two = self._kind("Ignoring blue flags", 2)
+        races = self._races(1)
+        self._give(1, races[0], 1, three)
+        self._give(1, races[1], 1, two)
+        with ifma_app.app.test_request_context():
+            bans = ifma_app.season_bans(1)
+            serving = ifma_app.season_ban_list(2)
+        self.assertEqual([b["name"] for b in bans], ["Reckless"])
+        self.assertEqual(bans[0]["misses"]["season_number"], 2)
+        self.assertEqual([b["name"] for b in serving], ["Reckless"])
+
+    def test_below_the_threshold_is_not_a_ban(self):
+        two = self._kind("Ignoring blue flags", 2)
+        self._give(1, self._races(1)[0], 1, two)
+        with ifma_app.app.test_request_context():
+            self.assertEqual(ifma_app.season_bans(1), [])
+
+    def test_no_threshold_bans_nobody(self):
+        self.db.execute("UPDATE season SET penalty_threshold = NULL WHERE id = 1")
+        self.db.commit()
+        big = self._kind("Everything", 50)
+        self._give(1, self._races(1)[0], 1, big)
+        with ifma_app.app.test_request_context():
+            ifma_app.invalidate_standings()
+            self.assertEqual(ifma_app.season_bans(1), [])
+
+    def test_the_ban_lands_on_the_next_season_that_exists(self):
+        """Season 2 is followed by season 5. The ban follows the row, not
+        the number, so a gap cannot swallow it."""
+        big = self._kind("Everything", 50)
+        self._give(2, self._races(2)[0], 1, big)
+        with ifma_app.app.test_request_context():
+            bans = ifma_app.season_bans(2)
+        self.assertEqual(bans[0]["misses"]["season_number"], 5)
+
+    def test_a_ban_does_not_cross_championships(self):
+        big = self._kind("Everything", 50)
+        self._give(1, self._races(1)[0], 1, big)
+        with ifma_app.app.test_request_context():
+            self.assertEqual(ifma_app.season_ban_list(4), [])
+
+    def test_the_last_season_has_nothing_to_ban_from(self):
+        big = self._kind("Everything", 50)
+        self._give(3, self._races(3)[0], 1, big)
+        with ifma_app.app.test_request_context():
+            bans = ifma_app.season_bans(3)
+        self.assertEqual(len(bans), 1)
+        self.assertIsNone(bans[0]["misses"])
+
+    def test_a_banned_driver_under_contract_is_reported_not_refused(self):
+        big = self._kind("Everything", 50)
+        self._give(1, self._races(1)[0], 1, big)
+        with ifma_app.app.test_request_context():
+            racing = ifma_app.banned_but_racing(2)
+        self.assertEqual([b["name"] for b in racing], ["Reckless"])
+        # The contract is still there - nothing was refused.
+        self.assertTrue(self.db.execute(
+            "SELECT 1 FROM contract c JOIN team_entry te ON te.id = c.team_entry_id "
+            "WHERE te.season_id = 2 AND c.driver_id = 1").fetchone())
+
+    def test_health_counts_a_ban_being_driven_through(self):
+        with ifma_app.app.test_request_context():
+            before = self._health_count(ifma_app.health_checks())
+        big = self._kind("Everything", 50)
+        self._give(1, self._races(1)[0], 1, big)
+        with ifma_app.app.test_request_context():
+            after = self._health_count(ifma_app.health_checks())
+        self.assertEqual((before, after), (0, 1))
+
+    @staticmethod
+    def _health_count(groups):
+        for _n, _i, _b, checks in groups:
+            for c in checks:
+                if c[0] == "Banned drivers under contract":
+                    return c[1]
+        raise AssertionError("the check is missing from /health")
+
+    # -- the pages -----------------------------------------------------
+
+    def test_the_season_page_shows_the_tally_and_the_ban(self):
+        big = self._kind("Everything", 50)
+        self._give(1, self._races(1)[0], 1, big)
+        page = self.client.get("/formula-x/season1")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Penalties", page.data)
+        self.assertIn(b"Everything", page.data)
+        self.assertIn(b"Banned", page.data)
+
+    def test_the_next_season_warns_that_a_banned_driver_is_racing(self):
+        big = self._kind("Everything", 50)
+        self._give(1, self._races(1)[0], 1, big)
+        page = self.client.get("/formula-x/season2")
+        self.assertIn(b"despite a penalty ban", page.data)
+
+    def test_the_entry_grid_offers_the_catalogue(self):
+        self._kind("Causing a collision", 3)
+        page = self.client.get("/formula-x/season1/results")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"pen-pick", page.data)
+        self.assertIn(b"Causing a collision (3)", page.data)
+
+    def test_an_empty_cell_reads_as_a_dns(self):
+        """Everyone who started has a row; no row means no start."""
+        pid = self._kind("Track limits", 1)
+        self._give(1, self._races(1)[0], 1, pid)       # round 1 only
+        page = self.client.get("/formula-x/season1").get_data(as_text=True)
+        self.assertIn("did not start", page)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -492,6 +492,25 @@ def init_db():
         )
     """)
 
+    # -- PENALTY KINDS -----------------------------------------------------
+    # The offences, and what each one costs in penalty points. The user
+    # writes this list; nothing here is built in. A result names a kind and
+    # the points follow from it, so the same offence cannot be worth two
+    # points in one race and three in the next.
+    #
+    # A result keeps its own copy of the number (race_result.penalty_pts),
+    # taken when it is saved. Editing this list later must not silently
+    # rewrite a season that has already been raced.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS penalty_kind (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            name        TEXT NOT NULL,
+            points      INTEGER NOT NULL DEFAULT 1,
+            description TEXT,
+            is_archived INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+
     # ── SEASON RULE STATE ─────────────────────────────────────────────────
     # One row per season per rule that has been touched. No row means off,
     # so a new rule does not silently apply to every past season.
@@ -537,6 +556,16 @@ def init_db():
         cur.execute(stmt)
 
     _migrate(conn, cur)
+
+    # Indexes on MIGRATED columns have to come after _migrate, not with
+    # the block above: the column does not exist yet when init_db builds
+    # its indexes, and CREATE INDEX on a missing column is a hard error
+    # that stops the app from opening at all.
+    for stmt in [
+        "CREATE INDEX IF NOT EXISTS idx_result_penalty ON race_result(penalty_kind_id)",
+    ]:
+        cur.execute(stmt)
+
     _seed_defaults(cur)
 
     conn.commit()
@@ -593,6 +622,13 @@ def _migrate(conn, cur):
         # their own column - they do not come off a driver's championship
         # points, because nothing in the recorded history says they did.
         ("race_result", "penalty_pts",     "INTEGER NOT NULL DEFAULT 0"),
+        # Which offence it was. The points are copied to penalty_pts when
+        # the result is saved, so a later edit to the catalogue does not
+        # rewrite seasons that have already been raced.
+        ("race_result", "penalty_kind_id", "INTEGER"),
+        # Reach this many penalty points in a season and you miss the next
+        # season of that championship. NULL or 0 means no threshold.
+        ("season",      "penalty_threshold", "INTEGER"),
         # A team's country belongs to the lineage, not to one season's entry.
         ("franchise",  "country",          "TEXT"),
         ("loan",       "loan_type",        "TEXT NOT NULL DEFAULT 'voluntary'"),

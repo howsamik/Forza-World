@@ -1555,6 +1555,7 @@ def invalidate_standings():
     g.pop("_ranks_cache", None)
     g.pop("_scheme_cache", None)
     g.pop("_scoring_cache", None)
+    g.pop("_threshold_cache", None)
     g.pop("_staff_prestige", None)
     g.pop("season_titles", None)
 
@@ -2777,6 +2778,17 @@ def health_checks():
     # not. The merged order still names a champion - constructor_ranks
     # fills the gaps on points - but half the order is a reconstruction
     # standing in for a record that was started and not finished.
+    # A ban is only interesting where somebody drove through it, so the
+    # count walks the seasons that actually have a threshold rather than
+    # all of them.
+    banned_contracts = 0
+    for s in db.execute(
+            "SELECT id FROM season WHERE penalty_threshold IS NOT NULL "
+            "AND penalty_threshold > 0"):
+        _p, nxt = season_neighbours(s["id"], _championship_of(s["id"]))
+        if nxt:
+            banned_contracts += len(banned_but_racing(nxt["id"]))
+
     partial_wcc = q("""
         SELECT COUNT(*) FROM (
             SELECT te.season_id
@@ -2805,6 +2817,11 @@ def health_checks():
          "A season's results table has one column per round headed by the "
          "circuit's GP tag. Without one the column falls back to a "
          "truncated name, which is what the tag exists to avoid."),
+        ("Banned drivers under contract", banned_contracts, None,
+         url_for("list_contracts"),
+         "A driver who passed a season's penalty threshold is signed for "
+         "the next season of that championship anyway. The app reports it "
+         "rather than refusing the contract - it may well be deliberate."),
         ("Seasons with a partial WCC record", partial_wcc, None,
          url_for("timeline"),
          "Some entries have a recorded finishing position and others do not. "
@@ -4267,6 +4284,226 @@ def _season_pretty_url(endpoint, values):
 
 
 # ===================================================================
+#  Penalties
+# ===================================================================
+# A penalty used to be a line of free text with a number typed beside
+# it, which lets the same offence be worth two points in one race and
+# three in the next with nothing to say which was meant. The offences
+# are a list the user writes once - name and points - and a result names
+# one of them.
+#
+# The result keeps its own copy of the number. Editing the catalogue
+# later must not rewrite a season that has already been raced, so
+# race_result.penalty_pts is a SNAPSHOT taken when the result is saved,
+# not a lookup through penalty_kind_id.
+
+def penalty_kinds(include_archived=False):
+    """The offence catalogue, heaviest first, archived ones last."""
+    clause = "" if include_archived else "WHERE is_archived = 0"
+    return get_flask_db().execute(
+        "SELECT * FROM penalty_kind %s "
+        "ORDER BY is_archived, points DESC, name COLLATE NOCASE" % clause
+    ).fetchall()
+
+
+def penalty_threshold(season_id):
+    """Penalty points that earn a ban, or None where a season sets none."""
+    cache = g.setdefault("_threshold_cache", {})
+    if season_id not in cache:
+        row = get_flask_db().execute(
+            "SELECT penalty_threshold FROM season WHERE id = ?",
+            (season_id,)).fetchone()
+        n = row["penalty_threshold"] if row else None
+        cache[season_id] = n if n and n > 0 else None
+    return cache[season_id]
+
+
+def season_neighbours(sid, cid):
+    """(previous, next) season of the same championship, by number.
+
+    A season page is somewhere you arrive from the timeline and then walk
+    along; making that walk go back through the timeline every time is
+    the kind of friction a hub is supposed to remove. The ban needs it
+    too: "the next season of that championship" is the next one that
+    EXISTS, not the next number, so a gap in the numbering cannot serve
+    a ban twice or skip it.
+    """
+    rows = get_flask_db().execute("""
+        SELECT season.id, season.season_number FROM season
+        JOIN era ON era.id = season.era_id
+        WHERE era.championship_id = ? ORDER BY season.season_number
+    """, (cid,)).fetchall()
+    ids = [r["id"] for r in rows]
+    i = ids.index(sid) if sid in ids else -1
+    return (rows[i - 1] if i > 0 else None,
+            rows[i + 1] if 0 <= i < len(rows) - 1 else None)
+
+
+def _championship_of(season_id):
+    row = get_flask_db().execute(
+        "SELECT era.championship_id AS cid FROM season "
+        "JOIN era ON era.id = season.era_id WHERE season.id = ?",
+        (season_id,)).fetchone()
+    return row["cid"] if row else None
+
+
+def season_penalty_tally(season_id):
+    """{driver_id: {points, count, kinds}} for one season.
+
+    Counts every penalty recorded, whatever the season's penalty-points
+    switch says. The switch decides whether the season page prints the
+    column; it does not decide whether the offence happened.
+    """
+    rows = get_flask_db().execute("""
+        SELECT rr.driver_id, rr.penalty_pts, rr.penalty,
+               pk.name AS kind_name, d.full_name, race.round_number
+        FROM race_result rr
+        JOIN race ON race.id = rr.race_id
+        JOIN driver d ON d.id = rr.driver_id
+        LEFT JOIN penalty_kind pk ON pk.id = rr.penalty_kind_id
+        WHERE race.season_id = ?
+          AND (rr.penalty_pts > 0 OR rr.penalty_kind_id IS NOT NULL
+               OR (rr.penalty IS NOT NULL AND rr.penalty != ''))
+        ORDER BY race.round_number
+    """, (season_id,)).fetchall()
+    out = {}
+    for r in rows:
+        e = out.setdefault(r["driver_id"], {
+            "id": r["driver_id"], "name": r["full_name"],
+            "points": 0, "count": 0, "kinds": []})
+        e["points"] += r["penalty_pts"] or 0
+        e["count"] += 1
+        e["kinds"].append({
+            "round": r["round_number"], "pts": r["penalty_pts"] or 0,
+            "name": r["kind_name"] or r["penalty"] or "Penalty"})
+    return out
+
+
+def season_bans(season_id, championship_id=None):
+    """Who this season's penalties ban, and from which season.
+
+    A driver who reaches the season's threshold misses the next season of
+    that championship. A season with no threshold bans nobody, which is
+    every season until one is given a number.
+    """
+    threshold = penalty_threshold(season_id)
+    if not threshold:
+        return []
+    if championship_id is None:
+        championship_id = _championship_of(season_id)
+    if championship_id is None:
+        return []
+    _prev, nxt = season_neighbours(season_id, championship_id)
+    out = [dict(e, threshold=threshold, misses=dict(nxt) if nxt else None)
+           for e in season_penalty_tally(season_id).values()
+           if e["points"] >= threshold]
+    out.sort(key=lambda e: (-e["points"], e["name"]))
+    return out
+
+
+def season_ban_list(season_id, championship_id=None):
+    """Drivers banned FROM this season by the previous one's penalties."""
+    if championship_id is None:
+        championship_id = _championship_of(season_id)
+    if championship_id is None:
+        return []
+    prev, _nxt = season_neighbours(season_id, championship_id)
+    if prev is None:
+        return []
+    return [dict(b, from_season=dict(prev))
+            for b in season_bans(prev["id"], championship_id)]
+
+
+def banned_but_racing(season_id, championship_id=None):
+    """Banned drivers who nonetheless hold a contract in this season.
+
+    Reported, not enforced. The app refusing to save a contract because
+    of a threshold the customer typed last month is a worse afternoon
+    than a warning they can read and overrule.
+    """
+    banned = {b["id"]: b for b in season_ban_list(season_id, championship_id)}
+    if not banned:
+        return []
+    signed = get_flask_db().execute("""
+        SELECT DISTINCT c.driver_id FROM contract c
+        JOIN team_entry te ON te.id = c.team_entry_id
+        WHERE te.season_id = ?
+    """, (season_id,)).fetchall()
+    return [banned[r["driver_id"]] for r in signed if r["driver_id"] in banned]
+
+
+@app.route("/penalties/add", methods=["POST"])
+def add_penalty_kind():
+    name = request.form.get("name", "").strip()
+    if not name:
+        flash("A penalty needs a name.")
+        return redirect(url_for("settings"))
+    pts = max(0, request.form.get("points", type=int) or 0)
+    db = get_flask_db()
+    db.execute(
+        "INSERT INTO penalty_kind (name, points, description) VALUES (?, ?, ?)",
+        (name, pts, request.form.get("description", "").strip() or None))
+    db.commit()
+    flash("Penalty '%s' added, worth %d point%s."
+          % (name, pts, "" if pts == 1 else "s"))
+    return redirect(url_for("settings"))
+
+
+@app.route("/penalties/<int:pid>/edit", methods=["POST"])
+def edit_penalty_kind(pid):
+    """Editing the points changes what FUTURE results are worth.
+
+    Results already saved keep the number they were given, because a
+    season that has been raced is a record and not a query.
+    """
+    name = request.form.get("name", "").strip()
+    if not name:
+        flash("A penalty needs a name.")
+        return redirect(url_for("settings"))
+    db = get_flask_db()
+    db.execute(
+        "UPDATE penalty_kind SET name = ?, points = ?, description = ? WHERE id = ?",
+        (name, max(0, request.form.get("points", type=int) or 0),
+         request.form.get("description", "").strip() or None, pid))
+    db.commit()
+    flash("Penalty updated. Results already recorded keep the points they "
+          "were given.")
+    return redirect(url_for("settings"))
+
+
+@app.route("/penalties/<int:pid>/archive", methods=["POST"])
+def archive_penalty_kind(pid):
+    """Keep it off the entry form without disturbing the results that used it."""
+    db = get_flask_db()
+    row = db.execute("SELECT * FROM penalty_kind WHERE id = ?", (pid,)).fetchone()
+    if row is None:
+        flash("Penalty not found.")
+        return redirect(url_for("settings"))
+    now = 0 if row["is_archived"] else 1
+    db.execute("UPDATE penalty_kind SET is_archived = ? WHERE id = ?", (now, pid))
+    db.commit()
+    flash("Penalty '%s' %s." % (row["name"], "archived" if now else "restored"))
+    return redirect(url_for("settings"))
+
+
+@app.route("/penalties/<int:pid>/delete", methods=["POST"])
+def delete_penalty_kind(pid):
+    """Only ever possible while no result names it."""
+    db = get_flask_db()
+    used = db.execute(
+        "SELECT COUNT(*) AS c FROM race_result WHERE penalty_kind_id = ?",
+        (pid,)).fetchone()["c"]
+    if used:
+        flash("That penalty is on %d result%s - archive it instead, so the "
+              "history stays intact." % (used, "" if used == 1 else "s"))
+        return redirect(url_for("settings"))
+    db.execute("DELETE FROM penalty_kind WHERE id = ?", (pid,))
+    db.commit()
+    flash("Penalty deleted.")
+    return redirect(url_for("settings"))
+
+
+# ===================================================================
 #  The season board
 # ===================================================================
 def season_splits(total):
@@ -4527,10 +4764,22 @@ def season_board(sid):
 
     scored = sum(1 for r in rounds
                  if any(r["id"] in d["cells"] for d in drivers))
+
+    # -- penalties, and the bans that follow from them --
+    tally = season_penalty_tally(sid)
+    threshold = penalty_threshold(sid)
+    pen_rows = sorted(tally.values(),
+                      key=lambda e: (-e["points"], -e["count"], e["name"]))
+    for e in pen_rows:
+        e["over"] = bool(threshold and e["points"] >= threshold)
+
     return {
         "rounds": rounds, "drivers": drivers, "teams": teams,
         "seat_max": seat_max, "splits": splits, "awards": awards,
         "fl_on": fl_on, "pen_on": pen_on, "scheme": scheme, "scored": scored,
+        "penalties": pen_rows, "threshold": threshold,
+        "bans": season_bans(sid), "serving": season_ban_list(sid),
+        "banned_racing": banned_but_racing(sid),
     }
 
 @app.route("/seasons")
@@ -4609,6 +4858,7 @@ def edit_season(sid):
             return redirect(url_for("edit_season", sid=sid))
         fl_pts = 1 if request.form.get("fl_points") else 0
         pen_pts = 1 if request.form.get("penalty_points") else 0
+        threshold = request.form.get("penalty_threshold", type=int)
         extra_rules = request.form.get("extra_rules", "").strip() or None
         spec_kg = request.form.get("spec_kg", type=int)
         spec_hp = request.form.get("spec_hp", type=int)
@@ -4620,10 +4870,11 @@ def edit_season(sid):
             "UPDATE season SET era_id=?, year_id=?, season_number=?, extra_rules=?, "
             "spec_kg=?, spec_hp=?, spec_engine=?, start_quarter=?, end_quarter=?, "
             "end_year_id=?, summary=?, points_scheme=?, fl_points=?, "
-            "penalty_points=? WHERE id=?",
+            "penalty_points=?, penalty_threshold=? WHERE id=?",
             (era_id, year_id, season_number, extra_rules, spec_kg, spec_hp,
              spec_engine, start_quarter, end_quarter, end_year_id, summary,
-             scheme_raw, fl_pts, pen_pts, sid),
+             scheme_raw, fl_pts, pen_pts,
+             threshold if threshold and threshold > 0 else None, sid),
         )
         save_season_rule_states(sid, request.form)
         db.commit()
@@ -4777,24 +5028,6 @@ def season_detail(champ, n):
                            era_color=era_color, makes=makes,
                            prev_next=season_neighbours(sid, season["champ_id"]))
 
-
-def season_neighbours(sid, cid):
-    """(previous, next) season of the same championship, by number.
-
-    A season page is somewhere you arrive from the timeline and then walk
-    along; making that walk go back through the timeline every time is
-    the kind of friction a hub is supposed to remove.
-    """
-    db = get_flask_db()
-    rows = db.execute("""
-        SELECT season.id, season.season_number FROM season
-        JOIN era ON era.id = season.era_id
-        WHERE era.championship_id = ? ORDER BY season.season_number
-    """, (cid,)).fetchall()
-    ids = [r["id"] for r in rows]
-    i = ids.index(sid) if sid in ids else -1
-    return (rows[i - 1] if i > 0 else None,
-            rows[i + 1] if 0 <= i < len(rows) - 1 else None)
 
 
 @app.route("/seasons/<int:sid>/end", methods=["POST"])
@@ -6643,7 +6876,9 @@ def season_results(champ, n):
         "SELECT id, name, gp_tag FROM circuit ORDER BY name COLLATE NOCASE").fetchall()
     return render_template("season_results.html", season=season, rounds=rounds,
                            race=race, grid=grid, next_round=next_round,
-                           circuits=circuits,
+                           circuits=circuits, penalties=penalty_kinds(),
+                           threshold=penalty_threshold(sid),
+                           tally=season_penalty_tally(sid),
                            scoring=season_scoring(sid),
                            scheme=points_scheme(sid))
 
@@ -6682,16 +6917,31 @@ def save_season_results(sid):
     fl_contract = request.form.get("fastest_lap", type=int)  # radio: contract id
     if fl_contract is not None:
         db.execute("UPDATE race_result SET fastest_lap = 0 WHERE race_id = ?", (race_id,))
+
+    # The catalogue, read once. A chosen offence sets the points, so the
+    # same offence cannot be worth two points in one round and three in
+    # the next; the number is then stored on the result, because editing
+    # the catalogue later must not rewrite a season already raced.
+    kinds = {k["id"]: k for k in db.execute(
+        "SELECT id, points FROM penalty_kind")}
+
     saved = cleared = 0
     for c in contracts:
         cid = c["contract_id"]
         pos = request.form.get("pos_%d" % cid, type=int)
         status = request.form.get("status_%d" % cid, "").strip()
         penalty = request.form.get("pen_%d" % cid, "").strip() or None
-        pen_pts = request.form.get("penpts_%d" % cid, type=int) or 0
+        kind_id = request.form.get("penkind_%d" % cid, type=int)
+        if kind_id not in kinds:
+            kind_id = None
+        typed = request.form.get("penpts_%d" % cid, type=int)
+        # The typed number wins where it is given - a one-off can differ
+        # from the tariff - and the catalogue fills it in otherwise.
+        pen_pts = typed if typed is not None else (
+            kinds[kind_id]["points"] if kind_id else 0)
         slp = request.form.get("slp_%d" % cid, type=float)
         touched = (pos is not None or (status and status != "-")
-                   or penalty is not None or pen_pts
+                   or penalty is not None or kind_id is not None or pen_pts
                    or (slp is not None and slp != 0))
         if not touched:
             db.execute("DELETE FROM race_result WHERE race_id = ? AND driver_id = ?",
@@ -6706,16 +6956,17 @@ def save_season_results(sid):
         if row:
             db.execute(
                 "UPDATE race_result SET team_entry_id=?, finish_position=?, status=?, "
-                "fastest_lap=?, penalty=?, penalty_pts=?, slp_gained=? WHERE id=?",
-                (c["team_entry_id"], pos, status, fastest, penalty, pen_pts,
-                 slp or 0, row["id"]))
+                "fastest_lap=?, penalty=?, penalty_kind_id=?, penalty_pts=?, "
+                "slp_gained=? WHERE id=?",
+                (c["team_entry_id"], pos, status, fastest, penalty, kind_id,
+                 pen_pts, slp or 0, row["id"]))
         else:
             db.execute(
                 "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
-                "finish_position, status, fastest_lap, penalty, penalty_pts, "
-                "slp_gained) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "finish_position, status, fastest_lap, penalty, penalty_kind_id, "
+                "penalty_pts, slp_gained) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (race_id, c["driver_id"], c["team_entry_id"], pos, status,
-                 fastest, penalty, pen_pts, slp or 0))
+                 fastest, penalty, kind_id, pen_pts, slp or 0))
         saved += 1
     invalidate_standings()
     db.commit()
@@ -7272,12 +7523,17 @@ def settings():
     rule_usage = {r["season_rule_id"]: r["c"] for r in db.execute(
         "SELECT season_rule_id, COUNT(*) AS c FROM season_rule_state "
         "WHERE is_on = 1 GROUP BY season_rule_id").fetchall()}
+    penalties = penalty_kinds(include_archived=True)
+    penalty_usage = {r["penalty_kind_id"]: r["c"] for r in db.execute(
+        "SELECT penalty_kind_id, COUNT(*) AS c FROM race_result "
+        "WHERE penalty_kind_id IS NOT NULL GROUP BY penalty_kind_id").fetchall()}
 
     return render_template("settings.html", values=get_all_settings(),
                            franchise_tiers=FRANCHISE_TIERS,
                            staff_tiers=STAFF_TIERS,
                            seed_rows=seed_rows,
                            rules=rules, rule_usage=rule_usage,
+                           penalties=penalties, penalty_usage=penalty_usage,
                            wallpapers=wallpapers(), motions=DASH_MOTION)
 
 
