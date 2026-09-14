@@ -45,16 +45,21 @@
 {% endmacro %}
 
 {# A stat tile. `count` animates the number up from zero on reveal. #}
-{% macro stat_tile(wid, label, value, icon, href='', sub='', w=2, h=2, accent='') %}
-<div class="widget" data-id="{{ wid }}" style="--w:{{ w }}; --h:{{ h }}">
-  <{{ 'a' if href else 'div' }} class="card lift reveal"{% if href %} href="{{ href }}"{% endif %}
-     style="height:100%;text-decoration:none;color:inherit{{ ';--tile-accent:' ~ accent if accent }}">
-    <div class="card-pad" style="display:flex;flex-direction:column;height:100%;justify-content:space-between">
+{% macro stat_tile(wid, label, value, icon, href='', sub='', w=2, h=1, accent='') %}
+{#  h defaults to 1 - half the old height. The contents are laid out by
+    container query on the tile itself rather than by w/h, because a
+    dragged size and a saved layout both override whatever is emitted
+    here, and a tile that only fits at its default size is a tile that
+    clips the moment it is resized.  #}
+<div class="widget stat" data-id="{{ wid }}" style="--w:{{ w }}; --h:{{ h }}">
+  <{{ 'a' if href else 'div' }} class="card lift reveal st"{% if href %} href="{{ href }}"{% endif %}
+     style="{{ '--tile-accent:' ~ accent if accent }}">
+    <div class="st-in">
       <div class="stat-icon"{% if accent %} style="color:{{ accent }}"{% endif %}><svg><use href="#{{ icon }}"/></svg></div>
-      <div>
+      <div class="st-txt">
         <div class="stat-num" data-count="{{ value }}">0</div>
         <div class="stat-label">{{ label }}</div>
-        {% if sub %}<div style="font-size:11px;color:var(--text-3);margin-top:4px">{{ sub }}</div>{% endif %}
+        {% if sub %}<div class="st-sub">{{ sub }}</div>{% endif %}
       </div>
     </div>
   </{{ 'a' if href else 'div' }}>

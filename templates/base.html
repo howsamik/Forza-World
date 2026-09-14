@@ -1428,6 +1428,68 @@ a.tile { text-decoration: none; color: inherit; }
   .tlx-card { transition: opacity .12s ease; }
 }
 
+/* ── Stat tiles ──────────────────────────────────────────────────
+   The tile is a container, and its contents are chosen by measuring
+   it. A widget can be dragged to any size and the saved layout in
+   localStorage outranks whatever the template emitted, so a tile laid
+   out for its default size is a tile that clips as soon as it is
+   moved. Three arrangements, by width then height:
+
+     roomy   icon left, number and label beside it        default
+     tight   the same, smaller, label truncated           narrow
+     stack   icon above, number and label below           tall and narrow
+
+   Nothing is centred vertically by space-between any more: that was
+   what pushed the numbers out of the bottom of a shortened card
+   instead of compacting them. */
+.widget.stat { container-type: inline-size; container-name: tile; }
+.widget.stat > .card.st { height: 100%; overflow: hidden; }
+
+.st-in {
+  height: 100%; padding: 14px 16px; display: flex; align-items: center;
+  gap: 14px; min-width: 0;
+}
+.st-in .stat-icon { margin-bottom: 0; flex-shrink: 0; }
+.st-txt { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.st-txt .stat-num {
+  font-size: clamp(22px, 9cqw, 34px); line-height: 1.05;
+  white-space: nowrap;
+}
+.st-txt .stat-label {
+  margin-top: 2px; font-size: 12px; line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.st-sub { font-size: 10.5px; color: var(--text-3); margin-top: 2px;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Narrow: the icon shrinks before the number does, because the number
+   is the thing the tile exists to show. */
+@container tile (max-width: 210px) {
+  .st-in { padding: 10px 12px; gap: 10px; }
+  .st-in .stat-icon { width: 34px; height: 34px; }
+  .st-in .stat-icon svg { width: 16px; height: 16px; }
+  .st-txt .stat-label { font-size: 11px; }
+  .st-sub { display: none; }
+}
+/* Very narrow: the icon goes entirely rather than squeezing the number
+   into two characters. */
+@container tile (max-width: 132px) {
+  .st-in .stat-icon { display: none; }
+  .st-in { padding: 10px; }
+  .st-txt .stat-num { font-size: clamp(20px, 16cqw, 30px); }
+}
+/* Tall and narrow: there is vertical room, so use it. */
+@container tile (max-width: 210px) and (min-height: 150px) {
+  .st-in { flex-direction: column; align-items: flex-start; justify-content: center;
+           gap: 8px; }
+  .st-in .stat-icon { display: flex; width: 40px; height: 40px; }
+  .st-in .stat-icon svg { width: 18px; height: 18px; }
+}
+/* Two rows or more: the number can breathe again. */
+@container tile (min-height: 150px) {
+  .st-in { padding: 18px 18px; }
+}
+
 /* ── Weather and time chips ──────────────────────────────────────
    Two small glyphs in the head of a results column. They carry a
    title, because an icon alone never says which of ten skies it is. */
@@ -3802,6 +3864,23 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
     refreshShelf();
   }
   var saved = load();
+  /* A stat tile used to default to two rows and now defaults to one.
+     A saved "2" on a stat tile is therefore the OLD DEFAULT rather than
+     a height anyone chose, so it is dropped once and the new default
+     applies. Anything the user actually dragged to another size, and
+     every widget that is not a stat tile, is left exactly as saved. */
+  if (saved && !saved.version) {
+    var byId = {}; widgets().forEach(function (w) { byId[w.getAttribute('data-id')] = w; });
+    saved = saved.map(function (s) {
+      var w = byId[s.id];
+      if (w && w.classList.contains('stat') && String(s.h) === '2') {
+        return { id: s.id, w: s.w, h: '', hidden: s.hidden };
+      }
+      return s;
+    });
+    saved.version = 2;
+    try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
+  }
   if (saved) {
     var map = {}; widgets().forEach(function (w) { map[w.getAttribute('data-id')] = w; });
     saved.forEach(function (s) {
