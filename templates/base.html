@@ -634,6 +634,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .pill-red    { background: var(--err-soft);     color: #ffa0a8; }
 .pill-amber  { background: var(--warn-soft);    color: #ffd39c; }
 .pill-grey   { background: var(--surface-2);    color: var(--text-2); }
+/* Pink belongs to the fastest lap, wherever it appears. */
+.pill-pink   { background: rgba(255,45,150,.15); color: #ff8ad0; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor;
        box-shadow: 0 0 8px currentColor; }
 
@@ -1489,6 +1491,257 @@ a.tile { text-decoration: none; color: inherit; }
 @container tile (min-height: 150px) {
   .st-in { padding: 18px 18px; }
 }
+
+/* ── The season backdrop ─────────────────────────────────────────
+   A season's ground is its era's colour, diffused - a wash rather
+   than a picture. Where the season has pictures they cycle over it,
+   and the left quarter of the screen fades them back into the wash,
+   because that is the band the page's own reading matter sits in and
+   a photograph behind a table is noise.
+
+   One fixed layer at z-index -1, over .bg-fx and under everything
+   else. No blur filter on a viewport-sized element: the wash is
+   built from gradients, which cost nothing to composite. */
+.sbg { position: fixed; inset: 0; z-index: -1; overflow: hidden;
+       pointer-events: none; }
+.sbg-wash { position: absolute; inset: 0;
+  background:
+    radial-gradient(1200px 820px at 78% -10%,
+      color-mix(in srgb, var(--era) 34%, transparent), transparent 66%),
+    radial-gradient(900px 700px at 96% 70%,
+      color-mix(in srgb, var(--era) 18%, transparent), transparent 62%),
+    radial-gradient(760px 620px at 30% 108%,
+      color-mix(in srgb, var(--era) 12%, transparent), transparent 60%);
+}
+.sbg-shots { position: absolute; inset: 0; }
+.sbg-shots i {
+  position: absolute; inset: 0; display: block;
+  background-size: cover; background-position: center;
+  opacity: 0; transition: opacity 1.6s var(--ease-oneui);
+  /* The left quarter belongs to the text. */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 13%, #000 27%);
+  mask-image: linear-gradient(90deg, transparent 0%, transparent 13%, #000 27%);
+}
+.sbg-shots i.on { opacity: .30; }
+/* Legibility, not decoration: the ground colour poured back over the
+   picture from the left and the bottom so no cell ever sits on a
+   bright patch of sky. */
+.sbg::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, var(--bg-0) 0%,
+      color-mix(in srgb, var(--bg-0) 72%, transparent) 34%, transparent 66%),
+    linear-gradient(180deg, transparent 22%,
+      color-mix(in srgb, var(--bg-0) 78%, transparent) 88%, var(--bg-0) 100%);
+}
+
+/* ── The grand table ─────────────────────────────────────────────
+   The calendar and the results are one object: a column per round, a
+   row per driver, and the totals on the right. It is wider than any
+   window at twenty-four rounds, so it scrolls inside itself with the
+   two identity columns and the header pinned.
+
+   Nothing sticky here carries a backdrop-filter. A blurred sticky
+   element inside a scroller re-composites the whole scroller every
+   frame, which is what made the old results page tear. These are
+   opaque instead. */
+.gt-wrap { overflow: auto; max-height: 100%; }
+.gt { border-collapse: separate; border-spacing: 0; width: max-content;
+      min-width: 100%; font-size: 12.5px; }
+.gt th, .gt td { padding: 0; }
+
+/* A sticky cell has to be OPAQUE. --surface-1 is a 6% white film and
+   the card under it is glass, so a sticky column painted with it let
+   every round column scroll visibly through the driver names - which
+   read as the text having doubled. This is the same film flattened
+   onto the page ground, which is what the card looks like anyway. */
+.gt { --sticky: color-mix(in srgb, #fff 11%, var(--bg-1)); }
+.gt thead th {
+  position: sticky; top: 0; z-index: 3;
+  background: var(--sticky);
+  border-bottom: 1px solid var(--stroke);
+  font-weight: 700; color: var(--text-3); text-align: center;
+  font-size: 11px; vertical-align: bottom;
+}
+.gt tbody td { border-bottom: 1px solid var(--hairline); height: 34px; }
+.gt tbody tr:hover td { background-color: color-mix(in srgb, var(--tone) 6%, transparent); }
+
+/* The two identity columns stay put while the rounds scroll past. */
+.gt .gt-rank { position: sticky; left: 0; z-index: 2; width: 42px; min-width: 42px;
+               background: var(--sticky); text-align: center; }
+.gt .gt-name { position: sticky; left: 42px; z-index: 2; min-width: 214px;
+               background: var(--sticky);
+               box-shadow: 1px 0 0 var(--stroke); }
+/* Hover restates them, or the row tint would erase the opaque ground
+   and the bleed-through would come back on the row being pointed at. */
+.gt tbody tr:hover .gt-rank, .gt tbody tr:hover .gt-name {
+  background-color: color-mix(in srgb, var(--tone) 8%, var(--sticky)); }
+.gt thead .gt-rank, .gt thead .gt-name { z-index: 4; }
+
+/* The round heading: the word, the tag, and the two conditions. */
+.gt-r { min-width: 52px; }
+.gt-rh { display: flex; flex-direction: column; align-items: center; gap: 1px;
+         padding: 7px 6px 6px; color: inherit; text-decoration: none; }
+.gt-rh:hover .gt-tag { color: var(--text-1); }
+.gt-rn { font-size: 9px; letter-spacing: .04em; color: var(--text-3);
+         text-transform: none; }
+.gt-tag { font-size: 11px; font-weight: 800; color: var(--text-2);
+          max-width: 92px; overflow: hidden; text-overflow: ellipsis;
+          white-space: nowrap; transition: color .18s ease; }
+.gt-tag.untagged { color: var(--warn); font-weight: 600; }
+.gt-cond { display: inline-flex; gap: 3px; margin-top: 2px; }
+
+/* A totals column is a heavier rule away from the rounds. */
+.gt .gt-tot { min-width: 54px; text-align: right; padding-right: 12px;
+              font-variant-numeric: tabular-nums; }
+.gt .gt-tot.first { border-left: 1px solid var(--stroke); }
+.gt tbody .gt-tot { font-weight: 800; color: var(--text-1); }
+.gt tbody .gt-tot.sub { font-weight: 700; color: var(--text-2); }
+
+/* The identity cell carries the team's livery as a bar, which is the
+   same device the constructor tables use. */
+.gt-id { display: flex; align-items: center; gap: 9px; padding: 0 12px 0 10px;
+         min-width: 0; }
+.gt-id::before { content: ""; width: 3px; height: 20px; border-radius: 2px;
+                 background: var(--cp, var(--text-3)); flex-shrink: 0; }
+.gt-no { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 11px;
+         color: var(--text-3); min-width: 20px; text-align: right; }
+.gt-dn { font-weight: 700; color: var(--text-1); text-decoration: none;
+         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gt-dn:hover { color: var(--accent); }
+
+/* Top three get a frame around the name, drivers and constructors
+   alike - the position badge alone reads as a row number. */
+.medal-1 { box-shadow: inset 0 0 0 1px rgba(255,209,102,.55); }
+.medal-2 { box-shadow: inset 0 0 0 1px rgba(204,212,228,.5); }
+.medal-3 { box-shadow: inset 0 0 0 1px rgba(232,147,92,.5); }
+.gt .gt-name.medal-1 { box-shadow: inset 0 0 0 1px rgba(255,209,102,.55), 1px 0 0 var(--stroke); }
+.gt .gt-name.medal-2 { box-shadow: inset 0 0 0 1px rgba(204,212,228,.5),  1px 0 0 var(--stroke); }
+.gt .gt-name.medal-3 { box-shadow: inset 0 0 0 1px rgba(232,147,92,.5),   1px 0 0 var(--stroke); }
+
+/* ── One result cell ── */
+.gt-c { position: relative; text-align: center; font-variant-numeric: tabular-nums;
+        font-weight: 700; color: var(--text-2); }
+.gt-c .v { display: block; line-height: 34px; }
+.gt-c.p1 { background-color: rgba(255,209,102,.16); color: var(--gold); }
+.gt-c.p2 { background-color: rgba(204,212,228,.13); color: var(--silver); }
+.gt-c.p3 { background-color: rgba(232,147,92,.13);  color: var(--bronze); }
+/* A win with the fastest lap is the best single result there is, so it
+   is the brightest cell in the table and not merely a win with a dot. */
+.gt-c.p1.fl { background-color: rgba(255,209,102,.34); color: #ffe9a8;
+              text-shadow: 0 0 12px rgba(255,209,102,.5); }
+.gt-c.dnf { color: var(--text-3); background-color: rgba(255,255,255,.02); }
+.gt-c.dns { color: var(--text-3); }
+.gt-c.dsq, .gt-c.dnq { color: #ff8d8d; background-color: rgba(122,20,26,.42);
+                       font-weight: 800; font-size: 10.5px; }
+.gt-c.blank { color: var(--text-3); opacity: .35; }
+
+/* The fastest lap is a pink tick in the corner; the penalty a red P.
+   Both are corner marks so they never displace the position. */
+.gt-fl, .gt-pen { position: absolute; top: 2px; font-size: 8.5px;
+                  font-weight: 900; line-height: 1; letter-spacing: 0;
+                  padding: 2px 3px; border-radius: 4px; }
+.gt-fl  { left: 2px;  color: #ff8ad0; background: rgba(255,45,150,.18); }
+.gt-pen { right: 2px; color: #ff7a7a; background: rgba(230,40,40,.22); }
+.gt-c.p1.fl .gt-fl { color: #fff; background: rgba(255,45,150,.55); }
+
+/* ── The constructors' table ── */
+.ct-name { display: flex; align-items: center; gap: 9px; }
+.ct-name::before { content: ""; width: 3px; height: 18px; border-radius: 2px;
+                   background: var(--cp, var(--text-3)); flex-shrink: 0; }
+.ct-seat { font-variant-numeric: tabular-nums; }
+.ct-seat i { display: block; font-style: normal; font-size: 10.5px;
+             color: var(--text-3); font-weight: 600; }
+.ct-seat > span { display: block; }
+
+/* ── Progressive leaderboards ────────────────────────────────────
+   One column per stage of the season, side by side, so the shape of
+   the year is visible at once: who led at the quarter, who was gone
+   by the half. Each row says where it moved and what it gained. */
+.lbs { display: flex; gap: 14px; overflow-x: auto; padding: 2px 2px 8px; }
+.lb { flex: 1 1 0; min-width: 232px; }
+.lb-h { display: flex; align-items: baseline; justify-content: space-between;
+        gap: 8px; padding: 0 4px 8px; border-bottom: 1px solid var(--hairline);
+        margin-bottom: 6px; }
+.lb-t { font-weight: 800; font-size: 12.5px; color: var(--text-1); }
+.lb-s { font-size: 10.5px; color: var(--text-3); }
+.lb-row { display: grid; grid-template-columns: 22px 16px 1fr auto auto;
+          align-items: center; gap: 7px; padding: 4px 4px; border-radius: 7px;
+          font-size: 12px; }
+.lb-row:hover { background: var(--surface-2); }
+.lb-p { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--text-3);
+        text-align: right; }
+.lb-row.m1 .lb-p { color: var(--gold); }
+.lb-row.m2 .lb-p { color: var(--silver); }
+.lb-row.m3 .lb-p { color: var(--bronze); }
+.lb-n { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.lb-n::before { content: ""; width: 3px; height: 14px; border-radius: 2px;
+                background: var(--cp, var(--text-3)); flex-shrink: 0; }
+.lb-n a { color: var(--text-1); text-decoration: none; font-weight: 600;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-n a:hover { color: var(--accent); }
+.lb-v { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--text-1); }
+.lb-g { font-variant-numeric: tabular-nums; font-size: 10.5px; font-weight: 700;
+        color: var(--text-3); min-width: 30px; text-align: right; }
+.lb-g.g1 { color: var(--gold); }
+.lb-g.g2 { color: var(--silver); }
+.lb-g.g3 { color: var(--bronze); }
+.lb-g.worst { color: var(--err); }
+.lb-m { font-size: 10px; font-weight: 800; text-align: center;
+        font-variant-numeric: tabular-nums; }
+.lb-m.same  { color: var(--text-3); }
+.lb-m.up    { color: var(--ok); }
+.lb-m.down  { color: var(--err); }
+.lb-m.first { color: transparent; }
+
+/* ── Awards ── */
+.awd { display: flex; align-items: center; gap: 14px; padding: 4px 2px; }
+.awd-i { width: 46px; height: 46px; flex-shrink: 0; display: grid;
+         place-items: center; border-radius: var(--r-sm);
+         background: rgba(255,45,150,.14); color: #ff8ad0; }
+.awd-i svg { width: 22px; height: 22px; }
+.awd-i.gold   { background: rgba(255,209,102,.14); color: var(--gold); }
+.awd-i.silver { background: rgba(204,212,228,.13); color: var(--silver); }
+.awd-i.bronze { background: rgba(232,147,92,.13);  color: var(--bronze); }
+.awd-i.muted  { background: var(--surface-2);      color: var(--text-3); }
+.awd-n { font-weight: 800; font-size: 15px; color: var(--text-1); text-decoration: none; }
+.awd-n:hover { color: var(--accent); }
+.awd-s { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+
+/* ── The round rail ──────────────────────────────────────────────
+   Entering a season means filling in twenty-four of these in a row,
+   so every round is one click from every other. A chip says which
+   round, which circuit, and whether anything is recorded yet. */
+.rr-rail { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 12px; }
+.rr-chip { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center;
+           gap: 1px; min-width: 62px; padding: 7px 10px; border-radius: var(--r-xs);
+           background: var(--surface-1); border: 1px solid var(--stroke);
+           color: var(--text-3); text-decoration: none;
+           transition: color .18s ease, border-color .18s ease, background .18s ease; }
+.rr-chip b { font-size: 13px; font-weight: 800; color: var(--text-2);
+             font-variant-numeric: tabular-nums; }
+.rr-chip span { font-size: 9.5px; max-width: 72px; overflow: hidden;
+                text-overflow: ellipsis; white-space: nowrap; }
+.rr-chip:hover { border-color: var(--stroke-hi); color: var(--text-2); }
+.rr-chip.filled b { color: var(--ok); }
+.rr-chip.on { background: var(--accent-soft); border-color: var(--accent);
+              color: var(--text-1); }
+.rr-chip.on b { color: var(--text-1); }
+/* The grid's fields are fields. Input styling is scoped to .field
+   everywhere else, so a bare input in a table cell came out as the
+   browser's own white box against a dark page. */
+.rrg input, .rrg select {
+  width: 100%; height: 30px; font-size: 12.5px; padding: 0 8px;
+  border-radius: var(--r-xs); background: rgba(0,0,0,.22);
+  border: 1px solid var(--stroke); color: var(--text-1);
+  font-family: inherit; transition: background .18s ease, border-color .18s ease;
+}
+.rrg input:hover, .rrg select:hover { background: rgba(0,0,0,.30); }
+.rrg input:focus, .rrg select:focus { outline: none;
+  border-color: var(--accent); box-shadow: var(--focus-ring); }
+.rrg input::placeholder { color: var(--text-3); }
+.rrg input[type="radio"] { width: auto; height: auto; }
+.rrg td { vertical-align: middle; }
 
 /* ── Weather and time chips ──────────────────────────────────────
    Two small glyphs in the head of a results column. They carry a
@@ -2786,9 +3039,16 @@ body.nav-top .topbar { display: flex; }
   .sidebar.open { transform: none; box-shadow: 30px 0 80px rgba(0,0,0,.6); }
   .menu-btn { display: inline-flex; }
   .main { padding-top: 66px; }
+  body.nav-top .island-link .lbl { display: none; }
+}
+/* The two-column band is 721-900px, and it has to say so. Written as a
+   bare max-width: 900px it sat BELOW the 720px rule in the file and beat
+   it on equal specificity, so "everything goes full width" never
+   happened: a phone got two half-width widgets side by side, which is
+   the exact thing the 720px rule exists to prevent. */
+@media (min-width: 721px) and (max-width: 900px) {
   .wgrid { --cols: 2; --wscale: .25; }
   .widget { grid-column: span max(1, calc(var(--w, 2) * var(--wscale))); }
-  body.nav-top .island-link .lbl { display: none; }
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -3091,6 +3351,7 @@ a.plain:hover { color: var(--accent); }
     <symbol id="i-w-overcast" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 18h-10a4.2 4.2 0 0 1-.4-8.4 5.6 5.6 0 0 1 10.8 1.2A3.6 3.6 0 0 1 17.5 18Z"/><path d="M4 20.6h16"/></symbol>
     <symbol id="i-w-cloudy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.4" cy="7.6" r="3"/><path d="M18 19H9a4 4 0 0 1 0-8 5.2 5.2 0 0 1 9.8 1.4A3.4 3.4 0 0 1 18 19Z"/></symbol>
     <symbol id="i-w-postrain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.4 15H8a4 4 0 0 1 0-8 5.2 5.2 0 0 1 9.8 1.4A3.3 3.3 0 0 1 17.4 15Z"/><path d="M9 19.4v1.4M13 18.6v2.2M17 19.4v1.4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.8v3.7l2.4 1.6M9.4 2.6h5.2M12 2.6v3.4M18.6 6.2l1.6-1.6"/></symbol>
     <symbol id="i-w-gale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.4h10.2a2.9 2.9 0 1 0-2.9-2.9"/><path d="M3 13h14a2.9 2.9 0 1 1-2.9 2.9"/><path d="M3 17.8h7.6"/></symbol>
     <symbol id="i-w-fog" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.4 11.4H8a4 4 0 0 1 .4-8 5.2 5.2 0 0 1 9.6 1.6 3.3 3.3 0 0 1-.6 6.4Z"/><path d="M4 15.4h16M6 19h12"/></symbol>
     <symbol id="i-w-lrain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.4 14.2H8a4 4 0 0 1 0-8 5.2 5.2 0 0 1 9.8 1.4 3.3 3.3 0 0 1-.4 6.6Z"/><path d="m9.6 17.8-.8 2.6M14.4 17.8l-.8 2.6"/></symbol>
@@ -3142,6 +3403,9 @@ a.plain:hover { color: var(--accent); }
   <div class="blob blob-2"></div>
   <div class="blob blob-3"></div>
 </div>
+{# One fixed layer between the ground and the content, for a page whose
+   subject has a colour and pictures of its own. #}
+{% block backdrop %}{% endblock %}
 
 <button class="btn btn-ghost btn-icon menu-btn" id="menuBtn" aria-label="Menu">
   <svg><use href="#i-menu"/></svg>
@@ -3194,7 +3458,7 @@ a.plain:hover { color: var(--accent); }
         </div>
       </div>
       <div class="island-item">
-        <a class="island-link {{ 'active' if request.path.startswith(('/timeline','/championships','/eras','/seasons','/races','/results')) }}" href="{{ url_for('timeline') }}">
+        <a class="island-link {{ 'active' if request.path.startswith(('/timeline','/championships','/eras','/seasons','/races')) }}" href="{{ url_for('timeline') }}">
           <svg><use href="#i-trophy"/></svg><span class="lbl">Competition</span></a>
         <div class="subgraph">
           <a class="sub-node" href="{{ url_for('timeline') }}"><svg><use href="#i-year"/></svg>Timeline</a>
@@ -3261,8 +3525,6 @@ a.plain:hover { color: var(--accent); }
         <svg><use href="#i-era"/></svg>Eras</a>
       <a class="nav-link {{ 'active' if path.startswith('/races') }}" href="{{ url_for('list_races') }}">
         <svg><use href="#i-flag"/></svg>Races</a>
-      <a class="nav-link {{ 'active' if path.startswith('/results') }}" href="{{ url_for('list_results') }}">
-        <svg><use href="#i-result"/></svg>Race Results</a>
 
       <div class="nav-label">World</div>
       <a class="nav-link {{ 'active' if path.startswith('/circuits') }}" href="{{ url_for('list_circuits') }}">
@@ -4215,6 +4477,30 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
         .observe(el.querySelector('.tlx-frame'));
     }
   });
+})();
+/* ── The season backdrop cycles its pictures ──────────────────────
+   One picture at a time, crossfaded by the CSS transition on .on.
+   A single picture never cycles: swapping an element for itself is
+   a flash and nothing else. The timer stops while the tab is hidden,
+   so coming back does not land mid-fade on a stale frame. */
+(function () {
+  var stage = document.querySelector('.sbg-shots');
+  if (!stage) return;
+  var shots = [].slice.call(stage.querySelectorAll('i'));
+  if (shots.length < 2) return;
+  var every = parseInt(stage.dataset.cycle, 10) || 9000;
+  var at = 0, timer = null;
+  function step() {
+    shots[at].classList.remove('on');
+    at = (at + 1) % shots.length;
+    shots[at].classList.add('on');
+  }
+  function run()  { if (!timer) timer = setInterval(step, every); }
+  function stop() { clearInterval(timer); timer = null; }
+  document.addEventListener('visibilitychange', function () {
+    document.hidden ? stop() : run();
+  });
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) run();
 })();
 </script>
 </body>

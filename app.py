@@ -1433,11 +1433,16 @@ def points_for_position(pos, scheme):
 # ---------------------------------------------------------------------------
 # Standings computation
 # ---------------------------------------------------------------------------
-def compute_standings(season_id, fraction=1.0):
+def compute_standings(season_id, fraction=1.0, upto=None):
     """
     Compute driver and team standings for a season, using only the first
     ceil(total_races * fraction) races by round order.  Returns
     (driver_rows, team_rows, races_used, races_total).
+
+    `upto` names a round count outright and wins over `fraction`. A
+    fraction can only say "the first ceil(n x f) rounds", so "the
+    standings after round six" could not be asked for - and that is
+    exactly what the season page's progressive leaderboards are.
     """
     import math
     db = get_flask_db()
@@ -1447,7 +1452,7 @@ def compute_standings(season_id, fraction=1.0):
     # took the staff list from 4.3s to well under one. The interval views
     # (a quarter, a half) are rare and not worth caching.
     cache = None
-    if fraction == 1.0:
+    if fraction == 1.0 and upto is None:
         cache = g.setdefault("_standings_cache", {})
         if season_id in cache:
             return cache[season_id]
@@ -1460,7 +1465,8 @@ def compute_standings(season_id, fraction=1.0):
         if cache is not None:
             cache[season_id] = empty
         return empty
-    used = max(1, math.ceil(total * fraction))
+    used = (max(1, min(int(upto), total)) if upto
+            else max(1, math.ceil(total * fraction)))
     race_ids = [r["id"] for r in races[:used]]
     marks = ",".join("?" * len(race_ids))
     results = db.execute(f"""
@@ -2524,6 +2530,37 @@ def read_time(raw_time, raw_weather=None):
 app.jinja_env.globals.update(read_weather=read_weather, read_time=read_time,
                              WEATHER=WEATHER, TIMES=TIMES)
 
+# ===================================================================
+#  How a race ended, for one driver
+# ===================================================================
+# The stored values are 'classified', 'DNF' and 'DSQ'. DNS and DNQ are
+# here because the grand table has to draw them and there is no reason
+# to make the vocabulary smaller than the thing it describes. An
+# unrecognised value falls through as "no entry" rather than being
+# quietly treated as a finish.
+
+STATUSES = [
+    ("classified", "Classified", "Finished and classified"),
+    ("DNF",        "DNF",        "Did not finish"),
+    ("DNS",        "DNS",        "Did not start"),
+    ("DSQ",        "DSQ",        "Disqualified"),
+    ("DNQ",        "DNQ",        "Did not qualify"),
+    ("none",       "\u2013",    "No entry recorded"),
+]
+STATUS_BY_KEY = {k: (label, tip) for k, label, tip in STATUSES}
+
+
+def read_status(raw):
+    """(key, label, tooltip) for a stored race_result.status."""
+    t = (raw or "").strip().lower()
+    for key, label, tip in STATUSES:
+        if t == key.lower():
+            return (key, label, tip)
+    return ("none",) + STATUS_BY_KEY["none"]
+
+
+app.jinja_env.globals.update(read_status=read_status, STATUSES=STATUSES)
+
 # ===========================================================================
 #  GALLERIES
 # ===========================================================================
@@ -2797,7 +2834,7 @@ def health_checks():
         ("Fastest laps recorded",
          q("SELECT COUNT(DISTINCT race.id) FROM race WHERE NOT EXISTS "
            "(SELECT 1 FROM race_result rr WHERE rr.race_id = race.id AND rr.fastest_lap = 1)"),
-         q("SELECT COUNT(*) FROM race"), url_for("list_results"),
+         q("SELECT COUNT(*) FROM race"), url_for("list_races"),
          "Super wins cannot be counted for a race with no fastest lap."),
         ("Championship rulebooks",
          q("SELECT COUNT(*) FROM championship WHERE rules_text IS NULL OR rules_text = ''"),
@@ -2817,7 +2854,7 @@ def health_checks():
            "(SELECT season_id FROM race)"), None, url_for("list_races"), ""),
         ("Rounds with no result",
          q("SELECT COUNT(*) FROM race WHERE id NOT IN (SELECT race_id FROM race_result)"),
-         q("SELECT COUNT(*) FROM race"), url_for("list_results"), ""),
+         q("SELECT COUNT(*) FROM race"), url_for("list_races"), ""),
         ("Season entries with no drivers",
          q("SELECT COUNT(*) FROM team_entry WHERE id NOT IN (SELECT team_entry_id FROM contract)"),
          q("SELECT COUNT(*) FROM team_entry"), url_for("list_contracts"), ""),
@@ -4207,6 +4244,10 @@ def season_by_address(champ, n):
     return row["id"] if row else None
 
 
+# Every page under a season takes the same two segments.
+SEASON_ENDPOINTS = ("season_detail", "season_results")
+
+
 @app.url_defaults
 def _season_pretty_url(endpoint, values):
     """Let url_for('season_detail', sid=...) build the pretty address.
@@ -4215,7 +4256,7 @@ def _season_pretty_url(endpoint, values):
     thing it reliably knows. Doing the translation here rather than at the
     call sites means the address has one spelling in the whole app.
     """
-    if endpoint != "season_detail" or "sid" not in values:
+    if endpoint not in SEASON_ENDPOINTS or "sid" not in values:
         return
     slug, n = season_address(values.pop("sid"))
     # A season that no longer exists has no address. Build one that 404s
@@ -4224,6 +4265,273 @@ def _season_pretty_url(endpoint, values):
     values["champ"] = slug or "unknown"
     values["n"] = n if n is not None else 0
 
+
+# ===================================================================
+#  The season board
+# ===================================================================
+def season_splits(total):
+    """The rounds a season's progressive leaderboards are taken at.
+
+    The brief, in order - the first rule that matches wins, so a
+    twenty-four round season divides into quarters rather than thirds
+    even though both divide it evenly:
+
+        under 6 rounds      the full season only
+        6 to 15             half, then full
+        16+ divisible by 4  quarters
+        16+ divisible by 3  thirds
+        16+ otherwise       an estimated half, then full
+
+    Returns [(label, round_number), ...], always ending on the full
+    distance.
+    """
+    if total <= 0:
+        return []
+    if total < 6:
+        return [("Full season", total)]
+    if total < 16:
+        return [("Half", -(-total // 2)), ("Full season", total)]
+    if total % 4 == 0:
+        q = total // 4
+        return [("Quarter", q), ("Half", 2 * q), ("Three quarters", 3 * q),
+                ("Full season", total)]
+    if total % 3 == 0:
+        t = total // 3
+        return [("First third", t), ("Two thirds", 2 * t), ("Full season", total)]
+    return [("Half (est.)", -(-total // 2)), ("Full season", total)]
+
+
+def season_board(sid):
+    """Everything the season page prints, from one pass over its results.
+
+    Four views of one set of rows - the grand table, the constructors'
+    table, the progressive leaderboards and the awards - so they cannot
+    disagree with each other, and the full-distance order is the one
+    compute_standings already handed every other page.
+    """
+    db = get_flask_db()
+    fl_on, pen_on = season_scoring(sid)
+    scheme = points_scheme(sid)
+
+    # -- the calendar, as table columns --
+    rounds = []
+    for r in db.execute("""
+        SELECT race.id, race.round_number, race.weather_tag, race.time_of_day,
+               circuit.id AS circuit_id, circuit.name AS circuit_name,
+               circuit.gp_tag
+        FROM race JOIN circuit ON race.circuit_id = circuit.id
+        WHERE race.season_id = ? ORDER BY race.round_number
+    """, (sid,)):
+        wk, wlabel, wicon = read_weather(r["weather_tag"])
+        tk, tlabel, ticon = read_time(r["time_of_day"], r["weather_tag"])
+        rounds.append({
+            "id": r["id"], "n": r["round_number"],
+            "circuit_id": r["circuit_id"], "circuit": r["circuit_name"],
+            # Without a tag the header falls back to the full name, which
+            # is the thing the tag exists to avoid - but a blank column
+            # heading is worse than a long one.
+            "tag": r["gp_tag"] or r["circuit_name"],
+            "tagged": bool(r["gp_tag"]),
+            "weather": {"key": wk, "label": wlabel, "icon": wicon},
+            "time": {"key": tk, "label": tlabel, "icon": ticon},
+        })
+
+    # -- every driver the season knows about --
+    # A contracted driver who never took a start is a fact about the
+    # season; a result whose contract was later deleted must not vanish
+    # from the table. Both end up here.
+    entries = {}
+    for c in db.execute("""
+        SELECT c.driver_id, c.team_entry_id, c.priority_order,
+               COALESCE(c.race_number, d.preferred_number) AS number,
+               d.full_name, d.nationality,
+               te.team_name, te.entry_name, te.color_primary
+        FROM contract c
+        JOIN driver d ON d.id = c.driver_id
+        JOIN team_entry te ON te.id = c.team_entry_id
+        WHERE te.season_id = ?
+        ORDER BY te.team_name, (c.priority_order IS NULL), c.priority_order
+    """, (sid,)):
+        entries[c["driver_id"]] = {
+            "id": c["driver_id"], "name": c["full_name"],
+            "nat": c["nationality"], "number": c["number"],
+            "te": c["team_entry_id"], "team": c["entry_name"] or c["team_name"],
+            "color": c["color_primary"], "seat": c["priority_order"],
+        }
+
+    results = db.execute("""
+        SELECT rr.*, d.full_name, d.nationality, te.team_name, te.entry_name,
+               te.color_primary, race.round_number
+        FROM race_result rr
+        JOIN driver d ON d.id = rr.driver_id
+        JOIN team_entry te ON te.id = rr.team_entry_id
+        JOIN race ON race.id = rr.race_id
+        WHERE race.season_id = ?
+        ORDER BY race.round_number, (rr.finish_position IS NULL), rr.finish_position
+    """, (sid,)).fetchall()
+
+    def blank():
+        return {"pts": 0, "fl": 0, "fl_pts": 0, "pen": 0, "pen_pts": 0,
+                "wins": 0, "podiums": 0, "starts": 0, "dnf": 0, "cells": {}}
+
+    tally, by_round = {}, {}
+    for r in results:
+        did = r["driver_id"]
+        if did not in entries:
+            entries[did] = {
+                "id": did, "name": r["full_name"], "nat": r["nationality"],
+                "number": None, "te": r["team_entry_id"],
+                "team": r["entry_name"] or r["team_name"],
+                "color": r["color_primary"], "seat": None,
+            }
+        row = tally.setdefault(did, blank())
+        classified = r["status"] == "classified"
+        pos = r["finish_position"] if classified else None
+        base = points_for_position(pos, scheme) if classified else 0
+        flp = 1 if (fl_on and classified and r["fastest_lap"]) else 0
+        penp = r["penalty_pts"] or 0
+        key, label, tip = read_status(r["status"])
+        row["cells"][r["race_id"]] = {
+            "pos": pos, "status": key, "label": label, "tip": tip,
+            "fl": bool(r["fastest_lap"]), "pen": r["penalty"],
+            "pen_pts": penp, "pts": base + flp,
+            "win": classified and pos == 1,
+            "podium": classified and pos is not None and pos <= 3,
+        }
+        row["pts"] += base + flp
+        row["fl_pts"] += flp
+        row["fl"] += 1 if r["fastest_lap"] else 0
+        row["pen_pts"] += penp
+        row["pen"] += 1 if (r["penalty"] or penp) else 0
+        row["starts"] += 1
+        if classified and pos == 1:
+            row["wins"] += 1
+        if classified and pos is not None and pos <= 3:
+            row["podiums"] += 1
+        if key == "DNF":
+            row["dnf"] += 1
+        by_round.setdefault(did, {})[r["race_id"]] = base + flp
+
+    # The full-distance order is the one every other page already prints.
+    order, team_rows, _u, _t = compute_standings(sid)
+    placed = {d["id"] for d in order}
+    drivers = [dict(entries[d["id"]], **(tally.get(d["id"]) or blank()))
+               for d in order if d["id"] in entries]
+    drivers += [dict(e, **(tally.get(did) or blank()))
+                for did, e in entries.items() if did not in placed]
+    for i, row in enumerate(drivers):
+        row["rank"] = i + 1
+
+    # -- constructors --
+    # constructor_ranks is the app's single answer to "who finished
+    # where", so this table, the championship hub and the season's own
+    # standings widget cannot print different placings for one season.
+    tranks, torder = constructor_ranks(sid, team_rows)
+    meta = {t["id"]: t for t in db.execute("""
+        SELECT te.id, te.team_name, te.entry_name, te.color_primary,
+               te.franchise_id, te.current_budget, te.wcc_position,
+               m.name AS manufacturer
+        FROM team_entry te JOIN manufacturer m ON m.id = te.manufacturer_id
+        WHERE te.season_id = ?
+    """, (sid,))}
+    by_team = {}
+    for row in drivers:
+        if row["te"]:
+            by_team.setdefault(row["te"], []).append(row)
+    teams = []
+    for te_id in torder + [i for i in meta if i not in tranks]:
+        m = meta.get(te_id)
+        if m is None:
+            continue
+        seats = sorted(by_team.get(te_id, []), key=lambda r: (-r["pts"], r["name"]))
+        teams.append({
+            "id": te_id, "rank": tranks.get(te_id, len(teams) + 1),
+            "name": m["entry_name"] or m["team_name"],
+            "franchise_id": m["franchise_id"], "color": m["color_primary"],
+            "manufacturer": m["manufacturer"], "budget": m["current_budget"],
+            "recorded": m["wcc_position"],
+            "seats": seats,
+            "pts": sum(r["pts"] for r in seats),
+            "fl": sum(r["fl"] for r in seats),
+            "wins": sum(r["wins"] for r in seats),
+            "podiums": sum(r["podiums"] for r in seats),
+        })
+    seat_max = max([len(t["seats"]) for t in teams] or [0])
+
+    # -- the progressive leaderboards --
+    splits = []
+    prev_rank, prev_pts = {}, {}
+    for si, (label, upto) in enumerate(season_splits(len(rounds))):
+        ids = {r["id"] for r in rounds[:upto]}
+        rows_out = []
+        for row in drivers:
+            got = sum(p for rid, p in by_round.get(row["id"], {}).items()
+                      if rid in ids)
+            cells = tally.get(row["id"], {}).get("cells", {})
+            wins = sum(1 for rid, c in cells.items() if rid in ids and c["win"])
+            pods = sum(1 for rid, c in cells.items() if rid in ids and c["podium"])
+            rows_out.append({"id": row["id"], "name": row["name"],
+                             "team": row["team"], "color": row["color"],
+                             "number": row["number"], "pts": got,
+                             "_w": wins, "_p": pods})
+        # The same key compute_standings uses, so the leaderboard at the
+        # full distance IS the full standings and not a near miss.
+        rows_out.sort(key=lambda r: (-r["pts"], -r["_w"], -r["_p"], r["name"]))
+        for i, r in enumerate(rows_out):
+            r["rank"] = i + 1
+            r["gained"] = r["pts"] - prev_pts.get(r["id"], 0)
+            was = prev_rank.get(r["id"])
+            if si == 0 or was is None:
+                r["move"], r["places"] = "first", 0
+            elif was == r["rank"]:
+                r["move"], r["places"] = "same", 0
+            elif was > r["rank"]:
+                r["move"], r["places"] = "up", was - r["rank"]
+            else:
+                r["move"], r["places"] = "down", r["rank"] - was
+        # Biggest three hauls of this stretch in podium colours, the
+        # smallest in red. Distinct values, so a tie shares a colour
+        # rather than pushing the third-best out of the list.
+        gains = sorted({r["gained"] for r in rows_out if r["gained"] > 0},
+                       reverse=True)[:3]
+        low = min((r["gained"] for r in rows_out), default=None)
+        for r in rows_out:
+            r["gain_rank"] = gains.index(r["gained"]) + 1 if r["gained"] in gains else 0
+            r["gain_worst"] = (low is not None and r["gained"] == low
+                               and len(rows_out) > 1 and si > 0)
+        splits.append({"label": label, "upto": upto, "total": len(rounds),
+                       "first": si == 0, "rows": rows_out})
+        prev_rank = {r["id"]: r["rank"] for r in rows_out}
+        prev_pts = {r["id"]: r["pts"] for r in rows_out}
+
+    # -- awards --
+    # Four of them, all read off what is already computed. The Fastest
+    # Lapper is the one the brief asked for - most fastest laps, ties
+    # broken on wins - and the other three are the same panel's worth of
+    # answers to "who had the season", which is the question somebody
+    # opening this page is asking.
+    fl_rank = sorted((r for r in drivers if r["fl"]),
+                     key=lambda r: (-r["fl"], -r["wins"], r["name"]))
+    win_rank = sorted((r for r in drivers if r["wins"]),
+                      key=lambda r: (-r["wins"], -r["pts"], r["name"]))
+    awards = {
+        "champion": drivers[0] if drivers and drivers[0]["pts"] else None,
+        "constructor": teams[0] if teams and teams[0]["pts"] else None,
+        "most_wins": win_rank[0] if win_rank else None,
+        "wins_shared": len(win_rank) > 1 and win_rank[0]["wins"] == win_rank[1]["wins"],
+        "fastest_lapper": fl_rank[0] if fl_rank else None,
+        "fl_total": sum(r["fl"] for r in drivers),
+        "fl_shared": len(fl_rank) > 1 and fl_rank[0]["fl"] == fl_rank[1]["fl"]
+                     and fl_rank[0]["wins"] == fl_rank[1]["wins"],
+    }
+
+    scored = sum(1 for r in rounds
+                 if any(r["id"] in d["cells"] for d in drivers))
+    return {
+        "rounds": rounds, "drivers": drivers, "teams": teams,
+        "seat_max": seat_max, "splits": splits, "awards": awards,
+        "fl_on": fl_on, "pen_on": pen_on, "scheme": scheme, "scored": scored,
+    }
 
 @app.route("/seasons")
 def list_seasons():
@@ -4446,11 +4754,47 @@ def season_detail(champ, n):
     active_rules = [r for r in season_rules(include_archived=True)
                     if states.get(r["id"])]
 
+    # The ground is the era's colour. Eras are coloured by their index
+    # WITHIN their own championship, the same way the timeline and the
+    # hub do it, so a season's page, its block on the timeline and its
+    # column on the hub are all the same shade.
+    era_ids = [r["id"] for r in db.execute(
+        "SELECT id FROM era WHERE championship_id = ? ORDER BY id",
+        (season["champ_id"],))]
+    era_color = ERA_PALETTE[(era_ids.index(season["era_id"])
+                             if season["era_id"] in era_ids else 0)
+                            % len(ERA_PALETTE)]
+
+    makes = db.execute(
+        "SELECT COUNT(DISTINCT manufacturer_id) AS n FROM team_entry "
+        "WHERE season_id = ?", (sid,)).fetchone()["n"]
+
     return render_template("season_detail.html", season=season, races=races,
                            season_images=gallery_for(season_id=sid),
                            results_by_race=results_by_race, standings=standings,
                            teams=teams, staff_in_post=staff_in_post,
-                           active_rules=active_rules)
+                           active_rules=active_rules, board=season_board(sid),
+                           era_color=era_color, makes=makes,
+                           prev_next=season_neighbours(sid, season["champ_id"]))
+
+
+def season_neighbours(sid, cid):
+    """(previous, next) season of the same championship, by number.
+
+    A season page is somewhere you arrive from the timeline and then walk
+    along; making that walk go back through the timeline every time is
+    the kind of friction a hub is supposed to remove.
+    """
+    db = get_flask_db()
+    rows = db.execute("""
+        SELECT season.id, season.season_number FROM season
+        JOIN era ON era.id = season.era_id
+        WHERE era.championship_id = ? ORDER BY season.season_number
+    """, (cid,)).fetchall()
+    ids = [r["id"] for r in rows]
+    i = ids.index(sid) if sid in ids else -1
+    return (rows[i - 1] if i > 0 else None,
+            rows[i + 1] if 0 <= i < len(rows) - 1 else None)
 
 
 @app.route("/seasons/<int:sid>/end", methods=["POST"])
@@ -6232,137 +6576,108 @@ def delete_race(rid):
 
 
 # ===========================================================================
-#  RACE RESULTS
+#  RESULTS - entered against the season they belong to
 # ===========================================================================
+# There is no /results any more. It listed every result in the database,
+# which is not a thing anybody wanted to read, and carried the entry grid
+# for one race as a sidecar. The grid is the only part that was doing
+# work, so it lives at the season now: the rounds are a rail, the round's
+# own conditions are edited beside its results, and saving offers the
+# next round rather than sending you back through a list.
 
-@app.route("/results")
-def list_results():
+@app.route("/<champ>/season<int:n>/results")
+def season_results(champ, n):
+    sid = season_by_address(champ, n)
+    if sid is None:
+        abort(404)
     db = get_flask_db()
-    race_id = request.args.get("race_id", type=int)
-    # Scoped to a season when asked, and to the selected race's season
-    # otherwise, because rendering all 6,698 results is not a page any
-    # customer wanted — it is every result ever recorded, at once.
-    season_id = request.args.get("season_id", type=int)
-    if season_id is None and race_id:
-        row = db.execute("SELECT season_id FROM race WHERE id = ?", (race_id,)).fetchone()
-        season_id = row["season_id"] if row else None
-    # With nothing asked for, open on the newest season that has results
-    # rather than on all 6,698 of them. `?all=1` still shows everything,
-    # and the scope banner links to it, so nothing is hidden — it is just
-    # not the first thing rendered.
-    show_all = request.args.get("all") == "1"
-    if season_id is None and not show_all:
-        row = db.execute("""
-            SELECT season.id FROM season
-            JOIN race ON race.season_id = season.id
-            JOIN race_result rr ON rr.race_id = race.id
-            JOIN year ON year.id = season.year_id
-            GROUP BY season.id
-            ORDER BY year.id DESC, season.season_number DESC LIMIT 1
-        """).fetchone()
-        season_id = row["id"] if row else None
-
-    # Grid data: every contracted driver of the selected race's season gets a
-    # premade row; existing results prefill it.
-    grid_race, grid_rows = None, []
-    if race_id:
-        grid_race = db.execute("""
-            SELECT race.*, circuit.name AS circuit_name, season.season_number,
-                   season.id AS season_id, year.name AS year_name,
-                   championship.name AS champ_name
-            FROM race
-            JOIN circuit ON race.circuit_id = circuit.id
-            JOIN season ON race.season_id = season.id
-            JOIN year ON season.year_id = year.id
-            JOIN era ON season.era_id = era.id
-            JOIN championship ON era.championship_id = championship.id
-            WHERE race.id = ?
-        """, (race_id,)).fetchone()
-        if grid_race:
-            contracts = db.execute("""
-                SELECT c.id AS contract_id, c.driver_id, c.team_entry_id,
-                       c.priority_order, c.role,
-                       COALESCE(c.race_number, d.preferred_number) AS number,
-                       d.full_name AS driver_name,
-                       te.team_name, te.color_primary
-                FROM contract c
-                JOIN driver d ON c.driver_id = d.id
-                JOIN team_entry te ON c.team_entry_id = te.id
-                WHERE te.season_id = ?
-                ORDER BY te.team_name, (c.priority_order IS NULL), c.priority_order
-            """, (grid_race["season_id"],)).fetchall()
-            existing = {r["driver_id"]: r for r in db.execute(
-                "SELECT * FROM race_result WHERE race_id = ?", (race_id,)
-            ).fetchall()}
-            for c in contracts:
-                grid_rows.append({"c": c, "r": existing.get(c["driver_id"])})
-
-    rows = db.execute("""
-        SELECT rr.*,
-               driver.full_name AS driver_name,
-               te.team_name,
-               circuit.name     AS circuit_name,
-               race.round_number,
-               season.season_number,
-               year.name       AS year_name
-        FROM race_result rr
-        JOIN driver     ON rr.driver_id     = driver.id
-        JOIN team_entry te ON rr.team_entry_id = te.id
-        JOIN race       ON rr.race_id       = race.id
-        JOIN circuit    ON race.circuit_id   = circuit.id
-        JOIN season     ON race.season_id    = season.id
-        JOIN year      ON season.year_id   = year.id
-        WHERE (? IS NULL OR season.id = ?)
-        ORDER BY year.id DESC, race.round_number, rr.finish_position
-    """, (season_id, season_id)).fetchall()
-    races = db.execute("""
-        SELECT race.id, race.round_number, circuit.name AS circuit_name,
-               season.season_number, year.name AS year_name
-        FROM race
-        JOIN circuit ON race.circuit_id = circuit.id
-        JOIN season  ON race.season_id  = season.id
-        JOIN year   ON season.year_id = year.id
-        JOIN era     ON era.id = season.era_id
+    season = db.execute("""
+        SELECT season.*, era.name AS era_name, championship.name AS champ_name,
+               championship.id AS champ_id, championship.tier AS champ_tier,
+               championship.accent_color AS champ_accent
+        FROM season
+        JOIN era ON era.id = season.era_id
         JOIN championship ON championship.id = era.championship_id
-        WHERE (? IS NULL OR season.id = ?)
-        -- Championship, then season, then round. Ordering by year first
-        -- interleaved two series that share a year: S19 R1, S11 R1,
-        -- S19 R2, S11 R2 ...
-        ORDER BY championship.name, season.season_number, race.round_number
-    """, (season_id, season_id)).fetchall()
-    drivers = db.execute("SELECT id, full_name FROM driver ORDER BY full_name").fetchall()
-    teams = db.execute("""
-        SELECT te.id, te.team_name, season.season_number
-        FROM team_entry te
-        JOIN season ON te.season_id = season.id
-        ORDER BY te.team_name
-    """).fetchall()
-    scope = db.execute("""
-        SELECT season.id, season.season_number, championship.name AS champ_name
-        FROM season JOIN era ON era.id = season.era_id
-        JOIN championship ON championship.id = era.championship_id
-        WHERE season.id = ?""", (season_id,)).fetchone() if season_id else None
-    return render_template("results.html", results=rows, races=races,
-                           drivers=drivers, teams=teams, scope=scope,
-                           grid_race=grid_race, grid_rows=grid_rows)
+        WHERE season.id = ?
+    """, (sid,)).fetchone()
+
+    rounds = db.execute("""
+        SELECT race.id, race.round_number, race.laps_count, race.weather_tag,
+               race.time_of_day, race.circuit_id,
+               circuit.name AS circuit_name, circuit.gp_tag,
+               (SELECT COUNT(*) FROM race_result rr WHERE rr.race_id = race.id) AS filled
+        FROM race JOIN circuit ON circuit.id = race.circuit_id
+        WHERE race.season_id = ? ORDER BY race.round_number
+    """, (sid,)).fetchall()
+
+    # Open on the round asked for; otherwise the first one with nothing
+    # recorded, which is the one the customer came here to fill in.
+    want = request.args.get("race_id", type=int)
+    ids = [r["id"] for r in rounds]
+    if want not in ids:
+        want = next((r["id"] for r in rounds if not r["filled"]),
+                    ids[0] if ids else None)
+    race = next((r for r in rounds if r["id"] == want), None)
+
+    grid, next_round = [], None
+    if race is not None:
+        i = ids.index(race["id"])
+        next_round = rounds[i + 1] if i < len(rounds) - 1 else None
+        existing = {r["driver_id"]: r for r in db.execute(
+            "SELECT * FROM race_result WHERE race_id = ?", (race["id"],))}
+        for c in db.execute("""
+            SELECT c.id AS contract_id, c.driver_id, c.team_entry_id,
+                   c.priority_order,
+                   COALESCE(c.race_number, d.preferred_number) AS number,
+                   d.full_name AS driver_name,
+                   te.team_name, te.entry_name, te.color_primary
+            FROM contract c
+            JOIN driver d ON d.id = c.driver_id
+            JOIN team_entry te ON te.id = c.team_entry_id
+            WHERE te.season_id = ?
+            ORDER BY te.team_name, (c.priority_order IS NULL), c.priority_order
+        """, (sid,)):
+            grid.append({"c": c, "r": existing.get(c["driver_id"])})
+
+    circuits = db.execute(
+        "SELECT id, name, gp_tag FROM circuit ORDER BY name COLLATE NOCASE").fetchall()
+    return render_template("season_results.html", season=season, rounds=rounds,
+                           race=race, grid=grid, next_round=next_round,
+                           circuits=circuits,
+                           scoring=season_scoring(sid),
+                           scheme=points_scheme(sid))
 
 
-@app.route("/results/bulk", methods=["POST"])
-def bulk_results():
-    """Save the premade result grid for one race in a single submit."""
+@app.route("/seasons/<int:sid>/results/save", methods=["POST"])
+def save_season_results(sid):
+    """Save one round: its conditions and its whole result grid, together.
+
+    A row that comes back empty was emptied on purpose - the grid prefills
+    whatever is recorded - so it is deleted rather than skipped. Skipping
+    it left the old result in the standings while the customer believed
+    it was gone.
+    """
     db = get_flask_db()
     race_id = request.form.get("race_id", type=int)
-    race = db.execute("SELECT * FROM race WHERE id = ?", (race_id,)).fetchone()
+    race = db.execute("SELECT * FROM race WHERE id = ? AND season_id = ?",
+                      (race_id, sid)).fetchone()
     if race is None:
-        flash("Race not found.")
-        return redirect(url_for("list_results"))
+        abort(404)
+
+    # -- the round's own conditions --
+    circuit_id = request.form.get("circuit_id", type=int) or race["circuit_id"]
+    db.execute(
+        "UPDATE race SET circuit_id = ?, laps_count = ?, weather_tag = ?, "
+        "time_of_day = ? WHERE id = ?",
+        (circuit_id, request.form.get("laps_count", type=int),
+         request.form.get("weather_tag", "").strip() or None,
+         request.form.get("time_of_day", "").strip() or None, race_id))
 
     contracts = db.execute("""
         SELECT c.id AS contract_id, c.driver_id, c.team_entry_id
-        FROM contract c
-        JOIN team_entry te ON c.team_entry_id = te.id
+        FROM contract c JOIN team_entry te ON te.id = c.team_entry_id
         WHERE te.season_id = ?
-    """, (race["season_id"],)).fetchall()
+    """, (sid,)).fetchall()
 
     fl_contract = request.form.get("fastest_lap", type=int)  # radio: contract id
     if fl_contract is not None:
@@ -6370,120 +6685,48 @@ def bulk_results():
     saved = cleared = 0
     for c in contracts:
         cid = c["contract_id"]
-        pos = request.form.get(f"pos_{cid}", type=int)
-        status = request.form.get(f"status_{cid}", "").strip()
-        penalty = request.form.get(f"pen_{cid}", "").strip() or None
-        slp = request.form.get(f"slp_{cid}", type=float)
-        touched = pos is not None or (status and status != "-") \
-            or penalty is not None or (slp is not None and slp != 0)
+        pos = request.form.get("pos_%d" % cid, type=int)
+        status = request.form.get("status_%d" % cid, "").strip()
+        penalty = request.form.get("pen_%d" % cid, "").strip() or None
+        pen_pts = request.form.get("penpts_%d" % cid, type=int) or 0
+        slp = request.form.get("slp_%d" % cid, type=float)
+        touched = (pos is not None or (status and status != "-")
+                   or penalty is not None or pen_pts
+                   or (slp is not None and slp != 0))
         if not touched:
-            # The grid prefills whatever is already recorded, so a row
-            # that comes back empty was emptied on purpose. Skipping it
-            # left the old result in the standings while the customer
-            # believed it was gone.
             db.execute("DELETE FROM race_result WHERE race_id = ? AND driver_id = ?",
                        (race_id, c["driver_id"]))
             cleared += db.execute("SELECT changes()").fetchone()[0]
             continue
         status = status if status and status != "-" else "classified"
         fastest = 1 if fl_contract == cid else 0
-        existing = db.execute(
+        row = db.execute(
             "SELECT id FROM race_result WHERE race_id = ? AND driver_id = ?",
-            (race_id, c["driver_id"]),
-        ).fetchone()
-        if existing:
+            (race_id, c["driver_id"])).fetchone()
+        if row:
             db.execute(
                 "UPDATE race_result SET team_entry_id=?, finish_position=?, status=?, "
-                "fastest_lap=?, penalty=?, slp_gained=? WHERE id=?",
-                (c["team_entry_id"], pos, status, fastest, penalty, slp or 0,
-                 existing["id"]),
-            )
+                "fastest_lap=?, penalty=?, penalty_pts=?, slp_gained=? WHERE id=?",
+                (c["team_entry_id"], pos, status, fastest, penalty, pen_pts,
+                 slp or 0, row["id"]))
         else:
             db.execute(
                 "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
-                "finish_position, status, fastest_lap, penalty, slp_gained) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "finish_position, status, fastest_lap, penalty, penalty_pts, "
+                "slp_gained) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (race_id, c["driver_id"], c["team_entry_id"], pos, status,
-                 fastest, penalty, slp or 0),
-            )
+                 fastest, penalty, pen_pts, slp or 0))
         saved += 1
     invalidate_standings()
     db.commit()
-    msg = f"Race grid saved — {saved} entries recorded"
-    flash(msg + (f", {cleared} cleared." if cleared else "."))
-    return redirect(url_for("list_results", race_id=race_id))
+    flash("Round %d saved - %d entries recorded%s."
+          % (race["round_number"], saved,
+             ", %d cleared" % cleared if cleared else ""))
 
-
-@app.route("/results/add", methods=["POST"])
-def add_result():
-    race_id = request.form.get("race_id", type=int)
-    driver_id = request.form.get("driver_id", type=int)
-    team_entry_id = request.form.get("team_entry_id", type=int)
-    position = request.form.get("finish_position", type=int)
-    status = request.form.get("status", "classified").strip()
-    fastest = 1 if request.form.get("fastest_lap") else 0
-    penalty = request.form.get("penalty", "").strip() or None
-    slp = request.form.get("slp_gained", 0, type=float)
-
-    if not race_id or not driver_id or not team_entry_id:
-        flash("Race, driver, and team are required.")
-        return redirect(url_for("list_results"))
-
-    db = get_flask_db()
-    db.execute(
-        "INSERT INTO race_result (race_id, driver_id, team_entry_id, finish_position, "
-        "status, fastest_lap, penalty, slp_gained) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (race_id, driver_id, team_entry_id, position, status, fastest, penalty, slp),
-    )
-    invalidate_standings()
-    db.commit()
-    flash("Race result recorded.")
-    return redirect(url_for("list_results"))
-
-
-@app.route("/results/<int:rid>/edit", methods=["GET", "POST"])
-def edit_result(rid):
-    db = get_flask_db()
-    if request.method == "POST":
-        db.execute(
-            "UPDATE race_result SET finish_position=?, status=?, fastest_lap=?, "
-            "penalty=?, slp_gained=? WHERE id=?",
-            (
-                request.form.get("finish_position", type=int),
-                request.form.get("status", "classified").strip(),
-                1 if request.form.get("fastest_lap") else 0,
-                request.form.get("penalty", "").strip() or None,
-                request.form.get("slp_gained", 0, type=float),
-                rid,
-            ),
-        )
-        invalidate_standings()
-        db.commit()
-        flash("Race result updated.")
-        return redirect(url_for("list_results"))
-    row = db.execute("""
-        SELECT rr.*, driver.full_name AS driver_name, te.team_name,
-               circuit.name AS circuit_name, race.round_number
-        FROM race_result rr
-        JOIN driver ON rr.driver_id = driver.id
-        JOIN team_entry te ON rr.team_entry_id = te.id
-        JOIN race ON rr.race_id = race.id
-        JOIN circuit ON race.circuit_id = circuit.id
-        WHERE rr.id = ?
-    """, (rid,)).fetchone()
-    if row is None:
-        flash("Race result not found.")
-        return redirect(url_for("list_results"))
-    return render_template("edit_result.html", result=row)
-
-
-@app.route("/results/<int:rid>/delete", methods=["POST"])
-def delete_result(rid):
-    # Every write to race_result drops the standings cache.
-    # _safe_delete redirects immediately so nothing reads it again in
-    # this request - but a rule with one exception reads as optional.
-    invalidate_standings()
-    return _safe_delete("race_result", "id", rid, "list_results")
+    slug, n = season_address(sid)
+    go = request.form.get("go", type=int)
+    return redirect(url_for("season_results", champ=slug, n=n,
+                            race_id=go or race_id))
 
 
 # ===========================================================================

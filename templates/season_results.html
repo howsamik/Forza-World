@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block title %}{{ season.champ_name }} S{{ season.season_number }} — enter results{% endblock %}
+{% block page %}
+
+{% set lg = LEAGUES.get(season.champ_tier, LEAGUES[3]) %}
+{% set accent = season.champ_accent or lg[1] %}
+
+<a class="back-link reveal" href="{{ url_for('season_detail', sid=season.id) }}"><svg><use href="#i-back"/></svg>Back to Season {{ season.season_number }}</a>
+
+<header class="page-head reveal" style="--accent: {{ accent }}; --tone: {{ accent }}">
+  <div>
+    <div class="eyebrow"><i class="tone-dot"></i> {{ season.champ_name }} · {{ season.era_name }}</div>
+    <h1 class="page-title">Season {{ season.season_number }} — enter results</h1>
+    <p class="page-sub">One round at a time. The grid is pre-filled with whatever is
+      already recorded, so clearing a row removes that result. Points come from this
+      season's scheme: {{ scheme | join(', ') }}.</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn btn-ghost" href="{{ url_for('list_races', season_id=season.id) }}"><svg><use href="#i-flag"/></svg>Manage rounds</a>
+  </div>
+</header>
+
+{% if rounds %}
+{#  The rail. Switching round was the expensive part of the old page —
+    it meant going back through a list of every result in the database.  #}
+<div class="rr-rail reveal" role="tablist" aria-label="Rounds">
+  {% for r in rounds %}
+  <a class="rr-chip {{ 'on' if race and r.id == race.id }} {{ 'filled' if r.filled }}"
+     href="{{ url_for('season_results', sid=season.id, race_id=r.id) }}"
+     title="{{ r.circuit_name }}{{ ' · ' ~ r.filled ~ ' entries' if r.filled else ' · nothing recorded' }}">
+    <b>{{ r.round_number }}</b><span>{{ r.gp_tag or r.circuit_name }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if race %}
+<form method="post" action="{{ url_for('save_season_results', sid=season.id) }}">
+  <input type="hidden" name="race_id" value="{{ race.id }}">
+
+  <div class="card reveal" style="margin-bottom:16px">
+    <div class="card-head">
+      <div class="card-title"><svg><use href="#i-flag"/></svg>Round {{ race.round_number }} conditions</div>
+      <span class="sort-note">These are what the season table's column heading is made of</span>
+    </div>
+    <div class="card-pad" style="padding-top:6px">
+      <div class="form-grid">
+        <div class="field">
+          <label for="rr-circuit">Circuit</label>
+          <select id="rr-circuit" name="circuit_id" required>
+            {% for c in circuits %}
+            <option value="{{ c.id }}" {{ 'selected' if c.id == race.circuit_id }}>{{ c.name }}{{ ' — ' ~ c.gp_tag if c.gp_tag }}</option>
+            {% endfor %}
+          </select>
+          {% if not race.gp_tag %}
+          <div class="hint" style="color:var(--warn)">This circuit has no GP tag, so the
+            results table falls back to its full name. Add one on the
+            <a href="{{ url_for('edit_circuit', cid=race.circuit_id) }}" style="color:var(--warn)">circuit</a>.</div>
+          {% endif %}
+        </div>
+        <div class="field">
+          <label for="rr-laps">Laps</label>
+          <input id="rr-laps" type="number" name="laps_count" min="1" value="{{ race.laps_count or '' }}">
+        </div>
+        <div class="field">
+          <label for="rr-wx">Weather</label>
+          <select id="rr-wx" name="weather_tag">
+            <option value="">— Not recorded —</option>
+            {% set wnow = read_weather(race.weather_tag)[0] %}
+            {% for key, label, icon in WEATHER %}{% if key != 'unknown' %}
+            <option value="{{ label }}" {{ 'selected' if key == wnow }}>{{ label }}</option>
+            {% endif %}{% endfor %}
+          </select>
+          {% if race.weather_tag and read_weather(race.weather_tag)[1] != race.weather_tag %}
+          <div class="hint">Recorded as “{{ race.weather_tag }}”, read as
+            {{ read_weather(race.weather_tag)[1] }}. Saving rewrites it to the tidy form.</div>
+          {% endif %}
+        </div>
+        <div class="field">
+          <label for="rr-td">Time of day</label>
+          <select id="rr-td" name="time_of_day">
+            <option value="">— Not recorded —</option>
+            {% set tnow = read_time(race.time_of_day, race.weather_tag)[0] %}
+            {% for key, label, icon in TIMES %}{% if key != 'unknown' %}
+            <option value="{{ label }}" {{ 'selected' if key == tnow }}>{{ label }}</option>
+            {% endif %}{% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card reveal">
+    <div class="card-head">
+      <div class="card-title"><svg><use href="#i-result"/></svg>Result grid</div>
+      <span class="sort-note">{{ grid | length }} seats{{ ' · fastest lap point is on' if scoring[0] }}</span>
+    </div>
+    {% if grid %}
+    <div class="table-wrap">
+      <table class="tbl rrg">
+        <thead><tr>
+          <th style="width:46px">No.</th>
+          <th>Driver</th>
+          <th>Team</th>
+          <th style="width:82px">Finish</th>
+          <th style="width:130px">Status</th>
+          <th class="t-center" style="width:52px" title="Only one driver can hold it">FL</th>
+          <th style="width:170px">Penalty</th>
+          {% if scoring[1] %}<th style="width:74px" title="Penalty points tallied against this driver">P pts</th>{% endif %}
+          <th style="width:88px">SLP</th>
+        </tr></thead>
+        <tbody>
+          {% for g in grid %}
+          {% set c = g.c %}{% set r = g.r %}
+          <tr class="livery" style="--cp:{{ livery(c.color_primary, c.team_name) }}">
+            <td class="t-num">{{ c.number or '—' }}</td>
+            <td class="t-strong">{{ c.driver_name }}</td>
+            {#  The tint stops here. Everything to the right is a field,
+                and a coloured wash behind an input makes it unreadable.  #}
+            <td class="fade">{{ c.entry_name or c.team_name }}</td>
+            <td class="pc"><input type="number" name="pos_{{ c.contract_id }}" min="1" max="40"
+                       value="{{ r.finish_position if r and r.finish_position is not none else '' }}"
+                       aria-label="Finish position for {{ c.driver_name }}"></td>
+            <td class="pc">
+              <select name="status_{{ c.contract_id }}" aria-label="Status for {{ c.driver_name }}">
+                <option value="-">— Not entered —</option>
+                {% for key, label, tip in STATUSES %}{% if key != 'none' %}
+                <option value="{{ key }}" title="{{ tip }}"
+                        {{ 'selected' if r and r.status == key }}>{{ label }}{{ ' (finished)' if key == 'classified' }}</option>
+                {% endif %}{% endfor %}
+              </select>
+            </td>
+            <td class="t-center pc">
+              <input type="radio" name="fastest_lap" value="{{ c.contract_id }}"
+                     {{ 'checked' if r and r.fastest_lap }}
+                     style="accent-color:#ff2d96" aria-label="Fastest lap: {{ c.driver_name }}">
+            </td>
+            <td class="pc"><input type="text" name="pen_{{ c.contract_id }}" placeholder="Reason"
+                       value="{{ r.penalty or '' if r else '' }}"
+                       aria-label="Penalty for {{ c.driver_name }}"></td>
+            {% if scoring[1] %}
+            <td class="pc"><input type="number" name="penpts_{{ c.contract_id }}" min="0" max="99"
+                       value="{{ r.penalty_pts or '' if r else '' }}"
+                       aria-label="Penalty points for {{ c.driver_name }}"></td>
+            {% endif %}
+            <td class="pc"><input type="number" name="slp_{{ c.contract_id }}" step="0.1"
+                       value="{{ r.slp_gained or '' if r else '' }}"
+                       aria-label="SLP for {{ c.driver_name }}"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-pad form-actions" style="padding-top:12px">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save round {{ race.round_number }}</button>
+      {% if next_round %}
+      <button class="btn btn-ghost" type="submit" name="go" value="{{ next_round.id }}">
+        Save and go to round {{ next_round.round_number }}</button>
+      {% endif %}
+      <a class="btn btn-ghost" href="{{ url_for('season_detail', sid=season.id) }}">Done</a>
+      <span class="hint" style="margin-left:auto">Clearing every field on a row deletes
+        that result. Only one driver can hold the fastest lap.</span>
+    </div>
+    {% else %}
+    <div class="empty"><svg><use href="#i-helmet"/></svg><br>
+      No drivers under contract for this season — there is nothing to fill in.<br>
+      <a href="{{ url_for('list_contracts') }}" style="color:var(--a3)">Sign some drivers</a> first.</div>
+    {% endif %}
+  </div>
+</form>
+{% else %}
+<div class="card reveal">
+  <div class="empty"><svg><use href="#i-flag"/></svg><br>
+    This season has no rounds yet.<br>
+    <a href="{{ url_for('list_races', season_id=season.id) }}" style="color:var(--a3)">Add the calendar</a> first.</div>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -588,6 +588,11 @@ def _migrate(conn, cur):
         # "Mirai RC" for Mirai Racecourse. The season grand table has one
         # column per round and no room for the long form.
         ("circuit",    "gp_tag",           "TEXT"),
+        # race_result.penalty is the REASON, in free text. This is the
+        # number the season table totals. Penalty points are a tally in
+        # their own column - they do not come off a driver's championship
+        # points, because nothing in the recorded history says they did.
+        ("race_result", "penalty_pts",     "INTEGER NOT NULL DEFAULT 0"),
         # A team's country belongs to the lineage, not to one season's entry.
         ("franchise",  "country",          "TEXT"),
         ("loan",       "loan_type",        "TEXT NOT NULL DEFAULT 'voluntary'"),

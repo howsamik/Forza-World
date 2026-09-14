@@ -2315,5 +2315,324 @@ class TestSeasonAddress(IsolatedDBTestCase):
                              "/formula-x-2/season12")
 
 
+# ======================================================================
+#  The season board
+# ======================================================================
+class TestSeasonSplits(unittest.TestCase):
+    """How a season divides into progressive leaderboards.
+
+    First rule that matches wins, which is why twenty-four rounds are
+    quarters and not thirds even though both divide it evenly.
+    """
+
+    def labels(self, n):
+        return [lab for lab, _ in ifma_app.season_splits(n)]
+
+    def marks(self, n):
+        return [m for _, m in ifma_app.season_splits(n)]
+
+    def test_nothing_to_divide(self):
+        self.assertEqual(ifma_app.season_splits(0), [])
+
+    def test_under_six_is_the_full_season_only(self):
+        for n in (1, 3, 5):
+            self.assertEqual(self.marks(n), [n], n)
+
+    def test_six_to_fifteen_is_half_then_full(self):
+        self.assertEqual(self.marks(10), [5, 10])
+        self.assertEqual(self.marks(15), [8, 15])
+        self.assertEqual(self.labels(10), ["Half", "Full season"])
+
+    def test_sixteen_up_divisible_by_four_is_quarters(self):
+        self.assertEqual(self.marks(24), [6, 12, 18, 24])
+        self.assertEqual(self.marks(20), [5, 10, 15, 20])
+
+    def test_divisible_by_three_is_thirds(self):
+        self.assertEqual(self.marks(21), [7, 14, 21])
+        self.assertEqual(self.marks(30), [10, 20, 30])   # 30 % 4 = 2, so thirds
+
+    def test_quarters_beat_thirds_when_both_divide(self):
+        """24 divides by both. The brief lists quarters first."""
+        self.assertEqual(len(self.marks(24)), 4)
+
+    def test_awkward_counts_get_an_estimated_half(self):
+        self.assertEqual(self.marks(19), [10, 19])
+        self.assertEqual(self.labels(19), ["Half (est.)", "Full season"])
+
+    def test_every_split_ends_on_the_full_distance(self):
+        for n in range(1, 60):
+            self.assertEqual(self.marks(n)[-1], n, n)
+
+
+class TestSeasonBoard(IsolatedDBTestCase):
+    """One pass, four views, and they agree with each other."""
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (1, 1, 1, 7)")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        self.db.execute("INSERT INTO circuit (id, name, gp_tag) VALUES (1, 'Long Circuit Name', 'LCN')")
+        self.db.execute("INSERT INTO circuit (id, name) VALUES (2, 'Untagged Circuit')")
+        for r in range(1, 7):
+            self.db.execute(
+                "INSERT INTO race (id, season_id, circuit_id, round_number, weather_tag) "
+                "VALUES (?, 1, ?, ?, ?)",
+                (r, 1 if r % 2 else 2, r, "Heavy rain" if r == 3 else "Clear - Dawn"))
+        for i, nm in ((1, "Alpha"), (2, "Beta")):
+            self.db.execute("INSERT INTO franchise (id, original_name) VALUES (?, ?)", (i, nm))
+            self.db.execute(
+                "INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                "team_name) VALUES (?, ?, 1, 1, ?)", (i, i, nm))
+        for i, nm, te in ((1, "One Driver", 1), (2, "Two Driver", 1),
+                          (3, "Three Driver", 2), (4, "Four Driver", 2)):
+            self.db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (i, nm))
+            self.db.execute("INSERT INTO contract (driver_id, team_entry_id, "
+                            "priority_order, race_number) VALUES (?, ?, ?, ?)",
+                            (i, te, 1 if i % 2 else 2, 10 + i))
+        self.db.commit()
+
+    def _result(self, race, driver, pos, status="classified", fl=0, pen=None, pp=0):
+        te = 1 if driver <= 2 else 2
+        self.db.execute(
+            "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+            "finish_position, status, fastest_lap, penalty, penalty_pts) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (race, driver, te, pos, status, fl, pen, pp))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+
+    def _board(self):
+        with ifma_app.app.test_request_context():
+            return ifma_app.season_board(1)
+
+    def test_a_round_carries_its_tag_and_its_conditions(self):
+        b = self._board()
+        self.assertEqual(len(b["rounds"]), 6)
+        first = b["rounds"][0]
+        self.assertEqual(first["tag"], "LCN")
+        self.assertTrue(first["tagged"])
+        # No tag: the column falls back to the full name and says so, so
+        # /health's untagged count has something visible behind it.
+        self.assertEqual(b["rounds"][1]["tag"], "Untagged Circuit")
+        self.assertFalse(b["rounds"][1]["tagged"])
+        self.assertEqual(b["rounds"][2]["weather"]["key"], "hrain")
+        # time_of_day is empty everywhere; the weather tag carries it.
+        self.assertEqual(b["rounds"][0]["time"]["key"], "dawn")
+
+    def test_a_contracted_driver_with_no_start_is_still_on_the_grid(self):
+        b = self._board()
+        self.assertEqual(len(b["drivers"]), 4)
+        self.assertEqual({r["pts"] for r in b["drivers"]}, {0})
+
+    def test_a_cell_knows_what_happened(self):
+        self._result(1, 1, 1, fl=1)
+        self._result(1, 2, None, status="DNF")
+        self._result(1, 3, 2, pen="Track limits", pp=2)
+        b = self._board()
+        cells = {r["id"]: r["cells"].get(1) for r in b["drivers"]}
+        self.assertEqual(cells[1]["pos"], 1)
+        self.assertTrue(cells[1]["win"])
+        self.assertTrue(cells[1]["fl"])
+        self.assertEqual(cells[2]["status"], "DNF")
+        self.assertIsNone(cells[2]["pos"])
+        self.assertEqual(cells[3]["pen"], "Track limits")
+        self.assertEqual(cells[3]["pen_pts"], 2)
+        self.assertIsNone(cells[4])
+
+    def test_the_fastest_lap_point_is_gated_by_the_season(self):
+        self._result(1, 1, 5, fl=1)
+        self.db.execute("UPDATE season SET points_scheme = '25,18,15,12,10' WHERE id = 1")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        self.assertEqual(self._board()["drivers"][0]["pts"], 10)
+
+        self.db.execute("UPDATE season SET fl_points = 1 WHERE id = 1")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        b = self._board()
+        self.assertTrue(b["fl_on"])
+        self.assertEqual(b["drivers"][0]["pts"], 11)
+        self.assertEqual(b["drivers"][0]["fl_pts"], 1)
+
+    def test_penalty_points_are_a_tally_not_a_deduction(self):
+        """They sit in their own column and change nobody's points."""
+        self.db.execute("UPDATE season SET penalty_points = 1 WHERE id = 1")
+        self.db.commit()
+        self._result(1, 1, 1, pen="Causing a collision", pp=3)
+        b = self._board()
+        row = [r for r in b["drivers"] if r["id"] == 1][0]
+        self.assertEqual(row["pen_pts"], 3)
+        self.assertEqual(row["pts"], ifma_app.points_for_position(1, b["scheme"]))
+
+    def test_the_constructors_table_totals_its_seats(self):
+        self._result(1, 1, 1)
+        self._result(1, 2, 2)
+        self._result(1, 3, 3)
+        b = self._board()
+        alpha = [t for t in b["teams"] if t["name"] == "Alpha"][0]
+        self.assertEqual(alpha["rank"], 1)
+        self.assertEqual(alpha["pts"], sum(s["pts"] for s in alpha["seats"]))
+        self.assertEqual(b["seat_max"], 2)
+
+    def test_the_constructors_order_is_the_recorded_one(self):
+        """constructor_ranks is the single answer, here as everywhere."""
+        self._result(1, 1, 1)
+        self._result(1, 3, 2)
+        self.db.execute("UPDATE team_entry SET wcc_position = 1 WHERE id = 2")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        b = self._board()
+        self.assertEqual(b["teams"][0]["name"], "Beta")
+
+    def test_the_leaderboards_track_movement_and_gains(self):
+        # Six rounds: half, then full.
+        self._result(1, 1, 1)
+        self._result(1, 2, 2)
+        b = self._board()
+        self.assertEqual([s["upto"] for s in b["splits"]], [3, 6])
+        self.assertTrue(b["splits"][0]["first"])
+        self.assertTrue(all(r["move"] == "first" for r in b["splits"][0]["rows"]))
+
+        # Second half: the other driver outscores the leader and passes.
+        for race in (4, 5, 6):
+            self._result(race, 2, 1)
+        b = self._board()
+        second = {r["id"]: r for r in b["splits"][1]["rows"]}
+        self.assertEqual(second[2]["rank"], 1)
+        self.assertEqual(second[2]["move"], "up")
+        self.assertEqual(second[2]["places"], 1)
+        self.assertEqual(second[1]["move"], "down")
+        # Nothing gained in the second half for the old leader.
+        self.assertEqual(second[1]["gained"], 0)
+        self.assertGreater(second[2]["gained"], 0)
+        self.assertEqual(second[2]["gain_rank"], 1)
+
+    def test_the_last_leaderboard_is_the_full_standings(self):
+        self._result(1, 1, 1)
+        self._result(1, 2, 2)
+        self._result(2, 3, 1)
+        b = self._board()
+        final = [r["id"] for r in b["splits"][-1]["rows"]]
+        self.assertEqual(final[:len(b["drivers"])],
+                         [r["id"] for r in b["drivers"]])
+
+    def test_the_fastest_lapper_is_most_fastest_laps(self):
+        self._result(1, 1, 5, fl=1)
+        self._result(2, 2, 1, fl=1)
+        self._result(3, 2, 1, fl=1)
+        b = self._board()
+        self.assertEqual(b["awards"]["fastest_lapper"]["id"], 2)
+        self.assertEqual(b["awards"]["fl_total"], 3)
+
+    def test_no_fastest_lap_means_no_award(self):
+        self._result(1, 1, 1)
+        self.assertIsNone(self._board()["awards"]["fastest_lapper"])
+
+    def test_the_page_renders(self):
+        self._result(1, 1, 1, fl=1)
+        page = self.client.get("/formula-x/season7")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Season results", page.data)
+        self.assertIn(b"Season progression", page.data)
+        self.assertIn(b"LCN", page.data)
+
+
+class TestSeasonResultsEntry(IsolatedDBTestCase):
+    """The grid that replaced /results."""
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (1, 1, 1, 3)")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        self.db.execute("INSERT INTO circuit (id, name, gp_tag) VALUES (1, 'Track', 'TRK')")
+        self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                        "VALUES (1, 1, 1, 1)")
+        self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                        "VALUES (2, 1, 1, 2)")
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Alpha')")
+        self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, "
+                        "manufacturer_id, team_name) VALUES (1, 1, 1, 1, 'Alpha')")
+        for i, nm in ((1, "One"), (2, "Two")):
+            self.db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (i, nm))
+            self.db.execute("INSERT INTO contract (id, driver_id, team_entry_id, "
+                            "priority_order) VALUES (?, ?, 1, ?)", (i, i, i))
+        self.db.commit()
+
+    def test_the_old_list_page_is_gone(self):
+        self.assertEqual(self.client.get("/results").status_code, 404)
+
+    def test_it_opens_on_the_first_empty_round(self):
+        page = self.client.get("/formula-x/season3/results")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Round 1 conditions", page.data)
+
+    def test_saving_writes_the_grid_and_the_conditions(self):
+        r = self.client.post("/seasons/1/results/save", data={
+            "race_id": 1, "circuit_id": 1, "laps_count": "30",
+            "weather_tag": "Storm", "time_of_day": "Night",
+            "pos_1": "1", "status_1": "classified",
+            "pos_2": "2", "status_2": "classified",
+            "fastest_lap": "2",
+        })
+        self.assertEqual(r.status_code, 302)
+        rows = self.db.execute(
+            "SELECT driver_id, finish_position, fastest_lap FROM race_result "
+            "WHERE race_id = 1 ORDER BY finish_position").fetchall()
+        self.assertEqual([(x[0], x[1], x[2]) for x in rows], [(1, 1, 0), (2, 2, 1)])
+        race = self.db.execute(
+            "SELECT laps_count, weather_tag, time_of_day FROM race WHERE id = 1").fetchone()
+        self.assertEqual(tuple(race), (30, "Storm", "Night"))
+
+    def test_only_one_driver_holds_the_fastest_lap(self):
+        self.client.post("/seasons/1/results/save", data={
+            "race_id": 1, "circuit_id": 1, "pos_1": "1", "status_1": "classified",
+            "pos_2": "2", "status_2": "classified", "fastest_lap": "1"})
+        self.client.post("/seasons/1/results/save", data={
+            "race_id": 1, "circuit_id": 1, "pos_1": "1", "status_1": "classified",
+            "pos_2": "2", "status_2": "classified", "fastest_lap": "2"})
+        held = self.db.execute(
+            "SELECT driver_id FROM race_result WHERE race_id = 1 AND fastest_lap = 1"
+        ).fetchall()
+        self.assertEqual([h[0] for h in held], [2])
+
+    def test_an_emptied_row_is_deleted(self):
+        """The grid prefills, so a row that comes back blank was cleared."""
+        self.client.post("/seasons/1/results/save", data={
+            "race_id": 1, "circuit_id": 1, "pos_1": "1", "status_1": "classified",
+            "pos_2": "2", "status_2": "classified"})
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM race_result WHERE race_id = 1").fetchone()[0], 2)
+        self.client.post("/seasons/1/results/save", data={
+            "race_id": 1, "circuit_id": 1, "pos_1": "1", "status_1": "classified"})
+        left = self.db.execute(
+            "SELECT driver_id FROM race_result WHERE race_id = 1").fetchall()
+        self.assertEqual([x[0] for x in left], [1])
+
+    def test_save_and_next_lands_on_the_next_round(self):
+        r = self.client.post("/seasons/1/results/save", data={
+            "race_id": 1, "circuit_id": 1, "pos_1": "1", "status_1": "classified",
+            "go": "2"})
+        self.assertTrue(r.headers["Location"].endswith("/results?race_id=2"),
+                        r.headers["Location"])
+
+    def test_a_round_of_another_season_is_refused(self):
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (2, 1, 1, 4)")
+        self.db.commit()
+        r = self.client.post("/seasons/2/results/save", data={
+            "race_id": 1, "circuit_id": 1, "pos_1": "1"})
+        self.assertEqual(r.status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()
