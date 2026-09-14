@@ -243,7 +243,7 @@
      subject has three pictures or three hundred. With no pictures the
      fallback is the series' own car blueprint over an animated colour
      blur - which is a finished state, not a degraded one. */
-  var slot = 0, dwell = null, pinned = false, lastBp = '';
+  var slot = 0, dwell = null, lastBp = '';
   var bpl = bp.querySelectorAll('.tlx-bpl'), bpSlot = 0;
   function paint(el) {
     var lane = el.closest('.tlx-lane');
@@ -361,8 +361,6 @@
   function showCard(el) {
     var d = CARDS[el.dataset.season];
     if (!d) return;
-    cardFor = el;
-    fillCard(d);
 
     /* Placed against the viewport, not the stage. The stage is taller
        than the window and scrolls in two directions at once, and every
@@ -377,6 +375,12 @@
     // A block scrolled out of the frame has nothing to tether to. This
     // is reachable by focus and by script even when it is not by mouse.
     if (rb.bottom < TOP || rb.top > vh || rb.right < 0 || rb.left > vw) return;
+
+    // Only now: filling starts the picture interval and claims cardFor,
+    // and doing it before the test above left both running for a card
+    // that was never shown.
+    cardFor = el;
+    fillCard(d);
 
     /* Measured, never assumed: the card's width comes from the
        stylesheet and its height from its own content, so a hardcoded
@@ -476,7 +480,6 @@
 
   function watch(el) {
     function enter() {
-      if (pinned) return;
       clearTimeout(leaveTimer);
       clearTimeout(dwell);
       dwell = setTimeout(function () { paint(el); }, 90);

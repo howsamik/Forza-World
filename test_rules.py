@@ -2043,5 +2043,196 @@ class TestYearCalendar(IsolatedDBTestCase):
             self.assertEqual(self.client.post(url).status_code, 404)
 
 
+class TestConstructorRanks(IsolatedDBTestCase):
+    """One merged order per season, and everything reads it.
+
+    The bug these exist for: the championship hub merged a recorded
+    wcc_position into its ranking and team_entry_titles did not, so a
+    team profile printed a crown beside a recorded second place.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number, "
+                        "is_completed) VALUES (1, 1, 1, 1, 1)")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        self.db.execute("INSERT INTO circuit (id, name) VALUES (1, 'Track')")
+        self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                        "VALUES (1, 1, 1, 1)")
+        for i, nm in ((1, "Alpha"), (2, "Beta"), (3, "Gamma")):
+            self.db.execute("INSERT INTO franchise (id, original_name) VALUES (?, ?)", (i, nm))
+            self.db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (i, nm + " driver"))
+            self.db.execute(
+                "INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                "team_name) VALUES (?, ?, 1, 1, ?)", (i, i, nm))
+        # Alpha wins, Beta second, Gamma third - on points.
+        for te, pos in ((1, 1), (2, 2), (3, 3)):
+            self.db.execute(
+                "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                "finish_position, status) VALUES (1, ?, ?, ?, 'classified')", (te, te, pos))
+        self.db.commit()
+
+    def _record(self, **positions):
+        for te, pos in positions.items():
+            self.db.execute("UPDATE team_entry SET wcc_position = ? WHERE id = ?",
+                            (pos, int(te.split('_')[1])))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+
+    def test_no_record_leaves_the_points_order_alone(self):
+        ranks, order = ifma_app.constructor_ranks(1)
+        self.assertEqual(order, [1, 2, 3])
+        self.assertEqual(ranks, {1: 1, 2: 2, 3: 3})
+
+    def test_a_full_record_is_reproduced_exactly(self):
+        self._record(te_1=3, te_2=1, te_3=2)
+        ranks, order = ifma_app.constructor_ranks(1)
+        self.assertEqual(order, [2, 3, 1])
+        self.assertEqual(ranks, {2: 1, 3: 2, 1: 3})
+
+    def test_one_recorded_position_does_not_promote_that_team(self):
+        """Recording the points leader as SECOND must not leave them first.
+
+        Layering the record over the reconstruction and renumbering did
+        exactly that: nobody else claimed first, so the team recorded at
+        two was promoted straight back to one.
+        """
+        self._record(te_1=2)
+        ranks, order = ifma_app.constructor_ranks(1)
+        self.assertEqual(ranks[1], 2, "the recorded team sits where it was recorded")
+        self.assertEqual(order[0], 2, "the next on points takes the title")
+
+    def test_a_partial_record_still_names_a_champion(self):
+        """Layering left nobody at position 1 and the season lost its title."""
+        self._record(te_1=2)
+        ranks, _order = ifma_app.constructor_ranks(1)
+        self.assertIn(1, ranks.values())
+        self.assertIsNotNone(ifma_app.season_titles()[1]["wcc"])
+
+    def test_ranks_are_contiguous_even_with_a_gap_in_the_record(self):
+        self._record(te_1=3)
+        ranks, _order = ifma_app.constructor_ranks(1)
+        self.assertEqual(sorted(ranks.values()), [1, 2, 3])
+        self.assertEqual(ranks[1], 3)
+
+    def test_team_entry_titles_agrees_with_the_merged_order(self):
+        """The cross-page check: two callers, one answer.
+
+        This is the shape of the bug - the hub said one thing and the
+        team profile another.
+        """
+        self._record(te_1=2, te_2=1, te_3=3)
+        ranks, _order = ifma_app.constructor_ranks(1)
+        for te in (1, 2, 3):
+            wcc, _wdc = ifma_app.team_entry_titles(te, 1)
+            self.assertEqual(wcc, ranks[te] == 1,
+                             "entry %d: titles() and the merged order disagree" % te)
+
+    def test_a_crown_needs_both_titles_in_one_season(self):
+        """Alpha's driver wins the WDC; the record gives the WCC to Beta."""
+        self._record(te_1=2, te_2=1, te_3=3)
+        self.assertEqual(ifma_app.team_entry_stats(1, 1)["crowns"], 0)
+        self.assertEqual(ifma_app.team_entry_stats(2, 1)["crowns"], 0)
+
+    def test_season_detail_does_not_reorder_the_cached_standings(self):
+        """The list season_detail sorts is the one memoised in g."""
+        self._record(te_1=3, te_2=1, te_3=2)
+        client = ifma_app.app.test_client()
+        with ifma_app.app.test_request_context():
+            _d, before, _u, _t = ifma_app.compute_standings(1)
+            first = [r["id"] for r in before]
+            ranks, _o = ifma_app.constructor_ranks(1, before)
+            sorted(before, key=lambda x: ranks[x["id"]])      # what the page does
+            _d2, after, _u2, _t2 = ifma_app.compute_standings(1)
+            self.assertIs(before, after)
+            self.assertEqual([r["id"] for r in after], first)
+        self.assertEqual(client.get("/seasons/1").status_code, 200)
+
+    def test_health_sees_a_partial_record(self):
+        groups = ifma_app.health_checks()
+        counts = dict((c[0], c[1]) for c in groups[0][3])
+        self.assertEqual(counts["Seasons with a partial WCC record"], 0)
+        self._record(te_1=1)
+        counts = dict((c[0], c[1]) for c in ifma_app.health_checks()[0][3])
+        self.assertEqual(counts["Seasons with a partial WCC record"], 1)
+
+
+class TestDerivedConstructorTotals(IsolatedDBTestCase):
+    """Constructor totals are recomputed, never added to.
+
+    An increment drifts: end a season twice and it counts twice, edit a
+    result after the season closed and nothing subtracts. Drivers were
+    already recomputed; franchises and manufacturers were not.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Alpha')")
+        self.db.execute("INSERT INTO driver (id, full_name) VALUES (1, 'Ann')")
+        for sn in (1, 2):
+            self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                            "VALUES (?, 1, 1, ?)", (sn, sn))
+            self.db.execute(
+                "INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                "team_name, current_budget) VALUES (?, 1, ?, 1, 'Alpha', 1000000)", (sn, sn))
+            self.db.execute("INSERT INTO contract (driver_id, team_entry_id, salary) "
+                            "VALUES (1, ?, 0)", (sn,))
+            self.db.execute("INSERT INTO circuit (id, name) VALUES (?, ?)", (sn, "T%d" % sn))
+            self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                            "VALUES (?, ?, ?, 1)", (sn, sn, sn))
+            self.db.execute(
+                "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                "finish_position, status) VALUES (?, 1, ?, 1, 'classified')", (sn, sn))
+        self.db.commit()
+
+    def _stored(self):
+        f = self.db.execute("SELECT stat_total_wins FROM franchise WHERE id = 1").fetchone()[0]
+        m = self.db.execute("SELECT stat_total_wins FROM manufacturer WHERE id = 1").fetchone()[0]
+        return f, m
+
+    def _truth(self):
+        return self.db.execute(
+            "SELECT COUNT(*) FROM race_result rr JOIN team_entry te ON te.id = rr.team_entry_id "
+            "WHERE te.franchise_id = 1 AND rr.finish_position = 1 "
+            "AND rr.status = 'classified'").fetchone()[0]
+
+    def test_totals_agree_with_the_results_after_a_season_ends(self):
+        ifma_app.process_season_end(1)
+        self.assertEqual(self._stored(), (self._truth(), self._truth()))
+
+    def test_ending_the_same_season_twice_does_not_double_the_total(self):
+        ifma_app.process_season_end(1)
+        once = self._stored()
+        ifma_app.process_season_end(1)
+        self.assertEqual(self._stored(), once)
+
+    def test_a_result_edited_after_the_season_closed_is_picked_up(self):
+        ifma_app.process_season_end(1)
+        self.db.execute("UPDATE race_result SET finish_position = 2 WHERE race_id = 1")
+        self.db.commit()
+        ifma_app.process_season_end(2)
+        self.assertEqual(self._stored(), (self._truth(), self._truth()))
+
+    def test_a_disqualified_win_does_not_count(self):
+        self.db.execute("UPDATE race_result SET status = 'DSQ' WHERE race_id = 1")
+        self.db.commit()
+        ifma_app.process_season_end(1)
+        self.assertEqual(self._stored(), (self._truth(), self._truth()))
+
+    def test_recompute_can_be_run_over_everything(self):
+        """The repair pass the database sweep will use."""
+        self.db.execute("UPDATE franchise SET stat_total_wins = 99 WHERE id = 1")
+        self.db.commit()
+        ifma_app.recompute_constructor_stats([1], [1])
+        self.assertEqual(self._stored()[0], self._truth())
+
+
 if __name__ == "__main__":
     unittest.main()

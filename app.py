@@ -1032,18 +1032,154 @@ def appointment_span(appt):
     return start, end
 
 
+def recompute_constructor_stats(franchise_ids=(), manufacturer_ids=()):
+    """Rebuild cached constructor totals from the results themselves.
+
+    The same rule the drivers follow: if a figure can be derived, derive
+    it. These three were increments, and an increment drifts - ending a
+    season twice counts it twice, and editing or deleting a result after
+    the season closed subtracts nothing. A driver self-heals at the next
+    season end; a franchise never did.
+
+    stat_championships counts seasons this lineage finished top of the
+    MERGED order, so a recorded wcc_position decides the title here the
+    same way it decides it on every page.
+
+    Called at season end for the constructors that raced, and callable
+    over everything for a repair pass.
+    """
+    db = get_flask_db()
+    invalidate_standings()          # read the results as they are now
+
+    for fid in sorted(set(franchise_ids)):
+        db.execute("""
+            UPDATE franchise SET
+                stat_total_wins = (
+                    SELECT COUNT(*) FROM race_result rr
+                    JOIN team_entry te ON te.id = rr.team_entry_id
+                    WHERE te.franchise_id = franchise.id AND rr.finish_position = 1
+                      AND rr.status = 'classified'),
+                stat_total_podiums = (
+                    SELECT COUNT(*) FROM race_result rr
+                    JOIN team_entry te ON te.id = rr.team_entry_id
+                    WHERE te.franchise_id = franchise.id AND rr.finish_position <= 3
+                      AND rr.status = 'classified')
+            WHERE id = ?
+        """, (fid,))
+
+    for mid in sorted(set(manufacturer_ids)):
+        db.execute("""
+            UPDATE manufacturer SET
+                stat_total_wins = (
+                    SELECT COUNT(*) FROM race_result rr
+                    JOIN team_entry te ON te.id = rr.team_entry_id
+                    WHERE te.manufacturer_id = manufacturer.id AND rr.finish_position = 1
+                      AND rr.status = 'classified'),
+                stat_total_podiums = (
+                    SELECT COUNT(*) FROM race_result rr
+                    JOIN team_entry te ON te.id = rr.team_entry_id
+                    WHERE te.manufacturer_id = manufacturer.id AND rr.finish_position <= 3
+                      AND rr.status = 'classified')
+            WHERE id = ?
+        """, (mid,))
+
+    if franchise_ids:
+        # Titles cannot be counted in SQL: the merged order needs the
+        # recorded position and the reconstruction together.
+        won = {}
+        for srow in db.execute("SELECT id FROM season WHERE is_completed = 1"):
+            _ranks, order = constructor_ranks(srow["id"])
+            if not order:
+                continue
+            top = db.execute("SELECT franchise_id FROM team_entry WHERE id = ?",
+                             (order[0],)).fetchone()
+            if top and top["franchise_id"]:
+                won[top["franchise_id"]] = won.get(top["franchise_id"], 0) + 1
+        for fid in sorted(set(franchise_ids)):
+            db.execute("UPDATE franchise SET stat_championships = ? WHERE id = ?",
+                       (won.get(fid, 0), fid))
+
+def constructor_ranks(season_id, team_rows=None):
+    """The final constructor order for one season, as a single ranking.
+
+    A recorded `team_entry.wcc_position` is the fact; compute_standings
+    only reconstructs one from today's points scheme, and where the two
+    disagree the record wins. Everything that needs to know who finished
+    where reads this, so two pages cannot answer the question
+    differently - which is exactly how a crown once appeared beside a
+    recorded second place.
+
+    The merge RENUMBERS rather than layers. Writing one position by hand
+    is an ordinary action - the team form offers a plain number field -
+    and layering left a season with a recorded 2 and no recorded 1 with
+    nobody at position 1 at all, so it lost its champion on every page
+    at once. After renumbering somebody always holds 1, and a partial
+    record degrades to "these few are pinned, the rest follow on
+    points".
+
+    Returns (ranks, order): {team_entry_id: 1..n} and the ids in
+    finishing order. order[0] is the champion where the season has one.
+    """
+    cache = g.setdefault("_ranks_cache", {})
+    if season_id in cache:
+        return cache[season_id]
+
+    db = get_flask_db()
+    if team_rows is None:
+        _d, team_rows, _u, _t = compute_standings(season_id)
+    recorded = {r["id"]: r["wcc_position"] for r in db.execute(
+        "SELECT id, wcc_position FROM team_entry "
+        "WHERE season_id = ? AND wcc_position IS NOT NULL", (season_id,))}
+    computed = {r["id"]: i + 1 for i, r in enumerate(team_rows)}
+    points = {r["id"]: r["points"] for r in team_rows}
+
+    # An entry can carry a recorded finish and no results behind it; it
+    # still belongs in the order. /health flags that separately.
+    ids = list(computed) + [i for i in recorded if i not in computed]
+
+    # An assignment, not a sort. Sorting on "recorded position, else
+    # computed rank" reads plausibly and is wrong: record one team as
+    # SECOND and nobody else claims first, so the renumber promotes them
+    # straight back to first - the opposite of what was typed. Recorded
+    # entries take the slots they name; everyone else fills the gaps
+    # that are left, in the order the points put them.
+    slots = {}
+    for te, pos in sorted(recorded.items(), key=lambda kv: kv[1]):
+        p = max(1, pos)
+        while p in slots:           # two entries recorded at one position
+            p += 1
+        slots[p] = te
+
+    rest = sorted((te for te in ids if te not in recorded),
+                  key=lambda te: (computed.get(te, 10 ** 6), -points.get(te, 0)))
+    p = 1
+    for te in rest:
+        while p in slots:
+            p += 1
+        slots[p] = te
+        p += 1
+
+    # Renumber to close any gap a recorded position left behind.
+    order = [slots[k] for k in sorted(slots)]
+    out = ({te: i + 1 for i, te in enumerate(order)}, order)
+    cache[season_id] = out
+    return out
+
 def team_entry_titles(te_id, season_id):
     """(won_wcc, won_wdc) for one team entry in one season.
 
-    WCC - the entry topped the team standings. Same test process_season_end
-    uses when it increments franchise.stat_championships.
+    WCC - the entry finished top of the merged constructor order, which
+    respects a recorded wcc_position wherever one exists. Reading
+    compute_standings alone here is what printed a crown beside a
+    recorded second place: the hub had the merge and this did not.
 
     WDC - the drivers' champion that season raced for this entry. Resolved
     through race_result rather than compute_standings' driver rows, which
     carry a driver id and a team NAME but no team_entry id."""
-    driver_standings, team_standings, _, _ = compute_standings(season_id, 1.0)
+    driver_standings, _teams, _, _ = compute_standings(season_id, 1.0)
 
-    wcc = bool(team_standings) and team_standings[0]["id"] == te_id
+    ranks, _order = constructor_ranks(season_id)
+    wcc = ranks.get(te_id) == 1
 
     wdc = False
     if driver_standings:
@@ -1061,10 +1197,6 @@ def team_entry_titles(te_id, season_id):
 
     return wcc, wdc
 
-
-def team_entry_won_title(te_id, season_id):
-    """Back-compat shim: the constructors' title alone."""
-    return team_entry_titles(te_id, season_id)[0]
 
 
 def staff_season_entries(staff_id):
@@ -1373,6 +1505,7 @@ def invalidate_standings():
     the cache only has to survive a single request to do its job.
     """
     g.pop("_standings_cache", None)
+    g.pop("_ranks_cache", None)
     g.pop("_staff_prestige", None)
     g.pop("season_titles", None)
 
@@ -1572,8 +1705,10 @@ def process_season_end(season_id):
     results = db.execute("""
         SELECT rr.driver_id,
                COUNT(*)                                                   AS races,
-               SUM(CASE WHEN rr.finish_position = 1 THEN 1 ELSE 0 END)   AS wins,
-               SUM(CASE WHEN rr.finish_position <= 3 THEN 1 ELSE 0 END)  AS podiums,
+               SUM(CASE WHEN rr.finish_position = 1
+                        AND rr.status = 'classified' THEN 1 ELSE 0 END) AS wins,
+               SUM(CASE WHEN rr.finish_position <= 3
+                        AND rr.status = 'classified' THEN 1 ELSE 0 END) AS podiums,
                SUM(CASE WHEN rr.status = 'DNF' THEN 1 ELSE 0 END)        AS dnfs,
                SUM(rr.slp_gained)                                         AS slp
         FROM race_result rr
@@ -1595,9 +1730,11 @@ def process_season_end(season_id):
                 stat_races   = (SELECT COUNT(*) FROM race_result
                                 WHERE driver_id = driver.id),
                 stat_wins    = (SELECT COUNT(*) FROM race_result
-                                WHERE driver_id = driver.id AND finish_position = 1),
+                                WHERE driver_id = driver.id AND finish_position = 1
+                                  AND status = 'classified'),
                 stat_podiums = (SELECT COUNT(*) FROM race_result
-                                WHERE driver_id = driver.id AND finish_position <= 3),
+                                WHERE driver_id = driver.id AND finish_position <= 3
+                                  AND status = 'classified'),
                 stat_dnf     = (SELECT COUNT(*) FROM race_result
                                 WHERE driver_id = driver.id AND status = 'DNF'),
                 total_slp    = total_slp + ?
@@ -1607,34 +1744,32 @@ def process_season_end(season_id):
     # -- 3. Update aggregate team / franchise / manufacturer stats ---------
     team_results = db.execute("""
         SELECT rr.team_entry_id,
-               SUM(CASE WHEN rr.finish_position = 1 THEN 1 ELSE 0 END)  AS wins,
-               SUM(CASE WHEN rr.finish_position <= 3 THEN 1 ELSE 0 END) AS podiums
+               SUM(CASE WHEN rr.finish_position = 1
+                        AND rr.status = 'classified' THEN 1 ELSE 0 END) AS wins,
+               SUM(CASE WHEN rr.finish_position <= 3
+                        AND rr.status = 'classified' THEN 1 ELSE 0 END) AS podiums
         FROM race_result rr
         JOIN race r ON rr.race_id = r.id
         WHERE r.season_id = ?
         GROUP BY rr.team_entry_id
     """, (season_id,)).fetchall()
 
+    # Recomputed, not added to - the same rule the drivers above follow.
+    # See recompute_constructor_stats for why an increment cannot hold.
+    fids, mids = set(), set()
     for row in team_results:
         te = db.execute(
-            "SELECT * FROM team_entry WHERE id = ?", (row["team_entry_id"],)
+            "SELECT franchise_id, manufacturer_id FROM team_entry WHERE id = ?",
+            (row["team_entry_id"],)
         ).fetchone()
         if te:
-            db.execute("""
-                UPDATE franchise SET
-                    stat_total_wins    = stat_total_wins    + ?,
-                    stat_total_podiums = stat_total_podiums + ?
-                WHERE id = ?
-            """, (row["wins"], row["podiums"], te["franchise_id"]))
-
-            db.execute("""
-                UPDATE manufacturer SET
-                    stat_total_wins    = stat_total_wins    + ?,
-                    stat_total_podiums = stat_total_podiums + ?
-                WHERE id = ?
-            """, (row["wins"], row["podiums"], te["manufacturer_id"]))
+            if te["franchise_id"]:
+                fids.add(te["franchise_id"])
+            if te["manufacturer_id"]:
+                mids.add(te["manufacturer_id"])
 
     # -- 3b. Crown champions: award league-level points and prize money ----
+    # (the constructor totals are rebuilt below, once the season is closed)
     driver_standings, team_standings, _, _ = compute_standings(season_id, 1.0)
     if driver_standings:
         champ_row = db.execute(
@@ -1663,8 +1798,10 @@ def process_season_end(season_id):
              "record"),
         )
 
-        if team_standings:
-            champ_team = team_standings[0]
+        _tranks, torder = constructor_ranks(season_id, team_standings)
+        if torder:
+            champ_team = next((r for r in team_standings if r["id"] == torder[0]),
+                              None) or {"id": torder[0], "name": "", "points": 0}
             db.execute(
                 "UPDATE team_entry SET current_budget = current_budget + ? WHERE id = ?",
                 (prize, champ_team["id"]),
@@ -1672,11 +1809,8 @@ def process_season_end(season_id):
             te_row = db.execute(
                 "SELECT franchise_id FROM team_entry WHERE id = ?", (champ_team["id"],)
             ).fetchone()
-            if te_row:
-                db.execute(
-                    "UPDATE franchise SET stat_championships = stat_championships + 1 "
-                    "WHERE id = ?", (te_row["franchise_id"],)
-                )
+            if te_row and te_row["franchise_id"]:
+                fids.add(te_row["franchise_id"])
             summary["events"].append(
                 f"[OK] {champ_team['name']} wins the Teams' title and "
                 f"a {prize:,.0f} prize."
@@ -1694,6 +1828,12 @@ def process_season_end(season_id):
     db.execute(
         "UPDATE season SET is_completed = 1 WHERE id = ?", (season_id,)
     )
+
+    # -- 4b. Rebuild the constructor totals --------------------------------
+    # After the season is closed, so the title just won is counted, and
+    # derived rather than added to: ending a season twice must not count
+    # it twice, and a result edited after the fact must be reflected.
+    recompute_constructor_stats(fids, mids)
 
     db.execute(
         "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
@@ -2020,11 +2160,15 @@ def timeline_model(only_championship=None):
         era_color[e["id"]] = ERA_PALETTE[n % len(ERA_PALETTE)]
         seen[e["championship_id"]] = n + 1
 
+    # Not `g`: that is the Flask request global, imported at module
+    # scope, and binding it here makes it a LOCAL for the whole
+    # function - so the next line anyone adds that reads g raises
+    # UnboundLocalError at the top of the function, nowhere near the edit.
     pics = {"c": {}, "s": {}}
-    for g in db.execute("SELECT * FROM gallery_image ORDER BY sort_order, id"):
-        key = "s" if g["season_id"] else "c"
-        pics[key].setdefault(g["season_id"] or g["championship_id"], []).append(
-            url_for("uploaded_file", filename=g["image"]))
+    for img in db.execute("SELECT * FROM gallery_image ORDER BY sort_order, id"):
+        key = "s" if img["season_id"] else "c"
+        pics[key].setdefault(img["season_id"] or img["championship_id"], []).append(
+            url_for("uploaded_file", filename=img["image"]))
 
     def span(s):
         """(start, end) of one season in year fractions."""
@@ -2437,6 +2581,18 @@ def health_checks():
           JOIN driver d ON d.id = c.driver_id
           WHERE COALESCE(c.race_number, d.preferred_number) IS NOT NULL
           GROUP BY te.season_id, num HAVING COUNT(DISTINCT c.driver_id) > 1)""")
+    # A season where some entries carry a recorded finish and others do
+    # not. The merged order still names a champion - constructor_ranks
+    # fills the gaps on points - but half the order is a reconstruction
+    # standing in for a record that was started and not finished.
+    partial_wcc = q("""
+        SELECT COUNT(*) FROM (
+            SELECT te.season_id
+            FROM team_entry te
+            JOIN season s ON s.id = te.season_id
+            GROUP BY te.season_id
+            HAVING SUM(CASE WHEN te.wcc_position IS NOT NULL THEN 1 ELSE 0 END) > 0
+               AND SUM(CASE WHEN te.wcc_position IS NULL THEN 1 ELSE 0 END) > 0)""")
     orphan_pos = q("""
         SELECT COUNT(*) FROM team_entry te WHERE te.wcc_position IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM race_result rr
@@ -2452,6 +2608,11 @@ def health_checks():
          url_for("list_drivers"), "Two drivers claiming one number in the same season."),
         ("Recorded finishes with no results", orphan_pos, None,
          url_for("list_teams"), "A season entry with a final position but no races to support it."),
+        ("Seasons with a partial WCC record", partial_wcc, None,
+         url_for("list_seasons"),
+         "Some entries have a recorded finishing position and others do not. "
+         "The rest are placed on points behind the ones that are recorded, "
+         "so the order is a mixture - finish the record or clear it."),
     ]))
 
     # ── Gaps: fields that exist and are empty ───────────────────────
@@ -2543,18 +2704,13 @@ def season_titles():
     if "season_titles" in g:
         return g.season_titles
     db = get_flask_db()
-    stored = {}
-    for r in db.execute("SELECT id, season_id, wcc_position FROM team_entry "
-                        "WHERE wcc_position IS NOT NULL"):
-        stored.setdefault(r["season_id"], {})[r["id"]] = r["wcc_position"]
     out = {}
     for s in db.execute("SELECT id, is_completed FROM season"):
         d, t, _u, total = compute_standings(s["id"])
         if not total:
             continue
-        trank = {r["id"]: i + 1 for i, r in enumerate(t)}
-        trank.update(stored.get(s["id"], {}))
-        wcc = next((te for te, p in trank.items() if p == 1), None)
+        trank, torder = constructor_ranks(s["id"], t)
+        wcc = torder[0] if torder else None
         out[s["id"]] = {
             "done": bool(s["is_completed"]),
             "wdc": d[0]["id"] if d and s["is_completed"] else None,
@@ -2672,8 +2828,10 @@ def _compare_constructors(ids):
                 continue
             if t["wcc"] in own:
                 e["titles"] += 1
-                wdc_here = t["wdc"] is not None and any(
-                    True for r in rows if r["season_id"] == sid)
+                # No membership test: `sid` came from this entry's own
+                # season list, which was built from `rows`, so it is
+                # always in them.
+                wdc_here = t["wdc"] is not None
                 if wdc_here and _wdc_team(sid, t["wdc"]) in own:
                     e["crowns"] += 1
             best = min((t["trank"].get(te) for te in own if t["trank"].get(te)),
@@ -3184,9 +3342,8 @@ def championship_hub(cid):
     for s in seasons:
         d, t, _used, total = compute_standings(s["id"])
         done = bool(s["is_completed"])
-        trank = {r["id"]: i + 1 for i, r in enumerate(t)}
-        trank.update(stored_wcc.get(s["id"], {}))
-        champion = next((te for te, p in trank.items() if p == 1), None)
+        trank, torder = constructor_ranks(s["id"], t)
+        champion = torder[0] if torder else None
         st[s["id"]] = {
             "drank": {r["id"]: i + 1 for i, r in enumerate(d)},
             "dpts":  {r["id"]: r["points"] for r in d},
@@ -3978,12 +4135,15 @@ def season_detail(sid):
     # the two pages from printing different placings for the same season.
     # Only the full-season panel: the quarter marks are reconstructions by
     # definition, and there is no recorded order for a part-run season.
-    recorded = {r["id"]: r["wcc_position"] for r in db.execute(
-        "SELECT id, wcc_position FROM team_entry "
-        "WHERE season_id = ? AND wcc_position IS NOT NULL", (sid,))}
-    if recorded and "full" in standings:
-        standings["full"]["teams"].sort(
-            key=lambda x: (recorded.get(x["id"], 999), -x["points"]))
+    # sorted() into a new list, never .sort(): this list is the one
+    # compute_standings memoised in g for the whole request, and
+    # reordering it in place hands the next caller an order it did not
+    # ask for.
+    if "full" in standings:
+        franks, _forder = constructor_ranks(sid, standings["full"]["teams"])
+        standings["full"]["teams"] = sorted(
+            standings["full"]["teams"],
+            key=lambda x: franks.get(x["id"], 10 ** 6))
 
     teams = db.execute("""
         SELECT te.*, franchise.original_name AS franchise_name,
@@ -4586,7 +4746,8 @@ def franchise_entries(fid):
     marks = ",".join("?" * len(ids))
     tally = {r["te"]: r for r in db.execute(f"""
         SELECT rr.team_entry_id AS te, COUNT(*) races,
-               SUM(CASE WHEN rr.finish_position = 1 THEN 1 ELSE 0 END) wins,
+               SUM(CASE WHEN rr.finish_position = 1 AND rr.status = 'classified'
+                        THEN 1 ELSE 0 END) wins,
                SUM(CASE WHEN rr.finish_position <= 3 THEN 1 ELSE 0 END) podiums,
                SUM(CASE WHEN rr.finish_position = 1 AND rr.fastest_lap = 1
                         THEN 1 ELSE 0 END) supers,
@@ -5811,7 +5972,9 @@ def list_results():
             SELECT season.id FROM season
             JOIN race ON race.season_id = season.id
             JOIN race_result rr ON rr.race_id = race.id
-            GROUP BY season.id ORDER BY season.id DESC LIMIT 1
+            JOIN year ON year.id = season.year_id
+            GROUP BY season.id
+            ORDER BY year.id DESC, season.season_number DESC LIMIT 1
         """).fetchone()
         season_id = row["id"] if row else None
 
@@ -6032,6 +6195,10 @@ def edit_result(rid):
 
 @app.route("/results/<int:rid>/delete", methods=["POST"])
 def delete_result(rid):
+    # Every write to race_result drops the standings cache.
+    # _safe_delete redirects immediately so nothing reads it again in
+    # this request - but a rule with one exception reads as optional.
+    invalidate_standings()
     return _safe_delete("race_result", "id", rid, "list_results")
 
 
@@ -6187,7 +6354,7 @@ def newsstand(db, per_channel=3):
 
 
 def build_newsroom(db, pick_limit=8):
-    """Return (latest_picks, champ_tabs, worldwide) for the newsroom views.
+    """Return (rows, latest_picks, champ_tabs, worldwide) for the newsroom.
     Championship news groups by season; worldwide groups by year."""
     rows = _news_query(db)
     latest_picks = sorted(rows, key=lambda r: -r["hotness"])[:pick_limit]

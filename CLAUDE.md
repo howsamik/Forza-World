@@ -385,6 +385,25 @@ two tables on the same page. A *crown* is both titles in one season
 shown as the deeper gold cell; a *super win* is a win with the fastest
 lap.
 
+**One function answers "who finished where" — `constructor_ranks()`.**
+Four places merged a recorded `wcc_position` with the reconstruction,
+each in its own way, and `team_entry_titles` did not merge at all —
+which is how a team profile came to print a crown beside a recorded
+second place while the hub printed the record correctly. The hub,
+`season_titles`, `team_entry_titles` and `season_detail` all read the
+one helper now. Anything new that needs a finishing order reads it too.
+
+The merge **renumbers**, it does not layer. Writing one position by hand
+is an ordinary action — the team form offers a plain number field — and
+layering a record over a reconstruction left a season with a recorded 2
+and no recorded 1 with nobody at position 1 at all, so it lost its
+constructors' champion on every page at once. And it is an *assignment*,
+not a sort: sorting on "recorded position, else computed rank" reads
+plausibly and is wrong, because recording the points leader as SECOND
+leaves nobody claiming first and the renumber promotes them straight
+back. Recorded entries take the slots they name; the rest fill the gaps
+in points order. `/health` counts seasons with a partial record.
+
 **Where `team_entry.wcc_position` is recorded it is the truth, for every
 purpose.** The documents carry a final WCC position for most Formula X
 seasons; `compute_standings` only reconstructs one, and the two can
@@ -436,7 +455,14 @@ championships gets a `<tr class="grp">` heading per championship instead
 the exception — the stored order re-appends rows and would scramble the
 headings — and they carry a Championship column already.
 
-**Cached statistics are recomputed, never incremented.**
+**Cached statistics are recomputed, never incremented.** This now
+covers constructors as well as drivers: `recompute_constructor_stats()`
+rebuilds `franchise` and `manufacturer` wins and podiums from
+`race_result`, and `stat_championships` from the merged order. It runs
+at season end for whoever raced, and is callable over everything as a
+repair pass. Wins and podiums mean *classified* wins and podiums
+everywhere, cached totals included — that filter used to be on the
+display helpers only.
 `process_season_end` used to add a season's tallies to
 `driver.stat_wins` and friends. Increments drift: ending a season twice
 counts twice, an edited or deleted result is never subtracted, and an
