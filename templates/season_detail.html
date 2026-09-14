@@ -130,7 +130,7 @@
             {% for r in board.rounds %}
             <th class="gt-r">
               <a class="gt-rh" href="{{ url_for('season_results', sid=season.id, race_id=r.id) }}"
-                 title="Round {{ r.n }} · {{ r.circuit }}">
+                 title="Round {{ r.n }} · {{ r.circuit }} · {{ r.weather.label }}, {{ r.time.label | lower }}{{ ' — this circuit has no GP tag, so the column falls back to its full name' if not r.tagged }}">
                 <span class="gt-rn">ROUND {{ r.n }}</span>
                 <span class="gt-tag {{ 'untagged' if not r.tagged }}">{{ r.tag }}</span>
                 <span class="gt-cond wx">
