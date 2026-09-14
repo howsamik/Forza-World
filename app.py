@@ -2373,6 +2373,110 @@ def posted_year_id(field_number, field_id):
 # ===========================================================================
 
 
+# ═══════════════════════════════════════════════════════════════════
+#  Weather and time of day
+# ═══════════════════════════════════════════════════════════════════
+# race.weather_tag is free text written by hand over several years, and
+# race.time_of_day is empty on every row - some of the weather values
+# carry the time inside them instead ("Clear - Dawn"). Both are read
+# through these tables rather than rewritten, because correcting the
+# stored data is a separate job and the display does not need to wait
+# for it.
+
+WEATHER = [
+    ("clear",      "Clear",           "i-w-clear"),
+    ("overcast",   "Overcast",        "i-w-overcast"),
+    ("cloudy",     "Cloudy",          "i-w-cloudy"),
+    ("postrain",   "Cloudy post rain", "i-w-postrain"),
+    ("gale",       "Gale",            "i-w-gale"),
+    ("fog",        "Fog",             "i-w-fog"),
+    ("lrain",      "Light rain",      "i-w-lrain"),
+    ("hrain",      "Heavy rain",      "i-w-hrain"),
+    ("storm",      "Storm",           "i-w-storm"),
+    ("sandstorm",  "Sandstorm",       "i-w-sandstorm"),
+    ("freeroam",   "Freeroam",        "i-w-freeroam"),
+    ("cancelled",  "Cancelled",       "i-w-cancelled"),
+    ("unknown",    "Not recorded",    "i-w-unknown"),
+]
+WEATHER_BY_KEY = {k: (label, icon) for k, label, icon in WEATHER}
+
+TIMES = [
+    ("afternoon", "Afternoon",      "i-t-afternoon"),
+    ("late",      "Late afternoon",  "i-t-late"),
+    ("sunset",    "Sunset",          "i-t-sunset"),
+    ("evening",   "Evening",         "i-t-evening"),
+    ("night",     "Night",           "i-t-night"),
+    ("dawn",      "Dawn",            "i-t-dawn"),
+    ("unknown",   "Not recorded",    "i-t-unknown"),
+]
+TIMES_BY_KEY = {k: (label, icon) for k, label, icon in TIMES}
+
+# Longest first: "heavy rain" must be tested before "rain", and
+# "late afternoon" before "afternoon".
+_WEATHER_MATCH = [
+    ("sandstorm", "sandstorm"),
+    ("cancel",    "cancelled"),
+    ("freeroam",  "freeroam"),
+    ("overcast",  "overcast"),
+    ("h. rain",   "hrain"),
+    ("heavy rain", "hrain"),
+    ("l. rain",   "lrain"),
+    ("light rain", "lrain"),
+    ("storm",     "storm"),
+    ("gale",      "gale"),
+    ("fog",       "fog"),
+    # Any "cloudy" that also mentions rain afterwards is the post-rain
+    # sky; a plain "cloudy" is not.
+    ("cloudy post", "postrain"),
+    ("cloudy-post", "postrain"),
+    ("cloudy",    "cloudy"),
+    ("clear",     "clear"),
+    ("rain",      "lrain"),
+]
+
+_TIME_MATCH = [
+    ("late afternoon", "late"),
+    ("afternoon", "afternoon"),
+    ("sunset",  "sunset"),
+    ("evening", "evening"),
+    ("eve",     "evening"),
+    ("night",   "night"),
+    ("dawn",    "dawn"),
+]
+
+
+def read_weather(raw):
+    """(key, label, icon) for a stored weather_tag, however it was typed."""
+    t = (raw or "").strip().lower()
+    if not t:
+        return ("unknown",) + WEATHER_BY_KEY["unknown"]
+    for needle, key in _WEATHER_MATCH:
+        if needle in t:
+            return (key,) + WEATHER_BY_KEY[key]
+    return ("unknown",) + WEATHER_BY_KEY["unknown"]
+
+
+def read_time(raw_time, raw_weather=None):
+    """(key, label, icon) for the time of day.
+
+    time_of_day is the field for it, but it is empty everywhere, and a
+    few weather tags carry the time instead - "Clear - Dawn". So the
+    weather is read as a fallback, which is where the only time data in
+    the database currently lives.
+    """
+    for source in (raw_time, raw_weather):
+        t = (source or "").strip().lower()
+        if not t:
+            continue
+        for needle, key in _TIME_MATCH:
+            if needle in t:
+                return (key,) + TIMES_BY_KEY[key]
+    return ("unknown",) + TIMES_BY_KEY["unknown"]
+
+
+app.jinja_env.globals.update(read_weather=read_weather, read_time=read_time,
+                             WEATHER=WEATHER, TIMES=TIMES)
+
 # ===========================================================================
 #  GALLERIES
 # ===========================================================================
