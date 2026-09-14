@@ -2581,6 +2581,10 @@ def health_checks():
           JOIN driver d ON d.id = c.driver_id
           WHERE COALESCE(c.race_number, d.preferred_number) IS NOT NULL
           GROUP BY te.season_id, num HAVING COUNT(DISTINCT c.driver_id) > 1)""")
+    untagged_circuits = q("""
+        SELECT COUNT(*) FROM circuit c
+        WHERE (c.gp_tag IS NULL OR c.gp_tag = '')
+          AND EXISTS (SELECT 1 FROM race r WHERE r.circuit_id = c.id)""")
     # A season where some entries carry a recorded finish and others do
     # not. The merged order still names a champion - constructor_ranks
     # fills the gaps on points - but half the order is a reconstruction
@@ -2608,6 +2612,11 @@ def health_checks():
          url_for("list_drivers"), "Two drivers claiming one number in the same season."),
         ("Recorded finishes with no results", orphan_pos, None,
          url_for("list_teams"), "A season entry with a final position but no races to support it."),
+        ("Raced circuits with no GP tag", untagged_circuits, None,
+         url_for("list_circuits"),
+         "A season's results table has one column per round headed by the "
+         "circuit's GP tag. Without one the column falls back to a "
+         "truncated name, which is what the tag exists to avoid."),
         ("Seasons with a partial WCC record", partial_wcc, None,
          url_for("list_seasons"),
          "Some entries have a recorded finishing position and others do not. "
@@ -4215,18 +4224,24 @@ def list_circuits():
 @app.route("/circuits/add", methods=["POST"])
 def add_circuit():
     name = request.form.get("name", "").strip()
+    gp_tag = request.form.get("gp_tag", "").strip()
     if not name:
         flash("Circuit name is required.")
+        return redirect(url_for("list_circuits"))
+    if not gp_tag:
+        # A results table has one column per round; without the short
+        # name that column has nothing readable to put in its head.
+        flash("A GP tag is required - the short name results tables use.")
         return redirect(url_for("list_circuits"))
     db = get_flask_db()
     layout = save_upload(request.files.get("layout_image"), "circuit")
     db.execute(
-        "INSERT INTO circuit (name, length_km, circuit_type, pitlane_type, "
+        "INSERT INTO circuit (name, gp_tag, length_km, circuit_type, pitlane_type, "
         "complexity_score, difficulty_score, lap_record_time, lap_record_driver_id, "
         "rating, layout_image, lap_record_year_id, lap_record_quarter) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
-            name,
+            name, gp_tag,
             request.form.get("length_km", type=float),
             request.form.get("circuit_type", "").strip() or None,
             request.form.get("pitlane_type", "").strip() or None,
@@ -4259,12 +4274,13 @@ def edit_circuit(cid):
             delete_upload(layout)
             layout = None
         db.execute(
-            "UPDATE circuit SET name=?, length_km=?, circuit_type=?, pitlane_type=?, "
+            "UPDATE circuit SET name=?, gp_tag=?, length_km=?, circuit_type=?, pitlane_type=?, "
             "complexity_score=?, difficulty_score=?, lap_record_time=?, "
             "lap_record_driver_id=?, rating=?, layout_image=?, "
             "lap_record_year_id=?, lap_record_quarter=? WHERE id=?",
             (
                 request.form.get("name", "").strip(),
+                request.form.get("gp_tag", "").strip() or None,
                 request.form.get("length_km", type=float),
                 request.form.get("circuit_type", "").strip() or None,
                 request.form.get("pitlane_type", "").strip() or None,

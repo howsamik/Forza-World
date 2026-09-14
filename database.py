@@ -576,6 +576,10 @@ def _migrate(conn, cur):
         ("contract",   "race_number",      "INTEGER"),
         ("news_log",   "season_id",        "INTEGER"),
         ("circuit",    "layout_image",     "TEXT"),
+        # The short name a results table uses instead of the full one:
+        # "Mirai RC" for Mirai Racecourse. The season grand table has one
+        # column per round and no room for the long form.
+        ("circuit",    "gp_tag",           "TEXT"),
         # A team's country belongs to the lineage, not to one season's entry.
         ("franchise",  "country",          "TEXT"),
         ("loan",       "loan_type",        "TEXT NOT NULL DEFAULT 'voluntary'"),

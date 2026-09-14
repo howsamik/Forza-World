@@ -21,6 +21,12 @@
         <input id="ci-name" type="text" name="name" value="{{ circuit.name }}" required>
       </div>
       <div class="field">
+        <label for="ci-tag">GP tag <span class="req">required</span></label>
+        <input id="ci-tag" type="text" name="gp_tag" maxlength="18"
+               value="{{ circuit.gp_tag or '' }}" placeholder="e.g. Mirai RC" required>
+        <span class="hint">The short name results tables use.</span>
+      </div>
+      <div class="field">
         <label for="ci-len">Length (km)</label>
         <input id="ci-len" type="number" name="length_km" step="0.001" value="{{ circuit.length_km or '' }}">
       </div>

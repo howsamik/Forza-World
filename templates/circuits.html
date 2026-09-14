@@ -35,6 +35,13 @@
             <input id="ci-name" type="text" name="name" placeholder="e.g. Horizon Festival GP" required>
           </div>
           <div class="field">
+            <label for="ci-tag">GP tag <span class="req">required</span></label>
+            <input id="ci-tag" type="text" name="gp_tag" maxlength="18"
+                   placeholder="e.g. Mirai RC" required>
+            <span class="hint">The short name results tables use. One column
+              per round leaves no room for the full name.</span>
+          </div>
+          <div class="field">
             <label for="ci-len">Length (km)</label>
             <input id="ci-len" type="number" name="length_km" step="0.001" placeholder="e.g. 5.412">
           </div>
