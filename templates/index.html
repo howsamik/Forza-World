@@ -287,7 +287,7 @@
     <div class="card reveal" style="height:100%">
       <div class="card-head"><div class="card-title"><svg><use href="#i-bolt"/></svg>Quick Links</div></div>
       <div class="wbody card-pad" style="display:flex;gap:8px;flex-wrap:wrap">
-        {% for label, ep in [('Timeline','timeline'),('Seasons','list_seasons'),('Race Results','list_results'),
+        {% for label, ep in [('Timeline','timeline'),('Championships','list_championships'),('Race Results','list_results'),
             ('Teams','list_teams'),('Drivers','list_drivers'),('Newsroom','list_news'),('Settings','settings')] %}
         <a class="btn btn-ghost btn-sm" href="{{ url_for(ep) }}">{{ label }}</a>
         {% endfor %}

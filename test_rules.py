@@ -1364,7 +1364,9 @@ class TestSeasonRules(IsolatedDBTestCase):
         self._rule("Tyre war")
         self._season(1)
         self._set(1, a, 1)
-        page = self.client.get("/seasons/1")
+        # The id form is now a redirect to /<championship>/season<n>;
+        # following it exercises both.
+        page = self.client.get("/seasons/1", follow_redirects=True)
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"Refuelling", page.data)
         self.assertNotIn(b"Tyre war", page.data)
@@ -2149,7 +2151,8 @@ class TestConstructorRanks(IsolatedDBTestCase):
             _d2, after, _u2, _t2 = ifma_app.compute_standings(1)
             self.assertIs(before, after)
             self.assertEqual([r["id"] for r in after], first)
-        self.assertEqual(client.get("/seasons/1").status_code, 200)
+        self.assertEqual(
+            client.get("/seasons/1", follow_redirects=True).status_code, 200)
 
     def test_health_sees_a_partial_record(self):
         groups = ifma_app.health_checks()
@@ -2232,6 +2235,84 @@ class TestDerivedConstructorTotals(IsolatedDBTestCase):
         self.db.commit()
         ifma_app.recompute_constructor_stats([1], [1])
         self.assertEqual(self._stored()[0], self._truth())
+
+
+# ======================================================================
+#  A season's address
+# ======================================================================
+class TestSeasonAddress(IsolatedDBTestCase):
+    """/formula-x/season12, and the id form forwarded to it.
+
+    The address is built in exactly one place - the url_defaults hook -
+    so that every caller can keep saying which season it means by id.
+    These pin the two ends of that translation.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) "
+                        "VALUES (1, 'Formula X', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) "
+                        "VALUES (2, 'Formula S', 3)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (2, 2, 'Junior')")
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (1, 1, 1, 12)")
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (2, 2, 1, 12)")
+        self.db.commit()
+
+    def test_slugify(self):
+        self.assertEqual(ifma_app.slugify("Formula X"), "formula-x")
+        self.assertEqual(ifma_app.slugify("GP-Sprint  '99"), "gp-sprint-99")
+        self.assertEqual(ifma_app.slugify(""), "championship")
+
+    def test_url_for_builds_the_pretty_address(self):
+        with ifma_app.app.test_request_context():
+            self.assertEqual(ifma_app.url_for("season_detail", sid=1),
+                             "/formula-x/season12")
+            self.assertEqual(ifma_app.url_for("season_detail", sid=2),
+                             "/formula-s/season12")
+
+    def test_the_same_number_in_two_series_is_two_pages(self):
+        """Season 12 exists twice. The championship is what tells them apart."""
+        a = self.client.get("/formula-x/season12")
+        b = self.client.get("/formula-s/season12")
+        self.assertEqual((a.status_code, b.status_code), (200, 200))
+        self.assertIn(b"Formula X", a.data)
+        self.assertIn(b"Formula S", b.data)
+
+    def test_the_id_form_forwards(self):
+        r = self.client.get("/seasons/2")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/formula-s/season12"),
+                        r.headers["Location"])
+
+    def test_an_unknown_address_is_not_found(self):
+        self.assertEqual(self.client.get("/formula-x/season99").status_code, 404)
+        self.assertEqual(self.client.get("/no-such-series/season1").status_code, 404)
+
+    def test_a_missing_season_builds_an_address_that_404s(self):
+        """Rendering a page that mentions a deleted season must not raise."""
+        with ifma_app.app.test_request_context():
+            url = ifma_app.url_for("season_detail", sid=999)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_the_list_page_is_gone(self):
+        r = self.client.get("/seasons")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/timeline"))
+
+    def test_colliding_names_get_separate_addresses(self):
+        self.db.execute("UPDATE championship SET name = 'Formula X' WHERE id = 2")
+        self.db.commit()
+        with ifma_app.app.test_request_context():
+            self.assertEqual(ifma_app.url_for("season_detail", sid=1),
+                             "/formula-x/season12")
+            self.assertEqual(ifma_app.url_for("season_detail", sid=2),
+                             "/formula-x-2/season12")
 
 
 if __name__ == "__main__":

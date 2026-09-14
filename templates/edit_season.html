@@ -2,7 +2,7 @@
 {% block title %}Edit Season{% endblock %}
 {% block page %}
 
-<a class="back-link reveal" href="{{ url_for('list_seasons') }}"><svg><use href="#i-back"/></svg>Back to Seasons</a>
+<a class="back-link reveal" href="{{ url_for('season_detail', sid=season.id) }}"><svg><use href="#i-back"/></svg>Back to the season</a>
 
 <div class="page-head reveal">
   <div>
@@ -125,7 +125,7 @@
     </div>
     <div class="form-actions">
       <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
-      <a class="btn btn-ghost" href="{{ url_for('list_seasons') }}">Cancel</a>
+      <a class="btn btn-ghost" href="{{ url_for('season_detail', sid=season.id) }}">Cancel</a>
     </div>
   </form>
 </div>

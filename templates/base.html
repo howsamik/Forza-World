@@ -3200,7 +3200,6 @@ a.plain:hover { color: var(--accent); }
           <a class="sub-node" href="{{ url_for('timeline') }}"><svg><use href="#i-year"/></svg>Timeline</a>
           <a class="sub-node" href="{{ url_for('list_championships') }}"><svg><use href="#i-trophy"/></svg>Champs</a>
           <a class="sub-node" href="{{ url_for('list_eras') }}"><svg><use href="#i-era"/></svg>Eras</a>
-          <a class="sub-node" href="{{ url_for('list_seasons') }}"><svg><use href="#i-season"/></svg>Seasons</a>
           <a class="sub-node" href="{{ url_for('list_races') }}"><svg><use href="#i-flag"/></svg>Races</a>
         </div>
       </div>
@@ -3260,8 +3259,6 @@ a.plain:hover { color: var(--accent); }
         <svg><use href="#i-trophy"/></svg>Championships</a>
       <a class="nav-link {{ 'active' if path.startswith('/eras') }}" href="{{ url_for('list_eras') }}">
         <svg><use href="#i-era"/></svg>Eras</a>
-      <a class="nav-link {{ 'active' if path.startswith('/seasons') }}" href="{{ url_for('list_seasons') }}">
-        <svg><use href="#i-season"/></svg>Seasons</a>
       <a class="nav-link {{ 'active' if path.startswith('/races') }}" href="{{ url_for('list_races') }}">
         <svg><use href="#i-flag"/></svg>Races</a>
       <a class="nav-link {{ 'active' if path.startswith('/results') }}" href="{{ url_for('list_results') }}">

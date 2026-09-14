@@ -23,6 +23,7 @@
     {% endif %}
   </div>
   <div class="head-actions">
+    <button class="btn btn-primary" data-toggle="#add-season"><svg><use href="#i-plus"/></svg>New season</button>
     <a class="btn btn-ghost" href="{{ url_for('edit_championship', cid=ch.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
     <form method="post" action="{{ url_for('delete_championship', cid=ch.id) }}" data-confirm="Delete championship '{{ ch.name }}'?">
       <button class="btn btn-danger" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
@@ -37,6 +38,102 @@
     <span class="qs-l">{{ label }}</span>
   </a>
   {% endfor %}
+</div>
+
+{# -- Create a season --
+      This lived on the /seasons list page, which is gone: a season
+      belongs to a championship, so its form belongs on the championship.
+      The era list is scoped to this series, which also removes the one
+      real hazard of the old form - a drop-down of every era in the app,
+      where picking the wrong series filed a season under it silently. #}
+<div class="collapse" id="add-season">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>New season of {{ ch.name }}</div></div>
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_season') }}">
+        <input type="hidden" name="back" value="{{ url_for('championship_hub', cid=ch.id) }}">
+        <div class="form-grid">
+          <div class="field">
+            <label for="s-era">Era</label>
+            <select id="s-era" name="era_id" required>
+              <option value="">&mdash; Select &mdash;</option>
+              {% for e in eras %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="s-num">Season number</label>
+            <input id="s-num" type="number" name="season_number" min="1" required
+                   value="{{ (seasons | map(attribute='season_number') | max) + 1 if seasons else 1 }}">
+            <div class="hint">Its address will be
+              <code>/{{ champ_slug }}/season&lt;number&gt;</code>.</div>
+          </div>
+          <div class="field">
+            <label for="s-year">Starts in year</label>
+            <input id="s-year" type="number" name="year_number" min="1" required
+                   value="{{ latest_year or 1 }}">
+            <div class="hint">The calendar fills any gap up to this number on its own.</div>
+          </div>
+          <div class="field">
+            <label for="s-sq">Start quarter</label>
+            <select id="s-sq" name="start_quarter">
+              {% for q in QUARTERS %}<option value="{{ q }}">Q{{ q }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="s-ec">Ends in year</label>
+            <input id="s-ec" type="number" name="end_year_number" min="1"
+                   placeholder="Same year">
+          </div>
+          <div class="field">
+            <label for="s-eq">End quarter</label>
+            <select id="s-eq" name="end_quarter">
+              {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if q == 4 }}>Q{{ q }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="s-kg">Spec weight (kg)</label>
+            <input id="s-kg" type="number" name="spec_kg" placeholder="e.g. 1200">
+          </div>
+          <div class="field">
+            <label for="s-hp">Spec power (hp)</label>
+            <input id="s-hp" type="number" name="spec_hp" placeholder="e.g. 550">
+          </div>
+          <div class="field">
+            <label for="s-engine">Spec engine</label>
+            <input id="s-engine" type="text" name="spec_engine" placeholder="e.g. V8 4.0 NA">
+          </div>
+          <div class="field span-2">
+            <label for="s-rules">Season notes</label>
+            <textarea id="s-rules" name="extra_rules" placeholder="Anything the toggles below do not cover..."></textarea>
+            <div class="hint">Plain text, kept as written and never parsed.</div>
+          </div>
+          {% if rules %}
+          <div class="field span-2">
+            <label>Season rules</label>
+            <input type="hidden" name="rules_present" value="1">
+            <input type="hidden" name="rules_shown" value="{{ rules | map(attribute='id') | join(',') }}">
+            <div class="hint" style="margin-bottom:8px">
+              Leave these as they are and the new season starts with the previous
+              season's settings in the same era. Manage the list in Settings.
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px">
+              {% for r in rules %}
+              <label class="tab-btn" style="cursor:pointer; display:flex; gap:8px; align-items:flex-start; text-align:left">
+                <input type="checkbox" name="rule_{{ r.id }}" value="1" style="accent-color:var(--a2); margin-top:2px">
+                <span>{{ r.name }}{% if r.description %}<span class="hint" style="display:block">{{ r.description }}</span>{% endif %}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Create</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#add-season">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
 </div>
 
 <div class="toolbar reveal">
@@ -76,7 +173,7 @@
       seasons lens: every season coloured by era, opening on
       the latest year. ── #}
 <div class="widget borderless" data-id="timeline" style="--w:8; --h:3">
-  <div class="card reveal" style="height:100%">
+  <div class="card reveal" style="height:100%" id="seasons">
     <div class="card-head">
       <div class="card-title"><svg><use href="#i-year"/></svg>Timeline</div>
       <span class="sort-note">

@@ -5,7 +5,8 @@ Flask backend with CRUD routes, edit routes, and core season-end financial logic
 
 import re
 import sqlite3
-from flask import Flask, g, render_template, request, redirect, url_for, flash, jsonify
+from flask import (Flask, g, render_template, request, redirect, url_for,
+                   flash, jsonify, abort)
 from database import (get_db as _standalone_db, init_db, DATABASE_PATH,
                       SEEDABLE_TABLES)
 from showcars import SHOWCARS, showcar_choices, showcar_svg
@@ -1933,8 +1934,12 @@ def take_voluntary_loan(team_entry_id, amount):
 #  HELPER – safe delete with FK error handling
 # ===========================================================================
 
-def _safe_delete(table, pk_col, pk_val, redirect_target):
-    """Delete a row, handling FK constraint violations gracefully."""
+def _safe_delete(table, pk_col, pk_val, redirect_target, **values):
+    """Delete a row, handling FK constraint violations gracefully.
+
+    `values` are passed to url_for, so a delete can return to a page that
+    needs an argument - a season's championship hub, say, which is the only
+    place left that still knows the season existed."""
     db = get_flask_db()
     try:
         db.execute(f"DELETE FROM {table} WHERE {pk_col} = ?", (pk_val,))
@@ -1942,7 +1947,7 @@ def _safe_delete(table, pk_col, pk_val, redirect_target):
         flash(f"Record deleted from {table}.")
     except sqlite3.IntegrityError:
         flash(f"Cannot delete: this record has dependent data. Remove child records first.")
-    return redirect(url_for(redirect_target))
+    return redirect(url_for(redirect_target, **values))
 
 
 # ===========================================================================
@@ -2350,7 +2355,7 @@ def timeline():
     stats = [
         ("Years",         len(m["years"]),                       None),
         ("Championships", len(m["lanes"]),                       url_for("list_championships")),
-        ("Seasons",       sum(L["count"] for L in m["lanes"]),   url_for("list_seasons")),
+        ("Seasons",       sum(L["count"] for L in m["lanes"]),   url_for("timeline")),
         ("Eras",          db.execute("SELECT COUNT(*) c FROM era").fetchone()["c"],
                                                                  url_for("list_eras")),
         ("Running now",   live,                                  None),
@@ -2764,7 +2769,7 @@ def health_checks():
          "circuit's GP tag. Without one the column falls back to a "
          "truncated name, which is what the tag exists to avoid."),
         ("Seasons with a partial WCC record", partial_wcc, None,
-         url_for("list_seasons"),
+         url_for("timeline"),
          "Some entries have a recorded finishing position and others do not. "
          "The rest are placed on points behind the ones that are recorded, "
          "so the order is a mixture - finish the record or clear it."),
@@ -3854,15 +3859,23 @@ def championship_hub(cid):
     pb_teams.sort(key=lambda x: (-x["points"], x["name"]))
 
     quick = [
-        ("Seasons",      ch["season_count"],  url_for("list_seasons")),
+        ("Seasons",      ch["season_count"],  "#seasons"),
         ("Eras",         ch["era_count"],     url_for("list_eras")),
         ("Constructors", ch["team_count"],    url_for("list_franchises")),
         ("Drivers",      ch["driver_count"],  url_for("list_drivers")),
         ("Races raced",  ch["race_count"],    url_for("list_races")),
         ("Circuits",     ch["circuit_count"], url_for("list_circuits")),
     ]
+    # The season form lives here now, so the hub carries what it needs:
+    # the rule catalogue, this series' own slug for the address hint, and
+    # the last year on the calendar as the sensible default start.
+    _bs, by_id = champ_slugs()
+    last_year = db.execute(
+        "SELECT MAX(year_number) AS n FROM year").fetchone()["n"]
     return render_template(
         "championship_hub.html", ch=ch, lg=lg, quick=quick,
+        rules=season_rules(), champ_slug=by_id.get(cid, ""),
+        latest_year=last_year,
         tl=timeline_model(only_championship=cid),
         champ_images=gallery_for(championship_id=cid),
         seasons=seasons, eras=eras, era_color=era_color, latest=latest,
@@ -4132,26 +4145,108 @@ def inherit_season_rules(new_season_id, era_id):
     return copied
 
 
+# ---------------------------------------------------------------------------
+# Season addresses
+#
+# A season's URL is /<championship>/season<n>, because those are the two
+# things that identify it to a person. The id remains the handle every
+# route and template passes around; the translation happens once, in the
+# url_defaults hook below, so there is exactly one place that knows the
+# shape of the address.
+# ---------------------------------------------------------------------------
+def slugify(name):
+    """A URL segment from a name: 'Formula X' -> 'formula-x'."""
+    out = re.sub(r"[^a-zA-Z0-9]+", "-", name or "").strip("-").lower()
+    return out or "championship"
+
+
+def champ_slugs():
+    """(slug -> championship id, championship id -> slug).
+
+    Two series whose names slug the same would otherwise claim one URL,
+    so the later one carries its id. Built in id order, so the mapping
+    does not shuffle when a row is renamed.
+    """
+    if "_champ_slugs" not in g:
+        by_slug, by_id = {}, {}
+        for row in get_flask_db().execute(
+                "SELECT id, name FROM championship ORDER BY id"):
+            s = slugify(row["name"])
+            if s in by_slug:
+                s = "%s-%d" % (s, row["id"])
+            by_slug[s] = row["id"]
+            by_id[row["id"]] = s
+        g._champ_slugs = (by_slug, by_id)
+    return g._champ_slugs
+
+
+def season_address(sid):
+    """(championship slug, season number) for one season id, or (None, None)."""
+    cache = g.setdefault("_season_addr", {})
+    if sid not in cache:
+        row = get_flask_db().execute(
+            "SELECT era.championship_id AS cid, season.season_number AS n "
+            "FROM season JOIN era ON era.id = season.era_id "
+            "WHERE season.id = ?", (sid,)).fetchone()
+        _by_slug, by_id = champ_slugs()
+        cache[sid] = ((by_id.get(row["cid"]), row["n"])
+                      if row else (None, None))
+    return cache[sid]
+
+
+def season_by_address(champ, n):
+    """The season id at one address, or None."""
+    by_slug, _by_id = champ_slugs()
+    cid = by_slug.get(champ)
+    if cid is None:
+        return None
+    row = get_flask_db().execute(
+        "SELECT season.id FROM season JOIN era ON era.id = season.era_id "
+        "WHERE era.championship_id = ? AND season.season_number = ? "
+        "ORDER BY season.id", (cid, n)).fetchone()
+    return row["id"] if row else None
+
+
+@app.url_defaults
+def _season_pretty_url(endpoint, values):
+    """Let url_for('season_detail', sid=...) build the pretty address.
+
+    Every caller still says which season it means by id, which is the only
+    thing it reliably knows. Doing the translation here rather than at the
+    call sites means the address has one spelling in the whole app.
+    """
+    if endpoint != "season_detail" or "sid" not in values:
+        return
+    slug, n = season_address(values.pop("sid"))
+    # A season that no longer exists has no address. Build one that 404s
+    # rather than raising halfway through rendering a page that merely
+    # mentions it.
+    values["champ"] = slug or "unknown"
+    values["n"] = n if n is not None else 0
+
+
 @app.route("/seasons")
 def list_seasons():
-    db = get_flask_db()
-    rows = db.execute("""
-        SELECT season.*, era.name AS era_name, year.name AS year_name,
-               championship.name AS champ_name
-        FROM season
-        JOIN era ON season.era_id = era.id
-        JOIN year ON season.year_id = year.id
-        JOIN championship ON era.championship_id = championship.id
-        ORDER BY year.id, championship.name, season.season_number
-    """).fetchall()
-    eras = db.execute("""
-        SELECT era.*, championship.name AS champ_name
-        FROM era JOIN championship ON era.championship_id = championship.id
-        ORDER BY championship.name, era.name
-    """).fetchall()
-    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
-    return render_template("seasons.html", seasons=rows, eras=eras,
-                           years=years, rules=season_rules())
+    """The list page is gone; the timeline is the index of seasons.
+
+    Kept as a redirect rather than deleted outright: it was the address in
+    the bar for months, and a bookmark that 404s is a worse answer than the
+    page that replaced it.
+    """
+    return redirect(url_for("timeline"))
+
+
+@app.route("/seasons/<int:sid>")
+def season_by_id(sid):
+    """The old address, forwarded to the new one.
+
+    Nothing in the app builds this any more, but the id form is what every
+    link printed until now."""
+    slug, n = season_address(sid)
+    if slug is None:
+        flash("Season not found.")
+        return redirect(url_for("timeline"))
+    return redirect(url_for("season_detail", champ=slug, n=n))
 
 
 @app.route("/seasons/add", methods=["POST"])
@@ -4166,9 +4261,10 @@ def add_season():
     start_quarter = request.form.get("start_quarter", 1, type=int)
     end_quarter = request.form.get("end_quarter", 4, type=int)
     end_year_id = posted_year_id("end_year_number", "end_year_id")
+    back = request.form.get("back") or url_for("list_championships")
     if not era_id or not year_id or season_number is None:
         flash("Era, year, and season number are required.")
-        return redirect(url_for("list_seasons"))
+        return redirect(back)
     db = get_flask_db()
     db.execute(
         "INSERT INTO season (era_id, year_id, season_number, extra_rules, "
@@ -4188,7 +4284,7 @@ def add_season():
         inherit_season_rules(new_id, era_id)
     db.commit()
     flash(f"Season #{season_number} created.")
-    return redirect(url_for("list_seasons"))
+    return redirect(url_for("season_detail", sid=new_id))
 
 
 @app.route("/seasons/<int:sid>/edit", methods=["GET", "POST"])
@@ -4223,12 +4319,16 @@ def edit_season(sid):
         )
         save_season_rule_states(sid, request.form)
         db.commit()
+        # The address carries the season number and the championship, and
+        # this form can change both. Drop the memoised address so the
+        # redirect below is built from what was just written, not from what
+        # was read at the top of the request.
+        g.pop("_season_addr", None)
         flash("Season updated.")
-        return redirect(url_for("list_seasons"))
+        return redirect(url_for("season_detail", sid=sid))
     row = db.execute("SELECT * FROM season WHERE id = ?", (sid,)).fetchone()
     if row is None:
-        flash("Season not found.")
-        return redirect(url_for("list_seasons"))
+        abort(404)
     eras = db.execute("""
         SELECT era.*, championship.name AS champ_name
         FROM era JOIN championship ON era.championship_id = championship.id
@@ -4247,12 +4347,26 @@ def edit_season(sid):
 
 @app.route("/seasons/<int:sid>/delete", methods=["POST"])
 def delete_season(sid):
-    return _safe_delete("season", "id", sid, "list_seasons")
+    row = get_flask_db().execute(
+        "SELECT era.championship_id AS cid FROM season "
+        "JOIN era ON era.id = season.era_id WHERE season.id = ?", (sid,)).fetchone()
+    if row is None:
+        abort(404)
+    return _safe_delete("season", "id", sid, "championship_hub", cid=row["cid"])
 
 
-@app.route("/seasons/<int:sid>")
-def season_detail(sid):
-    """Season hub: races timeline, per-race result widgets, interval standings."""
+@app.route("/<champ>/season<int:n>")
+def season_detail(champ, n):
+    """One season, at /formula-x/season12.
+
+    The two segments are what a person says out loud, and both are stable:
+    a season number never changes, and the slug follows the championship's
+    name. url_for still takes `sid` - see _season_pretty_url - so callers
+    do not have to know either of them.
+    """
+    sid = season_by_address(champ, n)
+    if sid is None:
+        abort(404)
     db = get_flask_db()
     season = db.execute("""
         SELECT season.*, era.name AS era_name, year.name AS year_name,
@@ -4267,8 +4381,7 @@ def season_detail(sid):
         WHERE season.id = ?
     """, (sid,)).fetchone()
     if season is None:
-        flash("Season not found.")
-        return redirect(url_for("list_seasons"))
+        abort(404)
 
     races = db.execute("""
         SELECT race.*, circuit.name AS circuit_name
@@ -4349,7 +4462,7 @@ def end_season(sid):
     else:
         for evt in result["events"]:
             flash(evt)
-    return redirect(url_for("list_seasons"))
+    return redirect(url_for("season_detail", sid=sid))
 
 
 # ===========================================================================

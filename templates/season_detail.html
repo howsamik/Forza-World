@@ -3,7 +3,7 @@
 {% block title %}{{ season.champ_name }} S{{ season.season_number }}{% endblock %}
 {% block page %}
 
-<a class="back-link reveal" href="{{ url_for('list_seasons') }}"><svg><use href="#i-back"/></svg>Back to Seasons</a>
+<a class="back-link reveal" href="{{ url_for('championship_hub', cid=season.champ_id) }}"><svg><use href="#i-back"/></svg>Back to {{ season.champ_name }}</a>
 
 {% set lg = LEAGUES.get(season.champ_tier, LEAGUES[3]) %}
 {% set accent = season.champ_accent or lg[1] %}
