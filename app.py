@@ -1379,13 +1379,48 @@ def set_setting(key, value):
     )
 
 
-def points_scheme():
-    """Return the finishing-position points list, e.g. [25, 18, 15, ...]."""
-    raw = get_setting("points_scheme") or ""
+def _parse_scheme(raw):
     try:
-        return [int(p.strip()) for p in raw.split(",") if p.strip()]
+        out = [int(p.strip()) for p in (raw or "").split(",") if p.strip()]
     except ValueError:
-        return [int(p) for p in SETTING_DEFAULTS["points_scheme"].split(",")]
+        return None
+    return out or None
+
+
+def points_scheme(season_id=None):
+    """The finishing-position points list, e.g. [25, 18, 15, ...].
+
+    A season may carry its own. The championship has used four schemes
+    over twenty seasons - the top step alone went 20, 24, 25 - so one
+    global list cannot describe the history, and a standing computed
+    under the wrong one is wrong by a few points per race. A season that
+    names no scheme falls back to the app default, which is what every
+    season does until the backfill gives it one.
+    """
+    if season_id is not None:
+        cache = g.setdefault("_scheme_cache", {})
+        if season_id not in cache:
+            row = get_flask_db().execute(
+                "SELECT points_scheme, fl_points FROM season WHERE id = ?",
+                (season_id,)).fetchone()
+            cache[season_id] = _parse_scheme(row["points_scheme"]) if row else None
+        own = cache[season_id]
+        if own:
+            return own
+    return (_parse_scheme(get_setting("points_scheme"))
+            or _parse_scheme(SETTING_DEFAULTS["points_scheme"]))
+
+
+def season_scoring(season_id):
+    """(fastest_lap_points_on, penalty_points_on) for one season."""
+    cache = g.setdefault("_scoring_cache", {})
+    if season_id not in cache:
+        row = get_flask_db().execute(
+            "SELECT fl_points, penalty_points FROM season WHERE id = ?",
+            (season_id,)).fetchone()
+        cache[season_id] = ((bool(row["fl_points"]), bool(row["penalty_points"]))
+                            if row else (False, False))
+    return cache[season_id]
 
 
 def points_for_position(pos, scheme):
@@ -1435,12 +1470,17 @@ def compute_standings(season_id, fraction=1.0):
         JOIN team_entry te ON rr.team_entry_id = te.id
         WHERE rr.race_id IN ({marks})
     """, race_ids).fetchall()
-    scheme = points_scheme()
+    scheme = points_scheme(season_id)
+    fl_on, _pen_on = season_scoring(season_id)
 
     drivers, teams = {}, {}
     for r in results:
         pts = points_for_position(r["finish_position"], scheme) \
             if r["status"] == "classified" else 0
+        # A fastest lap is worth a point where the season says so. The
+        # bonus is only ever awarded to a classified finisher.
+        if fl_on and r["status"] == "classified" and r["fastest_lap"]:
+            pts += 1
         d = drivers.setdefault(r["driver_id"], {
             "id": r["driver_id"], "name": r["driver_name"],
             "team": r["team_name"], "color": r["color_primary"],
@@ -1506,6 +1546,8 @@ def invalidate_standings():
     """
     g.pop("_standings_cache", None)
     g.pop("_ranks_cache", None)
+    g.pop("_scheme_cache", None)
+    g.pop("_scoring_cache", None)
     g.pop("_staff_prestige", None)
     g.pop("season_titles", None)
 
@@ -4157,6 +4199,12 @@ def edit_season(sid):
         year_id = posted_year_id("year_number", "year_id")
         season_number = request.form.get("season_number", type=int)
         summary = request.form.get("summary", "").strip() or None
+        scheme_raw = request.form.get("points_scheme", "").strip() or None
+        if scheme_raw and _parse_scheme(scheme_raw) is None:
+            flash("Points scheme must be whole numbers separated by commas.")
+            return redirect(url_for("edit_season", sid=sid))
+        fl_pts = 1 if request.form.get("fl_points") else 0
+        pen_pts = 1 if request.form.get("penalty_points") else 0
         extra_rules = request.form.get("extra_rules", "").strip() or None
         spec_kg = request.form.get("spec_kg", type=int)
         spec_hp = request.form.get("spec_hp", type=int)
@@ -4167,9 +4215,11 @@ def edit_season(sid):
         db.execute(
             "UPDATE season SET era_id=?, year_id=?, season_number=?, extra_rules=?, "
             "spec_kg=?, spec_hp=?, spec_engine=?, start_quarter=?, end_quarter=?, "
-            "end_year_id=?, summary=? WHERE id=?",
+            "end_year_id=?, summary=?, points_scheme=?, fl_points=?, "
+            "penalty_points=? WHERE id=?",
             (era_id, year_id, season_number, extra_rules, spec_kg, spec_hp,
-             spec_engine, start_quarter, end_quarter, end_year_id, summary, sid),
+             spec_engine, start_quarter, end_quarter, end_year_id, summary,
+             scheme_raw, fl_pts, pen_pts, sid),
         )
         save_season_rule_states(sid, request.form)
         db.commit()
@@ -4191,7 +4241,8 @@ def edit_season(sid):
     shown += [r for r in season_rules(include_archived=True)
               if r["is_archived"] and states.get(r["id"])]
     return render_template("edit_season.html", season=row, eras=eras,
-                           years=years, rules=shown, rule_states=states)
+                           years=years, rules=shown, rule_states=states,
+                           default_scheme=", ".join(str(p) for p in points_scheme()))
 
 
 @app.route("/seasons/<int:sid>/delete", methods=["POST"])

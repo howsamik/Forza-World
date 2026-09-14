@@ -69,6 +69,28 @@
         <input id="s-engine" type="text" name="spec_engine" value="{{ season.spec_engine or '' }}">
       </div>
       <div class="field span-2">
+        <label for="s-pts">Points scheme</label>
+        <input id="s-pts" type="text" name="points_scheme"
+               value="{{ season.points_scheme or '' }}"
+               placeholder="e.g. 25,18,16,12,10,8,6,5,4,3,2,1">
+        <span class="hint">Points for 1st, 2nd, 3rd &hellip; in order. Leave empty
+          to use the app default ({{ default_scheme }}). The championship has
+          used several schemes over its life, so this belongs to the season
+          rather than to the app.</span>
+      </div>
+      <div class="field">
+        <label class="check">
+          <input type="checkbox" name="fl_points" value="1"
+                 {{ 'checked' if season.fl_points }}>
+          <span>Fastest lap scores a point</span></label>
+      </div>
+      <div class="field">
+        <label class="check">
+          <input type="checkbox" name="penalty_points" value="1"
+                 {{ 'checked' if season.penalty_points }}>
+          <span>Penalty points are counted</span></label>
+      </div>
+      <div class="field span-2">
         <label for="s-sum">Season summary</label>
         <textarea id="s-sum" name="summary" rows="2"
           placeholder="A sentence or two — what this season was about.">{{ season.summary or '' }}</textarea>

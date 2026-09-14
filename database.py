@@ -562,6 +562,14 @@ def _migrate(conn, cur):
         # A season in a sentence or two, written by hand. The timeline's
         # hover card leads with it; nothing derives it.
         ("season",     "summary",          "TEXT"),
+        # Scoring belongs to the season. One championship has used four
+        # different points schemes over twenty seasons, and a fastest lap
+        # is worth a point in some of them and nothing in others. NULL
+        # means "use the app default", which is what every season says
+        # until it is told otherwise.
+        ("season",     "points_scheme",    "TEXT"),
+        ("season",     "fl_points",        "INTEGER NOT NULL DEFAULT 0"),
+        ("season",     "penalty_points",   "INTEGER NOT NULL DEFAULT 0"),
         ("season",     "start_quarter",    "INTEGER NOT NULL DEFAULT 1"),
         ("season",     "end_quarter",      "INTEGER NOT NULL DEFAULT 4"),
         ("season",     "end_year_id",     "INTEGER"),
