@@ -41,6 +41,27 @@ This was a live scoring bug, not a cosmetic one. It changed **no
 champion** in either standings — verified on a copy before writing — but
 it moved the winning total on twelve Formula X seasons by 1–7 points.
 
+### Derived — the GP-Sprint corrections (3 more)
+
+Told by the user on 2026-09-15, and written over what was recorded:
+
+- **GP-Sprint season 2 → year 3, season 3 → year 4.** They were recorded
+  in years 2 and 3, as though the series ran continuously alongside
+  Formula X. It did not: season 1 came *before* Formula X existed, then
+  there was a gap while drivers were scarce, then seasons 2 and 3 back to
+  back in years 3 and 4 before the series was abandoned.
+- **Formula S season 5 → y12 Q3 – y13 Q2**, recorded as y12 Q1 – y13 Q4.
+
+Also structural, and not in the ledger because it is not a field value:
+Formula S gained a third era, **"Formula S - Early era" (seasons 4–5)** —
+the revival that had to let established drivers in because there were not
+enough rookies. All three eras now carry that history in their own rules
+text.
+
+**Still open: GP-Sprint season 1 belongs in year 0**, and sits in year 1.
+See the note in the session record — the calendar is numbered from 1 and
+fifteen queries order years by `id`, so a year 0 needs a decision first.
+
 ### Arbitrary — 566 values
 
 - **`season.summary` on all 31 seasons.** Every season's summary was
