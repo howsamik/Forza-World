@@ -14,6 +14,7 @@ from showcars import SHOWCARS, showcar_choices, showcar_svg
 import sys
 import os
 import io
+import time
 import datetime
 
 if getattr(sys, 'frozen', False):
@@ -2778,6 +2779,24 @@ def health_checks():
     # not. The merged order still names a champion - constructor_ranks
     # fills the gaps on points - but half the order is a reconstruction
     # standing in for a record that was started and not finished.
+    # Binary, not a day count: "0 days since the last backup" is what an
+    # absent backup reported, which is the most reassuring possible way
+    # to say there is no backup.
+    newest, age = newest_backup()
+    backup_stale = 1 if (age is None or age > 86400) else 0
+    if newest is None:
+        backup_note = ("No snapshot has ever been written. One is taken "
+                       "every time the app starts, so this should clear "
+                       "on the next launch.")
+    else:
+        backup_note = ("Last snapshot %s, %s. The newest twenty are kept "
+                       "in %s beside the database. Anything entered since "
+                       "then exists in one file only."
+                       % (datetime.datetime.fromtimestamp(
+                              os.path.getmtime(newest)).strftime("%Y-%m-%d %H:%M"),
+                          "today" if age < 86400 else "%d days ago" % (age // 86400),
+                          BACKUP_DIRNAME))
+
     # A ban is only interesting where somebody drove through it, so the
     # count walks the seasons that actually have a threshold rather than
     # all of them.
@@ -2884,6 +2903,11 @@ def health_checks():
         ("Constructors with no entries",
          q("SELECT COUNT(*) FROM franchise WHERE id NOT IN (SELECT franchise_id FROM team_entry)"),
          q("SELECT COUNT(*) FROM franchise"), url_for("list_franchises"), ""),
+        # A backup nobody has looked at in a month is not a backup. The
+        # snapshot is taken on launch, so this reads "days since you last
+        # started the app" - which is exactly the window of work at risk.
+        ("Backup out of date", backup_stale, None,
+         url_for("export_index"), backup_note),
         ("Mastheads with nothing filed",
          q("SELECT COUNT(*) FROM news_channel WHERE id NOT IN "
            "(SELECT channel_id FROM news_log WHERE channel_id IS NOT NULL)"),
@@ -7555,7 +7579,117 @@ from threading import Timer
 def open_browser():
     webbrowser.open_new("http://127.0.0.1:8080/")
 
+# ---------------------------------------------------------------------------
+# Launch guards
+#
+# These run once, from the launch path - never from init_db(), which the
+# test suite calls against a throwaway file several hundred times a run.
+# ---------------------------------------------------------------------------
+BACKUP_DIRNAME = "backups"
+BACKUP_KEEP = 20
+
+
+def backup_dir():
+    """Where snapshots live: a folder beside the database itself."""
+    return os.path.join(os.path.dirname(os.path.abspath(DATABASE_PATH)),
+                        BACKUP_DIRNAME)
+
+
+def snapshot_database(stamp=None, keep=BACKUP_KEEP):
+    """Copy the database aside before the app touches it, and prune.
+
+    Taken through SQLite's backup API rather than by copying the file, so
+    a snapshot is consistent even if something else holds the database
+    open. Returns the path written, or None when there was nothing to
+    copy.
+
+    Failure here must never stop the app starting. A missing backup is a
+    risk; an app that will not open because a backup failed is an
+    outage.
+    """
+    if not os.path.exists(DATABASE_PATH):
+        return None
+    try:
+        out = backup_dir()
+        os.makedirs(out, exist_ok=True)
+        if stamp is None:
+            stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        path = os.path.join(out, "ifma-%s.db" % stamp)
+        src = sqlite3.connect(DATABASE_PATH)
+        try:
+            dst = sqlite3.connect(path)
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+        finally:
+            src.close()
+
+        # Keep the newest `keep`. Sorted by name, which sorts by time
+        # because the stamp is fixed-width and big-endian.
+        kept = sorted(f for f in os.listdir(out)
+                      if f.startswith("ifma-") and f.endswith(".db"))
+        for old in kept[:-keep] if keep else []:
+            try:
+                os.remove(os.path.join(out, old))
+            except OSError:
+                pass
+        return path
+    except Exception as exc:                      # noqa: BLE001 - see docstring
+        print("WARNING: could not write a backup (%s). Starting anyway." % exc)
+        return None
+
+
+def newest_backup():
+    """(path, age in seconds) of the most recent snapshot, or (None, None)."""
+    out = backup_dir()
+    if not os.path.isdir(out):
+        return (None, None)
+    files = [os.path.join(out, f) for f in os.listdir(out)
+             if f.startswith("ifma-") and f.endswith(".db")]
+    if not files:
+        return (None, None)
+    newest = max(files, key=os.path.getmtime)
+    return (newest, time.time() - os.path.getmtime(newest))
+
+
+def refuse_empty_database():
+    r"""Stop rather than invent a blank history in the wrong folder.
+
+    When frozen, DATABASE_PATH resolves next to the executable. A copy of
+    the exe sitting anywhere else - dist\IFMA.exe, a USB stick, a
+    Downloads folder - would otherwise open on an empty database and look
+    like every season had been lost. Creating a genuinely new database is
+    still possible; it just has to be asked for.
+
+    Returns True when the caller should carry on.
+    """
+    if os.path.exists(DATABASE_PATH):
+        return True
+    if os.environ.get("IFMA_NEW_DB"):
+        print("Creating a new, empty database at %s" % DATABASE_PATH)
+        return True
+    print("")
+    print("  IFMA found no database where it expected one.")
+    print("")
+    print("      looked for: %s" % DATABASE_PATH)
+    print("")
+    print("  Your history is in the ifma.db that sits beside the copy of")
+    print("  IFMA.exe you normally launch. Move this executable next to it,")
+    print("  or launch the one that is already there.")
+    print("")
+    print("  If you really do want a new, empty database here, start it")
+    print("  again with IFMA_NEW_DB=1 set.")
+    print("")
+    return False
+
+
 if __name__ == "__main__":
+    # Refuse before init_db(), which would otherwise create the very
+    # empty database this guard exists to prevent.
+    if not refuse_empty_database():
+        sys.exit(1)
+    snapshot_database()
     init_db()
     
     is_frozen = getattr(sys, 'frozen', False)

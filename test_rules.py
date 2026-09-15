@@ -3063,5 +3063,127 @@ class TestPenalties(IsolatedDBTestCase):
         check.close()
 
 
+# ======================================================================
+#  Launch guards
+# ======================================================================
+class TestLaunchGuards(IsolatedDBTestCase):
+    """The snapshot and the refusal to invent an empty database.
+
+    Both live in the launch path rather than in init_db(), because
+    init_db() is what this suite calls against a throwaway file several
+    hundred times a run. These call them directly.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
+        self.db.commit()
+        # Every case in the run shares one temp directory, and the backup
+        # folder is derived from the DATABASE's folder - correct in
+        # production (one database, one folder beside it) and shared
+        # here. Start each case from empty.
+        shutil.rmtree(ifma_app.backup_dir(), ignore_errors=True)
+
+    def _drop_the_database(self):
+        """Windows will not unlink a file this process still holds open."""
+        self.db.close()
+        os.remove(ifma_app.DATABASE_PATH)
+
+    # -- snapshots -----------------------------------------------------
+
+    def test_a_snapshot_is_a_complete_readable_database(self):
+        import sqlite3 as _sq
+        path = ifma_app.snapshot_database(stamp="20260101-000000")
+        self.assertIsNotNone(path)
+        self.assertTrue(os.path.exists(path))
+        copy = _sq.connect(path)
+        self.assertEqual(copy.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+        self.assertEqual(copy.execute("SELECT COUNT(*) FROM year").fetchone()[0], 1)
+        copy.close()
+
+    def test_the_snapshot_sits_beside_the_database_it_copies(self):
+        path = ifma_app.snapshot_database(stamp="20260101-000001")
+        self.assertEqual(os.path.dirname(os.path.dirname(path)),
+                         os.path.dirname(os.path.abspath(ifma_app.DATABASE_PATH)))
+
+    def test_only_the_newest_are_kept(self):
+        for i in range(8):
+            ifma_app.snapshot_database(stamp="202601010000%02d" % i, keep=3)
+        left = sorted(f for f in os.listdir(ifma_app.backup_dir())
+                      if f.startswith("ifma-"))
+        self.assertEqual(len(left), 3)
+        # The three kept are the NEWEST three, which sort last.
+        self.assertEqual(left, ["ifma-20260101000005.db",
+                                "ifma-20260101000006.db",
+                                "ifma-20260101000007.db"])
+
+    def test_a_missing_database_is_not_a_snapshot(self):
+        self._drop_the_database()
+        self.assertIsNone(ifma_app.snapshot_database())
+
+    def test_a_failed_snapshot_does_not_stop_the_app(self):
+        """A missing backup is a risk; an app that will not open because
+        a backup failed is an outage."""
+        real = ifma_app.BACKUP_DIRNAME
+        try:
+            # A name no filesystem will accept.
+            ifma_app.BACKUP_DIRNAME = "no:such\0dir"
+            self.assertIsNone(ifma_app.snapshot_database())
+        finally:
+            ifma_app.BACKUP_DIRNAME = real
+
+    def test_newest_backup_reports_the_latest(self):
+        self.assertEqual(ifma_app.newest_backup(), (None, None))
+        ifma_app.snapshot_database(stamp="20260101-000000")
+        ifma_app.snapshot_database(stamp="20260101-000001")
+        newest, age = ifma_app.newest_backup()
+        self.assertTrue(newest.endswith("ifma-20260101-000001.db"), newest)
+        self.assertLess(age, 60)
+
+    def test_health_says_when_there_is_no_backup(self):
+        with ifma_app.app.test_request_context():
+            self.assertEqual(self._backup_check(ifma_app.health_checks())[0], 1)
+        ifma_app.snapshot_database(stamp="20260101-000000")
+        with ifma_app.app.test_request_context():
+            count, blurb = self._backup_check(ifma_app.health_checks())
+        self.assertEqual(count, 0)
+        self.assertIn("Last snapshot", blurb)
+
+    @staticmethod
+    def _backup_check(groups):
+        for _n, _i, _b, checks in groups:
+            for c in checks:
+                if c[0] == "Backup out of date":
+                    return (c[1], c[4])
+        raise AssertionError("the backup check is missing from /health")
+
+    # -- the empty-database refusal ------------------------------------
+
+    def test_it_refuses_when_the_database_is_missing(self):
+        self._drop_the_database()
+        self.assertFalse(ifma_app.refuse_empty_database())
+
+    def test_it_carries_on_when_the_database_is_there(self):
+        self.assertTrue(ifma_app.refuse_empty_database())
+
+    def test_a_new_database_can_still_be_asked_for(self):
+        self._drop_the_database()
+        os.environ["IFMA_NEW_DB"] = "1"
+        try:
+            self.assertTrue(ifma_app.refuse_empty_database())
+        finally:
+            del os.environ["IFMA_NEW_DB"]
+
+    def test_the_refusal_names_the_path_it_looked_at(self):
+        import io as _io, contextlib
+        self._drop_the_database()
+        buf = _io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            ifma_app.refuse_empty_database()
+        said = buf.getvalue()
+        self.assertIn(ifma_app.DATABASE_PATH, said)
+        self.assertIn("IFMA_NEW_DB", said)
+
+
 if __name__ == "__main__":
     unittest.main()
