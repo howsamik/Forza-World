@@ -3202,6 +3202,15 @@ def _bulk_gaps(db):
                      q("SELECT COUNT(*) FROM circuit")),
         "laps":     (q("SELECT COUNT(*) FROM race WHERE laps_count IS NULL"),
                      q("SELECT COUNT(*) FROM race")),
+        # "missing" here counts rounds whose lap is absent OR invented,
+        # because an invented one is a gap that merely looks filled.
+        "fastestlaps": (q("SELECT COUNT(*) FROM race ra WHERE NOT EXISTS "
+                          "(SELECT 1 FROM race_result rr WHERE rr.race_id = ra.id "
+                          "AND rr.fastest_lap = 1) OR EXISTS (SELECT 1 FROM race_result rr "
+                          "JOIN data_note dn ON dn.table_name = 'race_result' "
+                          "AND dn.column_name = 'fastest_lap' AND dn.row_id = rr.id "
+                          "WHERE rr.race_id = ra.id)"),
+                        q("SELECT COUNT(*) FROM race")),
     }
 
 
@@ -3209,6 +3218,99 @@ def _bulk_gaps(db):
 def bulk_index():
     """Where to go to fill something in across the board."""
     return render_template("bulk.html", gaps=_bulk_gaps(get_flask_db()))
+
+
+@app.route("/bulk/fastestlaps", methods=["GET", "POST"])
+def bulk_fastest_laps():
+    """One fastest lap per round, a season at a time.
+
+    Through the season's own results grid this costs a page load, a hunt
+    through twelve drivers, one radio and a whole-round save, twenty-four
+    times. Here it is one drop-down per round and one save.
+    """
+    db = get_flask_db()
+    if request.method == "POST":
+        season_id = request.form.get("season_id", type=int)
+        rounds = db.execute(
+            "SELECT id FROM race WHERE season_id = ?", (season_id,)).fetchall()
+        set_n = cleared_n = 0
+        for race in rounds:
+            key = "fl_%d" % race["id"]
+            if key not in request.form:
+                continue
+            driver_id = request.form.get(key, type=int)
+            db.execute("UPDATE race_result SET fastest_lap = 0 WHERE race_id = ?",
+                       (race["id"],))
+            if driver_id:
+                db.execute(
+                    "UPDATE race_result SET fastest_lap = 1 "
+                    "WHERE race_id = ? AND driver_id = ?", (race["id"], driver_id))
+                set_n += 1
+            else:
+                cleared_n += 1
+            # Whatever was here before, it is hand-entered now, so the
+            # ledger must stop calling it invented.
+            db.execute(
+                "DELETE FROM data_note WHERE table_name = 'race_result' "
+                "AND column_name = 'fastest_lap' AND row_id IN "
+                "(SELECT id FROM race_result WHERE race_id = ?)", (race["id"],))
+        invalidate_standings()
+        db.commit()
+        flash("Fastest laps saved - %d set, %d cleared." % (set_n, cleared_n))
+        return redirect(url_for("bulk_fastest_laps", season_id=season_id))
+
+    season_id = request.args.get("season_id", type=int)
+    seasons = db.execute("""
+        SELECT season.id, season.season_number, season.fl_points,
+               championship.name AS champ_name,
+               (SELECT COUNT(*) FROM race WHERE race.season_id = season.id) AS rounds,
+               (SELECT COUNT(*) FROM race ra WHERE ra.season_id = season.id
+                  AND NOT EXISTS (SELECT 1 FROM race_result rr
+                                  WHERE rr.race_id = ra.id AND rr.fastest_lap = 1)) AS missing,
+               (SELECT COUNT(*) FROM race_result rr
+                  JOIN race ra ON ra.id = rr.race_id
+                  JOIN data_note dn ON dn.table_name = 'race_result'
+                       AND dn.column_name = 'fastest_lap' AND dn.row_id = rr.id
+                  WHERE ra.season_id = season.id) AS invented
+        FROM season JOIN era ON era.id = season.era_id
+        JOIN championship ON championship.id = era.championship_id
+        ORDER BY championship.name, season.season_number
+    """).fetchall()
+    if season_id is None:
+        nxt = next((s for s in seasons if s["missing"] or s["invented"]), None)
+        season_id = nxt["id"] if nxt else (seasons[0]["id"] if seasons else None)
+
+    rounds = []
+    if season_id:
+        for ra in db.execute("""
+            SELECT race.id, race.round_number, circuit.name AS circuit_name,
+                   circuit.gp_tag
+            FROM race JOIN circuit ON circuit.id = race.circuit_id
+            WHERE race.season_id = ? ORDER BY race.round_number
+        """, (season_id,)):
+            finishers = db.execute("""
+                SELECT rr.id, rr.driver_id, rr.finish_position, rr.fastest_lap,
+                       d.full_name, te.team_name, te.entry_name,
+                       (SELECT 1 FROM data_note dn WHERE dn.table_name = 'race_result'
+                          AND dn.column_name = 'fastest_lap' AND dn.row_id = rr.id) AS invented
+                FROM race_result rr
+                JOIN driver d ON d.id = rr.driver_id
+                JOIN team_entry te ON te.id = rr.team_entry_id
+                WHERE rr.race_id = ? AND rr.status = 'classified'
+                  AND rr.finish_position IS NOT NULL
+                ORDER BY rr.finish_position
+            """, (ra["id"],)).fetchall()
+            holder = next((f for f in finishers if f["fastest_lap"]), None)
+            rounds.append({
+                "id": ra["id"], "n": ra["round_number"],
+                "circuit": ra["gp_tag"] or ra["circuit_name"],
+                "finishers": finishers,
+                "holder": holder["driver_id"] if holder else None,
+                "invented": bool(holder and holder["invented"]),
+            })
+    current = next((s for s in seasons if s["id"] == season_id), None)
+    return render_template("bulk_fastestlaps.html", seasons=seasons, rounds=rounds,
+                           season_id=season_id, current=current)
 
 
 @app.route("/bulk/liveries", methods=["GET", "POST"])

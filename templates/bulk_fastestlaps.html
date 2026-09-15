@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}Fastest laps{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('bulk_index') }}"><svg><use href="#i-back"/></svg>Back to bulk entry</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><i class="tone-dot"></i> Bulk entry</div>
+    <h1 class="page-title">Fastest laps</h1>
+    <p class="page-sub">One drop-down per round, one save per season. Each list holds that
+      round's classified finishers in finishing order, so the lap can only go to somebody who
+      actually finished it. The picker opens on the first season that still needs work.</p>
+  </div>
+</div>
+
+<div class="tabs reveal" style="flex-wrap:wrap; max-width:100%">
+  {% for s in seasons %}
+  <a class="tab-btn {{ 'active' if s.id == season_id }}"
+     href="{{ url_for('bulk_fastest_laps', season_id=s.id) }}"
+     title="{{ s.champ_name }} season {{ s.season_number }}{{ ' — ' ~ s.invented ~ ' invented' if s.invented }}">{{ s.champ_name[:9] }} S{{ s.season_number }}{% if s.missing %}
+    <b style="color:var(--warn)"> {{ s.missing }}</b>{% endif %}{% if s.invented %}
+    <b style="color:var(--err)"> {{ s.invented }}</b>{% endif %}</a>
+  {% endfor %}
+</div>
+
+{% if rounds %}
+<form method="post">
+  <input type="hidden" name="season_id" value="{{ season_id }}">
+  <div class="card reveal">
+    <div class="card-head">
+      <div class="card-title"><svg><use href="#i-clock"/></svg>{{ current.champ_name }} · Season {{ current.season_number }}</div>
+      <span class="sort-note">
+        {{ current.missing }} of {{ current.rounds }} without one{% if current.invented %} ·
+        <b style="color:var(--err)">{{ current.invented }} invented</b>{% endif %} ·
+        the point {{ 'counts' if current.fl_points else 'does not count' }} this season</span>
+    </div>
+    {% if current.invented %}
+    <div class="card-pad" style="padding-top:0">
+      <div class="hint" style="color:var(--warn)">
+        Rows marked <b>invented</b> hold a placeholder written on 2026-09-15 so that super wins
+        and the Fastest Lapper award had something to work on — see
+        <code>specs/arbitrary-data.md</code>. Choosing a driver here replaces it and the app
+        stops calling it invented.
+      </div>
+    </div>
+    {% endif %}
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead><tr>
+          <th style="width:64px">Round</th><th>Circuit</th><th>Fastest lap</th>
+        </tr></thead>
+        <tbody>
+          {% for r in rounds %}
+          <tr>
+            <td><span class="pos {{ 'pos-done' if r.holder and not r.invented }}">{{ r.n }}</span></td>
+            <td class="t-strong">{{ r.circuit }}
+              {% if r.invented %}<span class="pill pill-red" style="margin-left:6px">invented</span>{% endif %}</td>
+            <td>
+              {% if r.finishers %}
+              <select name="fl_{{ r.id }}" style="min-width:260px">
+                <option value="">— none recorded —</option>
+                {% for f in r.finishers %}
+                <option value="{{ f.driver_id }}" {{ 'selected' if f.driver_id == r.holder }}>P{{ f.finish_position }} · {{ f.full_name }} ({{ f.entry_name or f.team_name }})</option>
+                {% endfor %}
+              </select>
+              {% else %}
+              <span class="fade">No classified finishers recorded for this round.</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-pad form-actions" style="padding-top:12px">
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save season {{ current.season_number }}</button>
+      <span class="hint" style="margin-left:auto">Setting one driver clears whoever held it before —
+        only one fastest lap per round.</span>
+    </div>
+  </div>
+</form>
+{% else %}
+<div class="card reveal">
+  <div class="empty"><svg><use href="#i-clock"/></svg><br>
+    This season has no rounds with results yet.</div>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -2966,6 +2966,105 @@ class TestPenalties(IsolatedDBTestCase):
         self.assertEqual(
             self.client.post("/seasons/999999/scoring", data={}).status_code, 404)
 
+    # -- the bulk fastest-lap grid -------------------------------------
+
+    def _finishers(self, race_id):
+        return self.db.execute(
+            "SELECT driver_id FROM race_result WHERE race_id = ? "
+            "AND status = 'classified' ORDER BY finish_position", (race_id,)).fetchall()
+
+    def _finish(self, race_id, pairs):
+        for driver_id, pos in pairs:
+            self.db.execute(
+                "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                "finish_position, status) VALUES (?, ?, 1, ?, 'classified')",
+                (race_id, driver_id, pos))
+        self.db.commit()
+
+    def test_the_grid_lists_only_classified_finishers(self):
+        race = self._races(1)[0]
+        self._finish(race, [(1, 1), (2, 2)])
+        self.db.execute("UPDATE race_result SET status = 'DNF', finish_position = NULL "
+                        "WHERE race_id = ? AND driver_id = 2", (race,))
+        self.db.commit()
+        html = self.client.get("/bulk/fastestlaps?season_id=1").get_data(as_text=True)
+        self.assertIn("Reckless", html)
+        self.assertNotIn("P2 &middot; Clean", html)
+
+    def test_saving_sets_exactly_one_holder(self):
+        race = self._races(1)[0]
+        self._finish(race, [(1, 1), (2, 2)])
+        self.client.post("/bulk/fastestlaps",
+                         data={"season_id": 1, "fl_%d" % race: 2})
+        held = self.db.execute(
+            "SELECT driver_id FROM race_result WHERE race_id = ? AND fastest_lap = 1",
+            (race,)).fetchall()
+        self.assertEqual([h[0] for h in held], [2])
+
+    def test_changing_the_holder_clears_the_previous_one(self):
+        race = self._races(1)[0]
+        self._finish(race, [(1, 1), (2, 2)])
+        self.client.post("/bulk/fastestlaps", data={"season_id": 1, "fl_%d" % race: 1})
+        self.client.post("/bulk/fastestlaps", data={"season_id": 1, "fl_%d" % race: 2})
+        held = self.db.execute(
+            "SELECT driver_id FROM race_result WHERE race_id = ? AND fastest_lap = 1",
+            (race,)).fetchall()
+        self.assertEqual([h[0] for h in held], [2])
+
+    def test_choosing_none_clears_the_round(self):
+        race = self._races(1)[0]
+        self._finish(race, [(1, 1), (2, 2)])
+        self.client.post("/bulk/fastestlaps", data={"season_id": 1, "fl_%d" % race: 1})
+        self.client.post("/bulk/fastestlaps", data={"season_id": 1, "fl_%d" % race: ""})
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM race_result WHERE race_id = ? AND fastest_lap = 1",
+            (race,)).fetchone()[0], 0)
+
+    def test_saving_clears_the_invented_mark(self):
+        """A hand-entered lap is not invented, whatever was there before."""
+        race = self._races(1)[0]
+        self._finish(race, [(1, 1), (2, 2)])
+        row = self.db.execute(
+            "SELECT id FROM race_result WHERE race_id = ? AND driver_id = 1",
+            (race,)).fetchone()[0]
+        self.db.execute("UPDATE race_result SET fastest_lap = 1 WHERE id = ?", (row,))
+        self.db.execute(
+            "INSERT INTO data_note (table_name, row_id, column_name, kind, stamped) "
+            "VALUES ('race_result', ?, 'fastest_lap', 'arbitrary', '2026-01-01')", (row,))
+        self.db.commit()
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM data_note").fetchone()[0], 1)
+
+        self.client.post("/bulk/fastestlaps", data={"season_id": 1, "fl_%d" % race: 2})
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM data_note").fetchone()[0], 0)
+
+    def test_a_round_left_out_of_the_form_is_not_touched(self):
+        """Only the rounds the form posted are rewritten."""
+        a, b = self._races(1)[0], self._races(1)[1]
+        self._finish(a, [(1, 1)])
+        self._finish(b, [(2, 1)])
+        self.client.post("/bulk/fastestlaps", data={"season_id": 1, "fl_%d" % b: 2})
+        self.client.post("/bulk/fastestlaps", data={"season_id": 1, "fl_%d" % a: 1})
+        held = {r[0] for r in self.db.execute(
+            "SELECT driver_id FROM race_result WHERE fastest_lap = 1")}
+        self.assertEqual(held, {1, 2})
+
+    def test_the_bulk_index_counts_invented_laps_as_a_gap(self):
+        race = self._races(1)[0]
+        self._finish(race, [(1, 1)])
+        row = self.db.execute(
+            "SELECT id FROM race_result WHERE race_id = ?", (race,)).fetchone()[0]
+        self.db.execute("UPDATE race_result SET fastest_lap = 1 WHERE id = ?", (row,))
+        self.db.commit()
+        with ifma_app.app.test_request_context():
+            filled = ifma_app._bulk_gaps(ifma_app.get_flask_db())["fastestlaps"][0]
+        self.db.execute(
+            "INSERT INTO data_note (table_name, row_id, column_name, kind, stamped) "
+            "VALUES ('race_result', ?, 'fastest_lap', 'arbitrary', '2026-01-01')", (row,))
+        self.db.commit()
+        with ifma_app.app.test_request_context():
+            invented = ifma_app._bulk_gaps(ifma_app.get_flask_db())["fastestlaps"][0]
+        self.assertEqual(invented, filled + 1)
+
     # -- regressions the adversarial review found ----------------------
 
     def test_the_note_survives_a_save(self):

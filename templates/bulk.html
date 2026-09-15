@@ -26,7 +26,11 @@
        'bulk_circuits'),
       ('laps', 'i-flag', 'Lap counts',
        'How many laps each round runs, one season at a time.',
-       'bulk_laps') ] %}
+       'bulk_laps'),
+      ('fastestlaps', 'i-clock', 'Fastest laps',
+       'Who set the fastest lap of each round. Counts a round as still needing work '
+       'when its lap is missing OR was invented as a placeholder.',
+       'bulk_fastest_laps') ] %}
   {% set missing, total = gaps[key] %}
   <a class="hub-card card lift reveal" href="{{ url_for(endpoint) }}">
     <div class="card-pad">
