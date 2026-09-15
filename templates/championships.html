@@ -98,7 +98,7 @@
   <div class="league-col" data-tier="{{ t }}" style="--lc: {{ lcolor }}">
     <header class="lc-head" title="{{ LEAGUE_BLURB.get(t, '') }}">
       <div class="lc-name">{{ lname }}</div>
-      <div class="lc-rules">{{ league_rules[t].points }} champion pts · {{ league_rules[t].prize | compact }} prize</div>
+      <div class="lc-rules" title="{{ league_rules[t].label }} — {{ league_rules[t].needs }} Super Licence points to enter">{{ league_rules[t].cls }} class · {{ league_rules[t].points }} SLP for the title · {{ league_rules[t].prize | compact }} prize</div>
     </header>
     <div class="lc-body">
       {% for ch in columns[t] %}

@@ -140,9 +140,16 @@
         {% for tier, (lname, lcolor) in LEAGUES.items() %}
         <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap; padding:10px 0; {{ 'border-bottom:1px solid rgba(255,255,255,.05)' if not loop.last }}">
           <span class="league-badge" style="min-width:130px; color:{{ lcolor }}; border-color:{{ lcolor }}66; background:{{ lcolor }}1a">{{ lname }}</span>
+          {#  The champion's Super Licence points are not a setting any
+              more: they come from the licence class of this league, so
+              every SLP in the app is on one scale. Shown, not editable. #}
           <div class="field" style="flex:1; min-width:180px">
-            <label for="cp{{ tier }}">Champion SLP bonus</label>
-            <input id="cp{{ tier }}" type="number" name="tier{{ tier }}_champion_points" value="{{ values['tier' ~ tier ~ '_champion_points'] }}">
+            <label>Licence class</label>
+            <div class="hint" style="padding-top:6px">
+              <b style="color:var(--text-1)">{{ league_rules[tier].cls }}</b> —
+              {{ league_rules[tier].needs }} SLP to enter,
+              {{ league_rules[tier].points }} for the title
+            </div>
           </div>
           <div class="field" style="flex:1; min-width:180px">
             <label for="pz{{ tier }}">Team prize money</label>

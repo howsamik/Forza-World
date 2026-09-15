@@ -3623,14 +3623,31 @@ class TestSuperLicence(IsolatedDBTestCase):
         row = self.db.execute("SELECT * FROM championship WHERE id = 1").fetchone()
         self.assertEqual(ifma_app.slp_class_of(row), "X")
 
-    def test_the_top_league_is_masterclass_by_default(self):
-        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (2, 'B', 1)")
-        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (3, 'C', 3)")
+    def test_the_class_is_the_league_level(self):
+        """No separate axis: the level a championship races at decides it."""
+        want = {1: "X", 2: "S2", 3: "S1", 4: "A", 5: "A"}
+        for tier, cls in want.items():
+            self.db.execute("INSERT INTO championship (id, name, tier) VALUES (?, ?, ?)",
+                            (100 + tier, "L%d" % tier, tier))
         self.db.commit()
-        top = self.db.execute("SELECT * FROM championship WHERE id = 2").fetchone()
-        low = self.db.execute("SELECT * FROM championship WHERE id = 3").fetchone()
-        self.assertEqual(ifma_app.slp_class_of(top), "X")
-        self.assertEqual(ifma_app.slp_class_of(low), "S2")
+        for tier, cls in want.items():
+            row = self.db.execute("SELECT * FROM championship WHERE id = ?",
+                                  (100 + tier,)).fetchone()
+            self.assertEqual(ifma_app.slp_class_of(row), cls, "league %d" % tier)
+
+    def test_the_requirement_descends_with_the_league(self):
+        needs = [ifma_app.SLP_CLASSES[ifma_app.SLP_BY_LEAGUE[t]][1] for t in (1, 2, 3, 4, 5)]
+        for a, b in zip(needs, needs[1:]):
+            self.assertGreaterEqual(a, b, "a lower league may not demand more: %s" % needs)
+        self.assertEqual(needs[0], 15)
+
+    def test_a_preset_still_overrides_the_level(self):
+        """Formula S races to S2 rules while sitting at league level 3."""
+        self.db.execute("INSERT INTO championship (id, name, tier, slp_rules_preset) "
+                        "VALUES (3, 'C', 3, 'S2')")
+        self.db.commit()
+        row = self.db.execute("SELECT * FROM championship WHERE id = 3").fetchone()
+        self.assertEqual(ifma_app.slp_class_of(row), "S2")
 
     def test_an_unknown_preset_is_ignored_rather_than_trusted(self):
         self.db.execute("INSERT INTO championship (id, name, tier, slp_rules_preset) "

@@ -504,9 +504,23 @@ a running total by hand.
 
 **The Super Licence is a ladder that never deducts.** `SLP_CLASSES`
 holds the four classes (A, S1, S2, X) with, for each, the points needed
-to enter, the race table and the championship table. A championship says
-which class it races at through `championship.slp_rules_preset` - a form
-field that nothing read until this - and falls back on its league level.
+to enter, the race table and the championship table. **The class IS the league level** — `SLP_BY_LEAGUE` maps 1-5 onto X, S2,
+S1, A, A, and the requirement descends with the league. There is no
+second axis to keep in step. `championship.slp_rules_preset` survives as
+an override for a series that genuinely races to another class's rules,
+and is set on exactly one: Formula S sits at league level 3 while racing
+to S2 rules, which is what the user's own ruleset says ("S2 Class Racing
+/ Pro League").
+
+There is now exactly ONE source of Super Licence points. `process_season_end`
+used to award `tier{n}_champion_points` — 100, 80, 60, 40, 20 — and ADD it
+to `driver.total_slp`, which was a second ladder on a different scale that
+the derived total would wipe on the next recompute. The title pays from the
+licence table like everything else, the season end calls `recompute_slp()`
+rather than incrementing, and that setting keeps only its other job: prize
+money. `league_rules()` derives what a league pays rather than reading a
+setting, so the settings page cannot advertise a reward the app does not
+give.
 
 Two halves, both derived. `slp_for_result()` is earned result by result
 and stored on `race_result.slp_gained`, so a result explains itself;

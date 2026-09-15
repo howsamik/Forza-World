@@ -1854,17 +1854,20 @@ def process_season_end(season_id):
         ).fetchone() if championship_id else None
         tier = champ_row["tier"] if champ_row else 3
         tier = tier if tier in LEAGUES else 3
-        champion_points = int(float(get_setting(f"tier{tier}_champion_points") or 0))
         prize = float(get_setting(f"tier{tier}_prize") or 0)
 
+        # The title's Super Licence points come from the licence table for
+        # this league's class, like every other SLP in the app. They used
+        # to come from tier{n}_champion_points - 100, 80, 60, 40, 20 - and
+        # were ADDED to the running total, which was a second ladder on a
+        # different scale that the derived total would wipe on the next
+        # recompute. That setting keeps its other job, the prize money.
         champ_driver = driver_standings[0]
-        db.execute(
-            "UPDATE driver SET total_slp = total_slp + ? WHERE id = ?",
-            (champion_points, champ_driver["id"]),
-        )
+        title_slp = slp_for_championship(
+            SLP_BY_LEAGUE.get(tier, SLP_DEFAULT_CLASS), 1, len(driver_standings))
         summary["events"].append(
             f"[OK] {champ_driver['name']} is champion "
-            f"({champ_driver['points']} pts) and receives {champion_points} SLP."
+            f"({champ_driver['points']} pts) and receives {title_slp} SLP."
         )
         db.execute(
             "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
@@ -1911,6 +1914,9 @@ def process_season_end(season_id):
     # derived rather than added to: ending a season twice must not count
     # it twice, and a result edited after the fact must be reflected.
     recompute_constructor_stats(fids, mids)
+    # Licences are derived, never incremented: rebuild them from the
+    # results now that this season is closed.
+    recompute_slp()
 
     db.execute(
         "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
@@ -3645,16 +3651,23 @@ def hero_counts(db):
 
 
 def league_rules():
-    """What each league level pays: champion points and the prize."""
+    """What each league level pays: the title's licence points and the prize.
+
+    The points are DERIVED from the licence class of the level, not read
+    from a setting. They were a setting once, on a scale of their own
+    (100 down to 20), and it advertised a reward the app no longer gives.
+    """
     out = {}
     for t in LEAGUES:
-        pts = get_setting(f"tier{t}_champion_points") or SETTING_DEFAULTS[f"tier{t}_champion_points"]
+        cls = SLP_BY_LEAGUE.get(t, SLP_DEFAULT_CLASS)
+        pts = SLP_CLASSES[cls][3][0]
         prize = get_setting(f"tier{t}_prize") or SETTING_DEFAULTS[f"tier{t}_prize"]
         try:
             prize = int(float(prize))
         except (TypeError, ValueError):
             prize = 0
-        out[t] = {"points": pts, "prize": prize}
+        out[t] = {"points": pts, "prize": prize, "cls": cls,
+                  "needs": SLP_CLASSES[cls][1], "label": SLP_CLASSES[cls][0]}
     return out
 
 
@@ -4787,23 +4800,35 @@ SLP_CLASSES = {
            {"super": 8, "win": 5, "second": 3, "third": 2},
            [32, 20, 16, 12, 10, 8, 7, 6, 5, 4, 3, 2], True),
 }
-SLP_DEFAULT_CLASS = "S2"
+# The licence class IS the league level. The requirement descends with
+# the league, so a championship's level is the only thing that decides
+# what a season there is worth.
+#
+#   1  Masterclass   X    15 points to enter
+#   2  Professional  S2    5
+#   3  Extra         S1    1
+#   4  4th League    A     0
+#   5  Experimental  A     0
+SLP_BY_LEAGUE = {1: "X", 2: "S2", 3: "S1", 4: "A", 5: "A"}
+SLP_DEFAULT_CLASS = "S1"
 
 
 def slp_class_of(championship_row):
     """Which licence class a championship races at.
 
-    Read from championship.slp_rules_preset, which existed as a form
-    field that nothing read until this. A championship that names
-    nothing falls back on its league level: the top league is X, the
-    rest are S2.
+    The league level decides it. `slp_rules_preset` survives as an
+    override for a series that genuinely races to another class's rules -
+    Formula S is one, sitting at league level 3 while racing to S2 rules -
+    but it is empty on anything that does not need it, and the level is
+    the answer.
     """
-    named = (championship_row["slp_rules_preset"] or "").strip().upper() \
-        if "slp_rules_preset" in championship_row.keys() else ""
+    keys = championship_row.keys()
+    named = ((championship_row["slp_rules_preset"] or "").strip().upper()
+             if "slp_rules_preset" in keys else "")
     if named in SLP_CLASSES:
         return named
-    tier = championship_row["tier"] if "tier" in championship_row.keys() else None
-    return "X" if tier == 1 else SLP_DEFAULT_CLASS
+    tier = championship_row["tier"] if "tier" in keys else None
+    return SLP_BY_LEAGUE.get(tier, SLP_DEFAULT_CLASS)
 
 
 def slp_for_result(cls, position, status, fastest_lap):
@@ -8012,10 +8037,8 @@ def settings():
             flash("Points scheme must be a comma-separated list of integers.")
             return redirect(url_for("settings"))
         for tier in LEAGUES:
-            pts = request.form.get(f"tier{tier}_champion_points", type=int)
-            prize = request.form.get(f"tier{tier}_prize", type=float)
-            if pts is not None:
-                set_setting(f"tier{tier}_champion_points", pts)
+            # The champion's SLP is derived from the league's licence
+            # class now, so there is nothing here to save.
             if prize is not None:
                 set_setting(f"tier{tier}_prize", prize)
         # Prestige tier names. A blank box falls back to the built-in name
@@ -8053,6 +8076,7 @@ def settings():
         "WHERE penalty_kind_id IS NOT NULL GROUP BY penalty_kind_id").fetchall()}
 
     return render_template("settings.html", values=get_all_settings(),
+                           league_rules=league_rules(),
                            franchise_tiers=FRANCHISE_TIERS,
                            staff_tiers=STAFF_TIERS,
                            seed_rows=seed_rows,
