@@ -182,13 +182,13 @@
             <td class="gt-c dns" title="Round {{ r.n }} · {{ r.circuit }} · did not start">&mdash;</td>
             {% elif c.status == 'classified' %}
             <td class="gt-c {{ 'p' ~ c.pos if c.pos and c.pos <= 3 }} {{ 'fl' if c.fl }}"
-                title="Round {{ r.n }} · {{ r.circuit }} · P{{ c.pos or '—' }}{{ ' · fastest lap' if c.fl }}{{ ' · ' ~ (c.pen_kind or c.pen_note) if c.pen }}{{ ' (' ~ c.pen_pts ~ ' pen pts)' if c.pen_pts }} · {{ c.pts }} pt{{ '' if c.pts == 1 else 's' }}">
+                title="Round {{ r.n }} · {{ r.circuit }} · P{{ c.pos or '—' }}{{ ' · fastest lap' if c.fl }}{{ ' · ' ~ (c.pen_kind or c.pen_note or 'Penalty') if c.pen }}{{ ' (' ~ c.pen_pts ~ ' pen pts)' if c.pen_pts }} · {{ c.pts }} pt{{ '' if c.pts == 1 else 's' }}">
               {% if c.fl %}<span class="gt-fl" aria-label="Fastest lap">FL</span>{% endif %}
               {% if c.pen %}<span class="gt-pen" aria-label="Penalty">P</span>{% endif %}
               <span class="v">{{ c.pos or '—' }}</span>
             </td>
             {% else %}
-            <td class="gt-c {{ c.status | lower }}" title="Round {{ r.n }} · {{ r.circuit }} · {{ c.tip }}{{ ' · ' ~ (c.pen_kind or c.pen_note) if c.pen }}{{ ' (' ~ c.pen_pts ~ ' pen pts)' if c.pen_pts }}">
+            <td class="gt-c {{ c.status | lower }}" title="Round {{ r.n }} · {{ r.circuit }} · {{ c.tip }}{{ ' · ' ~ (c.pen_kind or c.pen_note or 'Penalty') if c.pen }}{{ ' (' ~ c.pen_pts ~ ' pen pts)' if c.pen_pts }}">
               {% if c.fl %}<span class="gt-fl" aria-label="Fastest lap">FL</span>{% endif %}
               {% if c.pen %}<span class="gt-pen" aria-label="Penalty">P</span>{% endif %}
               <span class="v">{{ '—' if c.status == 'DNS' else c.label }}</span>

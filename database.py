@@ -727,6 +727,12 @@ def _migrate(conn, cur):
                 salary          REAL NOT NULL DEFAULT 0,
                 duration_years  INTEGER NOT NULL DEFAULT 1,
                 race_number     INTEGER,
+                -- The additions loop above adds is_seed to every table in
+                -- SEEDABLE_TABLES, and `contract` is one of them. Leaving
+                -- it out here drops it again moments after it was added,
+                -- and /settings then dies on
+                -- "SELECT COUNT(*) FROM contract WHERE is_seed = 1".
+                is_seed         INTEGER NOT NULL DEFAULT 0,
                 UNIQUE (team_entry_id, priority_order),
                 FOREIGN KEY (driver_id)     REFERENCES driver(id),
                 FOREIGN KEY (team_entry_id) REFERENCES team_entry(id)
@@ -734,9 +740,10 @@ def _migrate(conn, cur):
         """)
         cur.execute("""
             INSERT INTO contract_new (id, driver_id, team_entry_id, role,
-                                      priority_order, salary, duration_years, race_number)
+                                      priority_order, salary, duration_years,
+                                      race_number, is_seed)
             SELECT id, driver_id, team_entry_id, role,
-                   priority_order, salary, duration_years, race_number
+                   priority_order, salary, duration_years, race_number, is_seed
             FROM contract
         """)
         cur.execute("DROP TABLE contract")

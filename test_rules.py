@@ -2880,9 +2880,14 @@ class TestPenalties(IsolatedDBTestCase):
         self._give(1, self._races(1)[0], 1, big)
         page = self.client.get("/formula-x/season1")
         self.assertEqual(page.status_code, 200)
-        self.assertIn(b"Penalties", page.data)
-        self.assertIn(b"Everything", page.data)
-        self.assertIn(b"Banned", page.data)
+        # Assert the PANEL, not the word: "Penalties" also appears in the
+        # shelf chip, so the old assertion passed with the panel removed.
+        html = page.get_data(as_text=True)
+        self.assertIn('data-id="penalties"', html)
+        self.assertIn('class="pen-row', html)
+        self.assertIn("Everything", html)
+        self.assertIn('data-id="bans"', html)
+        self.assertIn('class="ban-tag"', html)
 
     def test_the_next_season_warns_that_a_banned_driver_is_racing(self):
         big = self._kind("Everything", 50)
@@ -2991,6 +2996,71 @@ class TestPenalties(IsolatedDBTestCase):
         self._give(1, self._races(1)[0], 1, big)
         loud = self.client.get("/formula-x/season1").get_data(as_text=True)
         self.assertIn('data-id="bans"', loud)
+
+
+    def test_a_points_only_penalty_names_itself_in_the_tooltip(self):
+        """`pen` means "penalised at all", so a one-off with points but no
+        offence and no note made the tooltip print the literal "None"."""
+        race = self._races(1)[0]
+        self.client.post("/seasons/1/results/save", data={
+            "race_id": race, "circuit_id": 1,
+            "status_1": "classified", "pos_1": "1", "penpts_1": "3",
+            "status_2": "classified", "pos_2": "2"})
+        stored = self.db.execute(
+            "SELECT penalty, penalty_kind_id, penalty_pts FROM race_result "
+            "WHERE driver_id = 1").fetchone()
+        self.assertEqual(tuple(stored), (None, None, 3))
+        html = self.client.get("/formula-x/season1").get_data(as_text=True)
+        self.assertNotIn("· None", html)
+        self.assertIn("· Penalty (3 pen pts)", html)
+
+    def test_the_contract_rebuild_keeps_is_seed(self):
+        """A pre-v1.1 contract table is rebuilt to make priority_order
+        nullable. Leaving is_seed out of the new table dropped a column
+        the additions loop had just added, and /settings then died on
+        "SELECT COUNT(*) FROM contract WHERE is_seed = 1".
+
+        The fixture is a real current database with only `contract` put
+        back to the old shape, rather than a hand-written old schema:
+        init_db builds indexes over every table, so a partial fixture
+        fails for reasons that have nothing to do with the rebuild.
+        """
+        import sqlite3 as _sq
+        path = self.db_path
+        old = _sq.connect(path)
+        old.executescript("""
+            PRAGMA foreign_keys = OFF;
+            DROP TABLE IF EXISTS contract;
+            CREATE TABLE contract (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                driver_id       INTEGER NOT NULL,
+                team_entry_id   INTEGER NOT NULL,
+                role            TEXT,
+                priority_order  INTEGER NOT NULL,
+                salary          REAL NOT NULL DEFAULT 0,
+                duration_years  INTEGER NOT NULL DEFAULT 1,
+                race_number     INTEGER);
+            INSERT INTO contract (id, driver_id, team_entry_id, priority_order)
+                VALUES (1, 1, 1, 1);
+        """)
+        old.commit()
+        self.assertNotIn("is_seed",
+                         {r[1] for r in old.execute("PRAGMA table_info(contract)")})
+        old.close()
+
+        database.init_db()          # already pointed at this file by setUp
+
+        check = _sq.connect(path)
+        cols = {r[1] for r in check.execute("PRAGMA table_info(contract)")}
+        self.assertIn("is_seed", cols)
+        prio = [r for r in check.execute("PRAGMA table_info(contract)")
+                if r[1] == "priority_order"][0]
+        self.assertEqual(prio[3], 0, "priority_order should be nullable now")
+        # The row survived, and the column /settings queries is there.
+        self.assertEqual(check.execute(
+            "SELECT COUNT(*) FROM contract WHERE is_seed = 1").fetchone()[0], 0)
+        self.assertEqual(check.execute("SELECT COUNT(*) FROM contract").fetchone()[0], 1)
+        check.close()
 
 
 if __name__ == "__main__":
