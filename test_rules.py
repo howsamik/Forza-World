@@ -2910,6 +2910,62 @@ class TestPenalties(IsolatedDBTestCase):
         self.assertIn("did not start", page)
 
 
+    # -- the quick scoring widget --------------------------------------
+
+    def test_the_scoring_widget_is_on_the_season_page(self):
+        html = self.client.get("/formula-x/season1").get_data(as_text=True)
+        self.assertIn('data-id="scoring"', html)
+        self.assertIn('name="fl_points"', html)
+        self.assertIn('name="penalty_points"', html)
+        self.assertIn('name="penalty_threshold"', html)
+
+    def test_the_widget_saves_all_three(self):
+        r = self.client.post("/seasons/1/scoring", data={
+            "fl_points": "1", "penalty_points": "1", "penalty_threshold": "6"})
+        self.assertEqual(r.status_code, 302)
+        row = self.db.execute("SELECT fl_points, penalty_points, "
+                              "penalty_threshold FROM season WHERE id = 1").fetchone()
+        self.assertEqual(tuple(row), (1, 1, 6))
+
+    def test_unticking_actually_clears(self):
+        self.client.post("/seasons/1/scoring", data={
+            "fl_points": "1", "penalty_points": "1", "penalty_threshold": "6"})
+        self.client.post("/seasons/1/scoring", data={"penalty_threshold": ""})
+        row = self.db.execute("SELECT fl_points, penalty_points, "
+                              "penalty_threshold FROM season WHERE id = 1").fetchone()
+        self.assertEqual(tuple(row), (0, 0, None))
+
+    def test_it_touches_nothing_else_on_the_season(self):
+        """The edit form rewrites every field; this must not."""
+        self.db.execute("UPDATE season SET points_scheme = '9,8,7', spec_hp = 900, "
+                        "summary = 'kept' WHERE id = 1")
+        self.db.commit()
+        self.client.post("/seasons/1/scoring", data={"fl_points": "1"})
+        row = self.db.execute("SELECT points_scheme, spec_hp, summary, fl_points "
+                              "FROM season WHERE id = 1").fetchone()
+        self.assertEqual(tuple(row), ("9,8,7", 900, "kept", 1))
+
+    def test_the_switch_moves_the_standings_immediately(self):
+        """The route must invalidate what compute_standings memoised."""
+        pid = self._kind("Track limits", 1)   # any kind; we want an FL
+        race = self._races(1)[0]
+        self.db.execute(
+            "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+            "finish_position, status, fastest_lap) VALUES (?, 1, 1, 1, "
+            "'classified', 1)", (race,))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        with ifma_app.app.test_request_context():
+            before = ifma_app.compute_standings(1)[0][0]["points"]
+        self.client.post("/seasons/1/scoring", data={"fl_points": "1"})
+        with ifma_app.app.test_request_context():
+            after = ifma_app.compute_standings(1)[0][0]["points"]
+        self.assertEqual(after, before + 1)
+
+    def test_an_unknown_season_is_not_found(self):
+        self.assertEqual(
+            self.client.post("/seasons/999999/scoring", data={}).status_code, 404)
+
     # -- regressions the adversarial review found ----------------------
 
     def test_the_note_survives_a_save(self):

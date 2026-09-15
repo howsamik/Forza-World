@@ -5062,6 +5062,38 @@ def season_detail(champ, n):
 
 
 
+@app.route("/seasons/<int:sid>/scoring", methods=["POST"])
+def save_season_scoring(sid):
+    """The two scoring switches and the ban threshold, saved on their own.
+
+    Deliberately NOT a slice of edit_season: that form rewrites every
+    field on the season, so using it to flip one switch means every other
+    value on the page has to be correct at the same moment. This touches
+    three columns and nothing else.
+    """
+    db = get_flask_db()
+    if db.execute("SELECT 1 FROM season WHERE id = ?", (sid,)).fetchone() is None:
+        abort(404)
+    fl = 1 if request.form.get("fl_points") else 0
+    pen = 1 if request.form.get("penalty_points") else 0
+    threshold = request.form.get("penalty_threshold", type=int)
+    db.execute(
+        "UPDATE season SET fl_points = ?, penalty_points = ?, "
+        "penalty_threshold = ? WHERE id = ?",
+        (fl, pen, threshold if threshold and threshold > 0 else None, sid))
+    # The switches feed compute_standings, so every memoised figure for
+    # this season is now stale.
+    invalidate_standings()
+    db.commit()
+    bits = []
+    bits.append("fastest lap %s" % ("scores a point" if fl else "scores nothing"))
+    bits.append("penalty points %s" % ("counted" if pen else "not counted"))
+    if pen and threshold:
+        bits.append("ban at %d" % threshold)
+    flash("Scoring updated - " + ", ".join(bits) + ".")
+    return redirect(url_for("season_detail", sid=sid))
+
+
 @app.route("/seasons/<int:sid>/end", methods=["POST"])
 def end_season(sid):
     """Trigger end-of-season processing."""

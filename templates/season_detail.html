@@ -95,7 +95,7 @@
     ('stat-makes','Manufacturers'), ('stat-budget','Grid budget'),
     ('grand','Season results'), ('constructors','Constructors'),
     ('progress','Season progression'), ('awards','Awards'),
-    ('penalties','Penalties'),
+    ('scoring','Scoring rules'), ('penalties','Penalties'),
     ('calendar','Race calendar'), ('gallery','Pictures'),
     ('standings','Part-season standings'), ('results','Race results'),
     ('teams','Entered teams'), ('staffcheck','Staff check')]
@@ -366,6 +366,45 @@
 </div>
 
 
+
+
+{# ══ Season scoring ═══════════════════════════════════════════════
+      The two switches that change what the tables above add up, on the
+      page where those tables are read. They also live on the season's
+      edit form, but that form rewrites every field on the season, so
+      flipping one switch there means every other value has to be right
+      at the same moment. ══ #}
+<div class="widget" data-id="scoring" style="--w:4; --h:3">
+  <div class="card reveal" style="height:100%">
+    <div class="card-head">
+      <div class="card-title"><svg><use href="#i-gear"/></svg>Scoring rules</div>
+      <span class="sort-note">Applies to this season only</span>
+    </div>
+    <form class="card-pad wbody" method="post" style="padding-top:4px"
+          action="{{ url_for('save_season_scoring', sid=season.id) }}">
+      <label class="qsw">
+        <input type="checkbox" name="fl_points" value="1"
+               {{ 'checked' if season.fl_points }}>
+        <span class="qsw-t">Fastest lap scores a point</span>
+        <span class="qsw-s">{{ board.awards.fl_total }} fastest lap{{ '' if board.awards.fl_total == 1 else 's' }} recorded this season</span>
+      </label>
+      <label class="qsw">
+        <input type="checkbox" name="penalty_points" value="1"
+               {{ 'checked' if season.penalty_points }}>
+        <span class="qsw-t">Penalty points are counted</span>
+        <span class="qsw-s">{{ board.penalties | length }} driver{{ '' if board.penalties | length == 1 else 's' }} penalised this season</span>
+      </label>
+      <div class="qsw-row">
+        <label for="qsw-th">Ban at</label>
+        <input id="qsw-th" type="number" name="penalty_threshold" min="0"
+               value="{{ season.penalty_threshold or '' }}" placeholder="no ban">
+        <span class="qsw-s">penalty points &rarr; misses the next season</span>
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit" style="margin-top:10px">
+        <svg><use href="#i-check"/></svg>Save scoring</button>
+    </form>
+  </div>
+</div>
 
 {# ══ Penalties ════════════════════════════════════════════════════
       Who collected what, and who it bans. The threshold belongs to the
