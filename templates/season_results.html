@@ -138,7 +138,11 @@
             </td>
             {#  Pick the offence and the points follow from it. The
                 number stays editable for a one-off that differs from the
-                tariff, and whatever is in it is what gets stored.  #}
+                tariff, and whatever is in it is what gets stored. The
+                note is the circumstances, and it is the reason the
+                `penalty` column exists - deleting this input is how the
+                first version of this grid came to NULL that column on
+                every save.  #}
             <td class="pc">
               <select class="pen-pick" name="penkind_{{ c.contract_id }}"
                       data-pts="#penpts-{{ c.contract_id }}"
@@ -151,14 +155,25 @@
                 {% endfor %}
                 {% if r and r.penalty_kind_id and r.penalty_kind_id not in penalties | map(attribute='id') | list %}
                 {#  An archived offence stays selectable on the result that
-                    already carries it, or saving the round would drop it. #}
-                <option value="{{ r.penalty_kind_id }}" selected>(archived penalty)</option>
+                    already carries it, or saving the round would drop it.
+                    It carries the points the result was given, so the
+                    picker treats them as this row's tariff instead of
+                    finding none and leaving the box alone.  #}
+                <option value="{{ r.penalty_kind_id }}" data-points="{{ r.penalty_pts }}"
+                        selected>(archived penalty)</option>
                 {% endif %}
               </select>
+              <input class="pen-note" type="text" name="pen_{{ c.contract_id }}"
+                     placeholder="note (optional)" value="{{ r.penalty or '' if r else '' }}"
+                     aria-label="Penalty note for {{ c.driver_name }}">
             </td>
+            {#  A stored 0 has to render as "0". An empty box means "take
+                the tariff", so rendering 0 as empty turned a deliberate
+                no-points penalty into the full tariff on the next save of
+                that round - even a save that touched a different driver. #}
             <td class="pc"><input type="number" id="penpts-{{ c.contract_id }}"
                        name="penpts_{{ c.contract_id }}" min="0" max="99"
-                       value="{{ r.penalty_pts or '' if r else '' }}"
+                       value="{{ r.penalty_pts if r and (r.penalty_pts or r.penalty_kind_id or r.penalty) else '' }}"
                        aria-label="Penalty points for {{ c.driver_name }}"></td>
             <td class="pc"><input type="number" name="slp_{{ c.contract_id }}" step="0.1"
                        value="{{ r.slp_gained or '' if r else '' }}"

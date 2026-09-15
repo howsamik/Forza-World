@@ -1777,6 +1777,9 @@ a.tile { text-decoration: none; color: inherit; }
   border-color: var(--accent); box-shadow: var(--focus-ring); }
 .rrg input::placeholder { color: var(--text-3); }
 .rrg input[type="radio"] { width: auto; height: auto; }
+/* The offence and its circumstances share one cell: the picker on top,
+   the note under it. The note is the reason race_result.penalty exists. */
+.rrg .pen-pick + .pen-note { margin-top: 4px; height: 26px; font-size: 11.5px; }
 .rrg td { vertical-align: middle; }
 
 /* ── Weather and time chips ──────────────────────────────────────

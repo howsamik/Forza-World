@@ -87,15 +87,19 @@
   {{ ui.layout_bar('season') }}
 </div>
 
+{#  The Bans panel only exists when there is a ban, so its chip only
+    exists then too. A chip pointing at a widget that is not in the DOM
+    does nothing when clicked, which reads as a broken button.  #}
 {{ ui.shelf('season', [
     ('stat-rounds','Rounds'), ('stat-teams','Teams'), ('stat-drivers','Drivers'),
     ('stat-makes','Manufacturers'), ('stat-budget','Grid budget'),
     ('grand','Season results'), ('constructors','Constructors'),
     ('progress','Season progression'), ('awards','Awards'),
-    ('penalties','Penalties'), ('bans','Bans'),
+    ('penalties','Penalties'),
     ('calendar','Race calendar'), ('gallery','Pictures'),
     ('standings','Part-season standings'), ('results','Race results'),
-    ('teams','Entered teams'), ('staffcheck','Staff check')]) }}
+    ('teams','Entered teams'), ('staffcheck','Staff check')]
+    + ([('bans','Bans')] if board.bans or board.serving else [])) }}
 
 <div class="wgrid" data-wgrid="season" style="--accent: {{ accent }}">
 
@@ -178,13 +182,13 @@
             <td class="gt-c dns" title="Round {{ r.n }} · {{ r.circuit }} · did not start">&mdash;</td>
             {% elif c.status == 'classified' %}
             <td class="gt-c {{ 'p' ~ c.pos if c.pos and c.pos <= 3 }} {{ 'fl' if c.fl }}"
-                title="Round {{ r.n }} · {{ r.circuit }} · P{{ c.pos or '—' }}{{ ' · fastest lap' if c.fl }}{{ ' · ' ~ c.pen if c.pen }} · {{ c.pts }} pt{{ '' if c.pts == 1 else 's' }}">
+                title="Round {{ r.n }} · {{ r.circuit }} · P{{ c.pos or '—' }}{{ ' · fastest lap' if c.fl }}{{ ' · ' ~ (c.pen_kind or c.pen_note) if c.pen }}{{ ' (' ~ c.pen_pts ~ ' pen pts)' if c.pen_pts }} · {{ c.pts }} pt{{ '' if c.pts == 1 else 's' }}">
               {% if c.fl %}<span class="gt-fl" aria-label="Fastest lap">FL</span>{% endif %}
               {% if c.pen %}<span class="gt-pen" aria-label="Penalty">P</span>{% endif %}
               <span class="v">{{ c.pos or '—' }}</span>
             </td>
             {% else %}
-            <td class="gt-c {{ c.status | lower }}" title="Round {{ r.n }} · {{ r.circuit }} · {{ c.tip }}{{ ' · ' ~ c.pen if c.pen }}">
+            <td class="gt-c {{ c.status | lower }}" title="Round {{ r.n }} · {{ r.circuit }} · {{ c.tip }}{{ ' · ' ~ (c.pen_kind or c.pen_note) if c.pen }}{{ ' (' ~ c.pen_pts ~ ' pen pts)' if c.pen_pts }}">
               {% if c.fl %}<span class="gt-fl" aria-label="Fastest lap">FL</span>{% endif %}
               {% if c.pen %}<span class="gt-pen" aria-label="Penalty">P</span>{% endif %}
               <span class="v">{{ '—' if c.status == 'DNS' else c.label }}</span>
@@ -389,7 +393,7 @@
         {% endif %}
         <div class="pen-list">
           {% for k in p.kinds %}
-          <span class="pen-chip" title="Round {{ k.round }}">{{ k.name }}{% if k.pts %} · {{ k.pts }}{% endif %}</span>
+          <span class="pen-chip" title="Round {{ k.round }}{{ ' — ' ~ k.note if k.note }}">{{ k.name }}{% if k.pts %} · {{ k.pts }}{% endif %}</span>
           {% endfor %}
         </div>
       </div>

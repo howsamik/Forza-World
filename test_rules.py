@@ -2440,7 +2440,11 @@ class TestSeasonBoard(IsolatedDBTestCase):
         self.assertTrue(cells[1]["fl"])
         self.assertEqual(cells[2]["status"], "DNF")
         self.assertIsNone(cells[2]["pos"])
-        self.assertEqual(cells[3]["pen"], "Track limits")
+        # `pen` is now "was this penalised at all", because the badge has
+        # to light for a catalogue penalty that carries no note. The text
+        # moved to pen_note and the offence to pen_kind.
+        self.assertTrue(cells[3]["pen"])
+        self.assertEqual(cells[3]["pen_note"], "Track limits")
         self.assertEqual(cells[3]["pen_pts"], 2)
         self.assertIsNone(cells[4])
 
@@ -2899,6 +2903,94 @@ class TestPenalties(IsolatedDBTestCase):
         self._give(1, self._races(1)[0], 1, pid)       # round 1 only
         page = self.client.get("/formula-x/season1").get_data(as_text=True)
         self.assertIn("did not start", page)
+
+
+    # -- regressions the adversarial review found ----------------------
+
+    def test_the_note_survives_a_save(self):
+        """The grid lost its free-text input once, and every save then
+        NULLed race_result.penalty - the column the red P badge reads."""
+        pid = self._kind("Causing a collision", 3)
+        form = {"race_id": self._races(1)[0], "circuit_id": 1}
+        for c in self.db.execute(
+                "SELECT c.id, c.driver_id FROM contract c "
+                "JOIN team_entry te ON te.id = c.team_entry_id "
+                "WHERE te.season_id = 1").fetchall():
+            form["status_%d" % c[0]] = "classified"
+            form["pos_%d" % c[0]] = str(c[1])
+            if c[1] == 1:
+                form["penkind_%d" % c[0]] = pid
+                form["pen_%d" % c[0]] = "Turn 4, lap 12"
+        self.client.post("/seasons/1/results/save", data=form)
+        self.assertEqual(self.db.execute(
+            "SELECT penalty FROM race_result WHERE driver_id = 1").fetchone()[0],
+            "Turn 4, lap 12")
+
+    def test_the_entry_grid_still_offers_the_note(self):
+        page = self.client.get("/formula-x/season1/results").get_data(as_text=True)
+        self.assertIn('name="pen_', page)
+
+    def test_a_catalogue_penalty_lights_the_badge(self):
+        """The badge was keyed on the free-text column, so a penalty
+        picked from the catalogue - the normal way - never lit it."""
+        pid = self._kind("Causing a collision", 3)
+        self._give(1, self._races(1)[0], 1, pid)      # no note at all
+        with ifma_app.app.test_request_context():
+            board = ifma_app.season_board(1)
+        cell = [d for d in board["drivers"] if d["id"] == 1][0]["cells"][self._races(1)[0]]
+        self.assertTrue(cell["pen"])
+        self.assertEqual(cell["pen_kind"], "Causing a collision")
+        page = self.client.get("/formula-x/season1").get_data(as_text=True)
+        self.assertIn('class="gt-pen"', page)
+
+    def test_a_deliberate_zero_survives_a_resave(self):
+        """A stored 0 rendered as an empty box, and an empty box means
+        "take the tariff" - so re-saving the round for an unrelated edit
+        turned a deliberate no-points penalty into the full tariff."""
+        pid = self._kind("Causing a collision", 3)
+        race = self._races(1)[0]
+        self._give(1, race, 1, pid, points=0)
+        self.assertEqual(self.db.execute(
+            "SELECT penalty_pts FROM race_result WHERE driver_id = 1").fetchone()[0], 0)
+
+        # What the browser would send back after a reload: the box holds
+        # whatever the template rendered.
+        page = self.client.get("/formula-x/season1/results?race_id=%d" % race
+                               ).get_data(as_text=True)
+        import re as _re
+        box = _re.search(r'id="penpts-1"[^>]*value="([^"]*)"', page)
+        self.assertIsNotNone(box, "the points box is missing")
+        self.assertEqual(box.group(1), "0", "a stored 0 must render as 0")
+
+        form = {"race_id": race, "circuit_id": 1,
+                "status_1": "classified", "pos_1": "1",
+                "penkind_1": pid, "penpts_1": box.group(1),
+                "status_2": "classified", "pos_2": "2"}
+        self.client.post("/seasons/1/results/save", data=form)
+        self.assertEqual(self.db.execute(
+            "SELECT penalty_pts FROM race_result WHERE driver_id = 1").fetchone()[0], 0)
+
+    def test_an_archived_penalty_keeps_its_points_on_the_form(self):
+        """The fallback option carried no tariff, so the picker had
+        nothing to apply on a row holding an archived offence."""
+        pid = self._kind("Old rule", 4)
+        race = self._races(1)[0]
+        self._give(1, race, 1, pid)
+        self.client.post("/penalties/%d/archive" % pid)
+        page = self.client.get("/formula-x/season1/results?race_id=%d" % race
+                               ).get_data(as_text=True)
+        self.assertIn("(archived penalty)", page)
+        self.assertRegex(page, r'value="%d" data-points="4"' % pid)
+
+    def test_the_bans_chip_only_exists_when_the_panel_does(self):
+        """A shelf chip pointing at a widget that is not in the DOM does
+        nothing when clicked, which reads as a broken button."""
+        quiet = self.client.get("/formula-x/season1").get_data(as_text=True)
+        self.assertNotIn('data-id="bans"', quiet)
+        big = self._kind("Everything", 50)
+        self._give(1, self._races(1)[0], 1, big)
+        loud = self.client.get("/formula-x/season1").get_data(as_text=True)
+        self.assertIn('data-id="bans"', loud)
 
 
 if __name__ == "__main__":

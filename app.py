@@ -4375,7 +4375,8 @@ def season_penalty_tally(season_id):
         e["count"] += 1
         e["kinds"].append({
             "round": r["round_number"], "pts": r["penalty_pts"] or 0,
-            "name": r["kind_name"] or r["penalty"] or "Penalty"})
+            "name": r["kind_name"] or r["penalty"] or "Penalty",
+            "note": r["penalty"] if r["kind_name"] else None})
     return out
 
 
@@ -4598,11 +4599,12 @@ def season_board(sid):
 
     results = db.execute("""
         SELECT rr.*, d.full_name, d.nationality, te.team_name, te.entry_name,
-               te.color_primary, race.round_number
+               te.color_primary, race.round_number, pk.name AS kind_name
         FROM race_result rr
         JOIN driver d ON d.id = rr.driver_id
         JOIN team_entry te ON te.id = rr.team_entry_id
         JOIN race ON race.id = rr.race_id
+        LEFT JOIN penalty_kind pk ON pk.id = rr.penalty_kind_id
         WHERE race.season_id = ?
         ORDER BY race.round_number, (rr.finish_position IS NULL), rr.finish_position
     """, (sid,)).fetchall()
@@ -4630,7 +4632,13 @@ def season_board(sid):
         key, label, tip = read_status(r["status"])
         row["cells"][r["race_id"]] = {
             "pos": pos, "status": key, "label": label, "tip": tip,
-            "fl": bool(r["fastest_lap"]), "pen": r["penalty"],
+            "fl": bool(r["fastest_lap"]),
+            # A cell is penalised if it names an offence OR carries a
+            # note OR cost points. Keying the badge on the free-text
+            # column alone meant a penalty picked from the catalogue -
+            # the normal way to enter one - never lit it.
+            "pen": bool(r["penalty_kind_id"] or r["penalty"] or penp),
+            "pen_kind": r["kind_name"], "pen_note": r["penalty"],
             "pen_pts": penp, "pts": base + flp,
             "win": classified and pos == 1,
             "podium": classified and pos is not None and pos <= 3,
