@@ -3485,6 +3485,43 @@ class TestYearLabel(IsolatedDBTestCase):
                 "SELECT id FROM year WHERE year_number = 2").fetchone()[0]
             self.assertLess(ifma_app.year_order(first), ifma_app.year_order(second))
 
+    def test_the_migration_never_renumbers_a_numbered_year(self):
+        """This is the bug that ate the calendar.
+
+        The cycle-to-year backfill renumbered EVERY row from 1 in id
+        order on every launch, which made year_number a synonym for
+        "position in the id sequence". A year inserted to sit at the
+        FRONT of the calendar carries the highest id, so the next launch
+        renumbered it to the back and the season in it jumped to the far
+        end of the timeline.
+        """
+        # A calendar whose numbers deliberately disagree with id order.
+        self.db.execute("DELETE FROM year")
+        self.db.execute("INSERT INTO year (id, year_number, name) "
+                        "VALUES (10, 2, 'Year 1')")
+        self.db.execute("INSERT INTO year (id, year_number, name) "
+                        "VALUES (20, 1, 'Year 0')")   # newer row, earlier year
+        self.db.commit()
+
+        database.init_db()
+
+        rows = {r["id"]: r["year_number"] for r in
+                self.db.execute("SELECT id, year_number FROM year")}
+        self.assertEqual(rows[20], 1, "the later id must keep the earlier year")
+        self.assertEqual(rows[10], 2)
+
+    def test_the_migration_numbers_only_what_has_no_number(self):
+        self.db.execute("DELETE FROM year")
+        self.db.execute("INSERT INTO year (id, year_number, name) "
+                        "VALUES (10, 5, 'Year 4')")
+        self.db.execute("INSERT INTO year (id, name) VALUES (11, 'unnamed')")
+        self.db.commit()
+        database.init_db()
+        rows = {r["id"]: (r["year_number"], r["name"]) for r in
+                self.db.execute("SELECT id, year_number, name FROM year")}
+        self.assertEqual(rows[10], (5, "Year 4"), "an existing number is untouched")
+        self.assertEqual(rows[11], (6, "Year 5"), "a missing one continues past it")
+
     def test_year_order_falls_back_to_the_id(self):
         """A row predating the year_number column must still compare."""
         self.db.execute("INSERT INTO year (id, name) VALUES (99, 'Old')")

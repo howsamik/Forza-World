@@ -97,16 +97,30 @@ def _rename_cycles_to_years(cur):
     if "year_number" not in cols("year"):
         cur.execute("ALTER TABLE year ADD COLUMN year_number INTEGER")
 
-    # Years are numbered from 1 in the order they were created, and the
-    # name is derived from the number: there is nothing here for a user
-    # to name, so there is nothing to disagree with. Rows are only
-    # written where they actually differ.
-    for n, row in enumerate(cur.execute("SELECT id FROM year ORDER BY id")
-                            .fetchall(), start=1):
-        cur.execute(
-            "UPDATE year SET year_number = ?, name = ? "
-            "WHERE id = ? AND (year_number IS NOT ? OR name IS NOT ?)",
-            (n, "Year %d" % (n - 1), row[0], n, "Year %d" % (n - 1)))
+    # Give a number to any year that has none, continuing past whatever
+    # is already numbered. Rows that HAVE one are left exactly as they
+    # are.
+    #
+    # This used to renumber every row from 1 in id order on every single
+    # launch, which quietly made year_number a synonym for "position in
+    # the id sequence" - so a year inserted to sit at the FRONT of the
+    # calendar was renumbered to the back the next time the app started,
+    # and the season in it jumped to the far end of the timeline. The
+    # number is the calendar's own order and must be free to disagree
+    # with the order the rows happened to be created in.
+    used = {r[0] for r in cur.execute(
+        "SELECT year_number FROM year WHERE year_number IS NOT NULL")}
+    nxt = (max(used) + 1) if used else 1
+    for row in cur.execute(
+            "SELECT id FROM year WHERE year_number IS NULL ORDER BY id").fetchall():
+        cur.execute("UPDATE year SET year_number = ?, name = ? WHERE id = ?",
+                    (nxt, "Year %d" % (nxt - 1), row[0]))
+        nxt += 1
+
+    # The name is derived, so it is kept in step - but only the name.
+    cur.execute(
+        "UPDATE year SET name = 'Year ' || (year_number - 1) "
+        "WHERE year_number IS NOT NULL AND name IS NOT 'Year ' || (year_number - 1)")
 
 
 def init_db():
