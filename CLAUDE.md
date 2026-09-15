@@ -116,20 +116,32 @@ route, and `year.name` is derived from `year_number` rather than typed.
 A season form names its year by NUMBER and `ensure_years()` fills any gap
 up to it, because a calendar with a hole in it cannot be ordered.
 
-**The calendar starts at year 0**, and that is not a typo: GP-Sprint
-season 1 ran before Formula X existed. The floor is year 1 for anything
-that does not name 0 — entering season 1 into year 3 still creates 1, 2
-and 3 — but `ensure_years()` grows the calendar downwards as well as
-upwards.
+**The calendar is STORED from 1 and SHOWN from 0.** GP-Sprint season 1
+ran before Formula X existed, so the first year of the history reads
+"Year 0" — but `year.year_number` runs 1..n with no zero and no holes.
+Exactly two functions carry the offset, and nothing else may do the sum:
+`year_label(stored)` for what a person reads and `year_stored(shown)`
+for what goes in the column. `year_name()` derives the display name from
+them, and `year_label` is a Jinja global for the two timeline rulers.
+Conversion happens only where a number meets a person: the rulers, the
+derived name, and `posted_year_id`. `ensure_years`, `year_id_for` and
+every query speak stored numbers.
 
-Two consequences, and both of them shipped as bugs before they were
-caught. **Years no longer order by `year.id`**: year 0 was inserted last
-and carries the HIGHEST id, so anything asking "which came first" reads
-`year_number`, via `year_order(year_id)` for the `(year, quarter)` pairs
-that `ranges_overlap` compares. And **nothing may test a year number for
-truthiness** — `if not number`, `if n and n > 0`, `{{ y.year_number or
-loop.index }}` each read year 0 as "no year", which is how the timeline
-ruler came to print "1, 1, 2, 3". Use `is not None`.
+A literal year 0 was tried first, on 2026-09-15, and abandoned the same
+day. Two reasons, both of which bit: zero is falsy, so `if not number`,
+`if n and n > 0` and `{{ y.year_number or loop.index }}` each read it as
+"no year given" — the last is why the ruler printed "1, 1, 2, 3"; and
+the row had to be inserted last, so it carried the HIGHEST id and any
+code still ordering years by `id` drew the first season of the history at
+the far right of the timeline.
+
+Which is also why **years no longer order by `year.id`** anywhere. The
+two have run in step by accident, not by construction, ever since the
+`cycle` rename left ids starting at 23. Anything asking "which came
+first" reads `year_number`, including the `(year, quarter)` pairs
+`ranges_overlap` compares — through `year_order(year_id)`, which falls
+back to the id where `year_number` is NULL, exactly as ordering behaved
+before that column existed.
 
 The table was called `cycle` up to v1.5. The rename runs at the TOP of
 `init_db()`, before the CREATE TABLE block rather than inside

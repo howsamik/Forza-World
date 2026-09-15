@@ -2018,28 +2018,33 @@ class TestYearCalendar(IsolatedDBTestCase):
         self.db.commit()
 
     def test_entering_a_season_into_a_new_year_creates_it(self):
+        """The form speaks the number the customer READS, counted from 0."""
         self.client.post("/seasons/add", data={
             "era_id": 1, "year_number": 3, "season_number": 1}, follow_redirects=True)
         years = self.db.execute(
             "SELECT year_number, name FROM year ORDER BY year_number").fetchall()
-        self.assertEqual([y["year_number"] for y in years], [1, 2, 3])
-        self.assertEqual([y["name"] for y in years], ["Year 1", "Year 2", "Year 3"])
+        # Typed "3" - so years 0 through 3 exist, stored 1 through 4.
+        self.assertEqual([y["year_number"] for y in years], [1, 2, 3, 4])
+        self.assertEqual([y["name"] for y in years],
+                         ["Year 0", "Year 1", "Year 2", "Year 3"])
 
     def test_the_season_lands_in_the_year_it_named(self):
         self.client.post("/seasons/add", data={
             "era_id": 1, "year_number": 2, "season_number": 1}, follow_redirects=True)
-        n = self.db.execute(
-            "SELECT y.year_number n FROM season s JOIN year y ON y.id = s.year_id"
-        ).fetchone()["n"]
-        self.assertEqual(n, 2)
+        row = self.db.execute(
+            "SELECT y.year_number n, y.name FROM season s "
+            "JOIN year y ON y.id = s.year_id").fetchone()
+        self.assertEqual(row["name"], "Year 2")
+        self.assertEqual(row["n"], 3)          # stored one higher
 
     def test_an_existing_year_is_reused_not_duplicated(self):
         for i in (1, 2):
             self.client.post("/seasons/add", data={
                 "era_id": 1, "year_number": 2, "season_number": i},
                 follow_redirects=True)
+        # Years 0, 1 and 2 exist once each.
         self.assertEqual(
-            self.db.execute("SELECT COUNT(*) c FROM year").fetchone()["c"], 2)
+            self.db.execute("SELECT COUNT(*) c FROM year").fetchone()["c"], 3)
 
     def test_years_cannot_be_managed_by_hand_any_more(self):
         for url in ("/years/add", "/years/1/edit", "/years/1/delete"):
@@ -3417,65 +3422,68 @@ class TestLaunchGuards(IsolatedDBTestCase):
 
 
 # ======================================================================
-#  Year zero
+#  The calendar is stored from 1 and shown from 0
 # ======================================================================
-class TestYearZero(IsolatedDBTestCase):
-    """The calendar grows downwards, and 0 is a year.
+class TestYearLabel(IsolatedDBTestCase):
+    """GP-Sprint season 1 ran before Formula X, so the first year reads
+    "Year 0". It is STORED as 1.
 
-    GP-Sprint season 1 ran before Formula X existed. Every bug these
-    pin is the same bug: zero is falsy, so "no year given" and "year 0"
-    looked identical to `if n`, to `or`, and to `if not number`.
+    Storing a literal 0 was tried first and abandoned: zero is falsy, so
+    every `if n` becomes a trap, and the row had to be inserted last so
+    it carried the highest id - which drew that season at the far right
+    of the timeline instead of the far left. The offset lives in exactly
+    two functions and nothing else may do the sum.
     """
 
-    def test_a_fresh_calendar_still_starts_at_one(self):
-        """Entering season 1 into year 3 creates 1, 2 and 3 - not 0."""
+    def test_the_offset_is_one(self):
+        self.assertEqual(ifma_app.year_label(1), 0)
+        self.assertEqual(ifma_app.year_label(21), 20)
+        self.assertEqual(ifma_app.year_stored(0), 1)
+        self.assertEqual(ifma_app.year_stored(20), 21)
+
+    def test_it_round_trips(self):
+        for shown in range(0, 25):
+            self.assertEqual(ifma_app.year_label(ifma_app.year_stored(shown)), shown)
+
+    def test_nothing_stays_nothing(self):
+        """A blank field is not year 0."""
+        self.assertIsNone(ifma_app.year_label(None))
+        self.assertIsNone(ifma_app.year_stored(None))
+        self.assertIsNone(ifma_app.year_stored(""))
+
+    def test_the_derived_name_is_the_label(self):
+        self.assertEqual(ifma_app.year_name(1), "Year 0")
+        self.assertEqual(ifma_app.year_name(21), "Year 20")
+
+    def test_stored_numbers_never_reach_zero(self):
         with ifma_app.app.test_request_context():
             ifma_app.ensure_years(3)
         nums = [r[0] for r in self.db.execute(
             "SELECT year_number FROM year ORDER BY year_number")]
         self.assertEqual(nums, [1, 2, 3])
+        self.assertGreaterEqual(min(nums), 1)
 
-    def test_year_zero_is_created_when_it_is_named(self):
-        with ifma_app.app.test_request_context():
-            made = ifma_app.ensure_years(0)
-        self.assertIn(0, made)
-        self.assertEqual(self.db.execute(
-            "SELECT name FROM year WHERE year_number = 0").fetchone()[0], "Year 0")
+    def test_years_created_by_the_form_carry_the_label_as_their_name(self):
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (9, 'T', 1)")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (9, 9, 'E')")
+        self.db.commit()
+        self.client = ifma_app.app.test_client()
+        self.client.post("/seasons/add", data={
+            "era_id": 9, "year_number": 0, "season_number": 1}, follow_redirects=True)
+        row = self.db.execute(
+            "SELECT y.year_number n, y.name FROM season s "
+            "JOIN year y ON y.id = s.year_id").fetchone()
+        self.assertEqual((row["n"], row["name"]), (1, "Year 0"))
 
-    def test_the_calendar_grows_downwards(self):
+    def test_year_order_still_compares_by_number(self):
+        """Ids need not run in step with numbers; the number is what means when."""
         with ifma_app.app.test_request_context():
-            ifma_app.ensure_years(3)
-            ifma_app.ensure_years(0)
-        nums = [r[0] for r in self.db.execute(
-            "SELECT year_number FROM year ORDER BY year_number")]
-        self.assertEqual(nums, [0, 1, 2, 3])
-
-    def test_year_zero_sorts_first_despite_its_id(self):
-        """It is inserted last, so it carries the highest id."""
-        with ifma_app.app.test_request_context():
-            ifma_app.ensure_years(3)
-            ifma_app.ensure_years(0)
-        by_id = [r[0] for r in self.db.execute(
-            "SELECT year_number FROM year ORDER BY id")]
-        by_num = [r[0] for r in self.db.execute(
-            "SELECT year_number FROM year ORDER BY year_number")]
-        self.assertEqual(by_id[-1], 0, "year 0 should hold the highest id")
-        self.assertEqual(by_num, [0, 1, 2, 3])
-
-    def test_year_id_for_does_not_read_zero_as_nothing(self):
-        with ifma_app.app.test_request_context():
-            self.assertIsNotNone(ifma_app.year_id_for(0))
-            self.assertIsNone(ifma_app.year_id_for(None))
-            self.assertIsNone(ifma_app.year_id_for(""))
-
-    def test_year_order_compares_by_number_not_id(self):
-        with ifma_app.app.test_request_context():
-            ifma_app.ensure_years(3)
-            zero = ifma_app.ensure_years(0)[0]
-            one = self.db.execute(
+            ifma_app.ensure_years(2)
+            first = self.db.execute(
                 "SELECT id FROM year WHERE year_number = 1").fetchone()[0]
-            self.assertGreater(zero, one, "year 0 should have the higher id")
-            self.assertLess(ifma_app.year_order(zero), ifma_app.year_order(one))
+            second = self.db.execute(
+                "SELECT id FROM year WHERE year_number = 2").fetchone()[0]
+            self.assertLess(ifma_app.year_order(first), ifma_app.year_order(second))
 
     def test_year_order_falls_back_to_the_id(self):
         """A row predating the year_number column must still compare."""
@@ -3483,23 +3491,6 @@ class TestYearZero(IsolatedDBTestCase):
         self.db.commit()
         with ifma_app.app.test_request_context():
             self.assertEqual(ifma_app.year_order(99), 99)
-
-    def test_a_span_in_year_zero_comes_before_year_one(self):
-        with ifma_app.app.test_request_context():
-            ifma_app.ensure_years(1)
-            zero = ifma_app.ensure_years(0)[0]
-            one = self.db.execute(
-                "SELECT id FROM year WHERE year_number = 1").fetchone()[0]
-            early = ifma_app.season_span(
-                {"year_id": zero, "start_quarter": 2,
-                 "end_year_id": None, "end_quarter": 3})
-            late = ifma_app.season_span(
-                {"year_id": one, "start_quarter": 1,
-                 "end_year_id": None, "end_quarter": 4})
-            # They must NOT overlap, and the year-0 one must be first.
-            self.assertFalse(ifma_app.ranges_overlap(early[0], early[1],
-                                                     late[0], late[1]))
-            self.assertLess(early[0], late[0])
 
 
 if __name__ == "__main__":

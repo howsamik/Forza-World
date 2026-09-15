@@ -69,7 +69,7 @@
           </div>
           <div class="field">
             <label for="s-year">Starts in year</label>
-            <input id="s-year" type="number" name="year_number" min="1" required
+            <input id="s-year" type="number" name="year_number" min="0" required
                    value="{{ latest_year or 1 }}">
             <div class="hint">The calendar fills any gap up to this number on its own.</div>
           </div>
@@ -81,7 +81,7 @@
           </div>
           <div class="field">
             <label for="s-ec">Ends in year</label>
-            <input id="s-ec" type="number" name="end_year_number" min="1"
+            <input id="s-ec" type="number" name="end_year_number" min="0"
                    placeholder="Same year">
           </div>
           <div class="field">

@@ -106,7 +106,7 @@ def _rename_cycles_to_years(cur):
         cur.execute(
             "UPDATE year SET year_number = ?, name = ? "
             "WHERE id = ? AND (year_number IS NOT ? OR name IS NOT ?)",
-            (n, f"Year {n}", row[0], n, f"Year {n}"))
+            (n, "Year %d" % (n - 1), row[0], n, "Year %d" % (n - 1)))
 
 
 def init_db():

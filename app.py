@@ -2403,6 +2403,45 @@ def timeline():
     return render_template("timeline.html", m=m, stats=stats,
                            blueprints=blueprints, cards=timeline_cards(m))
 
+
+# ---------------------------------------------------------------------------
+# The calendar is stored from 1 and shown from 0
+#
+# GP-Sprint season 1 ran before Formula X existed, so the first year of
+# the history is "year 0" to the person reading it. Storing a literal 0
+# was worse than this: zero is falsy, so every `if n` becomes a trap, and
+# the row sorts by an id that no longer matches its meaning.
+#
+# So the column runs 1..n with no holes, and exactly two functions carry
+# the offset. Nothing else may do the arithmetic.
+# ---------------------------------------------------------------------------
+YEAR_EPOCH = 1          # the stored number of the year shown as 0
+
+
+def year_label(stored):
+    """Stored year number -> the number a person reads. 1 -> 0."""
+    if stored is None:
+        return None
+    return int(stored) - YEAR_EPOCH
+
+
+def year_stored(shown):
+    """The number a person typed -> the stored year number. 0 -> 1."""
+    if shown is None or shown == "":
+        return None
+    return int(shown) + YEAR_EPOCH
+
+
+def year_name(stored):
+    """The derived display name of a stored year number."""
+    return "Year %d" % year_label(stored)
+
+
+app.jinja_env.globals.update(year_label=year_label, year_name=year_name)
+
+
+
+
 def ensure_years(*numbers):
     """Make sure the calendar reaches the given year numbers.
 
@@ -2412,16 +2451,15 @@ def ensure_years(*numbers):
     year's name is derived from its number, so there is nothing to name
     and nothing to get wrong.
 
-    Year 0 exists: GP-Sprint season 1 ran before Formula X did. The
-    calendar is therefore 0-based at the bottom and unbounded at the top,
-    and nothing may test a year number for truthiness.
+    These are STORED numbers, which start at 1. What the customer calls
+    "year 0" - GP-Sprint season 1, before Formula X existed - is stored
+    as 1. See year_label / year_stored; nothing else may do that sum.
 
     Returns {year_number: year_id} for every number asked for.
     """
-    # `is not None`, not truthiness: year 0 is a real year - GP-Sprint
-    # season 1 ran in it, before Formula X existed - and `if n` reads it
-    # as "no year given".
-    wanted = sorted({int(n) for n in numbers if n is not None and int(n) >= 0})
+    # Stored numbers, always 1 or more. What the customer calls "year 0"
+    # is stored as 1 - see year_label / year_stored.
+    wanted = sorted({int(n) for n in numbers if n is not None and int(n) >= 1})
     db = get_flask_db()
     if not wanted:
         return {}
@@ -2431,18 +2469,15 @@ def ensure_years(*numbers):
     # ordered, and the hole can now be at either end: asking for year 23
     # when it stops at 20 creates 21-23, and asking for year 0 when it
     # starts at 1 creates 0.
-    if have:
-        below = range(min(wanted), min(have))       # grow downwards
-        above = range(max(have) + 1, max(wanted) + 1)
-    else:
-        # Nothing yet. The calendar's floor is year 1 - entering season 1
-        # into year 3 should still create 1, 2 and 3, because a calendar
-        # with a hole in it cannot be ordered. Year 0 exists only when it
-        # is asked for by name.
-        below, above = range(0), range(min(1, min(wanted)), max(wanted) + 1)
-    for n in list(below) + list(above):
+    # A calendar with a hole in it cannot be ordered, so asking for a
+    # year past the end fills everything up to it. There is no hole at
+    # the bottom to fill: the sequence always starts at 1.
+    lowest = min(have) if have else 1
+    highest = max(have) if have else 0
+    for n in list(range(min(wanted), lowest)) + \
+             list(range(highest + 1, max(wanted) + 1)):
         cur = db.execute("INSERT INTO year (name, year_number) VALUES (?, ?)",
-                         (f"Year {n}", n))
+                         (year_name(n), n))
         have[n] = cur.lastrowid
     return {n: have[n] for n in wanted if n in have}
 
@@ -2456,16 +2491,18 @@ def year_id_for(number):
 def posted_year_id(field_number, field_id):
     """Resolve a posted year, creating it if the season reaches past the end.
 
-    A season form names the year by its NUMBER, because that is what a
-    human knows — "season 21 runs in year 21". Entering a number the
-    calendar has not reached yet is how a new year comes into existence;
-    there is no other way to make one. The _id field is still read as a
-    fallback, because several older forms and the tests address a year by
-    its row id.
+    A season form names the year by the number the customer READS - the
+    one on the timeline, counted from 0. Entering a number the calendar
+    has not reached yet is how a new year comes into existence; there is
+    no other way to make one. The _id field is still read as a fallback,
+    because several older forms and the tests address a year by its row
+    id, and those are stored numbers already.
     """
+    # The form shows and takes the LABEL - what the customer reads on the
+    # timeline - so it is converted here, at the boundary, and nowhere else.
     n = request.form.get(field_number, type=int)
     if n is not None:
-        return year_id_for(n)
+        return year_id_for(year_stored(n))
     return request.form.get(field_id, type=int) or None
 
 # ===========================================================================

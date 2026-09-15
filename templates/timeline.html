@@ -75,7 +75,7 @@
       <div class="tlx-ruler">
         {% for y in m.years %}
         <div class="tlx-y {{ 'now' if loop.index0 == m.now }} {{ 'fifth' if loop.index % 5 == 0 or loop.index0 == m.now }}"
-             style="--i: {{ loop.index0 }}"><span>{{ 'Year ' if loop.index0 == m.now }}{{ y.year_number if y.year_number is not none else loop.index }}</span></div>
+             style="--i: {{ loop.index0 }}"><span>{{ 'Year ' if loop.index0 == m.now }}{{ year_label(y.year_number) if y.year_number is not none else loop.index0 }}</span></div>
         {% endfor %}
       </div>
 
