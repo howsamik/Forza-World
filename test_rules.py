@@ -3416,5 +3416,91 @@ class TestLaunchGuards(IsolatedDBTestCase):
         self.assertIn("IFMA_NEW_DB", said)
 
 
+# ======================================================================
+#  Year zero
+# ======================================================================
+class TestYearZero(IsolatedDBTestCase):
+    """The calendar grows downwards, and 0 is a year.
+
+    GP-Sprint season 1 ran before Formula X existed. Every bug these
+    pin is the same bug: zero is falsy, so "no year given" and "year 0"
+    looked identical to `if n`, to `or`, and to `if not number`.
+    """
+
+    def test_a_fresh_calendar_still_starts_at_one(self):
+        """Entering season 1 into year 3 creates 1, 2 and 3 - not 0."""
+        with ifma_app.app.test_request_context():
+            ifma_app.ensure_years(3)
+        nums = [r[0] for r in self.db.execute(
+            "SELECT year_number FROM year ORDER BY year_number")]
+        self.assertEqual(nums, [1, 2, 3])
+
+    def test_year_zero_is_created_when_it_is_named(self):
+        with ifma_app.app.test_request_context():
+            made = ifma_app.ensure_years(0)
+        self.assertIn(0, made)
+        self.assertEqual(self.db.execute(
+            "SELECT name FROM year WHERE year_number = 0").fetchone()[0], "Year 0")
+
+    def test_the_calendar_grows_downwards(self):
+        with ifma_app.app.test_request_context():
+            ifma_app.ensure_years(3)
+            ifma_app.ensure_years(0)
+        nums = [r[0] for r in self.db.execute(
+            "SELECT year_number FROM year ORDER BY year_number")]
+        self.assertEqual(nums, [0, 1, 2, 3])
+
+    def test_year_zero_sorts_first_despite_its_id(self):
+        """It is inserted last, so it carries the highest id."""
+        with ifma_app.app.test_request_context():
+            ifma_app.ensure_years(3)
+            ifma_app.ensure_years(0)
+        by_id = [r[0] for r in self.db.execute(
+            "SELECT year_number FROM year ORDER BY id")]
+        by_num = [r[0] for r in self.db.execute(
+            "SELECT year_number FROM year ORDER BY year_number")]
+        self.assertEqual(by_id[-1], 0, "year 0 should hold the highest id")
+        self.assertEqual(by_num, [0, 1, 2, 3])
+
+    def test_year_id_for_does_not_read_zero_as_nothing(self):
+        with ifma_app.app.test_request_context():
+            self.assertIsNotNone(ifma_app.year_id_for(0))
+            self.assertIsNone(ifma_app.year_id_for(None))
+            self.assertIsNone(ifma_app.year_id_for(""))
+
+    def test_year_order_compares_by_number_not_id(self):
+        with ifma_app.app.test_request_context():
+            ifma_app.ensure_years(3)
+            zero = ifma_app.ensure_years(0)[0]
+            one = self.db.execute(
+                "SELECT id FROM year WHERE year_number = 1").fetchone()[0]
+            self.assertGreater(zero, one, "year 0 should have the higher id")
+            self.assertLess(ifma_app.year_order(zero), ifma_app.year_order(one))
+
+    def test_year_order_falls_back_to_the_id(self):
+        """A row predating the year_number column must still compare."""
+        self.db.execute("INSERT INTO year (id, name) VALUES (99, 'Old')")
+        self.db.commit()
+        with ifma_app.app.test_request_context():
+            self.assertEqual(ifma_app.year_order(99), 99)
+
+    def test_a_span_in_year_zero_comes_before_year_one(self):
+        with ifma_app.app.test_request_context():
+            ifma_app.ensure_years(1)
+            zero = ifma_app.ensure_years(0)[0]
+            one = self.db.execute(
+                "SELECT id FROM year WHERE year_number = 1").fetchone()[0]
+            early = ifma_app.season_span(
+                {"year_id": zero, "start_quarter": 2,
+                 "end_year_id": None, "end_quarter": 3})
+            late = ifma_app.season_span(
+                {"year_id": one, "start_quarter": 1,
+                 "end_year_id": None, "end_quarter": 4})
+            # They must NOT overlap, and the year-0 one must be first.
+            self.assertFalse(ifma_app.ranges_overlap(early[0], early[1],
+                                                     late[0], late[1]))
+            self.assertLess(early[0], late[0])
+
+
 if __name__ == "__main__":
     unittest.main()

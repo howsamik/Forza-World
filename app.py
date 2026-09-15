@@ -1001,9 +1001,11 @@ def staff_tier_names():
 def ranges_overlap(a_start, a_end, b_start, b_end):
     """True when two (year_id, quarter) ranges share any ground.
 
-    Each bound is a (year_id, quarter) tuple, or None for open-ended: a None
-    start reaches back indefinitely, a None end means still running. Years
-    order by year.id (CLAUDE.md), so the pairs compare directly.
+    Each bound is a (year NUMBER, quarter) tuple, or None for open-ended:
+    a None start reaches back indefinitely, a None end means still
+    running. The number is what means "when" - year.id agreed with it
+    only until the calendar grew downwards to hold year 0, and a year 0
+    inserted today carries the HIGHEST id of all.
 
     Two ranges overlap when each starts on or before the other ends.
     """
@@ -1014,11 +1016,34 @@ def ranges_overlap(a_start, a_end, b_start, b_end):
     return True
 
 
+def year_order(year_id):
+    """The year NUMBER behind a year id, for comparing two positions.
+
+    Row ids ran in step with year numbers right up until the calendar
+    had to hold year 0 - GP-Sprint season 1, which ran before Formula X
+    existed - and that row took the highest id in the table. Anything
+    that asks "which of these came first" has to ask the number.
+    """
+    cache = g.setdefault("_year_order", None)
+    if cache is None:
+        # year_number arrived in a migration, so a row can still be
+        # missing one. Fall back to the id, which is exactly what
+        # ordering used before the column existed - returning None makes
+        # every comparison silently equal instead of loudly wrong.
+        cache = {r["id"]: (r["year_number"] if r["year_number"] is not None
+                           else r["id"])
+                 for r in get_flask_db().execute(
+                     "SELECT id, year_number FROM year")}
+        g._year_order = cache
+    return cache.get(year_id, year_id)
+
+
 def season_span(season):
     """(start, end) position pair for a season row. A season may run into a
     later year, in which case end_year_id carries it."""
-    start = (season["year_id"], season["start_quarter"] or 1)
-    end = (season["end_year_id"] or season["year_id"], season["end_quarter"] or 4)
+    start = (year_order(season["year_id"]), season["start_quarter"] or 1)
+    end = (year_order(season["end_year_id"] or season["year_id"]),
+           season["end_quarter"] or 4)
     return start, end
 
 
@@ -1028,9 +1053,9 @@ def appointment_span(appt):
     A null end_year_id means still in post, which is what makes an open
     appointment cover every future season with nothing to re-enter."""
     start = (None if appt["start_year_id"] is None
-             else (appt["start_year_id"], appt["start_quarter"] or 1))
+             else (year_order(appt["start_year_id"]), appt["start_quarter"] or 1))
     end = (None if appt["end_year_id"] is None
-           else (appt["end_year_id"], appt["end_quarter"] or 4))
+           else (year_order(appt["end_year_id"]), appt["end_quarter"] or 4))
     return start, end
 
 
@@ -1557,6 +1582,7 @@ def invalidate_standings():
     g.pop("_scheme_cache", None)
     g.pop("_scoring_cache", None)
     g.pop("_threshold_cache", None)
+    g.pop("_year_order", None)
     g.pop("_staff_prestige", None)
     g.pop("season_titles", None)
 
@@ -1967,7 +1993,7 @@ def index():
     """Command Centre dashboard: championship timeline, live sessions,
     standings and stat widgets — all draggable/editable client-side."""
     db = get_flask_db()
-    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     year_index = {c["id"]: i for i, c in enumerate(years)}
     current_year = years[-1] if years else None
     current_year_i = len(years) - 1 if years else 0
@@ -2007,7 +2033,7 @@ def index():
         JOIN year ON season.year_id = year.id
         JOIN championship ON era.championship_id = championship.id
         WHERE season.is_completed = 0
-        ORDER BY year.id DESC, championship.tier, season.season_number
+        ORDER BY year.year_number DESC, championship.tier, season.season_number
         LIMIT 8
     """).fetchall()
 
@@ -2191,7 +2217,7 @@ def timeline_model(only_championship=None):
     of it. Pass only_championship to build a single-lane model for a hub.
     """
     db = get_flask_db()
-    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     yidx = {y["id"]: i for i, y in enumerate(years)}
 
     seasons = db.execute("""
@@ -2382,20 +2408,39 @@ def ensure_years(*numbers):
 
     Years are not managed by hand: they exist because a season entered
     one. Asking for year 23 when the calendar stops at 20 creates 21, 22
-    and 23, because a calendar with a hole in it cannot be ordered. The
-    numbers are 1-based and a year's name is derived from its number, so
-    there is nothing to name and nothing to get wrong.
+    and 23, because a calendar with a hole in it cannot be ordered. A
+    year's name is derived from its number, so there is nothing to name
+    and nothing to get wrong.
+
+    Year 0 exists: GP-Sprint season 1 ran before Formula X did. The
+    calendar is therefore 0-based at the bottom and unbounded at the top,
+    and nothing may test a year number for truthiness.
 
     Returns {year_number: year_id} for every number asked for.
     """
-    wanted = sorted({int(n) for n in numbers if n and int(n) > 0})
+    # `is not None`, not truthiness: year 0 is a real year - GP-Sprint
+    # season 1 ran in it, before Formula X existed - and `if n` reads it
+    # as "no year given".
+    wanted = sorted({int(n) for n in numbers if n is not None and int(n) >= 0})
     db = get_flask_db()
     if not wanted:
         return {}
     have = {r["year_number"]: r["id"] for r in
-            db.execute("SELECT id, year_number FROM year ORDER BY id")}
-    highest = max(have) if have else 0
-    for n in range(highest + 1, max(wanted) + 1):
+            db.execute("SELECT id, year_number FROM year ORDER BY year_number")}
+    # Fill in BOTH directions. A calendar with a hole in it cannot be
+    # ordered, and the hole can now be at either end: asking for year 23
+    # when it stops at 20 creates 21-23, and asking for year 0 when it
+    # starts at 1 creates 0.
+    if have:
+        below = range(min(wanted), min(have))       # grow downwards
+        above = range(max(have) + 1, max(wanted) + 1)
+    else:
+        # Nothing yet. The calendar's floor is year 1 - entering season 1
+        # into year 3 should still create 1, 2 and 3, because a calendar
+        # with a hole in it cannot be ordered. Year 0 exists only when it
+        # is asked for by name.
+        below, above = range(0), range(min(1, min(wanted)), max(wanted) + 1)
+    for n in list(below) + list(above):
         cur = db.execute("INSERT INTO year (name, year_number) VALUES (?, ?)",
                          (f"Year {n}", n))
         have[n] = cur.lastrowid
@@ -2404,7 +2449,7 @@ def ensure_years(*numbers):
 
 def year_id_for(number):
     """The id of the year with this number, creating it if it is new."""
-    if not number:
+    if number is None or number == "":
         return None
     return ensure_years(number).get(int(number))
 
@@ -2419,7 +2464,7 @@ def posted_year_id(field_number, field_id):
     its row id.
     """
     n = request.form.get(field_number, type=int)
-    if n:
+    if n is not None:
         return year_id_for(n)
     return request.form.get(field_id, type=int) or None
 
@@ -3955,7 +4000,7 @@ def championship_hub(cid):
             circuits.append(row)
 
     # ── Timeline: this championship's window of the universe ──────────
-    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     cidx = {c["id"]: i for i, c in enumerate(years)}
     bounds = []
     for s in seasons:
@@ -4196,7 +4241,7 @@ def list_eras():
         ORDER BY championship.name, era.name
     """).fetchall()
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
-    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     return render_template("eras.html", eras=rows, championships=championships,
                            years=years)
 
@@ -4247,7 +4292,7 @@ def edit_era(eid):
         flash("Era not found.")
         return redirect(url_for("list_eras"))
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
-    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     return render_template("edit_era.html", era=row, championships=championships,
                            years=years)
 
@@ -5067,7 +5112,7 @@ def edit_season(sid):
         FROM era JOIN championship ON era.championship_id = championship.id
         ORDER BY championship.name, era.name
     """).fetchall()
-    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     states = season_rule_states(sid)
     # Archived rules stay visible on a season that actually used one.
     shown = list(season_rules())
@@ -5320,7 +5365,7 @@ def list_circuits():
     rows = search_rows(rows, q, "name", "circuit_type", "pitlane_type")
     return render_template(
         "circuits.html", circuits=rows, drivers=drivers, q=q,
-        years=db.execute("SELECT * FROM year ORDER BY id").fetchall())
+        years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall())
 
 
 @app.route("/circuits/add", methods=["POST"])
@@ -5407,7 +5452,7 @@ def edit_circuit(cid):
     drivers = db.execute("SELECT id, full_name FROM driver ORDER BY full_name").fetchall()
     return render_template(
         "edit_circuit.html", circuit=row, drivers=drivers,
-        years=db.execute("SELECT * FROM year ORDER BY id").fetchall())
+        years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall())
 
 
 @app.route("/circuits/<int:cid>/delete", methods=["POST"])
@@ -5526,7 +5571,7 @@ def driver_profile(did):
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         WHERE c.driver_id = ?
-        ORDER BY year.id, season.season_number
+        ORDER BY year.year_number, season.season_number
     """, (did,)).fetchall()
 
     season_stats = {}
@@ -5560,7 +5605,7 @@ def driver_profile(did):
             JOIN era ON season.era_id = era.id
             JOIN championship ON era.championship_id = championship.id
             WHERE COALESCE(c.race_number, d.preferred_number) = ?
-            ORDER BY year.id, season.season_number
+            ORDER BY year.year_number, season.season_number
         """, (driver["preferred_number"],)).fetchall()
 
     career_lanes = timeline_lanes(career, entry_key)
@@ -5642,8 +5687,8 @@ def _validate_appointment(v):
 
     A missing END stays legal: an open appointment is what carries staff
     into every future season with nothing to re-enter. Only a missing
-    START is rejected. Positions compare as (year order, quarter), the
-    same pairing ranges_overlap uses - years order by year.id."""
+    START is rejected. Positions compare as (year number, quarter), the
+    same pairing ranges_overlap uses."""
     if not v["franchise_id"]:
         return "Pick a team for the appointment."
     if not v["start_year_id"]:
@@ -5653,8 +5698,8 @@ def _validate_appointment(v):
     if v["end_year_id"]:
         if v["end_quarter"] not in QUARTERS:
             return "End quarter must be Q1-Q4."
-        if ((v["end_year_id"], v["end_quarter"])
-                < (v["start_year_id"], v["start_quarter"])):
+        if ((year_order(v["end_year_id"]), v["end_quarter"])
+                < (year_order(v["start_year_id"]), v["start_quarter"])):
             return "The appointment cannot end before it starts."
     return None
 
@@ -6094,7 +6139,7 @@ def _staff_profile_page(sid, appt_form=None, status=200):
         record=staff_record(sid), appt_form=appt_form,
         franchises=db.execute(
             "SELECT * FROM franchise ORDER BY original_name").fetchall(),
-        years=db.execute("SELECT * FROM year ORDER BY id").fetchall(),
+        years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall(),
     ), status
 
 
@@ -6195,7 +6240,7 @@ def edit_appointment(aid):
                                   (appt["staff_id"],)).fetchone(),
                 franchises=db.execute(
                     "SELECT * FROM franchise ORDER BY original_name").fetchall(),
-                years=db.execute("SELECT * FROM year ORDER BY id").fetchall(),
+                years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall(),
             ), 400
         db.execute(
             "UPDATE appointment SET franchise_id=?, role=?, start_year_id=?, "
@@ -6220,7 +6265,7 @@ def edit_appointment(aid):
                           (appt["staff_id"],)).fetchone(),
         franchises=db.execute(
             "SELECT * FROM franchise ORDER BY original_name").fetchall(),
-        years=db.execute("SELECT * FROM year ORDER BY id").fetchall(),
+        years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall(),
     )
 
 
@@ -6341,7 +6386,7 @@ def franchise_profile(fid):
         JOIN championship ON era.championship_id = championship.id
         JOIN manufacturer ON te.manufacturer_id = manufacturer.id
         WHERE te.franchise_id = ?
-        ORDER BY year.id, season.season_number
+        ORDER BY year.year_number, season.season_number
     """, (fid,)).fetchall()
 
     children = db.execute(
@@ -6475,7 +6520,7 @@ def manufacturer_profile(mid):
         JOIN championship ON era.championship_id = championship.id
         JOIN franchise ON te.franchise_id = franchise.id
         WHERE te.manufacturer_id = ?
-        ORDER BY year.id, season.season_number
+        ORDER BY year.year_number, season.season_number
     """, (mid,)).fetchall()
 
     prestige = manufacturer_prestige(manufacturer, len(timeline))
@@ -6536,7 +6581,7 @@ def list_teams():
         JOIN year        ON season.year_id    = year.id
         JOIN era          ON season.era_id      = era.id
         JOIN championship ON era.championship_id = championship.id
-        ORDER BY year.id DESC, championship.name, te.team_name
+        ORDER BY year.year_number DESC, championship.name, te.team_name
     """).fetchall()
     franchises = db.execute("SELECT * FROM franchise ORDER BY original_name").fetchall()
     manufacturers = db.execute("SELECT * FROM manufacturer ORDER BY name").fetchall()
@@ -6547,7 +6592,7 @@ def list_teams():
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         WHERE season.is_completed = 0
-        ORDER BY year.id DESC, championship.name
+        ORDER BY year.year_number DESC, championship.name
     """).fetchall()
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "team_name", "franchise_name", "manufacturer_name",
@@ -6651,7 +6696,7 @@ def team_profile(tid):
         JOIN championship ON era.championship_id = championship.id
         JOIN manufacturer ON te.manufacturer_id = manufacturer.id
         WHERE te.franchise_id = ?
-        ORDER BY year.id, season.season_number
+        ORDER BY year.year_number, season.season_number
     """, (team["fr_id"],)).fetchall()
 
     loans = db.execute(
@@ -6827,7 +6872,7 @@ def list_contracts():
         JOIN team_entry te ON contract.team_entry_id = te.id
         JOIN season     ON te.season_id            = season.id
         JOIN year      ON season.year_id         = year.id
-        ORDER BY year.id DESC, te.team_name,
+        ORDER BY year.year_number DESC, te.team_name,
                  (contract.priority_order IS NULL), contract.priority_order
     """).fetchall()
     drivers = db.execute(
@@ -6988,7 +7033,7 @@ def list_races():
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         WHERE season.is_completed = 0
-        ORDER BY year.id DESC
+        ORDER BY year.year_number DESC
     """).fetchall()
     results_by_race = {}
     for r in db.execute("""
@@ -7295,7 +7340,7 @@ def edit_loan(lid):
         "edit_loan.html", loan=loan,
         team=db.execute("SELECT team_name FROM team_entry WHERE id = ?",
                         (loan["team_entry_id"],)).fetchone(),
-        years=db.execute("SELECT * FROM year ORDER BY id").fetchall(),
+        years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall(),
     )
 
 
@@ -7521,7 +7566,7 @@ def list_news():
     db = get_flask_db()
     rows, latest_picks, champ_tabs, worldwide = build_newsroom(db)
 
-    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
     seasons = db.execute("""
         SELECT season.id, season.season_number, year.name AS year_name,
@@ -7530,7 +7575,7 @@ def list_news():
         JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
-        ORDER BY year.id DESC, season.season_number DESC
+        ORDER BY year.year_number DESC, season.season_number DESC
     """).fetchall()
     categories = db.execute("SELECT * FROM news_category ORDER BY id").fetchall()
 
@@ -7587,7 +7632,7 @@ def edit_news(nid):
     if row is None:
         flash("News story not found.")
         return redirect(url_for("list_news"))
-    years = db.execute("SELECT * FROM year ORDER BY id").fetchall()
+    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
     seasons = db.execute("""
         SELECT season.id, season.season_number, year.name AS year_name,
@@ -7596,7 +7641,7 @@ def edit_news(nid):
         JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
-        ORDER BY year.id DESC, season.season_number DESC
+        ORDER BY year.year_number DESC, season.season_number DESC
     """).fetchall()
     categories = db.execute("SELECT * FROM news_category ORDER BY id").fetchall()
     return render_template("edit_news.html", item=row, years=years,

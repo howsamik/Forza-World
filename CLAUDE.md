@@ -110,13 +110,26 @@ Creating a franchise per season, or per name, is the specific mistake the
 **A franchise spans championships.** A team that enters both Formula X and
 Formula S is one franchise with entries in both.
 
-**Years are the backbone calendar, and nobody manages them.** A year is
-numbered from 1 and exists because a season entered it: there is no add,
-edit or delete route, and `year.name` is derived from `year_number`
-rather than typed. A season form names its year by NUMBER and
-`ensure_years()` fills any gap up to it, because a calendar with a hole
-in it cannot be ordered. Years still order by `year.id`, which agrees
-with `year_number` by construction.
+**Years are the backbone calendar, and nobody manages them.** A year
+exists because a season entered it: there is no add, edit or delete
+route, and `year.name` is derived from `year_number` rather than typed.
+A season form names its year by NUMBER and `ensure_years()` fills any gap
+up to it, because a calendar with a hole in it cannot be ordered.
+
+**The calendar starts at year 0**, and that is not a typo: GP-Sprint
+season 1 ran before Formula X existed. The floor is year 1 for anything
+that does not name 0 — entering season 1 into year 3 still creates 1, 2
+and 3 — but `ensure_years()` grows the calendar downwards as well as
+upwards.
+
+Two consequences, and both of them shipped as bugs before they were
+caught. **Years no longer order by `year.id`**: year 0 was inserted last
+and carries the HIGHEST id, so anything asking "which came first" reads
+`year_number`, via `year_order(year_id)` for the `(year, quarter)` pairs
+that `ranges_overlap` compares. And **nothing may test a year number for
+truthiness** — `if not number`, `if n and n > 0`, `{{ y.year_number or
+loop.index }}` each read year 0 as "no year", which is how the timeline
+ruler came to print "1, 1, 2, 3". Use `is not None`.
 
 The table was called `cycle` up to v1.5. The rename runs at the TOP of
 `init_db()`, before the CREATE TABLE block rather than inside
