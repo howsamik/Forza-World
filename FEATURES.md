@@ -178,6 +178,18 @@ as its manufacturer and **Aston Martin** as its constructor — the team itself.
 Each manufacturer carries name, base fee, status, prestige, full stats, and a
 list of the teams it supplies with a timeline of who and when. — **Built**
 
+**Champion points are awarded to manufacturers only** — the rule, stated
+2026-09-15; the build is for another time. The figures already exist and are
+safe: the codex's *Champion Points* column was imported into
+`manufacturer.stat_total_points`, and `recompute_constructor_stats()` rewrites
+only wins and podiums, so nothing overwrites them — Ferrari 1132, McLaren 890,
+down to a long tail of zeroes. Two things are wrong today. The manufacturers
+column and the profile tile both label it **"Points"**, which reads as race
+points scored; and `manufacturer_prestige()` already feeds it in at ×0.1, so
+champion points quietly move the tier badge under a name that does not say so.
+The now-orphaned `tier{n}_champion_points` settings (100/80/60/40/20) are the
+natural home for what a title pays. — **Not built**
+
 ---
 
 ## 5. Circuits

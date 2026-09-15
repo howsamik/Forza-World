@@ -517,8 +517,12 @@ used to award `tier{n}_champion_points` — 100, 80, 60, 40, 20 — and ADD it
 to `driver.total_slp`, which was a second ladder on a different scale that
 the derived total would wipe on the next recompute. The title pays from the
 licence table like everything else, the season end calls `recompute_slp()`
-rather than incrementing, and that setting keeps only its other job: prize
-money. `league_rules()` derives what a league pays rather than reading a
+rather than incrementing. Prize money is a *separate* setting, `tier{n}_prize`,
+and is untouched; `tier{n}_champion_points` now has no reader at all. It is
+left in place rather than deleted, because **champion points are a
+manufacturer award, not a driver one** — the user's rule, 2026-09-15 — so
+that setting is where what a title pays a manufacturer belongs when that is
+built. `league_rules()` derives what a league pays rather than reading a
 setting, so the settings page cannot advertise a reward the app does not
 give.
 
