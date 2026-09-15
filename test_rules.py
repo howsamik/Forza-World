@@ -3530,5 +3530,207 @@ class TestYearLabel(IsolatedDBTestCase):
             self.assertEqual(ifma_app.year_order(99), 99)
 
 
+# ======================================================================
+#  The Super Licence
+# ======================================================================
+class TestSuperLicence(IsolatedDBTestCase):
+    """A ladder that never deducts, and a total that is recomputed.
+
+    The ruleset as first written took points off below 17th in Formula X
+    and stripped fifteen from a former top-three finisher, which pushed
+    good drivers out of the category for driving a slow car.
+    """
+
+    # -- the tables ----------------------------------------------------
+
+    def test_nothing_is_ever_deducted(self):
+        for cls in ifma_app.SLP_CLASSES:
+            for rank in range(1, 40):
+                self.assertGreaterEqual(
+                    ifma_app.slp_for_championship(cls, rank, 40), 0,
+                    "%s P%d" % (cls, rank))
+
+    def test_the_title_towers(self):
+        x = ifma_app.SLP_CLASSES["X"][3]
+        self.assertEqual(x[0], 32)
+        self.assertGreater(x[0] - x[1], x[1] - x[2], "P1 must stand clear of P2")
+
+    def test_the_curve_never_rises(self):
+        """A worse finish may never be worth more."""
+        for cls, spec in ifma_app.SLP_CLASSES.items():
+            table = spec[3]
+            for a, b in zip(table, table[1:]):
+                self.assertGreaterEqual(a, b, cls)
+
+    def test_the_formula_x_gaps_narrow(self):
+        """The old table fell 8, 4, SIX - a cliff at fourth, not a slope."""
+        t = ifma_app.SLP_CLASSES["X"][3]
+        gaps = [a - b for a, b in zip(t, t[1:])]
+        for a, b in zip(gaps, gaps[1:]):
+            self.assertGreaterEqual(a, b, "gaps must narrow: %s" % gaps)
+
+    # -- who gets paid -------------------------------------------------
+
+    def test_formula_x_pays_the_top_half(self):
+        self.assertEqual(ifma_app.slp_for_championship("X", 10, 20), 4)
+        self.assertEqual(ifma_app.slp_for_championship("X", 11, 20), 0)
+        self.assertEqual(ifma_app.slp_for_championship("X", 11, 22), 3)
+        self.assertEqual(ifma_app.slp_for_championship("X", 12, 22), 0)
+
+    def test_an_odd_grid_rounds_the_half_up(self):
+        self.assertEqual(ifma_app.slp_for_championship("X", 10, 19), 4)
+        self.assertEqual(ifma_app.slp_for_championship("X", 11, 19), 0)
+
+    def test_a_small_grid_pays_fewer_people_not_different_ones(self):
+        """The value of a position never changes - only how far it reaches."""
+        for rank in range(1, 6):
+            self.assertEqual(ifma_app.slp_for_championship("X", rank, 12),
+                             ifma_app.slp_for_championship("X", rank, 24))
+        self.assertEqual(ifma_app.slp_for_championship("X", 6, 12), 8)
+        self.assertEqual(ifma_app.slp_for_championship("X", 7, 12), 0)
+
+    def test_formula_s_still_pays_a_fixed_eight(self):
+        """Untouched on the user's instruction - no half-field rule."""
+        self.assertEqual(ifma_app.slp_for_championship("S2", 8, 24), 1)
+        self.assertEqual(ifma_app.slp_for_championship("S2", 9, 24), 0)
+        self.assertEqual(ifma_app.slp_for_championship("S2", 8, 10), 1)
+
+    # -- race points ---------------------------------------------------
+
+    def test_a_super_win_beats_a_win(self):
+        self.assertEqual(ifma_app.slp_for_result("X", 1, "classified", 1), 8)
+        self.assertEqual(ifma_app.slp_for_result("X", 1, "classified", 0), 5)
+
+    def test_formula_s_pays_a_flat_podium(self):
+        self.assertEqual(ifma_app.slp_for_result("S2", 1, "classified", 0), 2)
+        self.assertEqual(ifma_app.slp_for_result("S2", 2, "classified", 0), 1)
+        self.assertEqual(ifma_app.slp_for_result("S2", 3, "classified", 0), 1)
+        self.assertEqual(ifma_app.slp_for_result("S2", 4, "classified", 0), 0)
+
+    def test_a_non_finisher_scores_nothing(self):
+        self.assertEqual(ifma_app.slp_for_result("X", 1, "DNF", 1), 0)
+        self.assertEqual(ifma_app.slp_for_result("X", None, "classified", 0), 0)
+
+    def test_a_fastest_lap_outside_a_win_is_worth_nothing_extra(self):
+        self.assertEqual(ifma_app.slp_for_result("X", 2, "classified", 1), 3)
+
+    # -- the class of a championship -----------------------------------
+
+    def test_the_class_comes_from_the_field_that_nothing_used_to_read(self):
+        self.db.execute("INSERT INTO championship (id, name, tier, slp_rules_preset) "
+                        "VALUES (1, 'A', 3, 'X')")
+        self.db.commit()
+        row = self.db.execute("SELECT * FROM championship WHERE id = 1").fetchone()
+        self.assertEqual(ifma_app.slp_class_of(row), "X")
+
+    def test_the_top_league_is_masterclass_by_default(self):
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (2, 'B', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (3, 'C', 3)")
+        self.db.commit()
+        top = self.db.execute("SELECT * FROM championship WHERE id = 2").fetchone()
+        low = self.db.execute("SELECT * FROM championship WHERE id = 3").fetchone()
+        self.assertEqual(ifma_app.slp_class_of(top), "X")
+        self.assertEqual(ifma_app.slp_class_of(low), "S2")
+
+    def test_an_unknown_preset_is_ignored_rather_than_trusted(self):
+        self.db.execute("INSERT INTO championship (id, name, tier, slp_rules_preset) "
+                        "VALUES (4, 'D', 1, 'nonsense')")
+        self.db.commit()
+        row = self.db.execute("SELECT * FROM championship WHERE id = 4").fetchone()
+        self.assertEqual(ifma_app.slp_class_of(row), "X")
+
+    # -- the recompute -------------------------------------------------
+
+    def _season(self):
+        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 0', 1)")
+        self.db.execute("INSERT INTO championship (id, name, tier, slp_rules_preset) "
+                        "VALUES (7, 'Formula X', 1, 'X')")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (7, 7, 'E')")
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (7, 7, 1, 1)")
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'M')")
+        self.db.execute("INSERT INTO circuit (id, name) VALUES (1, 'T')")
+        self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                        "VALUES (1, 7, 1, 1)")
+        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'F')")
+        self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, "
+                        "manufacturer_id, team_name) VALUES (1, 1, 7, 1, 'F')")
+        for i in range(1, 5):
+            self.db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (i, "D%d" % i))
+            self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                            "finish_position, status, fastest_lap) VALUES (1, ?, 1, ?, "
+                            "'classified', ?)", (i, i, 1 if i == 1 else 0))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+
+    def test_the_recompute_writes_both_halves(self):
+        self._season()
+        with ifma_app.app.test_request_context():
+            totals = ifma_app.recompute_slp()
+            ifma_app.get_flask_db().commit()
+        # Four drivers, so the top half is two: P1 gets 32, P2 gets 20.
+        # Race: P1 super win 8, P2 3, P3 2, P4 0.
+        self.assertEqual(totals[1], 8 + 32)
+        self.assertEqual(totals[2], 3 + 20)
+        self.assertEqual(totals[3], 2 + 0)
+        self.assertEqual(totals[4], 0)
+
+    def test_the_race_half_is_stored_on_the_result(self):
+        self._season()
+        with ifma_app.app.test_request_context():
+            ifma_app.recompute_slp()
+            ifma_app.get_flask_db().commit()
+        got = {r[0]: r[1] for r in self.db.execute(
+            "SELECT driver_id, slp_gained FROM race_result")}
+        self.assertEqual(got, {1: 8, 2: 3, 3: 2, 4: 0})
+
+    def test_running_it_twice_gives_the_same_answer(self):
+        """Derived, not accumulated - the rule the rest of the app follows."""
+        self._season()
+        with ifma_app.app.test_request_context():
+            first = ifma_app.recompute_slp()
+            ifma_app.get_flask_db().commit()
+        with ifma_app.app.test_request_context():
+            ifma_app.invalidate_standings()
+            second = ifma_app.recompute_slp()
+            ifma_app.get_flask_db().commit()
+        self.assertEqual(first, second)
+
+    def test_a_driver_who_never_raced_holds_no_licence(self):
+        self._season()
+        self.db.execute("INSERT INTO driver (id, full_name, total_slp) "
+                        "VALUES (99, 'Never Raced', 500)")
+        self.db.commit()
+        with ifma_app.app.test_request_context():
+            ifma_app.recompute_slp()
+            ifma_app.get_flask_db().commit()
+        self.assertEqual(self.db.execute(
+            "SELECT total_slp FROM driver WHERE id = 99").fetchone()[0], 0)
+
+    def test_a_career_reads_chronologically(self):
+        """Formula S rows were created after every Formula X row, so id
+        order would interleave a career wrongly."""
+        self._season()
+        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (2, 'Year 1', 2)")
+        self.db.execute("INSERT INTO championship (id, name, tier, slp_rules_preset) "
+                        "VALUES (8, 'Formula S', 3, 'S2')")
+        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (8, 8, 'E')")
+        # Higher id, but it ran in the EARLIER year.
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (80, 8, 1, 1)")
+        self.db.execute("UPDATE season SET year_id = 2 WHERE id = 7")
+        self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, "
+                        "manufacturer_id, team_name) VALUES (80, 1, 80, 1, 'F')")
+        self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                        "VALUES (80, 80, 1, 1)")
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (80, 1, 80, 1, 'classified')")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        with ifma_app.app.test_request_context():
+            rows = ifma_app.driver_slp_rows(1)
+        self.assertEqual([r["champ"] for r in rows], ["Formula S", "Formula X"])
+
+
 if __name__ == "__main__":
     unittest.main()

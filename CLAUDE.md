@@ -495,11 +495,41 @@ import that writes totals directly gets added to rather than replaced.
 Sixty-six of eighty-three drivers disagreed with their own race results
 this way — one profile header read 0 wins beside a career timeline
 showing 3. The season-end now recomputes each affected driver's totals
-from `race_result` outright, which is idempotent. `total_slp` is the
-exception and still accumulates, because `slp_gained` is unpopulated on
-historical rows and recomputing it would zero every licence. If a figure
+from `race_result` outright, which is idempotent. `total_slp` was the
+exception and accumulated by hand, because `slp_gained` was 0 on every
+historical row; it is derived now, and `recompute_slp()` rebuilds both
+halves of it from the results - see the Super Licence below. If a figure
 can be derived from results, derive it or recompute it; do not maintain
 a running total by hand.
+
+**The Super Licence is a ladder that never deducts.** `SLP_CLASSES`
+holds the four classes (A, S1, S2, X) with, for each, the points needed
+to enter, the race table and the championship table. A championship says
+which class it races at through `championship.slp_rules_preset` - a form
+field that nothing read until this - and falls back on its league level.
+
+Two halves, both derived. `slp_for_result()` is earned result by result
+and stored on `race_result.slp_gained`, so a result explains itself;
+`slp_for_championship()` is earned once, for where the season finished.
+`recompute_slp()` rebuilds `driver.total_slp` from both and is idempotent
+by construction, which is the rule the rest of the app already follows
+for wins and podiums.
+
+Three things about the Formula X table, all deliberate. **Nothing is
+deducted** - the ruleset as first written took points off below 17th and
+stripped fifteen from a former top-three finisher, which pushed good
+drivers out of the category for driving a slow car, since half a
+twenty-car grid finishes below tenth by arithmetic. **It pays the top
+`ceil(field / 2)`**, so a smaller grid pays fewer people rather than
+paying them differently. And **the value is fixed to the finishing
+position**, because SLP is a career tally: fifth in season 3 has to be
+worth what fifth in season 19 is worth, or comparing two drivers' totals
+means nothing. Formula S is deliberately untouched - the same points and
+the same fixed top eight.
+
+Anything that walks a career must order it **chronologically**, not by
+`season.id`: every Formula S row was created after every Formula X row,
+so id order puts a driver's junior seasons after their senior ones.
 
 **A state is written out, not struck through.** There is no LIVE badge
 with a `dead` class any more — `ui.state(kind)` renders live / done /

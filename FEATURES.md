@@ -112,7 +112,10 @@ Each driver carries:
 - racing number, with a clash warning when two drivers in one season share
   one, and an optional per-contract override — **Built**
 - sign fee (driver value) — **Built**
-- Super Licence points gained, and the resulting tier — **Built**
+- Super Licence points, derived from results — **Built**. A ladder that
+  never deducts: race points per result plus a championship award for
+  where the season finished, paying the top half of a Formula X grid.
+  `recompute_slp()` rebuilds every licence from the results themselves.
 - status: active, benched, retired — **Built**
 
 ---

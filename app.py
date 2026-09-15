@@ -4752,6 +4752,182 @@ def delete_penalty_kind(pid):
     return redirect(url_for("settings"))
 
 
+
+# ===================================================================
+#  The Super Licence
+# ===================================================================
+# A points ladder that says which class a driver has qualified to race
+# in, and doubles as the prestige score for a career. Two halves:
+#
+#   race points          earned result by result, stored on the result
+#   championship points  earned once, for where the season finished
+#
+# Nothing is ever deducted. The ruleset as first written took points off
+# below 17th in Formula X and stripped fifteen from a former top-three
+# finisher, which pushed good drivers out of the category for driving a
+# slow car - half a twenty-car grid finishes below tenth by arithmetic.
+#
+# The championship award pays the top HALF of the field in Formula X, so
+# a smaller grid pays fewer people rather than paying them differently.
+# The value is fixed to the finishing POSITION: SLP is a career tally, so
+# fifth in season 3 must be worth what fifth in season 19 is worth, or
+# comparing two drivers' totals means nothing.
+
+SLP_CLASSES = {
+    # key: (label, points needed to enter, race table, championship
+    #       table, pay only the top half?)
+    "A":  ("A Class / Extra League", 0, {},
+           [3, 2, 1], False),
+    "S1": ("S1 Class / Extra League", 1, {},
+           [5, 3, 2], False),
+    "S2": ("S2 Class / Pro League", 5,
+           {"win": 2, "podium": 1},
+           [10, 8, 6, 4, 3, 2, 1, 1], False),
+    "X":  ("X Class / Masterclass League", 15,
+           {"super": 8, "win": 5, "second": 3, "third": 2},
+           [32, 20, 16, 12, 10, 8, 7, 6, 5, 4, 3, 2], True),
+}
+SLP_DEFAULT_CLASS = "S2"
+
+
+def slp_class_of(championship_row):
+    """Which licence class a championship races at.
+
+    Read from championship.slp_rules_preset, which existed as a form
+    field that nothing read until this. A championship that names
+    nothing falls back on its league level: the top league is X, the
+    rest are S2.
+    """
+    named = (championship_row["slp_rules_preset"] or "").strip().upper() \
+        if "slp_rules_preset" in championship_row.keys() else ""
+    if named in SLP_CLASSES:
+        return named
+    tier = championship_row["tier"] if "tier" in championship_row.keys() else None
+    return "X" if tier == 1 else SLP_DEFAULT_CLASS
+
+
+def slp_for_result(cls, position, status, fastest_lap):
+    """Race points for one result. A non-finisher scores nothing."""
+    table = SLP_CLASSES[cls][2]
+    if status != "classified" or position is None:
+        return 0
+    if position == 1:
+        # A win with the fastest lap is a super win where the class
+        # names one; otherwise a win is a win.
+        return table.get("super", table.get("win", 0)) if fastest_lap \
+            else table.get("win", 0)
+    if position == 2:
+        return table.get("second", table.get("podium", 0))
+    if position == 3:
+        return table.get("third", table.get("podium", 0))
+    return 0
+
+
+def slp_for_championship(cls, rank, field_size):
+    """Points for finishing a season in `rank` out of `field_size`.
+
+    Where the class pays the top half, a smaller grid pays fewer people -
+    the value of a position never changes, only how far down the list the
+    money reaches.
+    """
+    _label, _need, _race, table, half = SLP_CLASSES[cls]
+    if rank is None or rank < 1:
+        return 0
+    slots = len(table)
+    if half and field_size:
+        slots = min(slots, max(1, -(-int(field_size) // 2)))
+    return table[rank - 1] if rank <= slots else 0
+
+
+def recompute_slp(driver_ids=None):
+    """Rebuild every driver's licence from the results themselves.
+
+    Idempotent by construction: it derives the whole tally rather than
+    adding to it, so running it twice gives the same answer, and an
+    edited or deleted result is reflected the next time it runs. This is
+    the rule the rest of the app already follows for wins and podiums.
+
+    Returns {driver_id: total}.
+    """
+    db = get_flask_db()
+    seasons = db.execute("""
+        SELECT s.id, c.id AS cid, c.tier, c.slp_rules_preset
+        FROM season s JOIN era e ON e.id = s.era_id
+        JOIN championship c ON c.id = e.championship_id
+        ORDER BY s.id
+    """).fetchall()
+
+    race_total, champ_total = {}, {}
+    for s in seasons:
+        cls = slp_class_of(s)
+        # -- the race half, written onto each result --
+        for r in db.execute("""
+            SELECT rr.id, rr.driver_id, rr.finish_position, rr.status, rr.fastest_lap
+            FROM race_result rr JOIN race ra ON ra.id = rr.race_id
+            WHERE ra.season_id = ?""", (s["id"],)).fetchall():
+            got = slp_for_result(cls, r["finish_position"], r["status"], r["fastest_lap"])
+            db.execute("UPDATE race_result SET slp_gained = ? WHERE id = ?",
+                       (got, r["id"]))
+            race_total[r["driver_id"]] = race_total.get(r["driver_id"], 0) + got
+
+        # -- the championship half, once per driver per season --
+        drivers, _teams, _u, _n = compute_standings(s["id"])
+        field = len(drivers)
+        for i, d in enumerate(drivers):
+            got = slp_for_championship(cls, i + 1, field)
+            if got:
+                champ_total[d["id"]] = champ_total.get(d["id"], 0) + got
+
+    everyone = set(race_total) | set(champ_total)
+    if driver_ids is not None:
+        everyone &= set(driver_ids)
+    totals = {}
+    for did in everyone:
+        totals[did] = race_total.get(did, 0) + champ_total.get(did, 0)
+        db.execute("UPDATE driver SET total_slp = ? WHERE id = ?", (totals[did], did))
+    # A driver with no results at all holds no licence.
+    db.execute("UPDATE driver SET total_slp = 0 WHERE id NOT IN (%s)"
+               % (",".join("?" * len(everyone)) or "SELECT NULL"),
+               list(everyone))
+    return totals
+
+
+def driver_slp_rows(driver_id):
+    """Season by season, how a driver's licence was earned."""
+    db = get_flask_db()
+    out = []
+    for s in db.execute("""
+        SELECT DISTINCT s.id, s.season_number, c.name AS champ, c.id AS cid,
+               c.tier, c.slp_rules_preset, y.year_number, s.start_quarter
+        FROM season s JOIN era e ON e.id = s.era_id
+        JOIN championship c ON c.id = e.championship_id
+        JOIN year y ON y.id = s.year_id
+        JOIN race ra ON ra.season_id = s.id
+        JOIN race_result rr ON rr.race_id = ra.id
+        WHERE rr.driver_id = ?
+        -- Chronological, NOT by season id. Formula S rows were created
+        -- after every Formula X row, so id order interleaves a career
+        -- wrongly: a driver's Formula S seasons would all appear after
+        -- their Formula X ones however they actually ran.
+        ORDER BY y.year_number, s.start_quarter, s.id""", (driver_id,)).fetchall():
+        cls = slp_class_of(s)
+        race = db.execute("""
+            SELECT COALESCE(SUM(rr.slp_gained), 0) FROM race_result rr
+            JOIN race ra ON ra.id = rr.race_id
+            WHERE ra.season_id = ? AND rr.driver_id = ?""",
+            (s["id"], driver_id)).fetchone()[0]
+        drivers, _t, _u, _n = compute_standings(s["id"])
+        rank = next((i + 1 for i, d in enumerate(drivers) if d["id"] == driver_id), None)
+        champ = slp_for_championship(cls, rank, len(drivers))
+        out.append({"season_id": s["id"], "n": s["season_number"],
+                    "champ": s["champ"], "cls": cls, "rank": rank,
+                    "field": len(drivers), "race": race, "bonus": champ,
+                    "total": race + champ})
+    return out
+
+
+
+
 # ===================================================================
 #  The season board
 # ===================================================================
