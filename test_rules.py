@@ -6,6 +6,7 @@ prior loan repayment, double-processing guard, and duplicate loan dedup.
 
 import os
 import shutil
+from werkzeug.datastructures import MultiDict
 import sys
 import tempfile
 import base64
@@ -3064,6 +3065,81 @@ class TestPenalties(IsolatedDBTestCase):
         with ifma_app.app.test_request_context():
             invented = ifma_app._bulk_gaps(ifma_app.get_flask_db())["fastestlaps"][0]
         self.assertEqual(invented, filled + 1)
+
+    # -- the calendar builder ------------------------------------------
+
+    def _empty_season(self):
+        """A season of this championship with no rounds at all."""
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (9, 1, 1, 40)")
+        self.db.execute("INSERT INTO circuit (id, name, gp_tag) VALUES (7, 'Alpha', 'ALP')")
+        self.db.execute("INSERT INTO circuit (id, name, gp_tag) VALUES (8, 'Beta', 'BET')")
+        self.db.commit()
+        return 9
+
+    def test_it_numbers_the_rounds_in_the_order_given(self):
+        sid = self._empty_season()
+        self.client.post("/seasons/%d/calendar" % sid,
+                         data=MultiDict([("circuit_ids", "8"), ("circuit_ids", "7")]))
+        rows = self.db.execute(
+            "SELECT round_number, circuit_id FROM race WHERE season_id = ? "
+            "ORDER BY round_number", (sid,)).fetchall()
+        self.assertEqual([tuple(r) for r in rows], [(1, 8), (2, 7)])
+
+    def test_blank_pickers_are_ignored(self):
+        sid = self._empty_season()
+        self.client.post("/seasons/%d/calendar" % sid,
+                         data=MultiDict([("circuit_ids", ""), ("circuit_ids", "7"),
+                               ("circuit_ids", "")]))
+        rows = self.db.execute(
+            "SELECT round_number, circuit_id FROM race WHERE season_id = ?",
+            (sid,)).fetchall()
+        self.assertEqual([tuple(r) for r in rows], [(1, 7)])
+
+    def test_running_it_again_appends(self):
+        """Never renumber a calendar somebody has already built."""
+        sid = self._empty_season()
+        self.client.post("/seasons/%d/calendar" % sid, data=MultiDict([("circuit_ids", "7")]))
+        self.client.post("/seasons/%d/calendar" % sid, data=MultiDict([("circuit_ids", "8")]))
+        nums = [r[0] for r in self.db.execute(
+            "SELECT round_number FROM race WHERE season_id = ? ORDER BY round_number",
+            (sid,))]
+        self.assertEqual(nums, [1, 2])
+
+    def test_a_circuit_that_does_not_exist_is_skipped(self):
+        sid = self._empty_season()
+        self.client.post("/seasons/%d/calendar" % sid,
+                         data=MultiDict([("circuit_ids", "999999"), ("circuit_ids", "7")]))
+        rows = self.db.execute(
+            "SELECT circuit_id FROM race WHERE season_id = ?", (sid,)).fetchall()
+        self.assertEqual([r[0] for r in rows], [7])
+
+    def test_nothing_picked_creates_nothing(self):
+        sid = self._empty_season()
+        r = self.client.post("/seasons/%d/calendar" % sid, data={})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM race WHERE season_id = ?", (sid,)).fetchone()[0], 0)
+
+    def test_an_unknown_season_is_refused(self):
+        self.assertEqual(self.client.post(
+            "/seasons/999999/calendar", data={"circuit_ids": "7"}).status_code, 404)
+
+    def test_the_builder_only_shows_on_a_season_with_no_rounds(self):
+        sid = self._empty_season()
+        empty = self.client.get("/formula-x/season40").get_data(as_text=True)
+        self.assertIn("/seasons/%d/calendar" % sid, empty)
+        full = self.client.get("/formula-x/season1").get_data(as_text=True)
+        self.assertNotIn("/seasons/1/calendar", full)
+
+    def test_race_edits_keep_the_season_scope(self):
+        """The scope is the filter the customer arrived with."""
+        race = self._races(1)[0]
+        r = self.client.post("/races/%d/edit" % race,
+                             data={"circuit_id": 1, "round_number": 1})
+        self.assertIn("season_id=1", r.headers["Location"])
+        r = self.client.post("/races/%d/delete" % race)
+        self.assertIn("season_id=1", r.headers["Location"])
 
     # -- regressions the adversarial review found ----------------------
 

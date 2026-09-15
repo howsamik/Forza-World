@@ -5199,9 +5199,60 @@ def season_detail(champ, n):
                            results_by_race=results_by_race, standings=standings,
                            teams=teams, staff_in_post=staff_in_post,
                            active_rules=active_rules, board=season_board(sid),
+                           all_circuits=db.execute(
+                               "SELECT id, name, gp_tag FROM circuit "
+                               "ORDER BY name COLLATE NOCASE").fetchall(),
                            era_color=era_color, makes=makes,
                            prev_next=season_neighbours(sid, season["champ_id"]))
 
+
+
+@app.route("/seasons/<int:sid>/calendar", methods=["POST"])
+def build_season_calendar(sid):
+    """Create several rounds at once, numbered in the order given.
+
+    One round per form submit, each redirecting to an unscoped /races,
+    is what building a twenty-four round season used to cost. Which
+    circuits a season visits is the customer's decision and nothing here
+    chooses any of them - this only stops the choosing costing a page
+    load a time.
+
+    Appends: the first new round is one past the highest that exists, so
+    running it twice extends rather than renumbers.
+    """
+    db = get_flask_db()
+    if db.execute("SELECT 1 FROM season WHERE id = ?", (sid,)).fetchone() is None:
+        abort(404)
+    ids = request.form.getlist("circuit_ids", type=int)
+    ids = [c for c in ids if c]
+    if not ids:
+        flash("Pick at least one circuit.")
+        return redirect(url_for("season_detail", sid=sid))
+
+    known = {r["id"] for r in db.execute("SELECT id FROM circuit")}
+    unknown = [c for c in ids if c not in known]
+    if unknown:
+        flash("Ignored %d circuit(s) that do not exist." % len(unknown))
+        ids = [c for c in ids if c in known]
+
+    start = (db.execute("SELECT COALESCE(MAX(round_number), 0) AS n FROM race "
+                        "WHERE season_id = ?", (sid,)).fetchone()["n"]) + 1
+    made = 0
+    for offset, circuit_id in enumerate(ids):
+        try:
+            db.execute(
+                "INSERT INTO race (season_id, circuit_id, round_number) "
+                "VALUES (?, ?, ?)", (sid, circuit_id, start + offset))
+            made += 1
+        except sqlite3.IntegrityError:
+            # A round number already taken. Skip it rather than renumber
+            # somebody else's calendar underneath them.
+            pass
+    db.commit()
+    flash("Calendar extended - %d round%s added, numbered %d to %d."
+          % (made, "" if made == 1 else "s", start, start + made - 1)
+          if made else "No rounds added.")
+    return redirect(url_for("season_detail", sid=sid))
 
 
 @app.route("/seasons/<int:sid>/scoring", methods=["POST"])
@@ -6959,7 +7010,7 @@ def add_race():
     round_number = request.form.get("round_number", type=int)
     if not season_id or not circuit_id or round_number is None:
         flash("Season, circuit, and round number are required.")
-        return redirect(url_for("list_races"))
+        return redirect(url_for("list_races", season_id=season_id))
     db = get_flask_db()
     try:
         db.execute(
@@ -6976,12 +7027,18 @@ def add_race():
         flash(f"Race round {round_number} added.")
     except sqlite3.IntegrityError:
         flash(f"Round {round_number} already exists in this season.")
-    return redirect(url_for("list_races"))
+    # The scope is the filter the customer arrived with; dropping it
+    # reloads every round ever run and makes them pick the season again.
+    return redirect(url_for("list_races", season_id=season_id))
 
 
 @app.route("/races/<int:rid>/edit", methods=["GET", "POST"])
 def edit_race(rid):
     db = get_flask_db()
+    # Read it before the write: the season is where the customer came
+    # from, and the redirects below must land back in that scope.
+    owner = db.execute("SELECT season_id FROM race WHERE id = ?", (rid,)).fetchone()
+    scope = owner["season_id"] if owner else None
     if request.method == "POST":
         try:
             db.execute(
@@ -7000,7 +7057,7 @@ def edit_race(rid):
             flash("Race updated.")
         except sqlite3.IntegrityError:
             flash("Round number conflict in this season.")
-        return redirect(url_for("list_races"))
+        return redirect(url_for("list_races", season_id=scope))
     row = db.execute("SELECT * FROM race WHERE id = ?", (rid,)).fetchone()
     if row is None:
         flash("Race not found.")
@@ -7011,7 +7068,10 @@ def edit_race(rid):
 
 @app.route("/races/<int:rid>/delete", methods=["POST"])
 def delete_race(rid):
-    return _safe_delete("race", "id", rid, "list_races")
+    owner = get_flask_db().execute(
+        "SELECT season_id FROM race WHERE id = ?", (rid,)).fetchone()
+    return _safe_delete("race", "id", rid, "list_races",
+                        season_id=owner["season_id"] if owner else None)
 
 
 # ===========================================================================

@@ -501,7 +501,36 @@
       </div>
     </div>
     {% else %}
-    <div class="empty"><svg><use href="#i-flag"/></svg><br>No races scheduled for this season yet.</div>
+    {#  A season with no calendar cannot be raced, entered or read. One
+        form submit per round, each redirecting to an unscoped /races,
+        is what building twenty-four of them used to cost. Which circuits
+        a season visits is the customer's decision - nothing is chosen
+        here.  #}
+    <div class="card-pad" style="padding-top:0">
+      <form method="post" action="{{ url_for('build_season_calendar', sid=season.id) }}">
+        <div class="hint" style="margin-bottom:10px">
+          This season has no rounds yet. Pick the circuits in the order they
+          are raced and they become rounds 1 upwards; run it again later to
+          add more on the end.
+        </div>
+        <div class="cal-pick">
+          {% for i in range(6) %}
+          <select name="circuit_ids">
+            <option value="">— round {{ i + 1 }} —</option>
+            {% for c in all_circuits %}
+            <option value="{{ c.id }}">{{ c.gp_tag or c.name }}</option>
+            {% endfor %}
+          </select>
+          {% endfor %}
+        </div>
+        <div class="form-actions" style="padding-top:12px">
+          <button class="btn btn-primary btn-sm" type="submit">
+            <svg><use href="#i-plus"/></svg>Add these rounds</button>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('list_races', season_id=season.id) }}">
+            <svg><use href="#i-flag"/></svg>Add them one at a time</a>
+        </div>
+      </form>
+    </div>
     {% endif %}
   </div>
 </div>
