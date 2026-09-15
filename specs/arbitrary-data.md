@@ -22,7 +22,7 @@ ways so it cannot quietly become history:
 
 ## What was written on 2026-09-15
 
-### Derived — 17 values
+### Derived — 18 values
 
 `season.fl_points` on **Formula X seasons 2–18**.
 
@@ -32,16 +32,27 @@ Each of those seasons carries `Fastest lap points: On` in its own
 fastest-lap point was written down as applying and was being scored as
 worth nothing. Formula X S1 says `Off` and was already correct.
 
+**Formula X S19** is the eighteenth: it has 24 real fastest laps, its
+rule sheet says nothing either way, and the user confirmed on
+2026-09-15 that S19 did award the point. That makes it a stated fact
+rather than a guess, so it moved from `arbitrary` to `derived`.
+
 This was a live scoring bug, not a cosmetic one. It changed **no
 champion** in either standings — verified on a copy before writing — but
 it moved the winning total on twelve Formula X seasons by 1–7 points.
 
-### Arbitrary — 536 values
+### Arbitrary — 566 values
 
-- **`season.fl_points` on Formula X S19** (1 value). S19 has 24 fastest
-  laps recorded but its rule sheet says nothing either way, so turning
-  the switch on is a guess. **If you know whether S19 awarded the point,
-  set it on the season page and delete this note.**
+- **`season.summary` on all 31 seasons.** Every season's summary was
+  blank, so the timeline's hover card — the tethered panel that is the
+  point of the Seasons lens — read "No summary written for this season
+  yet." every time. The *facts* in each line are real, read off that
+  season's own standings before anything was typed: champion, margin,
+  win count, constructors' champion, round count, era. The *prose* is
+  invented. No pronouns are used for any driver, because the database
+  does not record how anyone refers to themselves and a name is always
+  correct. Overwrite any of them on the season's edit form and delete
+  the note.
 - **`race_result.fastest_lap` on 535 rounds.** 536 of 560 rounds had no
   fastest lap, so "super win" counted 3 across twenty years while
   appearing on the championship hub, in the glossary and on every season
