@@ -1,0 +1,67 @@
+# Values that were not typed by hand — 2026-09-15
+
+Some fields in `ifma.db` were filled by a script rather than by the user,
+so that features which had nothing to work on could be seen working.
+**This is fiction and it is in the real database.** It is recorded three
+ways so it cannot quietly become history:
+
+1. **In the data.** Every such value has a row in `data_note` naming the
+   table, the row, the column, why, and the date.
+2. **In the app.** `/health` → *Contradictions* → **"Invented values still
+   in the database"** counts them, and links here.
+3. **In one command.** `python clear_arbitrary.py --apply` puts every
+   arbitrary value back and forgets it. Run it without `--apply` first;
+   it lists what it would undo.
+
+## Two kinds, and the difference matters
+
+| kind | meaning | removed by default? |
+|---|---|---|
+| `derived` | Read off something **you already wrote** — a season's own rule sheet — and copied into the field the app reads. Transcription, not invention. | **No.** `--derived` also reverts these. |
+| `arbitrary` | Invented so a feature had something to work on. | **Yes.** |
+
+## What was written on 2026-09-15
+
+### Derived — 17 values
+
+`season.fl_points` on **Formula X seasons 2–18**.
+
+Each of those seasons carries `Fastest lap points: On` in its own
+`extra_rules` rule sheet, while `season.fl_points` — the column
+`compute_standings` actually reads — was `0` on all 31 seasons. So the
+fastest-lap point was written down as applying and was being scored as
+worth nothing. Formula X S1 says `Off` and was already correct.
+
+This was a live scoring bug, not a cosmetic one. It changed **no
+champion** in either standings — verified on a copy before writing — but
+it moved the winning total on twelve Formula X seasons by 1–7 points.
+
+### Arbitrary — 536 values
+
+- **`season.fl_points` on Formula X S19** (1 value). S19 has 24 fastest
+  laps recorded but its rule sheet says nothing either way, so turning
+  the switch on is a guess. **If you know whether S19 awarded the point,
+  set it on the season page and delete this note.**
+- **`race_result.fastest_lap` on 535 rounds.** 536 of 560 rounds had no
+  fastest lap, so "super win" counted 3 across twenty years while
+  appearing on the championship hub, in the glossary and on every season
+  page, and the Fastest Lapper award was empty on 30 of 31 seasons.
+
+  One classified finisher per round was given the lap, picked as
+  `finishers[(round_number - 1) % len(finishers)]` — deterministic, so a
+  re-run picks the same driver, and spread across the finishing order
+  rather than always the winner. The one round with no results at all
+  (Formula X S20 has no calendar) was skipped.
+
+  Effect: super wins went 3 → 54.
+
+## Replacing it with the real thing
+
+Entering a real fastest lap over an invented one does **not** clear the
+note — the app does not know you meant to correct it. Either:
+
+- run `clear_arbitrary.py --apply` first, then enter the real ones; or
+- delete the notes you have superseded:
+  `DELETE FROM data_note WHERE table_name='race_result' AND row_id IN (…);`
+
+`/health` keeps counting until the notes are gone, which is the point.

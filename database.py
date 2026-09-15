@@ -492,6 +492,28 @@ def init_db():
         )
     """)
 
+    # -- DATA NOTES --------------------------------------------------------
+    # Which values were not typed by the user. Placeholder data looks
+    # exactly like real data six months later, so it is recorded rather
+    # than remembered: table, row, column, and why.
+    #
+    #   derived    read off something the user already wrote (a season's
+    #              rule sheet) and copied into the field the app reads
+    #   arbitrary  invented to make a feature testable - fiction, counted
+    #              on /health until it is removed
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS data_note (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            table_name  TEXT NOT NULL,
+            row_id      INTEGER NOT NULL,
+            column_name TEXT NOT NULL,
+            kind        TEXT NOT NULL DEFAULT 'arbitrary',
+            note        TEXT,
+            stamped     TEXT NOT NULL,
+            UNIQUE (table_name, row_id, column_name)
+        )
+    """)
+
     # -- PENALTY KINDS -----------------------------------------------------
     # The offences, and what each one costs in penalty points. The user
     # writes this list; nothing here is built in. A result names a kind and

@@ -2782,6 +2782,9 @@ def health_checks():
     # Binary, not a day count: "0 days since the last backup" is what an
     # absent backup reported, which is the most reassuring possible way
     # to say there is no backup.
+    _kinds = arbitrary_counts()
+    arbitrary_total = _kinds.get("arbitrary", 0)
+
     newest, age = newest_backup()
     backup_stale = 1 if (age is None or age > 86400) else 0
     if newest is None:
@@ -2906,6 +2909,12 @@ def health_checks():
         # A backup nobody has looked at in a month is not a backup. The
         # snapshot is taken on launch, so this reads "days since you last
         # started the app" - which is exactly the window of work at risk.
+        ("Invented values still in the database", arbitrary_total, None,
+         url_for("data_health"),
+         "Placeholder values entered to make a feature testable, each one "
+         "recorded in data_note with the table, row and column it sits in. "
+         "They are fiction and should be replaced or removed; "
+         "scratchpad/clear_arbitrary.py removes every one of them."),
         ("Backup out of date", backup_stale, None,
          url_for("export_index"), backup_note),
         ("Mastheads with nothing filed",
@@ -4305,6 +4314,37 @@ def _season_pretty_url(endpoint, values):
     # mentions it.
     values["champ"] = slug or "unknown"
     values["n"] = n if n is not None else 0
+
+
+
+# ---------------------------------------------------------------------------
+# Values that were not typed by hand
+#
+# Placeholder data looks exactly like real data six months later, so it
+# is written down rather than remembered. `derived` was read off
+# something the user already wrote; `arbitrary` is fiction entered to
+# make a feature testable, and /health counts it until it is gone.
+# ---------------------------------------------------------------------------
+def note_data(db, table, row_id, column, kind="arbitrary", note=None, stamp=None):
+    """Record that one value was not entered by hand. Idempotent."""
+    db.execute(
+        "INSERT INTO data_note (table_name, row_id, column_name, kind, note, stamped) "
+        "VALUES (?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(table_name, row_id, column_name) DO UPDATE SET "
+        "kind = excluded.kind, note = excluded.note, stamped = excluded.stamped",
+        (table, row_id, column, kind, note,
+         stamp or datetime.datetime.now().strftime("%Y-%m-%d")))
+
+
+def arbitrary_counts():
+    """{kind: how many values} from the ledger."""
+    try:
+        return {r["kind"]: r["n"] for r in get_flask_db().execute(
+            "SELECT kind, COUNT(*) AS n FROM data_note GROUP BY kind")}
+    except sqlite3.OperationalError:
+        return {}                      # table not migrated in yet
+
+
 
 
 # ===================================================================

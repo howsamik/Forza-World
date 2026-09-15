@@ -587,6 +587,18 @@ exactly this. The dry run against a copy caught it; running the
 migration straight at `ifma.db` would not have been recoverable without
 the backup.
 
+**Invented data is written down, not remembered.** Some fields were
+filled by a script so a feature had something to work on. Placeholder
+data looks exactly like real data six months later, so every such value
+gets a row in `data_note` — table, row, column, why, date — in one of two
+kinds. `derived` was read off something the user already wrote (a
+season's own rule sheet) and copied into the field the app reads;
+`arbitrary` is fiction. `/health` counts the arbitrary ones under
+"Invented values still in the database" and links to
+`specs/arbitrary-data.md`; `clear_arbitrary.py --apply` puts every one
+back. Anything that invents a value must log it the same way, or the
+count lies. See `specs/arbitrary-data.md` for what is in there now.
+
 **A sticky cell has to be opaque.** `--surface-1` is a 6% white film and
 a card is glass, so sticky columns painted with it let the round columns
 scroll visibly through the driver names — it read as the text having

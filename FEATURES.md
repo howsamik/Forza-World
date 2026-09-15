@@ -454,8 +454,12 @@ Bulk entry exists for the first three; the rest need a form or a script.
   budget that spends one, is fiction. Deferred on purpose 2026-09-11 and
   now tracked on `/health`; there is no bulk grid for it yet, and adding
   one is the obvious next entry-tooling job.
-- **fastest laps** — 536 of 560 rounds have none recorded, which is why
-  super wins are near zero everywhere
+- ~~**fastest laps** — 536 of 560 rounds have none recorded~~ — 535 of
+  them were filled with INVENTED laps on 2026-09-15 so that super wins,
+  the Fastest Lapper award and the fastest-lap point had something to
+  work on. They are fiction, counted on `/health` and removable with
+  `clear_arbitrary.py`; see `specs/arbitrary-data.md`. Real ones still
+  need entering.
 - **penalties** — none recorded, and the offence catalogue is empty
   until the first one is written in Settings
 - **staff nationality** — 38 of 79, all invented characters; deliberately
