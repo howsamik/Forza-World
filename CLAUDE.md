@@ -264,6 +264,20 @@ drawn car blueprint, which is a finished state and not a degraded one.
 
 ## House rules
 
+**The world's vocabulary is the user's, not yours — do not coin terms and do
+not use a defined one loosely.** The one that has already gone wrong: a
+**Crown Championship** is both titles, drivers' and constructors', taken in
+one season by one team. "Crown" on its own means nothing in this world, so
+"took the crown", "a constructors' crown" or "crowned champion" is not
+colour — it is a claim that a team did the double. On 2026-09-16 six season
+summaries said "constructors' crown" when five were doubles and **one was
+not**: Formula X S3, where Mark Gemers took the drivers' title for McLaren
+while Stellaris took the constructors'. Two news lines in
+`process_season_end` also called a single title a crowning, and would have
+written one more of each at the end of every season. Say "title" or
+"championship" for one, "Crown Championship" for both, and check the data
+before writing either into prose.
+
 **Never delete or reset `ifma.db`.** It is the user's real data and it is not
 in version control (see `.gitignore` for why). If you need a database to
 experiment with, make a copy under a different name.

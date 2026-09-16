@@ -149,7 +149,7 @@
 {% macro pos_cells(posmap) %}
   {% for s in seasons %}{% set p = posmap.get(s.id) %}
   <td class="pc{% if p %}{% if p.super %} gs{% elif p.pos <= 3 %} g{{ p.pos }}{% endif %}{% if p.live %} lv{% endif %}{% endif %}"
-      {% if p %}title="Season {{ s.season_number }}: P{{ p.pos }}{{ ' · crown' if p.super }}{{ ' · running' if p.live }}"{% endif %}>
+      {% if p %}title="Season {{ s.season_number }}: P{{ p.pos }}{{ ' · Crown Championship' if p.super }}{{ ' · running' if p.live }}"{% endif %}>
     {% if p %}<a href="{{ url_for('season_detail', sid=s.id) }}">{{ p.pos }}</a>{% endif %}</td>
   {% endfor %}
 {% endmacro %}
@@ -209,14 +209,14 @@
     <div class="card-head">
       <div class="card-title"><svg><use href="#i-shield"/></svg>Constructors</div>
       <span class="sort-note">{{ constructors | selectattr('active') | list | length }} on the current grid ·
-        <span class="pc-key"><i class="g1"></i>1st <i class="g2"></i>2nd <i class="g3"></i>3rd <i class="gs"></i>crown season</span></span>
+        <span class="pc-key"><i class="g1"></i>1st <i class="g2"></i>2nd <i class="g3"></i>3rd <i class="gs"></i>Crown Championship</span></span>
     </div>
     {% if constructors %}
     <div class="table-wrap wbody">
       <table class="tbl pgrid">
         <thead><tr>
           <th>Constructor</th>
-          <th class="t-center" title="Crowns — both titles in one season">👑</th>
+          <th class="t-center" title="Crown Championships — both titles in one season">👑</th>
           <th class="t-center" title="Super wins — win with the fastest lap">🏅<sup>★</sup></th>
           <th class="t-center" title="Wins">🏆</th>
           <th class="t-center" title="Podiums">Podiums</th>

@@ -935,7 +935,8 @@ def prestige_rank(score):
 
 def team_entry_stats(te_id, season_id=None):
     """Compute rich team stats from race results for one team entry.
-    Crown = won both driver & team title in the season (needs season_id)."""
+    A Crown Championship is both titles - drivers' and teams' - taken in
+    the same season by the same team (needs season_id)."""
     db = get_flask_db()
     rows = db.execute("""
         SELECT rr.race_id, rr.driver_id, rr.finish_position, rr.status, rr.fastest_lap
@@ -1873,7 +1874,7 @@ def process_season_end(season_id):
             "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
             "VALUES (?, ?, ?, ?, ?)",
             (year_id, championship_id, season_id,
-             f"{champ_driver['name']} crowned Drivers' Champion of Season "
+             f"{champ_driver['name']} wins the Drivers' Championship of Season "
              f"#{season['season_number']} ({LEAGUES[tier][0]}).",
              "record"),
         )
@@ -1899,7 +1900,7 @@ def process_season_end(season_id):
                 "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
                 "VALUES (?, ?, ?, ?, ?)",
                 (year_id, championship_id, season_id,
-                 f"{champ_team['name']} crowned Teams' Champion of Season "
+                 f"{champ_team['name']} wins the Teams' Championship of Season "
                  f"#{season['season_number']} — prize {prize:,.0f}.",
                  "record"),
             )
@@ -3063,7 +3064,7 @@ def season_titles():
 COMPARE_METRICS = [
     ("titles",   "Titles",          "higher", None,
      "Seasons finished top of the championship"),
-    ("crowns",   "Crowns",          "higher", "constructors",
+    ("crowns",   "Crown Championships", "higher", "constructors",
      "Both titles in one season"),
     ("wins",     "Wins",            "higher", None, "Race wins"),
     ("supers",   "Super wins",      "higher", None, "A win taken with the fastest lap"),
