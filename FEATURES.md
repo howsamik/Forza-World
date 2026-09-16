@@ -191,18 +191,34 @@ The now-orphaned `tier{n}_champion_points` settings (100/80/60/40/20) are the
 natural home for what a title pays. — **Not built**
 
 For now they mean one thing only: a manufacturer's overall standing, the
-ranking of the marques. **Name: Crown Points (CP)** — proposed 2026-09-16,
-pending confirmation. The two currencies are deliberately opposites and are
-coloured as such: a Super Licence is a driver's *permission to climb*, so it
-reads bright and forward — **diamond light blue, `#a9dcf0`**; a Crown is a
-manufacturer's *record of what it has already won*, so it reads deep and
-backward — **muted dark purple, `#6d4d89`**.
+ranking of the marques. **Name: Marque Points (MP)** — proposed 2026-09-16,
+pending confirmation.
 
-One trap for whoever styles it: `--accent` is already `#8b5cf6`, a bright
-violet used for championships, system and newsroom tones, so a Crown colour
-that is not clearly darker and greyer will read as "the accent" and say
-nothing. And at `#6d4d89` it is a FILL, not a text colour — on this canvas
-the number needs a lighter tint (about `#b99bd6`) on a soft purple chip.
+*Crown Points was proposed first and withdrawn.* A **Crown** already exists
+and is shipped: `stats["crowns"]`, both titles taken in one season, and a
+`Crowns` column on the constructors leaderboard. A Crown is one season's
+double; this tally is a career. Two meanings, one word, adjacent columns -
+so the name was dropped rather than explained.
+
+The name follows the rule SLP already sets: it says what the thing IS, and
+the colour is a separate layer. A Super Licence is not called "Diamond
+Points", so a marque's tally is not named after purple either. The two
+currencies are opposites and coloured as such - a licence is a driver's
+*permission to climb*, bright and forward, **diamond light blue `#a9dcf0`*;
+Marque Points are a manufacturer's *record of what it already won*, deep and
+backward, **muted dark purple `#6d4d89`**.
+
+Three notes for whoever builds it:
+
+- **Never shorten the label back to "Points".** That is the existing
+  mislabel, and it is the whole reason the figure reads as race points
+  scored. The column and the tile say "Marque Points" or nothing.
+- `--accent` is already `#8b5cf6`, a bright violet driving the
+  championships, system and newsroom tones. A purple that is not clearly
+  darker and greyer will read as "the accent" and carry no meaning.
+- `#6d4d89` is a FILL, not a text colour on this canvas. The number needs a
+  lighter tint - about `#b99bd6` - on a soft purple chip. Mind that a
+  `--marque` variable will sit beside the unrelated `.marquee` rail class.
 
 ---
 
