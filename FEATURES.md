@@ -190,6 +190,20 @@ champion points quietly move the tier badge under a name that does not say so.
 The now-orphaned `tier{n}_champion_points` settings (100/80/60/40/20) are the
 natural home for what a title pays. — **Not built**
 
+For now they mean one thing only: a manufacturer's overall standing, the
+ranking of the marques. **Name: Crown Points (CP)** — proposed 2026-09-16,
+pending confirmation. The two currencies are deliberately opposites and are
+coloured as such: a Super Licence is a driver's *permission to climb*, so it
+reads bright and forward — **diamond light blue, `#a9dcf0`**; a Crown is a
+manufacturer's *record of what it has already won*, so it reads deep and
+backward — **muted dark purple, `#6d4d89`**.
+
+One trap for whoever styles it: `--accent` is already `#8b5cf6`, a bright
+violet used for championships, system and newsroom tones, so a Crown colour
+that is not clearly darker and greyer will read as "the accent" and say
+nothing. And at `#6d4d89` it is a FILL, not a text colour — on this canvas
+the number needs a lighter tint (about `#b99bd6`) on a soft purple chip.
+
 ---
 
 ## 5. Circuits
