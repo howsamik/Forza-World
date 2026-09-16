@@ -267,9 +267,12 @@ drawn car blueprint, which is a finished state and not a degraded one.
 **The world's vocabulary is the user's, not yours — do not coin terms and do
 not use a defined one loosely.** The one that has already gone wrong: a
 **Crown Championship** is both titles, drivers' and constructors', taken in
-one season by one team. "Crown" on its own means nothing in this world, so
-"took the crown", "a constructors' crown" or "crowned champion" is not
-colour — it is a claim that a team did the double. On 2026-09-16 six season
+one season by one team. The user's own franchise histories shorten it to a
+capitalised **Crown** — "their second Crown", "Two Crowns were available,
+Vanwall took zero" — and that is fine, because it is still the double. What
+is wrong is using the word for ONE title: "a constructors' crown" or
+"crowned champion" is not colour, it inverts a defined term and claims a
+double that may not have happened. On 2026-09-16 six season
 summaries said "constructors' crown" when five were doubles and **one was
 not**: Formula X S3, where Mark Gemers took the drivers' title for McLaren
 while Stellaris took the constructors'. Two news lines in
