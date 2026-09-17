@@ -76,6 +76,20 @@ covers, and points at the rulesets that apply during it. — **Built**
   a half, by round count) with movement and points gained, and the
   awards. The ground is the era's colour with the season's pictures
   cycling over it.
+  - The grand table and the constructors' table open with every row on
+    screen; a scrollbar appears only when the panel is dragged smaller
+    — **Built** 2026-09-17. Round columns are one fixed 62px, which
+    holds the widest word of every GP tag in use; a two-word tag wraps
+    rather than widening its column. A 24-round season fits a 1920px
+    screen with no sideways scroll; 30 rounds, or a laptop screen, still
+    scroll sideways. Driver cells are painted in the team's colour.
+  - The progressive leaderboards are **hidden for now** (still in Show
+    or hide), pending the scrubber below.
+  - **Championship scrubber** — **Not built; described, not yet
+    designed.** A horizontal control over the grand table: results to
+    the right of the pointer are hidden and reappear as it moves right,
+    so dragging it replays the drivers' championship race by race. It is
+    meant to replace the progressive leaderboards.
 - **per-season scoring** — the points scheme, the fastest-lap point and
   penalty points are properties of the season, not of the app — **Built**
 - **penalty threshold** — the penalty points that earn a ban from the

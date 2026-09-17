@@ -1537,9 +1537,11 @@ a.tile { text-decoration: none; color: inherit; }
 
 /* ── The grand table ─────────────────────────────────────────────
    The calendar and the results are one object: a column per round, a
-   row per driver, and the totals on the right. It is wider than any
-   window at twenty-four rounds, so it scrolls inside itself with the
-   two identity columns and the header pinned.
+   row per driver, and the totals on the right. It scrolls inside itself
+   with the two identity columns and the header pinned - but it is built
+   tight enough that a 24-round season fits a 1920px screen without
+   scrolling sideways, and its panel is sized to its rows, so it does not
+   scroll downwards either until someone drags it smaller.
 
    Nothing sticky here carries a backdrop-filter. A blurred sticky
    element inside a scroller re-composites the whole scroller every
@@ -1547,7 +1549,18 @@ a.tile { text-decoration: none; color: inherit; }
    opaque instead. */
 .gt-wrap { overflow: auto; max-height: 100%; }
 .gt { border-collapse: separate; border-spacing: 0; width: max-content;
-      min-width: 100%; font-size: 12.5px; }
+      min-width: 100%; font-size: 11.5px;
+      /* Every round column is ONE width, whatever its tag says. 62px
+         holds the widest single word of every GP tag in use at the tag's
+         size - "Hyperspeed" and "Phoenixville", 57px each - and a tag of
+         two words wraps onto a second line instead of widening its
+         column or being cut off. Fitting the longest tags on one line
+         instead would take 82px, and a 24-round season 450px of
+         sideways scrolling to read. */
+      --gt-round: 62px;
+      --gt-rank: 30px;
+      --gt-name: 172px;
+      --gt-tot: 40px; }
 .gt th, .gt td { padding: 0; }
 
 /* A sticky cell has to be OPAQUE. --surface-1 is a 6% white film and
@@ -1558,71 +1571,103 @@ a.tile { text-decoration: none; color: inherit; }
 .gt { --sticky: color-mix(in srgb, #fff 11%, var(--bg-1)); }
 .gt thead th {
   position: sticky; top: 0; z-index: 3;
-  background: var(--sticky);
+  background-color: var(--sticky);
   border-bottom: 1px solid var(--stroke);
   font-weight: 700; color: var(--text-3); text-align: center;
-  font-size: 11px; vertical-align: bottom;
+  font-size: 10.5px; vertical-align: bottom; padding-bottom: 5px;
 }
-.gt tbody td { border-bottom: 1px solid var(--hairline); height: 34px; }
-.gt tbody tr:hover td { background-color: color-mix(in srgb, var(--tone) 6%, transparent); }
+.gt tbody td { border-bottom: 1px solid var(--hairline); height: 24px; }
+
+/* The row being pointed at is lit with a film painted as a background
+   IMAGE. An image paints on top of a cell's background COLOUR rather
+   than replacing it, so the gold of a win, the red of a DSQ and the
+   team colour of a name all stay visible under the film. Setting a
+   background colour here, as this used to, out-ranked the podium tints
+   and wiped them off the row under the pointer. */
+.gt tbody tr:hover td {
+  background-image: linear-gradient(rgba(255,255,255,.075), rgba(255,255,255,.075)); }
 
 /* The two identity columns stay put while the rounds scroll past. */
-.gt .gt-rank { position: sticky; left: 0; z-index: 2; width: 42px; min-width: 42px;
-               background: var(--sticky); text-align: center; }
-.gt .gt-name { position: sticky; left: 42px; z-index: 2; min-width: 214px;
-               background: var(--sticky);
+.gt .gt-rank { position: sticky; left: 0; z-index: 2;
+               width: var(--gt-rank); min-width: var(--gt-rank);
+               background-color: var(--sticky); text-align: center; }
+.gt .gt-name { position: sticky; left: var(--gt-rank); z-index: 2;
+               width: var(--gt-name); min-width: var(--gt-name);
+               max-width: var(--gt-name);
+               background-color: var(--sticky);
                box-shadow: 1px 0 0 var(--stroke); }
-/* Hover restates them, or the row tint would erase the opaque ground
-   and the bleed-through would come back on the row being pointed at. */
-.gt tbody tr:hover .gt-rank, .gt tbody tr:hover .gt-name {
-  background-color: color-mix(in srgb, var(--tone) 8%, var(--sticky)); }
 .gt thead .gt-rank, .gt thead .gt-name { z-index: 4; }
+.gt thead .gt-name { text-align: left; padding-left: 10px; }
+.gt .pos.pos-sm { width: 20px; height: 20px; font-size: 10.5px; border-radius: 6px; }
 
-/* The round heading: the word, the tag, and the two conditions. */
-.gt-r { min-width: 52px; }
-.gt-rh { display: flex; flex-direction: column; align-items: center; gap: 1px;
-         padding: 7px 6px 6px; color: inherit; text-decoration: none; }
+/* A driver's cell is painted in their team's colour - the whole cell,
+   not a bar beside the name - so teammates read as a pair down the
+   table. The colour is MIXED into the opaque ground rather than laid
+   over it, which keeps a sticky cell opaque, and held at 40% so a white
+   or yellow livery still carries white text. The full colour runs down
+   the leading edge. */
+.gt tbody .gt-name {
+  background-color: color-mix(in srgb, var(--cp, var(--text-3)) 40%, var(--sticky));
+  box-shadow: inset 3px 0 0 var(--cp, var(--text-3)), 1px 0 0 var(--stroke); }
+
+/* The round heading: the number and the two conditions on one line, the
+   tag beneath, aligned to the top so every "R" sits on one line. */
+.gt thead th.gt-r { width: var(--gt-round); min-width: var(--gt-round);
+                    max-width: var(--gt-round); vertical-align: top; padding-bottom: 0; }
+.gt-rh { display: flex; flex-direction: column; align-items: center; gap: 2px;
+         padding: 4px 2px 5px; color: inherit; text-decoration: none; }
 .gt-rh:hover .gt-tag { color: var(--text-1); }
-.gt-rn { font-size: 9px; letter-spacing: .04em; color: var(--text-3);
-         text-transform: none; }
-.gt-tag { font-size: 11px; font-weight: 800; color: var(--text-2);
-          max-width: 92px; overflow: hidden; text-overflow: ellipsis;
-          white-space: nowrap; transition: color .18s ease; }
+.gt-rt { display: flex; align-items: center; gap: 4px; }
+.gt-rn { font-size: 9px; font-weight: 700; letter-spacing: .02em; color: var(--text-3); }
+.gt-tag { font-size: 9.5px; font-weight: 700; line-height: 1.15; color: var(--text-2);
+          max-width: 100%; text-align: center;
+          white-space: normal; text-wrap: balance; overflow-wrap: normal;
+          overflow: hidden; text-overflow: ellipsis; transition: color .18s ease; }
 .gt-tag.untagged { color: var(--warn); font-weight: 600; }
-.gt-cond { display: inline-flex; gap: 3px; margin-top: 2px; }
+.gt-cond { display: inline-flex; gap: 2px; }
+.gt .gt-cond svg { width: 11px; height: 11px; }
 
 /* A totals column is a heavier rule away from the rounds. */
-.gt .gt-tot { min-width: 54px; text-align: right; padding-right: 12px;
-              font-variant-numeric: tabular-nums; }
+.gt .gt-tot { width: var(--gt-tot); min-width: var(--gt-tot); text-align: right;
+              padding-right: 9px; font-variant-numeric: tabular-nums; }
 .gt .gt-tot.first { border-left: 1px solid var(--stroke); }
 .gt tbody .gt-tot { font-weight: 800; color: var(--text-1); }
 .gt tbody .gt-tot.sub { font-weight: 700; color: var(--text-2); }
+/* Whatever width a short season leaves over goes here, at the far end,
+   so the round columns keep their one width instead of being stretched
+   to fill the panel. */
+.gt .gt-fill { width: auto; }
 
-/* The identity cell carries the team's livery as a bar, which is the
-   same device the constructor tables use. */
-.gt-id { display: flex; align-items: center; gap: 9px; padding: 0 12px 0 10px;
+/* The identity cell: number and name, white on the team's colour. */
+.gt-id { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 10px;
          min-width: 0; }
-.gt-id::before { content: ""; width: 3px; height: 20px; border-radius: 2px;
-                 background: var(--cp, var(--text-3)); flex-shrink: 0; }
-.gt-no { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 11px;
-         color: var(--text-3); min-width: 20px; text-align: right; }
-.gt-dn { font-weight: 700; color: var(--text-1); text-decoration: none;
-         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gt-dn:hover { color: var(--accent); }
+.gt-no { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 10px;
+         color: rgba(255,255,255,.66); min-width: 16px; text-align: right;
+         flex-shrink: 0; }
+.gt-dn { font-weight: 700; color: #fff; text-decoration: none; min-width: 0;
+         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+         text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+.gt-dn:hover { text-decoration: underline; }
 
 /* Top three get a frame around the name, drivers and constructors
    alike - the position badge alone reads as a row number. */
 .medal-1 { box-shadow: inset 0 0 0 1px rgba(255,209,102,.55); }
 .medal-2 { box-shadow: inset 0 0 0 1px rgba(204,212,228,.5); }
 .medal-3 { box-shadow: inset 0 0 0 1px rgba(232,147,92,.5); }
-.gt .gt-name.medal-1 { box-shadow: inset 0 0 0 1px rgba(255,209,102,.55), 1px 0 0 var(--stroke); }
-.gt .gt-name.medal-2 { box-shadow: inset 0 0 0 1px rgba(204,212,228,.5),  1px 0 0 var(--stroke); }
-.gt .gt-name.medal-3 { box-shadow: inset 0 0 0 1px rgba(232,147,92,.5),   1px 0 0 var(--stroke); }
+/* On the grand table the frame has to carry the livery edge with it, or
+   the top three would be the only names without one. */
+.gt tbody .gt-name.medal-1 { box-shadow: inset 3px 0 0 var(--cp, var(--text-3)),
+  inset 0 0 0 1px rgba(255,209,102,.7), 1px 0 0 var(--stroke); }
+.gt tbody .gt-name.medal-2 { box-shadow: inset 3px 0 0 var(--cp, var(--text-3)),
+  inset 0 0 0 1px rgba(204,212,228,.65), 1px 0 0 var(--stroke); }
+.gt tbody .gt-name.medal-3 { box-shadow: inset 3px 0 0 var(--cp, var(--text-3)),
+  inset 0 0 0 1px rgba(232,147,92,.65), 1px 0 0 var(--stroke); }
 
 /* ── One result cell ── */
+.gt td.gt-c { width: var(--gt-round); min-width: var(--gt-round); max-width: var(--gt-round); }
 .gt-c { position: relative; text-align: center; font-variant-numeric: tabular-nums;
         font-weight: 700; color: var(--text-2); }
-.gt-c .v { display: block; line-height: 34px; }
+.gt-c .v { display: block; line-height: 24px; }
 .gt-c.p1 { background-color: rgba(255,209,102,.16); color: var(--gold); }
 .gt-c.p2 { background-color: rgba(204,212,228,.13); color: var(--silver); }
 .gt-c.p3 { background-color: rgba(232,147,92,.13);  color: var(--bronze); }
@@ -1633,24 +1678,38 @@ a.tile { text-decoration: none; color: inherit; }
 .gt-c.dnf { color: var(--text-3); background-color: rgba(255,255,255,.02); }
 .gt-c.dns { color: var(--text-3); }
 .gt-c.dsq, .gt-c.dnq { color: #ff8d8d; background-color: rgba(122,20,26,.42);
-                       font-weight: 800; font-size: 10.5px; }
+                       font-weight: 800; font-size: 9.5px; }
 .gt-c.blank { color: var(--text-3); opacity: .35; }
 
 /* The fastest lap is a pink tick in the corner; the penalty a red P.
    Both are corner marks so they never displace the position. */
-.gt-fl, .gt-pen { position: absolute; top: 2px; font-size: 8.5px;
+.gt-fl, .gt-pen { position: absolute; top: 1px; font-size: 7.5px;
                   font-weight: 900; line-height: 1; letter-spacing: 0;
-                  padding: 2px 3px; border-radius: 4px; }
-.gt-fl  { left: 2px;  color: #ff8ad0; background: rgba(255,45,150,.18); }
-.gt-pen { right: 2px; color: #ff7a7a; background: rgba(230,40,40,.22); }
+                  padding: 1px 2px; border-radius: 3px; }
+.gt-fl  { left: 1px;  color: #ff8ad0; background: rgba(255,45,150,.18); }
+.gt-pen { right: 1px; color: #ff7a7a; background: rgba(230,40,40,.22); }
 .gt-c.p1.fl .gt-fl { color: #fff; background: rgba(255,45,150,.55); }
 
-/* ── The constructors' table ── */
-.ct-name { display: flex; align-items: center; gap: 9px; }
-.ct-name::before { content: ""; width: 3px; height: 18px; border-radius: 2px;
+/* ── The constructors' table ──
+   Compact, and with SEPARATE borders where every other table collapses
+   them. A sticky header inside a border-collapse table is a known way to
+   lose compositor scrolling in Chromium: collapsed borders are painted
+   by the table rather than by the cell, so the pinned header cannot move
+   on its own and scrolling repaints the table on the main thread - the
+   likeliest cause of the lag this panel had. The grand table was already
+   built with separate borders, and did not lag. Rows also drop the hover
+   transition, which during a scroll animates every row that passes
+   under a still pointer. */
+.tbl.ct { border-collapse: separate; border-spacing: 0; font-size: 12px; }
+.tbl.ct thead th { padding: 6px 10px; font-size: 11px; background: rgb(20,23,32); }
+.tbl.ct tbody td { padding: 3px 10px; }
+.tbl.ct tbody tr { transition: none; }
+.tbl.ct .pos.pos-sm { width: 20px; height: 20px; font-size: 10.5px; border-radius: 6px; }
+.ct-name { display: flex; align-items: center; gap: 8px; }
+.ct-name::before { content: ""; width: 3px; height: 16px; border-radius: 2px;
                    background: var(--cp, var(--text-3)); flex-shrink: 0; }
-.ct-seat { font-variant-numeric: tabular-nums; }
-.ct-seat i { display: block; font-style: normal; font-size: 10.5px;
+.ct-seat { font-variant-numeric: tabular-nums; line-height: 1.2; }
+.ct-seat i { display: block; font-style: normal; font-size: 10px;
              color: var(--text-3); font-weight: 600; }
 .ct-seat > span { display: block; }
 
@@ -4185,34 +4244,62 @@ document.querySelectorAll('.uploader').forEach(function (up) {
 /* ═══ Widget grid: edit / drag / resize / add / remove + memory ═══ */
 document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
   var key = 'ifma-wgrid-' + grid.getAttribute('data-wgrid');
+  /* The layout's version is kept BESIDE the layout. It used to be set as
+     a property on the saved array, which JSON.stringify silently drops,
+     so the "once" migration below ran on every single page load. */
+  var verKey = key + ':v';
+  var LAYOUT_VERSION = 3;
   function widgets() { return Array.prototype.slice.call(grid.querySelectorAll(':scope > .widget')); }
   function load() { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
   function save() {
     var state = widgets().map(function (w) {
+      /* A panel that fits its content saves no height until someone
+         drags one. The layout is shared by every page of this kind, so a
+         height fitted to a twelve-driver season, saved, would put a
+         scrollbar on a twenty-four-driver one. */
+      var sized = w.dataset.sized === '1';
+      var fitted = w.hasAttribute('data-fit') && !sized;
       return { id: w.getAttribute('data-id'), w: w.style.getPropertyValue('--w'),
-               h: w.style.getPropertyValue('--h'), hidden: w.classList.contains('hidden') };
+               h: fitted ? '' : w.style.getPropertyValue('--h'),
+               sized: sized, hidden: w.classList.contains('hidden') };
     });
-    localStorage.setItem(key, JSON.stringify(state));
+    try { localStorage.setItem(key, JSON.stringify(state)); } catch (e) {}
     refreshShelf();
   }
   var saved = load();
-  /* A stat tile used to default to two rows and now defaults to one.
-     A saved "2" on a stat tile is therefore the OLD DEFAULT rather than
-     a height anyone chose, so it is dropped once and the new default
-     applies. Anything the user actually dragged to another size, and
-     every widget that is not a stat tile, is left exactly as saved. */
-  if (saved && !saved.version) {
+  var ver = 0;
+  try { ver = parseInt(localStorage.getItem(verKey), 10) || 0; } catch (e) {}
+  if (saved && ver < LAYOUT_VERSION) {
     var byId = {}; widgets().forEach(function (w) { byId[w.getAttribute('data-id')] = w; });
     saved = saved.map(function (s) {
       var w = byId[s.id];
-      if (w && w.classList.contains('stat') && String(s.h) === '2') {
-        return { id: s.id, w: s.w, h: '', hidden: s.hidden };
+      if (!w) return s;
+      var out = { id: s.id, w: s.w, h: s.h, sized: !!s.sized, hidden: s.hidden };
+      /* v2. A stat tile used to default to two rows and now defaults to
+         one. A saved "2" on a stat tile is therefore the OLD DEFAULT
+         rather than a height anyone chose, so it is dropped once. */
+      if (ver < 2 && w.classList.contains('stat') && String(s.h) === '2') out.h = '';
+      /* v3. Before panels fitted their content, every panel's height was
+         saved whether anyone had chosen it or not. A fitting panel that
+         still holds its old default was never sized by anyone, so it goes
+         back to fitting; any other height was dragged there on purpose,
+         and is kept as the user's. */
+      if (ver < 3 && w.hasAttribute('data-fit') && !s.sized) {
+        if (!s.h || String(s.h) === w.getAttribute('data-fit-was')) out.h = '';
+        else out.sized = true;
       }
-      return s;
+      /* v3. A panel taken off the page for everyone comes off a layout
+         that was saved with it showing - once. After that it is back in
+         Show or hide, and showing it again sticks. */
+      if (ver < 3 && w.hasAttribute('data-rehide')) out.hidden = true;
+      return out;
     });
-    saved.version = 2;
     try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
   }
+  /* Stamped whether or not there was anything to migrate. A layout saved
+     for the first time AFTER this version must not be migrated later -
+     that would take a panel the user deliberately showed off the page. */
+  try { localStorage.setItem(verKey, String(LAYOUT_VERSION)); } catch (e) {}
   if (saved) {
     var map = {}; widgets().forEach(function (w) { map[w.getAttribute('data-id')] = w; });
     saved.forEach(function (s) {
@@ -4220,8 +4307,14 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
       if (!w) return;
       if (s.w) w.style.setProperty('--w', s.w);
       if (s.h) w.style.setProperty('--h', s.h);
+      if (s.sized) w.dataset.sized = '1';
       w.classList.toggle('hidden', !!s.hidden);
-      if (s.hidden) w.style.display = 'none';
+      /* Both ways. A panel that starts hidden carries display:none in
+         the template, and this used to set it only when hiding - so one
+         shown from the shelf lost its class on the next load but kept
+         the inline display:none, and came back invisible while its chip
+         said it was on the page. */
+      w.style.display = s.hidden ? 'none' : '';
       grid.appendChild(w);
     });
   }
@@ -4245,6 +4338,63 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
       w.appendChild(h);
       h.addEventListener('pointerdown', function (e) { startResize(e, w, axis); });
     });
+  });
+
+  /* ── Panels sized to their content ────────────────────────────
+     A panel marked data-fit opens tall enough that nothing in it
+     scrolls: every driver in the season table, every team in the
+     constructors'. The grid moves in whole rows, so it takes the fewest
+     rows that hold the content. A panel whose height someone dragged is
+     left alone - that is the only way one of these grows a scrollbar.
+
+     Layout sizes throughout (offsetHeight, clientHeight), never
+     getBoundingClientRect: panels enter with a scale animation, and a
+     rect measured mid-animation is a few pixels short. */
+  function fitOne(w) {
+    if (!w.hasAttribute('data-fit') || w.dataset.sized === '1'
+        || w.classList.contains('hidden')) return;
+    var card = w.querySelector(':scope > .card');
+    if (!card || !card.offsetHeight) return;       // not laid out
+    var gs = getComputedStyle(grid);
+    var rowH = parseFloat(gs.gridAutoRows) || 92;
+    var gap = parseFloat(gs.rowGap) || 16;
+    function contentOf(el) {
+      var s = getComputedStyle(el);
+      var h = parseFloat(s.paddingTop) + parseFloat(s.paddingBottom);
+      [].forEach.call(el.children, function (c) {
+        var m = getComputedStyle(c);
+        if (m.position === 'absolute' || m.position === 'fixed') return;
+        h += c.offsetHeight + parseFloat(m.marginTop) + parseFloat(m.marginBottom);
+      });
+      return h;
+    }
+    var body = card.querySelector(':scope > .wbody');
+    var need;
+    if (body) {
+      /* Everything in the card that is not the body's content: the
+         heading, the padding, the borders, and a sideways scrollbar when
+         the table is wider than the panel - clientHeight excludes it. */
+      need = (card.offsetHeight - body.clientHeight) + contentOf(body);
+    } else {
+      /* No scrolling body means an empty state - "no rounds scheduled
+         yet" - which should be a short panel, not one sized for a table
+         that does not exist. */
+      var cs = getComputedStyle(card);
+      need = contentOf(card) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+    }
+    need = Math.ceil(need) + 1;
+    var rows = Math.max(1, Math.ceil((need + gap) / (rowH + gap)));
+    if (String(rows) !== w.style.getPropertyValue('--h').trim()) {
+      w.style.setProperty('--h', rows);
+    }
+  }
+  function fitAll() { widgets().forEach(fitOne); }
+  fitAll();
+  // Text measured before the web font arrives is a different height.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+  var refit = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(refit); refit = setTimeout(fitAll, 150);
   });
 
   // Snap to whole grid cells while dragging: the layout is a grid, so a
@@ -4283,6 +4433,12 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
       e.target.removeEventListener('pointerup', up);
       w.classList.remove('resizing');
       document.body.classList.remove('w-resizing');
+      /* Dragging the height is choosing one: from here on this panel
+         keeps it, and scrolls if its content is taller. Dragging only
+         the width leaves the height to fitting, which is re-measured
+         because a narrower panel can grow a sideways scrollbar. */
+      if (axis === 'x') fitOne(w);
+      else w.dataset.sized = '1';
       save();
     }
     e.target.addEventListener('pointermove', move);
@@ -4371,7 +4527,7 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
       if (!w) return;
       var show = w.classList.contains('hidden');
       w.classList.toggle('hidden', !show); w.style.display = show ? '' : 'none';
-      if (show) grid.appendChild(w);
+      if (show) { grid.appendChild(w); fitOne(w); }
       save();
     });
   });

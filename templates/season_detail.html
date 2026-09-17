@@ -130,7 +130,16 @@
       a row per driver, the totals on the right. The order is the one
       compute_standings gives every other page, so this table and the
       championship hub can never print different placings. ══ #}
-<div class="widget" data-id="grand" style="--w:8; --h:8">
+{#  Sized to its rows. Every driver is on screen at the default size,
+    and a scrollbar only appears once someone drags the panel smaller.
+    The --h written here is an estimate so the page does not jump; the
+    layout script measures the real table and settles it. data-fit-was
+    is the height this panel defaulted to before it fitted, which is how
+    a layout saved back then tells an inherited default from a size
+    somebody chose.  #}
+{% macro fit_rows(px) %}{{ [1, ((px + 16) / 108) | round(0, 'ceil') | int] | max }}{% endmacro %}
+<div class="widget" data-id="grand" data-fit data-fit-was="8"
+     style="--w:8; --h:{{ fit_rows(104 + board.drivers | length * 25) if board.rounds and board.drivers else 3 }}">
   <div class="card reveal" style="height:100%">
     <div class="card-head">
       <div class="card-title"><svg><use href="#i-result"/></svg>Season results</div>
@@ -148,18 +157,21 @@
             <th class="gt-r">
               <a class="gt-rh" href="{{ url_for('season_results', sid=season.id, race_id=r.id) }}"
                  title="Round {{ r.n }} · {{ r.circuit }} · {{ r.weather.label }}, {{ r.time.label | lower }}{{ ' — this circuit has no GP tag, so the column falls back to its full name' if not r.tagged }}">
-                <span class="gt-rn">ROUND {{ r.n }}</span>
-                <span class="gt-tag {{ 'untagged' if not r.tagged }}">{{ r.tag }}</span>
-                <span class="gt-cond wx">
-                  <svg class="w-{{ r.weather.key }}"><title>{{ r.weather.label }}</title><use href="#{{ r.weather.icon }}"/></svg>
-                  <svg class="t-{{ r.time.key }}"><title>{{ r.time.label }}</title><use href="#{{ r.time.icon }}"/></svg>
+                <span class="gt-rt">
+                  <span class="gt-rn">R{{ r.n }}</span>
+                  <span class="gt-cond wx">
+                    <svg class="w-{{ r.weather.key }}"><title>{{ r.weather.label }}</title><use href="#{{ r.weather.icon }}"/></svg>
+                    <svg class="t-{{ r.time.key }}"><title>{{ r.time.label }}</title><use href="#{{ r.time.icon }}"/></svg>
+                  </span>
                 </span>
+                <span class="gt-tag {{ 'untagged' if not r.tagged }}">{{ r.tag }}</span>
               </a>
             </th>
             {% endfor %}
             <th class="gt-tot first" title="Championship points">Pts</th>
             {% if board.fl_on %}<th class="gt-tot" title="Points from fastest laps">FL</th>{% endif %}
             {% if board.pen_on %}<th class="gt-tot" title="Penalty points">P</th>{% endif %}
+            <th class="gt-fill" aria-hidden="true"></th>
           </tr>
         </thead>
         <tbody>
@@ -198,6 +210,7 @@
             <td class="gt-tot first">{{ d.pts }}</td>
             {% if board.fl_on %}<td class="gt-tot sub">{{ d.fl_pts or '' }}</td>{% endif %}
             {% if board.pen_on %}<td class="gt-tot sub">{{ d.pen_pts or '' }}</td>{% endif %}
+            <td class="gt-fill"></td>
           </tr>
           {% endfor %}
         </tbody>
@@ -213,7 +226,8 @@
 
 
 {# ══ Constructors ═════════════════════════════════════════════════ #}
-<div class="widget" data-id="constructors" style="--w:4; --h:6">
+<div class="widget" data-id="constructors" data-fit data-fit-was="6"
+     style="--w:4; --h:{{ fit_rows(90 + board.teams | length * 33) if board.teams else 2 }}">
   <div class="card reveal" style="height:100%">
     <div class="card-head">
       <div class="card-title"><svg><use href="#i-shield"/></svg>Constructors</div>
@@ -221,7 +235,7 @@
     </div>
     {% if board.teams %}
     <div class="table-wrap wbody">
-      <table class="tbl">
+      <table class="tbl ct">
         <thead><tr>
           <th></th><th>Team</th>
           {% for i in range(board.seat_max) %}
@@ -326,7 +340,11 @@
       shape of the year reads at a glance. How a season divides is
       season_splits(): quarters at 24 rounds, thirds at 21, a half at
       ten, and nothing at all under six. ══ #}
-<div class="widget" data-id="progress" style="--w:8; --h:6">
+{#  Hidden for now, while a per-round scrubber is worked out to replace
+    it. data-rehide takes it off a layout that was saved with it showing,
+    once; after that it is back in Show or hide like any other panel.  #}
+<div class="widget hidden" data-id="progress" data-fit data-fit-was="6" data-rehide
+     style="--w:8; --h:6; display:none">
   <div class="card reveal" style="height:100%">
     <div class="card-head">
       <div class="card-title"><svg><use href="#i-trophy"/></svg>Season progression</div>

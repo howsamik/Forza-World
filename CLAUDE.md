@@ -762,6 +762,20 @@ the layout kept per grid in `localStorage`. Use the `layout_bar`, `shelf`,
 and `stat_tile` macros in `_components.html`; a new page gets a grid by
 following any converted page, not by writing fresh markup.
 
+A panel marked **`data-fit`** opens exactly tall enough, in whole grid rows,
+that nothing in it scrolls; its `--h` in the template is only an estimate to
+stop the page jumping. It saves **no height** until someone drags one,
+because the layout is shared by every page of that kind — a height fitted
+to a twelve-driver season, saved, would scroll on a twenty-four-driver one.
+A dragged height is marked `sized` and kept, and that is the only way such
+a panel grows a scrollbar. `data-fit-was` holds the height the panel
+defaulted to before fitting, so the migration can tell an inherited default
+from a chosen size; `data-rehide` takes a panel off a saved layout once.
+The layout's version lives in its own key, `ifma-wgrid-<name>:v` — it used
+to be a property on the saved array, which `JSON.stringify` drops, so the
+"once" migration ran on every load. Measure with `offsetHeight`, never
+`getBoundingClientRect`: panels enter with a scale animation.
+
 **Follow the surrounding style.** No new dependencies, no build step, no
 frontend framework. Plain Flask, plain Jinja2, plain SQL.
 
