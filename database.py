@@ -667,6 +667,10 @@ def _migrate(conn, cur):
         ("season",      "penalty_threshold", "INTEGER"),
         # A team's country belongs to the lineage, not to one season's entry.
         ("franchise",  "country",          "TEXT"),
+        # A manufacturer's country of origin - what the manufacturers list
+        # filters by. Empty until someone sets it: nothing in the imported
+        # data carried one.
+        ("manufacturer", "country",        "TEXT"),
         ("loan",       "loan_type",        "TEXT NOT NULL DEFAULT 'voluntary'"),
         ("loan",       "taken_year_id",   "INTEGER"),
         ("loan",       "taken_quarter",    "INTEGER"),

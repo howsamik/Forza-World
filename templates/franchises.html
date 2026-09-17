@@ -16,7 +16,8 @@
 </div>
 
 <div class="toolbar reveal">
-  <div class="toolbar-l">{{ ui.search_bar(q, 'Search constructors', {}) }}</div>
+  <div class="toolbar-l">{{ ui.search_bar(q, 'Search constructors', {'nat': nat}) }}
+  {{ ui.country_clear(countries, 'constructors') }}</div>
   {{ ui.layout_bar('franchises') }}
 </div>
 
@@ -66,10 +67,6 @@
 {% set active = franchises | selectattr('status', 'equalto', 'active') | list %}
 {% set linked = franchises | selectattr('parent_name') | list %}
 {% set total_wins = franchises | sum(attribute='stat_total_wins') %}
-{% set countries = {} %}
-{% for f in franchises if f.country %}
-  {% if countries.update({f.country: countries.get(f.country, 0) + 1}) %}{% endif %}
-{% endfor %}
 
 <div class="wgrid" data-wgrid="franchises">
 
@@ -80,23 +77,8 @@
                 sub='lineages that took over another') }}
 {{ ui.stat_tile('stat-wins', 'Wins recorded', total_wins, 'i-trophy') }}
 
-<div class="widget" data-id="countries" style="--w:8; --h:2">
-  <div class="card reveal" style="height:100%">
-    <div class="card-head"><div class="card-title"><svg><use href="#i-circuit"/></svg>Countries on the grid</div>
-      <span class="sort-note">{{ countries | length }} represented · {{ franchises | length - (franchises | selectattr('country') | list | length) }} not set</span></div>
-    <div class="wbody card-pad">
-      {% if countries %}
-      <div class="flag-row">
-        {% for code, n in countries | dictsort(by='value', reverse=True) %}
-        <span class="flag-tag">{{ flag_svg(code, 20) }}{{ COUNTRIES.get(code, code) }}<b>{{ n }}</b></span>
-        {% endfor %}
-      </div>
-      {% else %}
-      <div class="empty" style="padding:8px 0">No lineage has a country set yet.</div>
-      {% endif %}
-    </div>
-  </div>
-</div>
+{{ ui.country_panel(countries, 'constructors', 'Countries on the grid',
+                    'No lineage has a country set yet.') }}
 
 <div class="widget" data-id="table" style="--w:8; --h:8">
 <div class="card reveal" style="height:100%">
@@ -140,7 +122,7 @@
     </table>
   </div>
   {% else %}
-  <div class="empty"><svg><use href="#i-shield"/></svg><br>No lineages yet — found the first racing dynasty.</div>
+  <div class="empty"><svg><use href="#i-shield"/></svg><br>{% if nat or q %}No constructor matches this filter.{% else %}No lineages yet — found the first racing dynasty.{% endif %}</div>
   {% endif %}
 </div>
 </div>

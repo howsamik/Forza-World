@@ -136,7 +136,9 @@ The drivers list keeps its place — **Built** 2026-09-17:
 - **Clicking a nationality** shows only its drivers. Every nationality stays
   listed while one is chosen, the chosen one is lit, and clicking it again —
   or the chip beside the search — shows everyone. The tiles count what is
-  shown. The panel fits its chips, so none is scrolled out of reach.
+  shown. The panel fits its chips, so none is scrolled out of reach. The
+  same filter, not a copy of it, runs on staff, constructors and
+  manufacturers (2026-09-17).
 - **Editing a driver comes back to the row.** Save returns to the list
   exactly as it was left — sort, filter, search — with the row put back in
   the same place on screen, in the page and inside the table's panel, and
@@ -203,6 +205,11 @@ as its manufacturer and **Aston Martin** as its constructor — the team itself.
 
 Each manufacturer carries name, base fee, status, prestige, full stats, and a
 list of the teams it supplies with a timeline of who and when. — **Built**
+
+**Country of origin** — **Built** 2026-09-17, set on the add and edit forms,
+shown as a flag beside the name and on the profile, and the manufacturers
+list filters by it like every other list with a country. Nothing in the
+imported data carried one, so every manufacturer starts without a country.
 
 **Champion points are awarded to manufacturers only** — the rule, stated
 2026-09-15; the build is for another time. The figures already exist and are
@@ -282,7 +289,8 @@ string, following the pattern contracts already use for driver roles.
 
 Each staff member carries:
 
-- full name, nationality, status (active / retired)
+- full name, nationality, status (active / retired) — the staff list
+  filters by nationality, together with its role and status filters
 - **experience rating** 1–10 — used for engineers
 - **achievements** — free text
 - **prestige**: diamond, gold, silver, bronze, white — computed from results

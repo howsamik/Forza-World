@@ -3866,5 +3866,133 @@ class TestDriversListKeepsItsPlace(IsolatedDBTestCase):
             "SELECT full_name FROM driver WHERE id = 1").fetchone()[0], "Anna Renamed")
 
 
+# ======================================================================
+#  Every list with a country filters by it
+# ======================================================================
+class TestCountryFilters(IsolatedDBTestCase):
+    """Constructors, staff and manufacturers filter by country the way
+    the drivers list does - one shared filter, so they cannot drift."""
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        db = self.db
+        for i, (name, country) in enumerate([
+                ("Scuderia Uno", "it"), ("Scuderia Due", "it"),
+                ("Albion Racing", "gb"), ("Nameless Works", None)], start=1):
+            db.execute("INSERT INTO franchise (id, original_name, country) "
+                       "VALUES (?, ?, ?)", (i, name, country))
+        for i, (name, role, nat) in enumerate([
+                ("Aiko Mori", "ceo", "jp"), ("Ken Sato", "engineer", "jp"),
+                ("Lars Berg", "engineer", "se")], start=1):
+            db.execute("INSERT INTO staff (id, full_name, role, nationality) "
+                       "VALUES (?, ?, ?, ?)", (i, name, role, nat))
+        for i, (name, country) in enumerate([
+                ("Maranello Motori", "it"), ("Tokyo Power", "jp"),
+                ("Garage Engines", None)], start=1):
+            db.execute("INSERT INTO manufacturer (id, name, country) "
+                       "VALUES (?, ?, ?)", (i, name, country))
+        db.commit()
+
+    def _html(self, url):
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200, url)
+        return r.get_data(as_text=True)
+
+    # -- constructors --------------------------------------------------
+
+    def test_constructors_filter_by_country(self):
+        html = self._html("/franchises?nat=it")
+        self.assertIn("Scuderia Uno", html)
+        self.assertIn("Scuderia Due", html)
+        self.assertNotIn("Albion Racing</a>", html)
+        self.assertNotIn("Nameless Works</a>", html)
+
+    def test_constructors_keep_every_country_on_offer(self):
+        html = self._html("/franchises?nat=it")
+        self.assertIn('href="/franchises?nat=gb"', html)
+        # The chosen one is lit and clears when clicked again.
+        self.assertIn('class="flag-tag on"', html)
+        self.assertIn('href="/franchises"', html)
+
+    def test_constructors_search_and_country_together(self):
+        html = self._html("/franchises?nat=it&q=Uno")
+        self.assertIn("Scuderia Uno", html)
+        self.assertNotIn("Scuderia Due</a>", html)
+        self.assertIn('name="nat" value="it"', html)
+
+    # -- staff ---------------------------------------------------------
+
+    def test_staff_filter_by_nationality(self):
+        html = self._html("/staff?nat=jp")
+        self.assertIn("Aiko Mori", html)
+        self.assertIn("Ken Sato", html)
+        self.assertNotIn("Lars Berg</a>", html)
+
+    def test_staff_country_and_role_combine(self):
+        html = self._html("/staff?nat=jp&role=engineer")
+        self.assertIn("Ken Sato", html)
+        self.assertNotIn("Aiko Mori</a>", html)
+
+    def test_staff_role_tabs_keep_the_country(self):
+        html = self._html("/staff?nat=jp")
+        self.assertIn("role=engineer", html)
+        for chunk in html.split('class="tab-btn')[1:]:
+            href = chunk.split('href="', 1)[1].split('"', 1)[0]
+            self.assertIn("nat=jp", href, href)
+
+    def test_an_empty_combination_still_offers_the_way_out(self):
+        html = self._html("/staff?nat=se&role=ceo")
+        self.assertIn("No staff match this filter.", html)
+        self.assertIn('class="flag-tag on nat-clear"', html)
+
+    # -- manufacturers -------------------------------------------------
+
+    def test_manufacturers_have_a_country_column(self):
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(manufacturer)")}
+        self.assertIn("country", cols)
+
+    def test_manufacturers_filter_by_country(self):
+        html = self._html("/manufacturers?nat=jp")
+        self.assertIn("Tokyo Power", html)
+        self.assertNotIn("Maranello Motori</a>", html)
+        self.assertNotIn("Garage Engines</a>", html)
+
+    def test_manufacturer_countries_are_counted_before_the_filter(self):
+        html = self._html("/manufacturers?nat=jp")
+        self.assertIn("2 represented", html)
+        self.assertIn("1 not set", html)
+
+    def test_adding_a_manufacturer_saves_its_country(self):
+        self.client.post("/manufacturers/add", data={
+            "name": "Stuttgart Werke", "base_fee": 0, "status": "active",
+            "country": "de"})
+        self.assertEqual(self.db.execute(
+            "SELECT country FROM manufacturer WHERE name = 'Stuttgart Werke'"
+        ).fetchone()[0], "de")
+
+    def test_editing_a_manufacturer_saves_and_clears_its_country(self):
+        self.client.post("/manufacturers/3/edit", data={
+            "name": "Garage Engines", "base_fee": 0, "status": "active",
+            "country": "us"})
+        self.assertEqual(self.db.execute(
+            "SELECT country FROM manufacturer WHERE id = 3").fetchone()[0], "us")
+        self.client.post("/manufacturers/3/edit", data={
+            "name": "Garage Engines", "base_fee": 0, "status": "active",
+            "country": ""})
+        self.assertIsNone(self.db.execute(
+            "SELECT country FROM manufacturer WHERE id = 3").fetchone()[0])
+
+    def test_the_edit_form_shows_the_country(self):
+        html = self._html("/manufacturers/1/edit")
+        self.assertIn('name="country" value="it"', html)
+
+    def test_no_country_set_says_where_to_set_one(self):
+        self.db.execute("UPDATE manufacturer SET country = NULL")
+        self.db.commit()
+        html = self._html("/manufacturers")
+        self.assertIn("No manufacturer has a country set yet", html)
+
+
 if __name__ == "__main__":
     unittest.main()

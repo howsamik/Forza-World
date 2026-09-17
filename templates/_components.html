@@ -204,6 +204,52 @@
 </form>
 {% endmacro %}
 
+{# ── Filtering a list by country ──────────────────────────────────
+   Every list that carries a country - drivers, staff, constructors,
+   manufacturers - shows its countries as a panel of chips, and each
+   chip is a filter. `cf` comes from country_filter() in app.py, which
+   counts before it narrows, so every country stays on offer while one
+   is chosen. The chosen chip is lit; clicking it again shows everyone.
+
+   The panel is fitted to its chips: they are filters, and a chip
+   scrolled out of sight is one that cannot be clicked.
+
+   noun    what the list holds, for the hint and the tooltips
+   title   the panel's heading
+   empty   what to say when nothing has a country yet ── #}
+{% macro country_panel(cf, noun, title, empty) %}
+<div class="widget" data-id="countries" data-fit data-fit-was="2" style="--w:8; --h:3">
+  <div class="card reveal" style="height:100%">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-circuit"/></svg>{{ title }}</div>
+      <span class="sort-note">{{ cf.counts | length }} represented &middot; {{ cf.unset }} not set{{ ' · click one to show only its ' ~ noun if cf.counts | length > 1 }}</span></div>
+    <div class="wbody card-pad">
+      {% if cf.counts %}
+      <div class="flag-row">
+        {% for code, n in cf.counts | dictsort(by='value', reverse=True) %}
+        <a class="flag-tag {{ 'on' if cf.chosen == code }}"
+           href="{{ cf.href(None if cf.chosen == code else code) }}"
+           {% if cf.chosen == code %}aria-current="true" title="Show {{ noun }} from every country"{% else %}title="Show only {{ noun }} from {{ COUNTRIES.get(code, code) }}"{% endif %}>{{ flag_svg(code, 20) }}{{ COUNTRIES.get(code, code) }}<b>{{ n }}</b></a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty" style="padding:8px 0">{{ empty }}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{#  Beside the search while a country is chosen: the filter says what it
+    is hiding, and is one click to undo. It sits outside the widget grid,
+    so it is still there when the filter leaves the list empty.  #}
+{% macro country_clear(cf, noun) %}
+{% if cf.chosen %}
+<a class="flag-tag on nat-clear" href="{{ cf.href(None) }}"
+   title="Showing only {{ noun }} from {{ COUNTRIES.get(cf.chosen, cf.chosen) }} — click to show every country">
+  {{ flag_svg(cf.chosen, 18) }}{{ COUNTRIES.get(cf.chosen, cf.chosen) }}<span class="x" aria-hidden="true">&times;</span></a>
+{% endif %}
+{% endmacro %}
+
 {# ── The timeline, shrunk ──────────────────────────────────────────
    The same markup and the same CSS as the timeline page, at a smaller
    lane height and with the wallpaper and the lens left off. The point

@@ -16,10 +16,11 @@
 </div>
 
 <div class="toolbar reveal">
-  <div class="toolbar-l">{{ ui.search_bar(q, 'Search staff', {'sort': sort, 'role': role_filter, 'status': status_filter}) }}<div class="tabs">
+  <div class="toolbar-l">{{ ui.search_bar(q, 'Search staff', {'sort': sort, 'role': role_filter, 'status': status_filter, 'nat': nat}) }}
+  {{ ui.country_clear(countries, 'staff') }}<div class="tabs">
   <span class="sort-note" style="align-self:center; margin-right:6px">Sort:</span>
   {% for key, label in [('custom','Custom'), ('name','Name'), ('role','Role'), ('exp','Experience'), ('nat','Nationality')] %}
-  <a class="tab-btn {{ 'active' if sort == key }}" href="{{ url_for('list_staff', sort=key, role=role_filter, status=status_filter) }}">{{ label }}</a>
+  <a class="tab-btn {{ 'active' if sort == key }}" href="{{ url_for('list_staff', sort=key, role=role_filter, status=status_filter, nat=nat, q=q or None) }}">{{ label }}</a>
   {% endfor %}
   </div></div>
   {{ ui.layout_bar('staff') }}
@@ -30,14 +31,14 @@
 
 <div class="tabs reveal">
   <span class="sort-note" style="align-self:center; margin-right:6px">Role:</span>
-  <a class="tab-btn {{ 'active' if not role_filter }}" href="{{ url_for('list_staff', sort=sort, status=status_filter) }}">All</a>
+  <a class="tab-btn {{ 'active' if not role_filter }}" href="{{ url_for('list_staff', sort=sort, status=status_filter, nat=nat, q=q or None) }}">All</a>
   {% for r in roles %}
-  <a class="tab-btn {{ 'active' if role_filter == r }}" href="{{ url_for('list_staff', sort=sort, role=r, status=status_filter) }}">{{ r | role }}</a>
+  <a class="tab-btn {{ 'active' if role_filter == r }}" href="{{ url_for('list_staff', sort=sort, role=r, status=status_filter, nat=nat, q=q or None) }}">{{ r | role }}</a>
   {% endfor %}
   <span class="sort-note" style="align-self:center; margin:0 6px 0 14px">Status:</span>
-  <a class="tab-btn {{ 'active' if not status_filter }}" href="{{ url_for('list_staff', sort=sort, role=role_filter) }}">All</a>
+  <a class="tab-btn {{ 'active' if not status_filter }}" href="{{ url_for('list_staff', sort=sort, role=role_filter, nat=nat, q=q or None) }}">All</a>
   {% for s in STAFF_STATUSES %}
-  <a class="tab-btn {{ 'active' if status_filter == s }}" href="{{ url_for('list_staff', sort=sort, role=role_filter, status=s) }}">{{ s | capitalize }}</a>
+  <a class="tab-btn {{ 'active' if status_filter == s }}" href="{{ url_for('list_staff', sort=sort, role=role_filter, status=s, nat=nat, q=q or None) }}">{{ s | capitalize }}</a>
   {% endfor %}
 </div>
 
@@ -102,8 +103,6 @@
 {% set ceos = staff | selectattr('role', 'equalto', 'ceo') | list %}
 {% set engs = staff | selectattr('role', 'equalto', 'engineer') | list %}
 {% set act = staff | selectattr('status', 'equalto', 'active') | list %}
-{% set nats = {} %}
-{% for s in staff if s.nationality %}{% if nats.update({s.nationality: nats.get(s.nationality, 0) + 1}) %}{% endif %}{% endfor %}
 
 <div class="wgrid" data-wgrid="staff">
 
@@ -112,23 +111,8 @@
 {{ ui.stat_tile('stat-eng', 'Engineers', engs | length, 'i-gear') }}
 {{ ui.stat_tile('stat-active', 'Active', act | length, 'i-flag', sub=(staff | length - act | length) ~ ' retired') }}
 
-<div class="widget" data-id="countries" style="--w:8; --h:2">
-  <div class="card reveal" style="height:100%">
-    <div class="card-head"><div class="card-title"><svg><use href="#i-circuit"/></svg>Nationalities</div>
-      <span class="sort-note">{{ nats | length }} represented · {{ staff | length - (staff | selectattr('nationality') | list | length) }} not set</span></div>
-    <div class="wbody card-pad">
-      {% if nats %}
-      <div class="flag-row">
-        {% for code, n in nats | dictsort(by='value', reverse=True) %}
-        <span class="flag-tag">{{ flag_svg(code, 20) }}{{ COUNTRIES.get(code, code) }}<b>{{ n }}</b></span>
-        {% endfor %}
-      </div>
-      {% else %}
-      <div class="empty" style="padding:8px 0">Nobody here has a nationality set yet.</div>
-      {% endif %}
-    </div>
-  </div>
-</div>
+{{ ui.country_panel(countries, 'staff', 'Nationalities',
+                    'Nobody here has a nationality set yet.') }}
 
 <div class="widget" data-id="table" style="--w:8; --h:8">
 <div class="card reveal" style="height:100%">
@@ -177,7 +161,7 @@
 </div>
 {% else %}
 <div class="card reveal"><div class="empty"><svg><use href="#i-shield"/></svg><br>
-  {% if role_filter or status_filter %}No staff match this filter.{% else %}No staff yet — hire the first team principal.{% endif %}
+  {% if role_filter or status_filter or nat or q %}No staff match this filter.{% else %}No staff yet — hire the first team principal.{% endif %}
 </div></div>
 {% endif %}
 

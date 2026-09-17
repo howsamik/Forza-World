@@ -13,6 +13,7 @@
       <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap">
         {% if manufacturer.status == 'active' %}<span class="pill pill-green"><span class="dot"></span>Active</span>
         {% else %}<span class="pill pill-grey">{{ manufacturer.status }}</span>{% endif %}
+        {% if manufacturer.country %}<span class="pill pill-cyan">{{ flag_svg(manufacturer.country, 18) }} {{ COUNTRIES.get(manufacturer.country, manufacturer.country) }}</span>{% endif %}
         <span class="pill pill-cyan">Base fee {{ manufacturer.base_fee | compact }}</span>
         <span class="league-badge" style="color:{{ rank_color }}; border-color:{{ rank_color }}66; background:{{ rank_color }}1a">★ {{ rank_label }} · {{ prestige }} PP</span>
       </div>

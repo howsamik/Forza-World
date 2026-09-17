@@ -8,6 +8,7 @@ import sqlite3
 from flask import (Flask, g, render_template, request, redirect, url_for,
                    flash, jsonify, abort, session)
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+from types import SimpleNamespace
 from database import (get_db as _standalone_db, init_db, DATABASE_PATH,
                       SEEDABLE_TABLES)
 from showcars import SHOWCARS, showcar_choices, showcar_svg
@@ -5752,6 +5753,46 @@ def with_query(path, **params):
     return urlunsplit(("", "", parts.path, urlencode(kept), parts.fragment))
 
 
+def country_filter(rows, column, endpoint, **keep):
+    """Count the countries in a list, then narrow it to the one chosen.
+
+    Every list that carries a country filters the same way - drivers and
+    staff by nationality, constructors and manufacturers by country - and
+    this is the whole of it, so the lists cannot drift apart.
+
+    The counts are taken from the rows BEFORE narrowing, so every country
+    stays on offer while one is picked; otherwise choosing a country would
+    leave it the only one left to choose. `keep` is the rest of the list's
+    state - its sort, its search, its other filters - which every country
+    link carries, so picking a country does not throw the rest away. The
+    choice arrives as ?nat=<code> on every list.
+
+    Returns (rows, cf), where cf has:
+      chosen   the chosen code, or None
+      counts   {code: rows with that country}
+      unset    rows with no country
+      href()   this list's address with a country chosen, or with none
+               when given None
+    """
+    counts, unset = {}, 0
+    for r in rows:
+        code = r[column]
+        if code:
+            counts[code] = counts.get(code, 0) + 1
+        else:
+            unset += 1
+    chosen = request.args.get("nat", "").strip() or None
+    if chosen:
+        rows = [r for r in rows if r[column] == chosen]
+    kept = {k: v for k, v in keep.items() if v}
+
+    def href(code):
+        return url_for(endpoint, **kept, nat=code)
+
+    return rows, SimpleNamespace(chosen=chosen, counts=counts, unset=unset,
+                                 href=href)
+
+
 DRIVER_SORTS = ("custom", "number", "nat", "name", "champs")
 
 
@@ -5804,17 +5845,9 @@ def list_drivers():
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "full_name", "nationality", "status")
 
-    # Nationalities are counted BEFORE the nationality filter, or picking
-    # one would leave it as the only one left to pick.
-    nat_counts = {}
-    for r in rows:
-        if r["nationality"]:
-            nat_counts[r["nationality"]] = nat_counts.get(r["nationality"], 0) + 1
-    nat_unset = sum(1 for r in rows if not r["nationality"])
-
-    nat = request.args.get("nat", "").strip() or None
-    if nat:
-        rows = [r for r in rows if r["nationality"] == nat]
+    rows, countries = country_filter(rows, "nationality", "list_drivers",
+                                     sort=sort, q=q)
+    nat = countries.chosen
     if groups is not None:
         # The championship grouping is its own query, so it has to be cut
         # down to what the search and the filter left - before this it
@@ -5828,8 +5861,7 @@ def list_drivers():
     here = url_for("list_drivers", sort=sort, nat=nat, q=q or None)
     return render_template("drivers.html", drivers=rows, sort=sort,
                            groups=groups, conflicts=_number_conflicts(), q=q,
-                           nat=nat, nat_counts=nat_counts, nat_unset=nat_unset,
-                           here=here)
+                           nat=nat, countries=countries, here=here)
 
 
 @app.route("/drivers/add", methods=["POST"])
@@ -6368,9 +6400,12 @@ def list_staff():
 
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "full_name", "role", "nationality", "status")
+    rows, countries = country_filter(rows, "nationality", "list_staff", sort=sort,
+                                     role=role_filter, status=status_filter, q=q)
     return render_template("staff.html", staff=rows, meta=meta, sort=sort, q=q,
                            roles=roles, role_filter=role_filter,
                            status_filter=status_filter,
+                           countries=countries, nat=countries.chosen,
                            franchises=db.execute(
                                "SELECT * FROM franchise ORDER BY original_name"
                            ).fetchall())
@@ -6645,7 +6680,9 @@ def list_franchises():
     """).fetchall()
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "original_name", "country", "status")
-    return render_template("franchises.html", franchises=rows, q=q)
+    rows, countries = country_filter(rows, "country", "list_franchises", q=q)
+    return render_template("franchises.html", franchises=rows, q=q,
+                           countries=countries, nat=countries.chosen)
 
 
 @app.route("/franchises/add", methods=["POST"])
@@ -6785,8 +6822,10 @@ def list_manufacturers():
         FROM manufacturer ORDER BY name
     """).fetchall()
     q = request.args.get("q", "").strip()
-    rows = search_rows(rows, q, "name", "status")
-    return render_template("manufacturers.html", manufacturers=rows, q=q)
+    rows = search_rows(rows, q, "name", "country", "status")
+    rows, countries = country_filter(rows, "country", "list_manufacturers", q=q)
+    return render_template("manufacturers.html", manufacturers=rows, q=q,
+                           countries=countries, nat=countries.chosen)
 
 
 @app.route("/manufacturers/add", methods=["POST"])
@@ -6797,11 +6836,13 @@ def add_manufacturer():
         return redirect(url_for("list_manufacturers"))
     db = get_flask_db()
     db.execute(
-        "INSERT INTO manufacturer (name, base_fee, status) VALUES (?, ?, ?)",
+        "INSERT INTO manufacturer (name, base_fee, status, country) "
+        "VALUES (?, ?, ?, ?)",
         (
             name,
             request.form.get("base_fee", 0, type=float),
             request.form.get("status", "active"),
+            request.form.get("country", "").strip() or None,
         ),
     )
     db.commit()
@@ -6853,11 +6894,13 @@ def edit_manufacturer(mid):
     db = get_flask_db()
     if request.method == "POST":
         db.execute(
-            "UPDATE manufacturer SET name=?, base_fee=?, status=? WHERE id=?",
+            "UPDATE manufacturer SET name=?, base_fee=?, status=?, country=? "
+            "WHERE id=?",
             (
                 request.form.get("name", "").strip(),
                 request.form.get("base_fee", 0, type=float),
                 request.form.get("status", "active"),
+                request.form.get("country", "").strip() or None,
                 mid,
             ),
         )

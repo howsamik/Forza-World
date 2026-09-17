@@ -776,6 +776,19 @@ to be a property on the saved array, which `JSON.stringify` drops, so the
 "once" migration ran on every load. Measure with `offsetHeight`, never
 `getBoundingClientRect`: panels enter with a scale animation.
 
+**Every list with a country filters by it the same way.** Call
+`country_filter(rows, column, endpoint, **state)` after the search and
+before rendering; it counts the countries BEFORE narrowing (so every
+country stays on offer while one is chosen), narrows to `?nat=<code>`, and
+returns a `cf` whose `href()` carries the list's other state. The templates
+use `ui.country_panel(cf, noun, title, empty)` and
+`ui.country_clear(cf, noun)` beside the search, and every other link on the
+page — sort tabs, role and status tabs, the search form — has to carry
+`nat` too, or using it drops the filter. Drivers, staff, constructors and
+manufacturers all use it; a new list with a country should, rather than
+growing its own copy. `manufacturer.country` was added for this and starts
+empty.
+
 **A list can send you back to the row you left.** Mark the widget
 `data-return-rows` and give each row `data-id`; following any link out of
 a row records where that row sat on screen. Coming back to the list with

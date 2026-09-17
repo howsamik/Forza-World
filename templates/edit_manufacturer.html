@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Edit Manufacturer{% endblock %}
 {% block page %}
 
@@ -18,6 +19,10 @@
       <div class="field">
         <label for="m-name">Name</label>
         <input id="m-name" type="text" name="name" value="{{ manufacturer.name }}" required>
+      </div>
+      <div class="field">
+        <label>Country</label>
+        {{ ui.flag_picker('country', manufacturer.country) }}
       </div>
       <div class="field">
         <label for="m-fee">Base fee</label>

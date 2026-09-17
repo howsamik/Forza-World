@@ -18,12 +18,7 @@
 
 <div class="toolbar reveal">
   <div class="toolbar-l">{{ ui.search_bar(q, 'Search drivers, nationality, status', {'sort': sort, 'nat': nat}) }}
-  {% if nat %}
-  {#  The filter says what it is hiding, and is one click to undo.  #}
-  <a class="flag-tag on nat-clear" href="{{ url_for('list_drivers', sort=sort, q=q or None) }}"
-     title="Showing only drivers from {{ COUNTRIES.get(nat, nat) }} — click to show every nationality">
-    {{ flag_svg(nat, 18) }}{{ COUNTRIES.get(nat, nat) }}<span class="x" aria-hidden="true">&times;</span></a>
-  {% endif %}
+  {{ ui.country_clear(countries, 'drivers') }}
   <div class="tabs">
   <span class="sort-note" style="align-self:center; margin-right:6px">Sort:</span>
   {% for key, label in [('custom','Custom'), ('number','Number'), ('nat','Nationality'), ('name','Name'), ('champs','Championships')] %}
@@ -117,7 +112,6 @@
 
 
 {% set act = drivers | selectattr('status', 'equalto', 'active') | list %}
-{% set nats = nat_counts %}
 
 <div class="wgrid" data-wgrid="drivers">
 
@@ -127,29 +121,8 @@
 {{ ui.stat_tile('stat-wins', 'Wins', drivers | sum(attribute='stat_wins'), 'i-trophy') }}
 {{ ui.stat_tile('stat-value', 'Combined value', drivers | sum(attribute='base_value') | round | int, 'i-loan', sub='euros') }}
 
-{#  Fitted: the chips are filters now, and a chip scrolled out of sight
-    is one that cannot be clicked.  #}
-<div class="widget" data-id="countries" data-fit data-fit-was="2" style="--w:8; --h:3">
-  <div class="card reveal" style="height:100%">
-    <div class="card-head"><div class="card-title"><svg><use href="#i-circuit"/></svg>Nationalities</div>
-      <span class="sort-note">{{ nats | length }} represented &middot; {{ nat_unset }} not set{{ ' · click one to show only its drivers' if nats | length > 1 }}</span></div>
-    <div class="wbody card-pad">
-      {% if nats %}
-      {#  Each nationality is a filter. Clicking the one already chosen
-          clears it, so the row of chips is also the way out.  #}
-      <div class="flag-row">
-        {% for code, n in nats | dictsort(by='value', reverse=True) %}
-        <a class="flag-tag {{ 'on' if nat == code }}"
-           href="{{ url_for('list_drivers', sort=sort, q=q or None, nat=None if nat == code else code) }}"
-           {% if nat == code %}aria-current="true" title="Show every nationality"{% else %}title="Show only drivers from {{ COUNTRIES.get(code, code) }}"{% endif %}>{{ flag_svg(code, 20) }}{{ COUNTRIES.get(code, code) }}<b>{{ n }}</b></a>
-        {% endfor %}
-      </div>
-      {% else %}
-      <div class="empty" style="padding:8px 0">No driver has a nationality set yet.</div>
-      {% endif %}
-    </div>
-  </div>
-</div>
+{{ ui.country_panel(countries, 'drivers', 'Nationalities',
+                    'No driver has a nationality set yet.') }}
 
 {#  data-return-rows: following a link out of a row remembers where the
     row sat on screen, and coming back with ?row=<id> puts it there again.  #}
