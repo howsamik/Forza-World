@@ -87,6 +87,40 @@ fifteen queries order years by `id`, so a year 0 needs a decision first.
 
   Effect: super wins went 3 → 54.
 
+## What was written on 2026-09-17
+
+### Derived — 42 manufacturer countries
+
+`manufacturer.country`, a column added that day so the manufacturers list
+could filter by country like every other list. Nothing in the imported
+data carried a country, so the user said: *"Fill them by real-world
+origin, unknown ask me."* That makes each value a fact the user stated
+rather than something invented, which is why they are `derived` - and
+`clear_arbitrary.py` leaves them alone unless it is given `--derived`.
+
+**Origin, not today's owner.** MG, Lotus and Volvo are British, British
+and Swedish, although all three are Chinese-owned now. Apollo is taken to
+be Apollo Automobil, the German hypercar maker.
+
+| country | manufacturers |
+|---|---|
+| Japan | Honda, Infiniti, Lexus, Mazda, Mitsubishi, Nissan, Subaru, Toyota, Yamaha |
+| Germany | Apollo, Audi, BMW, Mercedes, Opel, Porsche, Volkswagen |
+| United Kingdom | Aston Martin, Caterham, Cosworth, Jaguar, Lotus, MG, McLaren |
+| Italy | Alfa Romeo, Ferrari, Fiat-Abarth, Lamborghini, Lancia, Maserati |
+| France | Citroën, Peugeot, Renault |
+| United States | Cadillac, Exomotive, Ford |
+| South Korea | Hyundai, Kia |
+| Sweden | Koenigsegg, Volvo |
+| Austria | KTM |
+| Denmark | Zenvo |
+| Spain | Cupra |
+
+**Left empty, and put to the user:** Velocity-Technologies and Quadra,
+which are IFMA's own and have no real-world origin, and Unspecified, which
+is a placeholder rather than a manufacturer. Backed up first to
+`backups/ifma-20260917-153844-before-manufacturer-countries.db`.
+
 ## Replacing it with the real thing
 
 Entering a real fastest lap over an invented one does **not** clear the

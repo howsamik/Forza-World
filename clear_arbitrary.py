@@ -39,6 +39,9 @@ RESET_TO = {
     ("season", "summary"): None,
     ("driver", "base_value"): 0,
     ("contract", "salary"): 0,
+    # Real-world countries of origin, filled on the user's instruction on
+    # 2026-09-17 and recorded as derived - only --derived reverts them.
+    ("manufacturer", "country"): None,
 }
 
 
