@@ -3749,5 +3749,122 @@ class TestSuperLicence(IsolatedDBTestCase):
         self.assertEqual([r["champ"] for r in rows], ["Formula S", "Formula X"])
 
 
+# ======================================================================
+#  The drivers list keeps its place
+# ======================================================================
+class TestDriversListKeepsItsPlace(IsolatedDBTestCase):
+    """The sort is remembered, the nationality filter works, and saving a
+    driver goes back to the list it was edited from."""
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        for i, (name, nat, num) in enumerate([
+                ("Anna Zeller", "fi", 30), ("Bruno Young", "gb", 20),
+                ("Carl Xavier", "fi", 10), ("Dora Walsh", "it", 40)], start=1):
+            self.db.execute("INSERT INTO driver (id, full_name, nationality, "
+                            "preferred_number, base_value) VALUES (?, ?, ?, ?, 1500000)",
+                            (i, name, nat, num))
+        self.db.commit()
+
+    def _names(self, url):
+        html = self.client.get(url).get_data(as_text=True)
+        found = []
+        for name in ("Anna Zeller", "Bruno Young", "Carl Xavier", "Dora Walsh"):
+            at = html.find('style="color:inherit; text-decoration:none">%s<' % name)
+            if at >= 0:
+                found.append((at, name))
+        return [n for _at, n in sorted(found)]
+
+    def _post_edit(self, did, **form):
+        data = {"full_name": "Anna Zeller", "nationality": "fi",
+                "base_value": 1500000, "status": "active"}
+        data.update(form)
+        return self.client.post("/drivers/%d/edit" % did, data=data)
+
+    # -- the sort ------------------------------------------------------
+
+    def test_a_chosen_sort_is_remembered(self):
+        self.assertEqual(self._names("/drivers?sort=number")[0], "Carl Xavier")
+        # Coming back with no sort in the address uses the last one chosen.
+        self.assertEqual(self._names("/drivers"),
+                         ["Carl Xavier", "Bruno Young", "Anna Zeller", "Dora Walsh"])
+
+    def test_choosing_another_sort_replaces_the_remembered_one(self):
+        self._names("/drivers?sort=number")
+        self._names("/drivers?sort=name")
+        self.assertEqual(self._names("/drivers")[0], "Anna Zeller")
+
+    def test_an_unknown_sort_is_not_remembered(self):
+        self._names("/drivers?sort=number")
+        self._names("/drivers?sort=nonsense")
+        self.assertEqual(self._names("/drivers")[0], "Carl Xavier")
+
+    def test_a_fresh_visitor_gets_the_custom_order(self):
+        self.assertEqual(self._names("/drivers"),
+                         ["Anna Zeller", "Bruno Young", "Carl Xavier", "Dora Walsh"])
+
+    # -- the nationality filter ----------------------------------------
+
+    def test_a_nationality_shows_only_its_drivers(self):
+        self.assertEqual(self._names("/drivers?sort=name&nat=fi"),
+                         ["Anna Zeller", "Carl Xavier"])
+
+    def test_every_nationality_stays_listed_while_one_is_chosen(self):
+        html = self.client.get("/drivers?nat=fi").get_data(as_text=True)
+        for code in ("fi", "gb", "it"):
+            self.assertIn("nat=%s" % code if code != "fi" else "flag-tag on", html)
+
+    def test_the_filter_is_not_remembered(self):
+        """A list that silently hides drivers next time reads as a bug."""
+        self._names("/drivers?sort=name&nat=fi")
+        self.assertEqual(len(self._names("/drivers")), 4)
+
+    def test_changing_the_sort_keeps_the_filter(self):
+        html = self.client.get("/drivers?sort=name&nat=fi").get_data(as_text=True)
+        self.assertIn("/drivers?sort=number&amp;nat=fi", html)
+
+    # -- the return trip -----------------------------------------------
+
+    def test_row_links_carry_the_lists_exact_address(self):
+        html = self.client.get("/drivers?sort=number&nat=fi").get_data(as_text=True)
+        self.assertIn("/drivers/1/edit?back=/drivers?sort%3Dnumber%26nat%3Dfi", html)
+
+    def test_saving_returns_to_the_list_it_came_from(self):
+        r = self._post_edit(1, back="/drivers?sort=number&nat=fi")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith(
+            "/drivers?sort=number&nat=fi&row=1&shine=1"), r.headers["Location"])
+
+    def test_saving_without_a_return_address_still_finds_the_row(self):
+        r = self._post_edit(1)
+        self.assertTrue(r.headers["Location"].endswith("/drivers?row=1&shine=1"),
+                        r.headers["Location"])
+
+    def test_a_return_address_off_the_app_is_refused(self):
+        for bad in ("//evil.example/x", "https://evil.example/x",
+                    "javascript:alert(1)", "/\\evil.example"):
+            r = self._post_edit(1, back=bad)
+            loc = r.headers["Location"]
+            self.assertTrue(loc.endswith("/drivers?row=1&shine=1"),
+                            "%r went to %r" % (bad, loc))
+
+    def test_the_profile_passes_the_address_on(self):
+        html = self.client.get(
+            "/drivers/1?back=/drivers%3Fsort%3Dname").get_data(as_text=True)
+        self.assertIn("/drivers/1/edit?back=/drivers?sort%3Dname", html)
+        self.assertIn('href="/drivers?sort=name&amp;row=1"', html)
+
+    def test_the_edit_form_carries_the_address(self):
+        html = self.client.get(
+            "/drivers/1/edit?back=/drivers%3Fsort%3Dname").get_data(as_text=True)
+        self.assertIn('name="back" value="/drivers?sort=name"', html)
+
+    def test_the_edit_itself_is_saved(self):
+        self._post_edit(1, full_name="Anna Renamed", back="/drivers?sort=name")
+        self.assertEqual(self.db.execute(
+            "SELECT full_name FROM driver WHERE id = 1").fetchone()[0], "Anna Renamed")
+
+
 if __name__ == "__main__":
     unittest.main()

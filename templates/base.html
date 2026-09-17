@@ -765,6 +765,34 @@ a.tile { text-decoration: none; color: inherit; }
 
 /* ── Reveal animation ───────────────────────────────────────────── */
 .reveal { opacity: 0; transform: translateY(16px); }
+html.returning .reveal { opacity: 1; transform: none; transition: none; }
+html.returning .wgrid > .widget { animation: none; }
+
+/* ── The row you came back to ─────────────────────────────────────
+   Two seconds: a tint in the page's tone that fades, and a glint that
+   sweeps once across the whole row. A table row cannot carry one
+   background across its cells, so every cell paints the same row-wide
+   gradient shifted left by its own offset (--td-x, set by the script)
+   and together they read as one sweep. The two moving values are
+   registered so they animate rather than jump. */
+@property --shine-at   { syntax: '<percentage>'; inherits: true; initial-value: -40%; }
+@property --shine-glow { syntax: '<color>'; inherits: true; initial-value: transparent; }
+tr.row-shine { animation: row-shine 2s cubic-bezier(.25,.6,.3,1) both; }
+@keyframes row-shine {
+  0%   { --shine-at: -40%; --shine-glow: color-mix(in srgb, var(--accent) 30%, transparent); }
+  70%  { --shine-glow: color-mix(in srgb, var(--accent) 12%, transparent); }
+  100% { --shine-at: 140%; --shine-glow: transparent; }
+}
+tr.row-shine > td {
+  background-image:
+    linear-gradient(100deg, transparent calc(var(--shine-at) - 14%),
+                    rgba(255,255,255,.22) var(--shine-at),
+                    transparent calc(var(--shine-at) + 14%)),
+    linear-gradient(var(--shine-glow), var(--shine-glow));
+  background-size: var(--row-w, 100%) 100%, 100% 100%;
+  background-position: var(--td-x, 0px) 0, 0 0;
+  background-repeat: no-repeat;
+}
 .reveal.in { opacity: 1; transform: none;
              transition: opacity var(--dur-slow) var(--ease-oneui),
                          transform var(--dur-slow) var(--ease-out); }
@@ -2281,6 +2309,14 @@ body.w-resizing .widget > .card { pointer-events: none; }
 .flag-tag:hover { color: var(--text-1); border-color: var(--stroke-hi);
                   transform: translateY(-1px); }
 .flag-tag b { color: var(--text-1); font-variant-numeric: tabular-nums; }
+a.flag-tag { text-decoration: none; cursor: pointer; }
+/* The nationality the list is filtered to. */
+.flag-tag.on { color: var(--text-1);
+               border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+               background: color-mix(in srgb, var(--accent) 22%, var(--glass-hi)); }
+.flag-tag .x { margin-left: 2px; font-size: 14px; line-height: 1; color: var(--text-3); }
+.flag-tag:hover .x { color: var(--text-1); }
+.nat-clear { align-self: center; }
 
 /* Succession chain: A -> B -> C, with the franchise you are on lit up. */
 .lineage { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
@@ -3456,6 +3492,15 @@ a.plain:hover { color: var(--accent); }
 .pb-row.zero { opacity: .55; }
 .pb-sw { width: 8px; height: 18px; border-radius: 3px; flex-shrink: 0; }
 </style>
+<script>
+/* A return trip to a row (?row=<id>) skips the entrance animations.
+   They start every card 16px low and ease it up over about a second,
+   and the row has to be measured where it will actually rest - and
+   nobody coming back to their place needs the page to arrive again.
+   Decided here, before the first paint, or the cards would already be
+   mid-flight. */
+if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add('returning');
+</script>
 </head>
 {# The five hubs, once: the bar reads them for its links and active
    state, and the body takes its tone from whichever owns this path. #}
@@ -4706,6 +4751,93 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
         .observe(el.querySelector('.tlx-frame'));
     }
   });
+})();
+/* ── Coming back to the row you left ─────────────────────────────
+   A list marked [data-return-rows] remembers, whenever a link inside one
+   of its rows (tr[data-id]) is followed, exactly where that row sat on
+   the screen. Arriving back with ?row=<id> - which Back from a profile
+   and Save on the edit form both do - puts the row in that same place
+   again: in the page, and inside the panel the table scrolls in. It is
+   placed by where the ROW was rather than by the old scroll offsets, so
+   it still lands right when an edit has re-sorted the list around it.
+   ?shine=1 lights the row for two seconds.
+
+   Both parameters are then taken out of the address, so reloading the
+   page does not do it all again. With nothing remembered - the tab was
+   closed in between - the row is simply brought to the middle. */
+(function () {
+  var lists = document.querySelectorAll('[data-return-rows]');
+  if (!lists.length) return;
+  var KEY = 'ifma-return-row';
+  var FRESH = 30 * 60 * 1000;
+
+  lists.forEach(function (list) {
+    list.addEventListener('click', function (e) {
+      var a = e.target.closest('a[href]');
+      var tr = a && a.closest('tr[data-id]');
+      if (!tr || !list.contains(tr)) return;
+      var body = tr.closest('.wbody');
+      var top = tr.getBoundingClientRect().top;
+      try {
+        sessionStorage.setItem(KEY, JSON.stringify({
+          path: location.pathname, id: tr.getAttribute('data-id'), top: top,
+          inBody: body ? top - body.getBoundingClientRect().top : null,
+          t: Date.now() }));
+      } catch (err) {}
+    });
+  });
+
+  var params = new URLSearchParams(location.search);
+  var id = params.get('row');
+  if (!id || !/^\d+$/.test(id)) return;
+  var shine = params.get('shine') === '1';
+  params.delete('row'); params.delete('shine');
+  var rest = params.toString();
+  try {
+    history.replaceState(history.state, '',
+      location.pathname + (rest ? '?' + rest : '') + location.hash);
+  } catch (err) {}
+
+  var ctx = null;
+  try { ctx = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (err) {}
+  try { sessionStorage.removeItem(KEY); } catch (err) {}
+  if (ctx && (ctx.id !== id || ctx.path !== location.pathname
+              || Date.now() - ctx.t > FRESH)) ctx = null;
+
+  var tr = document.querySelector('[data-return-rows] tr[data-id="' + id + '"]');
+  if (!tr) return;       // filtered out by the edit, or deleted: nothing to find
+
+  function place() {
+    var body = tr.closest('.wbody');
+    if (ctx) {
+      if (body && ctx.inBody !== null) {
+        body.scrollTop += (tr.getBoundingClientRect().top
+                           - body.getBoundingClientRect().top) - ctx.inBody;
+      }
+      window.scrollBy(0, tr.getBoundingClientRect().top - ctx.top);
+    } else {
+      tr.scrollIntoView({ block: 'center' });
+    }
+    /* Near the end of a list that got shorter, the old place may not be
+       reachable. Then at least the row is on screen. */
+    var r = tr.getBoundingClientRect();
+    var b = body && body.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight
+        || (b && (r.top < b.top || r.bottom > b.bottom))) {
+      tr.scrollIntoView({ block: 'nearest' });
+    }
+    if (shine) {
+      tr.style.setProperty('--row-w', tr.offsetWidth + 'px');
+      [].forEach.call(tr.cells, function (td) {
+        td.style.setProperty('--td-x', -td.offsetLeft + 'px');
+      });
+      tr.classList.add('row-shine');
+      setTimeout(function () { tr.classList.remove('row-shine'); }, 2100);
+    }
+  }
+  /* Rows measured before the web font arrives are the wrong height. */
+  if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(place);
+  else place();
 })();
 /* ── The season backdrop cycles its pictures ──────────────────────
    One picture at a time, crossfaded by the CSS transition on .on.

@@ -3,7 +3,7 @@
 {% block title %}{{ driver.full_name }}{% endblock %}
 {% block page %}
 
-<a class="back-link reveal" href="{{ url_for('list_drivers') }}"><svg><use href="#i-back"/></svg>Back to Drivers</a>
+<a class="back-link reveal" href="{{ back_to_list }}"><svg><use href="#i-back"/></svg>Back to Drivers</a>
 
 <div class="card reveal" style="margin-bottom:18px; overflow:visible">
   <div class="hero-strip"></div>
@@ -31,7 +31,7 @@
       {% endfor %}
     </div>
     <a class="btn btn-ghost" href="{{ url_for('compare', kind='drivers', id=driver.id) }}"><svg><use href="#i-result"/></svg>Compare</a>
-    <a class="btn btn-ghost" href="{{ url_for('edit_driver', did=driver.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+    <a class="btn btn-ghost" href="{{ url_for('edit_driver', did=driver.id, back=back) }}"><svg><use href="#i-edit"/></svg>Edit</a>
   </div>
 </div>
 

@@ -6,7 +6,8 @@ Flask backend with CRUD routes, edit routes, and core season-end financial logic
 import re
 import sqlite3
 from flask import (Flask, g, render_template, request, redirect, url_for,
-                   flash, jsonify, abort)
+                   flash, jsonify, abort, session)
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from database import (get_db as _standalone_db, init_db, DATABASE_PATH,
                       SEEDABLE_TABLES)
 from showcars import SHOWCARS, showcar_choices, showcar_svg
@@ -5727,10 +5728,50 @@ def _number_conflicts():
     return conflicts
 
 
+def local_path(value):
+    """`value` if it is a path on this app, otherwise None.
+
+    A return address travels through a query string and a hidden form
+    field before anything redirects to it, so it is checked on the way
+    back in: it must be a path, not a URL, and not a scheme-relative
+    //host, which a browser would follow off the app.
+    """
+    if (not value or not value.startswith("/") or value.startswith("//")
+            or "\\" in value):
+        return None
+    return value
+
+
+def with_query(path, **params):
+    """`path` with these query parameters set, replacing any already there.
+    A parameter given as None is removed."""
+    parts = urlsplit(path)
+    kept = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+            if k not in params]
+    kept += [(k, str(v)) for k, v in params.items() if v is not None]
+    return urlunsplit(("", "", parts.path, urlencode(kept), parts.fragment))
+
+
+DRIVER_SORTS = ("custom", "number", "nat", "name", "champs")
+
+
 @app.route("/drivers")
 def list_drivers():
     db = get_flask_db()
-    sort = request.args.get("sort", "custom")
+    # The sort is remembered. Choosing one stores it; arriving without one
+    # - from the navigation, or back from saving a driver - uses the last
+    # choice, so the list is the way it was left. A nationality filter or
+    # a search is deliberately NOT remembered: a list that quietly hides
+    # most of the grid the next time it is opened reads as drivers having
+    # gone missing. Those two survive a trip to edit a driver instead,
+    # through the return address the row's links carry.
+    sort = request.args.get("sort")
+    if sort in DRIVER_SORTS:
+        session["drivers_sort"] = sort
+    else:
+        sort = session.get("drivers_sort")
+        if sort not in DRIVER_SORTS:
+            sort = "custom"
     order = {
         "custom": "id",
         "name":   "full_name COLLATE NOCASE",
@@ -5762,8 +5803,33 @@ def list_drivers():
 
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "full_name", "nationality", "status")
+
+    # Nationalities are counted BEFORE the nationality filter, or picking
+    # one would leave it as the only one left to pick.
+    nat_counts = {}
+    for r in rows:
+        if r["nationality"]:
+            nat_counts[r["nationality"]] = nat_counts.get(r["nationality"], 0) + 1
+    nat_unset = sum(1 for r in rows if not r["nationality"])
+
+    nat = request.args.get("nat", "").strip() or None
+    if nat:
+        rows = [r for r in rows if r["nationality"] == nat]
+    if groups is not None:
+        # The championship grouping is its own query, so it has to be cut
+        # down to what the search and the filter left - before this it
+        # ignored the search box entirely.
+        shown = {r["id"] for r in rows}
+        groups = {name: [d for d in ds if d["id"] in shown]
+                  for name, ds in groups.items()}
+        groups = {name: ds for name, ds in groups.items() if ds}
+
+    # Where this list is, exactly, for a row's links to come back to.
+    here = url_for("list_drivers", sort=sort, nat=nat, q=q or None)
     return render_template("drivers.html", drivers=rows, sort=sort,
-                           groups=groups, conflicts=_number_conflicts(), q=q)
+                           groups=groups, conflicts=_number_conflicts(), q=q,
+                           nat=nat, nat_counts=nat_counts, nat_unset=nat_unset,
+                           here=here)
 
 
 @app.route("/drivers/add", methods=["POST"])
@@ -5792,6 +5858,9 @@ def add_driver():
 @app.route("/drivers/<int:did>")
 def driver_profile(did):
     db = get_flask_db()
+    # The list this profile was opened from, if it was - carried on to the
+    # Edit button and used by Back, so neither loses the list's place.
+    back = local_path(request.args.get("back"))
     driver = db.execute("SELECT * FROM driver WHERE id = ?", (did,)).fetchone()
     if driver is None:
         flash("Driver not found.")
@@ -5852,7 +5921,10 @@ def driver_profile(did):
     return render_template("driver_profile.html", driver=driver, career=career,
                            career_lanes=career_lanes, number_lanes=number_lanes,
                            season_stats=season_stats, number_history=number_history,
-                           conflicts=_number_conflicts().get(did, set()))
+                           conflicts=_number_conflicts().get(did, set()),
+                           back=back,
+                           back_to_list=with_query(back or url_for("list_drivers"),
+                                                   row=did))
 
 
 @app.route("/drivers/<int:did>/edit", methods=["GET", "POST"])
@@ -5874,12 +5946,18 @@ def edit_driver(did):
         )
         db.commit()
         flash("Driver updated.")
-        return redirect(url_for("list_drivers"))
+        # Back to the list exactly as it was left - sort, filter, search -
+        # with the saved row put back where it was on screen and lit for
+        # a moment. With no return address, the list still opens on its
+        # remembered sort and finds the row.
+        back = local_path(request.form.get("back")) or url_for("list_drivers")
+        return redirect(with_query(back, row=did, shine=1))
     row = db.execute("SELECT * FROM driver WHERE id = ?", (did,)).fetchone()
     if row is None:
         flash("Driver not found.")
         return redirect(url_for("list_drivers"))
-    return render_template("edit_driver.html", driver=row)
+    return render_template("edit_driver.html", driver=row,
+                           back=local_path(request.args.get("back")))
 
 
 @app.route("/drivers/<int:did>/delete", methods=["POST"])

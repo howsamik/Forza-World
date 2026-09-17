@@ -3,7 +3,7 @@
 {% block title %}Edit Driver{% endblock %}
 {% block page %}
 
-<a class="back-link reveal" href="{{ url_for('driver_profile', did=driver.id) }}"><svg><use href="#i-back"/></svg>Back to Profile</a>
+<a class="back-link reveal" href="{{ url_for('driver_profile', did=driver.id, back=back) }}"><svg><use href="#i-back"/></svg>Back to Profile</a>
 
 <div class="page-head reveal">
   <div>
@@ -15,6 +15,7 @@
 
 <div class="card form-card reveal">
   <form class="card-pad" method="post">
+    {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
     <div class="form-grid">
       <div class="field">
         <label for="d-name">Full name</label>
@@ -47,7 +48,7 @@
     </div>
     <div class="form-actions">
       <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
-      <a class="btn btn-ghost" href="{{ url_for('driver_profile', did=driver.id) }}">Cancel</a>
+      <a class="btn btn-ghost" href="{{ url_for('driver_profile', did=driver.id, back=back) }}">Cancel</a>
     </div>
   </form>
 </div>

@@ -776,6 +776,17 @@ to be a property on the saved array, which `JSON.stringify` drops, so the
 "once" migration ran on every load. Measure with `offsetHeight`, never
 `getBoundingClientRect`: panels enter with a scale animation.
 
+**A list can send you back to the row you left.** Mark the widget
+`data-return-rows` and give each row `data-id`; following any link out of
+a row records where that row sat on screen. Coming back to the list with
+`?row=<id>` puts the row back in that same place — placed by the row, not
+by replaying scroll offsets, so it survives an edit that re-sorts the list —
+and `&shine=1` lights it for two seconds. The drivers list is the first
+user: row links carry `back=<the list's exact address>`, the profile and
+the edit form pass it along, and the edit POST redirects to it. A return
+address is only followed through `local_path()`, which refuses anything
+but a path on this app; `with_query()` sets parameters on it.
+
 **Follow the surrounding style.** No new dependencies, no build step, no
 frontend framework. Plain Flask, plain Jinja2, plain SQL.
 

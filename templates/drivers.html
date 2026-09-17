@@ -17,10 +17,17 @@
 </div>
 
 <div class="toolbar reveal">
-  <div class="toolbar-l">{{ ui.search_bar(q, 'Search drivers, nationality, status', {'sort': sort}) }}<div class="tabs">
+  <div class="toolbar-l">{{ ui.search_bar(q, 'Search drivers, nationality, status', {'sort': sort, 'nat': nat}) }}
+  {% if nat %}
+  {#  The filter says what it is hiding, and is one click to undo.  #}
+  <a class="flag-tag on nat-clear" href="{{ url_for('list_drivers', sort=sort, q=q or None) }}"
+     title="Showing only drivers from {{ COUNTRIES.get(nat, nat) }} — click to show every nationality">
+    {{ flag_svg(nat, 18) }}{{ COUNTRIES.get(nat, nat) }}<span class="x" aria-hidden="true">&times;</span></a>
+  {% endif %}
+  <div class="tabs">
   <span class="sort-note" style="align-self:center; margin-right:6px">Sort:</span>
   {% for key, label in [('custom','Custom'), ('number','Number'), ('nat','Nationality'), ('name','Name'), ('champs','Championships')] %}
-  <a class="tab-btn {{ 'active' if sort == key }}" href="{{ url_for('list_drivers', sort=key) }}">{{ label }}</a>
+  <a class="tab-btn {{ 'active' if sort == key }}" href="{{ url_for('list_drivers', sort=key, nat=nat, q=q or None) }}">{{ label }}</a>
   {% endfor %}
   </div></div>
   {{ ui.layout_bar('drivers') }}
@@ -76,7 +83,7 @@
       {% if conflicts.get(d.id) %}<span class="conflict-flag" title="Number clash in a shared season">!</span>{% endif %}
     </span>
   </td>
-  <td class="t-strong"><a href="{{ url_for('driver_profile', did=d.id) }}" style="color:inherit; text-decoration:none">{{ d.full_name }}</a></td>
+  <td class="t-strong"><a href="{{ url_for('driver_profile', did=d.id, back=here) }}" style="color:inherit; text-decoration:none">{{ d.full_name }}</a></td>
   <td><span style="white-space:nowrap">{{ flag_svg(d.nationality, 20) }} {{ COUNTRIES.get(d.nationality, d.nationality or 'Not set') }}</span></td>
   <td>
     {% if d.status == 'active' %}<span class="pill pill-green"><span class="dot"></span>Active</span>
@@ -92,8 +99,8 @@
   <td class="t-right t-num">{{ d.stat_dnf }}</td>
   <td>
     <div class="t-actions">
-      <a class="btn btn-ghost btn-sm" href="{{ url_for('driver_profile', did=d.id) }}" title="Driver profile" aria-label="Driver profile"><svg><use href="#i-helmet"/></svg></a>
-      <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_driver', did=d.id) }}" title="Edit" aria-label="Edit"><svg><use href="#i-edit"/></svg></a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('driver_profile', did=d.id, back=here) }}" title="Driver profile" aria-label="Driver profile"><svg><use href="#i-helmet"/></svg></a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_driver', did=d.id, back=here) }}" title="Edit" aria-label="Edit"><svg><use href="#i-edit"/></svg></a>
       <form method="post" action="{{ url_for('delete_driver', did=d.id) }}" data-confirm="Delete driver '{{ d.full_name }}'?">
         <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
       </form>
@@ -110,8 +117,7 @@
 
 
 {% set act = drivers | selectattr('status', 'equalto', 'active') | list %}
-{% set nats = {} %}
-{% for d in drivers if d.nationality %}{% if nats.update({d.nationality: nats.get(d.nationality, 0) + 1}) %}{% endif %}{% endfor %}
+{% set nats = nat_counts %}
 
 <div class="wgrid" data-wgrid="drivers">
 
@@ -121,15 +127,21 @@
 {{ ui.stat_tile('stat-wins', 'Wins', drivers | sum(attribute='stat_wins'), 'i-trophy') }}
 {{ ui.stat_tile('stat-value', 'Combined value', drivers | sum(attribute='base_value') | round | int, 'i-loan', sub='euros') }}
 
-<div class="widget" data-id="countries" style="--w:8; --h:2">
+{#  Fitted: the chips are filters now, and a chip scrolled out of sight
+    is one that cannot be clicked.  #}
+<div class="widget" data-id="countries" data-fit data-fit-was="2" style="--w:8; --h:3">
   <div class="card reveal" style="height:100%">
     <div class="card-head"><div class="card-title"><svg><use href="#i-circuit"/></svg>Nationalities</div>
-      <span class="sort-note">{{ nats | length }} represented &middot; {{ drivers | length - (drivers | selectattr('nationality') | list | length) }} not set</span></div>
+      <span class="sort-note">{{ nats | length }} represented &middot; {{ nat_unset }} not set{{ ' · click one to show only its drivers' if nats | length > 1 }}</span></div>
     <div class="wbody card-pad">
       {% if nats %}
+      {#  Each nationality is a filter. Clicking the one already chosen
+          clears it, so the row of chips is also the way out.  #}
       <div class="flag-row">
         {% for code, n in nats | dictsort(by='value', reverse=True) %}
-        <span class="flag-tag">{{ flag_svg(code, 20) }}{{ COUNTRIES.get(code, code) }}<b>{{ n }}</b></span>
+        <a class="flag-tag {{ 'on' if nat == code }}"
+           href="{{ url_for('list_drivers', sort=sort, q=q or None, nat=None if nat == code else code) }}"
+           {% if nat == code %}aria-current="true" title="Show every nationality"{% else %}title="Show only drivers from {{ COUNTRIES.get(code, code) }}"{% endif %}>{{ flag_svg(code, 20) }}{{ COUNTRIES.get(code, code) }}<b>{{ n }}</b></a>
         {% endfor %}
       </div>
       {% else %}
@@ -139,7 +151,9 @@
   </div>
 </div>
 
-<div class="widget" data-id="table" style="--w:8; --h:9">
+{#  data-return-rows: following a link out of a row remembers where the
+    row sat on screen, and coming back with ?row=<id> puts it there again.  #}
+<div class="widget" data-id="table" data-return-rows style="--w:8; --h:9">
 
 {% if groups is not none %}
   {% for champ_name, ds in groups.items() %}
@@ -158,7 +172,9 @@
       </tbody></table></div>
   </div>
 {% else %}
-  <div class="card reveal"><div class="empty"><svg><use href="#i-helmet"/></svg><br>No drivers yet — sign the first hotshoe.</div></div>
+  <div class="card reveal"><div class="empty"><svg><use href="#i-helmet"/></svg><br>
+    {% if nat or q %}No driver matches{{ ' ' ~ COUNTRIES.get(nat, nat) if nat }}{{ ' and' if nat and q }}{{ ' “' ~ q ~ '”' if q }}.
+    {% else %}No drivers yet — sign the first hotshoe.{% endif %}</div></div>
 {% endif %}
 
 </div>

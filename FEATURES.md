@@ -128,6 +128,22 @@ Each driver carries:
   `recompute_slp()` rebuilds every licence from the results themselves.
 - status: active, benched, retired — **Built**
 
+The drivers list keeps its place — **Built** 2026-09-17:
+
+- **The sort is remembered** across visits, in the session. A nationality
+  filter and a search are deliberately not: a list that quietly hides most
+  of the grid the next time it opens reads as drivers having gone missing.
+- **Clicking a nationality** shows only its drivers. Every nationality stays
+  listed while one is chosen, the chosen one is lit, and clicking it again —
+  or the chip beside the search — shows everyone. The tiles count what is
+  shown. The panel fits its chips, so none is scrolled out of reach.
+- **Editing a driver comes back to the row.** Save returns to the list
+  exactly as it was left — sort, filter, search — with the row put back in
+  the same place on screen, in the page and inside the table's panel, and
+  lit for two seconds. It works through the profile as well, and holds when
+  the edit re-sorts the list around the row. Back from a profile does the
+  same without the shine.
+
 ---
 
 ## 3. Teams
