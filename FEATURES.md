@@ -84,12 +84,8 @@ covers, and points at the rulesets that apply during it. — **Built**
     screen with no sideways scroll; 30 rounds, or a laptop screen, still
     scroll sideways. Driver cells are painted in the team's colour.
   - The progressive leaderboards are **hidden for now** (still in Show
-    or hide), pending the scrubber below.
-  - **Championship scrubber** — **Not built; described, not yet
-    designed.** A horizontal control over the grand table: results to
-    the right of the pointer are hidden and reappear as it moves right,
-    so dragging it replays the drivers' championship race by race. It is
-    meant to replace the progressive leaderboards.
+    or hide), pending the race result slider.
+  - **Race result slider** — **Later.** See Build order § 6.
 - **per-season scoring** — the points scheme, the fastest-lap point and
   penalty points are properties of the season, not of the app — **Built**
 - **penalty threshold** — the penalty points that earn a ban from the
@@ -590,3 +586,16 @@ Bulk entry exists for the first three; the rest need a form or a script.
 
 **Driver value per race** is still not in the order because the formula
 does not exist yet.
+
+### 6. Later — agreed, not scheduled
+
+- **Race result slider** (season page) — marked for later on 2026-09-17.
+  A horizontal slider over the grand table: results to the right of the
+  pointer are hidden and reappear as it moves right, so dragging it
+  replays the drivers' championship race by race. Meant to replace the
+  progressive leaderboards, which are hidden until it exists. Two
+  questions are open and must be answered before it is designed:
+  1. Does it sit above the grand table as a slider, or drive the table's
+     own view directly?
+  2. Do the standings order and the points totals move with it, or only
+     which cells are shown?
