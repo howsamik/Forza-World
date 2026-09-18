@@ -889,6 +889,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .rules-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 12px;
                 font-size: 12px; color: var(--text-3); }
 .rules-legend b { color: var(--text-2); font-weight: 600; }
+/* A fact with nothing behind it: there, in its place, but dashed and
+   dimmed, so a season with less recorded keeps the same page. */
+.pill.is-off { color: var(--text-3); background: transparent;
+               border: 1px dashed var(--stroke-hi); text-decoration: none; }
+a.pill.is-off:hover { color: var(--text-2); border-color: var(--text-3); }
+/* A results column whose rule is off this season. */
+.gt .gt-tot.off, .gt tbody .gt-tot.sub.off { color: var(--text-3); opacity: .55; font-weight: 600; }
+
 /* ── A season's rules, read-only on its page ── */
 .rin { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 18px; }
 .rin-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0;

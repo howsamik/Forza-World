@@ -38,6 +38,10 @@
     </div>
     <div class="cx-league" style="color:{{ lg[1] }}" title="{{ LEAGUE_BLURB.get(season.champ_tier, '') }}">{{ lg[0] }}</div>
     {% if season.summary %}<p class="cx-flavour">{{ season.summary }}</p>{% endif %}
+    {#  The same facts on every season, in the same order. One with
+        nothing behind it says so - dashed and dimmed - rather than being
+        left out, so a season with less recorded has the same page as one
+        with more, only emptier.  #}
     <div class="cx-meta">
       {% set changed = rules_in_force | selectattr('custom') | list %}
       <a class="pill pill-violet" href="{{ url_for('edit_era', eid=season.era_id) }}"
@@ -45,21 +49,26 @@
       {% if changed %}
       <a class="pill pill-violet" href="{{ url_for('edit_season', sid=season.id) }}"
          title="{{ changed | map(attribute='rule') | map(attribute='name') | join(', ') }}">{{ changed | length }} rule{{ '' if changed | length == 1 else 's' }} changed from the era</a>
-      {% endif %}
-      {#  This said "+ free note", which named the field rather than what
-          it holds. The note is the season's own regulations, typed out.  #}
-      {% if season.extra_rules %}
-      <span class="pill pill-grey" title="{{ season.extra_rules }}">Season notes</span>
+      {% else %}
+      <a class="pill is-off" href="{{ url_for('edit_season', sid=season.id) }}"
+         title="This season changes none of its era's rules">No rules changed from the era</a>
       {% endif %}
       {% set spec_bits = [] %}
       {% for col, label, value, from_era in spec_in_force if value not in (none, '') and col in ('spec_engine', 'spec_induction', 'spec_hp', 'spec_kg') %}
         {% if spec_bits.append(value ~ (' hp' if col == 'spec_hp' else ' kg' if col == 'spec_kg' else '')) %}{% endif %}
       {% endfor %}
-      {% if spec_bits %}<span class="pill pill-cyan" title="The car spec in force">{{ spec_bits | join(' · ') }}</span>{% endif %}
+      {% if spec_bits %}<span class="pill pill-cyan" title="The car spec in force">{{ spec_bits | join(' · ') }}</span>
+      {% else %}<a class="pill is-off" href="{{ url_for('edit_era', eid=season.era_id) }}"
+         title="Neither this season nor its era records a car spec">Spec not set</a>{% endif %}
       <span class="pill pill-grey" title="Points for the first {{ board.scheme | length }} places: {{ board.scheme | join(', ') }}">
         {{ board.scheme | join('·') }}</span>
-      {% if board.fl_on %}<span class="pill pill-pink" title="A fastest lap is worth one point this season">Fastest lap point</span>{% endif %}
-      {% if board.pen_on %}<span class="pill pill-amber" title="Penalty points are tallied this season">Penalty points</span>{% endif %}
+      {% if board.fl_on %}<span class="pill pill-pink" title="A fastest lap is worth one point this season">Fastest lap point</span>
+      {% else %}<span class="pill is-off" title="A fastest lap is worth nothing extra this season">No fastest lap point</span>{% endif %}
+      {% if board.pen_on %}<span class="pill pill-amber" title="Penalty points are tallied this season">Penalty points</span>
+      {% else %}<span class="pill is-off" title="Penalty points are not tallied this season">No penalty points</span>{% endif %}
+      {#  The note is the season's own regulations, typed out.  #}
+      {% if season.extra_rules %}<span class="pill pill-grey" title="{{ season.extra_rules }}">Season notes</span>
+      {% else %}<span class="pill is-off" title="Nothing in this season's free note">No season notes</span>{% endif %}
     </div>
   </div>
   <div class="head-actions">
@@ -105,7 +114,7 @@
     ('calendar','Race calendar'), ('gallery','Pictures'),
     ('standings','Part-season standings'), ('results','Race results'),
     ('teams','Entered teams'), ('staffcheck','Staff check')]
-    + ([('bans','Bans')] if board.bans or board.serving else [])) }}
+    + [('bans','Bans')]) }}
 
 <div class="wgrid" data-wgrid="season" style="--accent: {{ accent }}">
 
@@ -175,8 +184,13 @@
             </th>
             {% endfor %}
             <th class="gt-tot first" title="Championship points">Pts</th>
-            {% if board.fl_on %}<th class="gt-tot" title="Points from fastest laps">FL</th>{% endif %}
-            {% if board.pen_on %}<th class="gt-tot" title="Penalty points">P</th>{% endif %}
+            {#  Always there. A column whose rule is off this season is
+                dimmed and reads as a dash, so every season's table has the
+                same columns.  #}
+            <th class="gt-tot{{ ' off' if not board.fl_on }}"
+                title="{{ 'Points from fastest laps' if board.fl_on else 'Fastest laps score nothing this season' }}">FL</th>
+            <th class="gt-tot{{ ' off' if not board.pen_on }}"
+                title="{{ 'Penalty points' if board.pen_on else 'Penalty points are not tallied this season' }}">P</th>
             <th class="gt-fill" aria-hidden="true"></th>
           </tr>
         </thead>
@@ -214,8 +228,8 @@
             {% endif %}
             {% endfor %}
             <td class="gt-tot first">{{ d.pts }}</td>
-            {% if board.fl_on %}<td class="gt-tot sub">{{ d.fl_pts or '' }}</td>{% endif %}
-            {% if board.pen_on %}<td class="gt-tot sub">{{ d.pen_pts or '' }}</td>{% endif %}
+            <td class="gt-tot sub{{ ' off' if not board.fl_on }}">{{ (d.fl_pts or '') if board.fl_on else '—' }}</td>
+            <td class="gt-tot sub{{ ' off' if not board.pen_on }}">{{ (d.pen_pts or '') if board.pen_on else '—' }}</td>
             <td class="gt-fill"></td>
           </tr>
           {% endfor %}
@@ -501,7 +515,8 @@
 </div>
 
 {# ══ Bans ═════════════════════════════════════════════════════════ #}
-{% if board.bans or board.serving %}
+{#  On every season, like every other panel. Empty, it says why nobody
+    was banned - no threshold set, or nobody reached it.  #}
 <div class="widget" data-id="bans" style="--w:4; --h:3">
   <div class="card reveal" style="height:100%">
     <div class="card-head"><div class="card-title"><svg><use href="#i-flag"/></svg>Bans</div></div>
@@ -527,10 +542,15 @@
         </div>
       </div>
       {% endfor %}
+      {% if not board.bans and not board.serving %}
+      <div class="empty" style="padding:14px 4px">
+        {% if ban_at %}Nobody reached the ban threshold of {{ ban_at }} penalty points, and nobody is serving a ban from the season before.
+        {% else %}No ban threshold is set for this season, so nobody can be banned from the next one.{% endif %}
+      </div>
+      {% endif %}
     </div>
   </div>
 </div>
-{% endif %}
 
 {# ══ Race calendar ════════════════════════════════════════════════ #}
 <div class="widget" data-id="calendar" style="--w:8; --h:3">

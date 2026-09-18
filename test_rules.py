@@ -2986,15 +2986,34 @@ class TestPenalties(IsolatedDBTestCase):
         self.assertIn("(archived penalty)", page)
         self.assertRegex(page, r'value="%d" data-points="4"' % pid)
 
-    def test_the_bans_chip_only_exists_when_the_panel_does(self):
+    def test_the_bans_chip_and_panel_are_never_out_of_step(self):
         """A shelf chip pointing at a widget that is not in the DOM does
-        nothing when clicked, which reads as a broken button."""
+        nothing when clicked, which reads as a broken button. Every season
+        page has the same structure, so both are always there - an empty
+        panel says why nobody was banned."""
         quiet = self.client.get("/formula-x/season1").get_data(as_text=True)
-        self.assertNotIn('data-id="bans"', quiet)
+        self.assertIn('class="widget" data-id="bans"', quiet)
+        self.assertIn("Nobody reached the ban threshold", quiet)
         big = self._kind("Everything", 50)
         self._give(1, self._races(1)[0], 1, big)
         loud = self.client.get("/formula-x/season1").get_data(as_text=True)
-        self.assertIn('data-id="bans"', loud)
+        self.assertIn('class="widget" data-id="bans"', loud)
+        self.assertNotIn("Nobody reached the ban threshold", loud)
+        # The chip and the panel appear the same number of times either way.
+        for html in (quiet, loud):
+            chips = html.count('data-id="bans"') - html.count('class="widget" data-id="bans"')
+            self.assertEqual(chips, 1, "one shelf chip for the one panel")
+
+    def test_every_season_page_has_the_same_facts(self):
+        """A season with less recorded has the same page, only emptier."""
+        html = self.client.get("/formula-x/season1").get_data(as_text=True)
+        meta = html.split('<div class="cx-meta">', 1)[1].split("</div>", 1)[0]
+        for fact in ("changed from the era", "Spec not set", "No fastest lap point",
+                     "Penalty points", "No season notes"):
+            self.assertIn(fact, meta)
+        table = html.split('class="gt"', 1)[1]
+        self.assertIn(">FL</th>", table)
+        self.assertIn(">P</th>", table)
 
 
     def test_a_points_only_penalty_names_itself_in_the_tooltip(self):

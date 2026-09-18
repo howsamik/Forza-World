@@ -807,6 +807,16 @@ catalogue is seeded once (`rules_seeded`), so a rule deleted in Settings stays
 deleted. Deleting a season or an era clears its rule values in the same
 transaction, so a refused delete keeps them.
 
+**Every page of a kind has the same structure, whatever its data.** A
+season with less recorded - all of Formula S, or FX S1 with no fastest-lap
+point - gets the same panels, the same header facts and the same table
+columns as the fullest one, only emptier: a fact with nothing behind it is a
+dashed `.pill.is-off` ("Spec not set", "No fastest lap point"), a results
+column whose rule is off is dimmed and reads "—", and an empty panel says why
+it is empty. Do not wrap a piece in `{% if data %}` to hide it; render its
+empty state. The user's rule, 2026-09-18: "there might be missing data, but
+the structure must be the same".
+
 **Edit pages use sections.** `{% call ui.section(title, text, cols) %}` inside
 a `.card.fcard`, fields as `.field` (`.wide` for a full row, `.span-2`), and
 `ui.rule_list(rows, 'era'|'season')` for rules. Do not name a state class
