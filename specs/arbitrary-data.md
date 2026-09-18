@@ -116,10 +116,20 @@ be Apollo Automobil, the German hypercar maker.
 | Denmark | Zenvo |
 | Spain | Cupra |
 
-**Left empty, and put to the user:** Velocity-Technologies and Quadra,
-which are IFMA's own and have no real-world origin, and Unspecified, which
-is a placeholder rather than a manufacturer. Backed up first to
+Backed up first to
 `backups/ifma-20260917-153844-before-manufacturer-countries.db`.
+
+### Derived — the two IFMA marques (2 more)
+
+Velocity-Technologies and Quadra are IFMA's own and have no real-world
+origin, so they were put to the user, who chose on 2026-09-18 to give each
+the country of the team it supplied: **Velocity-Technologies → Germany**
+(Velocity Racing's in-house engine) and **Quadra → Japan** (the Quadra
+team, its only customer).
+
+**Unspecified stays empty** by the same decision: it is a placeholder
+standing in for an unknown engine on 14 teams from 10 countries, so it has
+no origin to record.
 
 ## Replacing it with the real thing
 
