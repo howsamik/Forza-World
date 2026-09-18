@@ -39,17 +39,23 @@
     <div class="cx-league" style="color:{{ lg[1] }}" title="{{ LEAGUE_BLURB.get(season.champ_tier, '') }}">{{ lg[0] }}</div>
     {% if season.summary %}<p class="cx-flavour">{{ season.summary }}</p>{% endif %}
     <div class="cx-meta">
-      {% for r in active_rules %}
-      <span class="pill pill-violet" title="{{ r.description or '' }}">{{ r.name }}</span>
-      {% endfor %}
+      {% set changed = rules_in_force | selectattr('custom') | list %}
+      <a class="pill pill-violet" href="{{ url_for('edit_era', eid=season.era_id) }}"
+         title="The preset this season plays by">{{ season.era_name }}</a>
+      {% if changed %}
+      <a class="pill pill-violet" href="{{ url_for('edit_season', sid=season.id) }}"
+         title="{{ changed | map(attribute='rule') | map(attribute='name') | join(', ') }}">{{ changed | length }} rule{{ '' if changed | length == 1 else 's' }} changed from the era</a>
+      {% endif %}
       {#  This said "+ free note", which named the field rather than what
           it holds. The note is the season's own regulations, typed out.  #}
       {% if season.extra_rules %}
       <span class="pill pill-grey" title="{{ season.extra_rules }}">Season notes</span>
       {% endif %}
-      {% if season.spec_hp or season.spec_kg or season.spec_engine %}
-      <span class="pill pill-cyan">{{ season.spec_hp ~ ' hp' if season.spec_hp }}{{ ' · ' ~ season.spec_kg ~ ' kg' if season.spec_kg }}{{ ' · ' ~ season.spec_engine if season.spec_engine }}</span>
-      {% endif %}
+      {% set spec_bits = [] %}
+      {% for col, label, value, from_era in spec_in_force if value not in (none, '') and col in ('spec_engine', 'spec_induction', 'spec_hp', 'spec_kg') %}
+        {% if spec_bits.append(value ~ (' hp' if col == 'spec_hp' else ' kg' if col == 'spec_kg' else '')) %}{% endif %}
+      {% endfor %}
+      {% if spec_bits %}<span class="pill pill-cyan" title="The car spec in force">{{ spec_bits | join(' · ') }}</span>{% endif %}
       <span class="pill pill-grey" title="Points for the first {{ board.scheme | length }} places: {{ board.scheme | join(', ') }}">
         {{ board.scheme | join('·') }}</span>
       {% if board.fl_on %}<span class="pill pill-pink" title="A fastest lap is worth one point this season">Fastest lap point</span>{% endif %}
@@ -95,7 +101,7 @@
     ('stat-makes','Manufacturers'), ('stat-budget','Grid budget'),
     ('grand','Season results'), ('constructors','Constructors'),
     ('progress','Season progression'), ('awards','Awards'),
-    ('scoring','Scoring rules'), ('penalties','Penalties'),
+    ('scoring','Scoring rules'), ('rules','Rules'), ('penalties','Penalties'),
     ('calendar','Race calendar'), ('gallery','Pictures'),
     ('standings','Part-season standings'), ('results','Race results'),
     ('teams','Entered teams'), ('staffcheck','Staff check')]
@@ -402,25 +408,53 @@
           action="{{ url_for('save_season_scoring', sid=season.id) }}">
       <label class="qsw">
         <input type="checkbox" name="fl_points" value="1"
-               {{ 'checked' if season.fl_points }}>
+               {{ 'checked' if fl_on }}>
         <span class="qsw-t">Fastest lap scores a point</span>
         <span class="qsw-s">{{ board.awards.fl_total }} fastest lap{{ '' if board.awards.fl_total == 1 else 's' }} recorded this season</span>
       </label>
       <label class="qsw">
         <input type="checkbox" name="penalty_points" value="1"
-               {{ 'checked' if season.penalty_points }}>
+               {{ 'checked' if pen_on }}>
         <span class="qsw-t">Penalty points are counted</span>
         <span class="qsw-s">{{ board.penalties | length }} driver{{ '' if board.penalties | length == 1 else 's' }} penalised this season</span>
       </label>
       <div class="qsw-row">
         <label for="qsw-th">Ban at</label>
         <input id="qsw-th" type="number" name="penalty_threshold" min="0"
-               value="{{ season.penalty_threshold or '' }}" placeholder="no ban">
+               value="{{ ban_at or '' }}" placeholder="no ban">
         <span class="qsw-s">penalty points &rarr; misses the next season</span>
       </div>
       <button class="btn btn-primary btn-sm" type="submit" style="margin-top:10px">
         <svg><use href="#i-check"/></svg>Save scoring</button>
+      <div class="qsw-s" style="margin-top:8px">These are this season's own; the era's preset is not touched.
+        Set one back to the era's and it follows the era again.</div>
     </form>
+  </div>
+</div>
+
+
+{# ══ Rules ════════════════════════════════════════════════════════
+      Everything the season plays by, in one list: the era's preset, with
+      any rule the season changed for itself marked. Read-only here - the
+      season's edit page changes them. ══ #}
+<div class="widget" data-id="rules" data-fit data-fit-was="4" style="--w:4; --h:5">
+  <div class="card reveal" style="height:100%">
+    <div class="card-head">
+      <div class="card-title"><svg><use href="#i-book"/></svg>Rules</div>
+      <a class="sort-note" href="{{ url_for('edit_season', sid=season.id) }}" style="text-decoration:none">
+        {{ season.era_name }}{{ ' · ' ~ (rules_in_force | selectattr('custom') | list | length) ~ ' changed' if rules_in_force | selectattr('custom') | list }}</a>
+    </div>
+    <div class="wbody card-pad" style="padding-top:2px">
+      <div class="rin">
+        {% for row in rules_in_force %}
+        <div class="rin-row{{ ' custom' if row.custom or (row.threshold and row.threshold.custom) }}{{ ' is-unset' if row.value is none }}"
+             title="{{ row.rule.description or '' }}{{ ' — changed for this season; the era has ' ~ (row.era or 'nothing set') if row.custom }}">
+          <span class="rin-n">{{ row.rule.name }}</span>
+          <span class="rin-v">{{ row.value or 'Not set' }}{{ ' · ban at ' ~ row.threshold.value if row.threshold and row.threshold.value }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
   </div>
 </div>
 

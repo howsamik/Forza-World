@@ -13,9 +13,10 @@
   </div>
 </div>
 
-<div class="card form-card reveal">
+<div class="card fcard reveal">
   <form class="card-pad" method="post" enctype="multipart/form-data">
-    <div class="form-grid">
+
+    {% call ui.section('Circuit', 'The track, and the short tag results tables print over its column.', 2) %}
       <div class="field">
         <label for="ci-name">Circuit name</label>
         <input id="ci-name" type="text" name="name" value="{{ circuit.name }}" required>
@@ -24,7 +25,6 @@
         <label for="ci-tag">GP tag <span class="req">required</span></label>
         <input id="ci-tag" type="text" name="gp_tag" maxlength="18"
                value="{{ circuit.gp_tag or '' }}" placeholder="e.g. Mirai RC" required>
-        <span class="hint">The short name results tables use.</span>
       </div>
       <div class="field">
         <label for="ci-len">Length (km)</label>
@@ -44,38 +44,16 @@
           {% for t in PITLANE_TYPES %}<option value="{{ t }}" {{ 'selected' if t == circuit.pitlane_type }}>{{ t }}</option>{% endfor %}
         </select>
       </div>
-      <div class="field span-2">
+    {% endcall %}
+
+    {% call ui.section('Character', 'How hard it is to learn and to drive, and how highly it is thought of.', 1) %}
+      <div class="field">
         <label>Complexity</label>
         {{ ui.fslider('complexity_score', circuit.complexity_score or 3, COMPLEXITY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
       </div>
-      <div class="field span-2">
+      <div class="field">
         <label>Difficulty</label>
         {{ ui.fslider('difficulty_score', circuit.difficulty_score or 3, DIFFICULTY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
-      </div>
-      <div class="field">
-        <label for="ci-rec">Lap record time</label>
-        <input id="ci-rec" type="text" name="lap_record_time" value="{{ circuit.lap_record_time or '' }}">
-      </div>
-      <div class="field">
-        <label for="ci-recd">Record holder</label>
-        <select id="ci-recd" name="lap_record_driver_id">
-          <option value="">— None —</option>
-          {% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if d.id == circuit.lap_record_driver_id }}>{{ d.full_name }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="ci-reccy">Record set in</label>
-        <select id="ci-reccy" name="lap_record_year_id">
-          <option value="">— date unknown —</option>
-          {% for c in years %}<option value="{{ c.id }}" {{ 'selected' if c.id == circuit.lap_record_year_id }}>{{ c.name }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="ci-recq">Record quarter</label>
-        <select id="ci-recq" name="lap_record_quarter">
-          <option value="">—</option>
-          {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if q == circuit.lap_record_quarter }}>Q{{ q }}</option>{% endfor %}
-        </select>
       </div>
       <div class="field">
         <label>Prestige rating</label>
@@ -86,16 +64,47 @@
         <input type="hidden" id="ci-rating-edit" name="rating" value="{{ circuit.rating or '' }}">
         <div class="hint">Click the stars — half stars count. Click the current value to clear it.</div>
       </div>
-      <div class="field span-2">
-        <label>Track layout image</label>
-        {{ ui.uploader('layout_image', url_for('uploaded_file', filename=circuit.layout_image) if circuit.layout_image else None, contain=True, label='Replace the circuit map (leave empty to keep current)') }}
+    {% endcall %}
+
+    {% call ui.section('Lap record', 'The fastest lap ever set here, by whom, and when. Leave the date empty if nobody knows it.', 4) %}
+      <div class="field">
+        <label for="ci-rec">Time</label>
+        <input id="ci-rec" type="text" name="lap_record_time" value="{{ circuit.lap_record_time or '' }}" placeholder="e.g. 1:32.415">
+      </div>
+      <div class="field">
+        <label for="ci-recd">Holder</label>
+        <select id="ci-recd" name="lap_record_driver_id">
+          <option value="">— None —</option>
+          {% for d in drivers %}<option value="{{ d.id }}" {{ 'selected' if d.id == circuit.lap_record_driver_id }}>{{ d.full_name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="ci-reccy">Set in</label>
+        <select id="ci-reccy" name="lap_record_year_id">
+          <option value="">— date unknown —</option>
+          {% for c in years %}<option value="{{ c.id }}" {{ 'selected' if c.id == circuit.lap_record_year_id }}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="ci-recq">Quarter</label>
+        <select id="ci-recq" name="lap_record_quarter">
+          <option value="">—</option>
+          {% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if q == circuit.lap_record_quarter }}>Q{{ q }}</option>{% endfor %}
+        </select>
+      </div>
+    {% endcall %}
+
+    {% call ui.section('Layout', 'The track map. Leave the box empty to keep the current one.', 1) %}
+      <div class="field">
+        {{ ui.uploader('layout_image', url_for('uploaded_file', filename=circuit.layout_image) if circuit.layout_image else None, contain=True, label='Replace the circuit map') }}
         {% if circuit.layout_image %}
         <label class="check-row" style="margin-top:8px"><input type="checkbox" name="remove_layout" value="1"> Remove current layout image</label>
         {% endif %}
       </div>
-    </div>
+    {% endcall %}
+
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save circuit</button>
       <a class="btn btn-ghost" href="{{ url_for('list_circuits') }}">Cancel</a>
     </div>
   </form>

@@ -1427,29 +1427,34 @@ def points_scheme(season_id=None):
     names no scheme falls back to the app default, which is what every
     season does until the backfill gives it one.
     """
+    # A season's own scheme, else its era's, else the built-in default.
+    # There is no app-wide scheme any more: scoring belongs to an era, and
+    # a season overrides it where the history says it changed mid-era.
     if season_id is not None:
         cache = g.setdefault("_scheme_cache", {})
         if season_id not in cache:
-            row = get_flask_db().execute(
-                "SELECT points_scheme, fl_points FROM season WHERE id = ?",
-                (season_id,)).fetchone()
-            cache[season_id] = _parse_scheme(row["points_scheme"]) if row else None
+            row = get_flask_db().execute("""
+                SELECT s.points_scheme AS own, e.points_scheme AS era
+                FROM season s LEFT JOIN era e ON e.id = s.era_id
+                WHERE s.id = ?""", (season_id,)).fetchone()
+            cache[season_id] = ((_parse_scheme(row["own"]) or _parse_scheme(row["era"]))
+                                if row else None)
         own = cache[season_id]
         if own:
             return own
-    return (_parse_scheme(get_setting("points_scheme"))
-            or _parse_scheme(SETTING_DEFAULTS["points_scheme"]))
+    return _parse_scheme(SETTING_DEFAULTS["points_scheme"])
 
 
 def season_scoring(season_id):
-    """(fastest_lap_points_on, penalty_points_on) for one season."""
+    """(fastest_lap_points_on, penalty_points_on) for one season, as its
+    rules stand: the season's own switch, else its era's. Not set is off."""
     cache = g.setdefault("_scoring_cache", {})
     if season_id not in cache:
-        row = get_flask_db().execute(
-            "SELECT fl_points, penalty_points FROM season WHERE id = ?",
-            (season_id,)).fetchone()
-        cache[season_id] = ((bool(row["fl_points"]), bool(row["penalty_points"]))
-                            if row else (False, False))
+        cache[season_id] = (
+            rule_is_on(rule_by_key("fl_points"),
+                       season_rule_value(season_id, "fl_points")),
+            rule_is_on(rule_by_key("penalty_points"),
+                       season_rule_value(season_id, "penalty_points")))
     return cache[season_id]
 
 
@@ -1585,6 +1590,10 @@ def invalidate_standings():
     g.pop("_scheme_cache", None)
     g.pop("_scoring_cache", None)
     g.pop("_threshold_cache", None)
+    # Rules feed the scoring too: a season's rule values, and the catalogue
+    # they are read through.
+    g.pop("_rule_value_cache", None)
+    g.pop("_rule_catalogue", None)
     g.pop("_year_order", None)
     g.pop("_staff_prestige", None)
     g.pop("season_titles", None)
@@ -2895,9 +2904,9 @@ def health_checks():
     # count walks the seasons that actually have a threshold rather than
     # all of them.
     banned_contracts = 0
-    for s in db.execute(
-            "SELECT id FROM season WHERE penalty_threshold IS NOT NULL "
-            "AND penalty_threshold > 0"):
+    for s in db.execute("SELECT id FROM season"):
+        if not penalty_threshold(s["id"]):
+            continue
         _p, nxt = season_neighbours(s["id"], _championship_of(s["id"]))
         if nxt:
             banned_contracts += len(banned_but_racing(nxt["id"]))
@@ -3401,7 +3410,8 @@ def bulk_fastest_laps():
             })
     current = next((s for s in seasons if s["id"] == season_id), None)
     return render_template("bulk_fastestlaps.html", seasons=seasons, rounds=rounds,
-                           season_id=season_id, current=current)
+                           season_id=season_id, current=current,
+                           current_fl_on=season_scoring(season_id)[0] if current else False)
 
 
 @app.route("/bulk/liveries", methods=["GET", "POST"])
@@ -3539,10 +3549,14 @@ GLOSSARY = [
                   "Everything is dated by year and quarter, not by year."),
         ("Championship", "A racing series with its own rules and a league "
                          "level — Formula X, Formula S."),
-        ("Era", "A named run of seasons inside one championship where one "
-                "ruleset applies. Eras colour the timeline."),
-        ("Season", "One championship year. Belongs to an era, starts and "
-                   "ends at a year and quarter."),
+        ("Era", "A preset inside one championship: the car spec, the points "
+                "scoring and the rules its seasons play by. It has no dates "
+                "of its own - it runs from its first season to its last. "
+                "Eras colour the timeline."),
+        ("Season", "One championship year. Belongs to an era and plays by "
+                   "its preset, except for anything it changes for itself - "
+                   "those show highlighted on its edit page. Starts and ends "
+                   "at a year and quarter."),
         ("Round", "One race in a season's calendar. A round with no result "
                   "has not been run yet."),
     ]),
@@ -3573,8 +3587,12 @@ GLOSSARY = [
         ("WCC", "The constructors' championship: the team entry that finished "
                 "top. Where the source documents record a final position, "
                 "that record is the truth and the app follows it."),
-        ("Crown", "Both titles in one season — the drivers' champion raced "
-                  "for the team that also won the constructors'. Shown as the "
+        ("Crown Championship", "Both titles in one season - the drivers' "
+                  "champion raced for the team that also won the "
+                  "constructors'. The full name is the term: \"crown\" on its "
+                  "own says nothing, and never means a single title. Where the "
+                  "double is already clear, the histories shorten it to a "
+                  "capitalised Crown - \"their second Crown\". Shown as the "
                   "deeper gold cell in a season grid."),
         ("Super win", "A win taken with the fastest lap of the race."),
         ("Podium", "A finish in the top three. The breakdown by gold, silver "
@@ -4161,7 +4179,7 @@ def championship_hub(cid):
         "SELECT MAX(year_number) AS n FROM year").fetchone()["n"]
     return render_template(
         "championship_hub.html", ch=ch, lg=lg, quick=quick,
-        rules=season_rules(), champ_slug=by_id.get(cid, ""),
+        champ_slug=by_id.get(cid, ""),
         latest_year=last_year,
         tl=timeline_model(only_championship=cid),
         champ_images=gallery_for(championship_id=cid),
@@ -4213,12 +4231,18 @@ def add_championship():
         flash("Championship name is required.")
         return redirect(url_for("list_championships"))
     db = get_flask_db()
-    db.execute(
+    cur = db.execute(
         "INSERT INTO championship (name, tier, slp_rules_preset) VALUES (?, ?, ?)",
         (name, tier, slp),
     )
+    # A season needs an era and a new championship has none, so it starts
+    # with one. Its preset is empty until someone fills it in on the Eras
+    # page - which is where the championship's page points.
+    db.execute("INSERT INTO era (championship_id, name) VALUES (?, 'Era 1')",
+               (cur.lastrowid,))
     db.commit()
-    flash(f"Championship '{name}' created.")
+    flash(f"Championship '{name}' created, with a first era, 'Era 1' - "
+          "set its spec and rules on the Eras page.")
     return redirect(url_for("list_championships"))
 
 
@@ -4268,7 +4292,10 @@ def edit_championship(cid):
     if row is None:
         flash("Championship not found.")
         return redirect(url_for("list_championships"))
-    return render_template("edit_championship.html", championship=row)
+    eras = get_flask_db().execute("""
+        SELECT e.id, e.name, (SELECT COUNT(*) FROM season s WHERE s.era_id = e.id) AS n
+        FROM era e WHERE e.championship_id = ? ORDER BY e.id""", (cid,)).fetchall()
+    return render_template("edit_championship.html", championship=row, eras=eras)
 
 
 @app.route("/championships/<int:cid>/delete", methods=["POST"])
@@ -4280,79 +4307,185 @@ def delete_championship(cid):
 #  ERAS
 # ===========================================================================
 
+def era_spans():
+    """{era_id: {"first": year label, "last": year label, "n": seasons,
+    "numbers": [season numbers]}} - an era's dates come from its seasons.
+
+    An era is a preset of rules, not a period someone types in: it runs
+    from its first season's start to its last season's end, and an era no
+    season uses yet has no dates at all.
+    """
+    out = {}
+    for r in get_flask_db().execute("""
+        SELECT s.era_id, s.season_number,
+               ys.year_number AS y0, COALESCE(ye.year_number, ys.year_number) AS y1
+        FROM season s JOIN year ys ON ys.id = s.year_id
+        LEFT JOIN year ye ON ye.id = s.end_year_id"""):
+        e = out.setdefault(r["era_id"], {"y0": r["y0"], "y1": r["y1"], "numbers": []})
+        e["y0"], e["y1"] = min(e["y0"], r["y0"]), max(e["y1"], r["y1"])
+        e["numbers"].append(r["season_number"])
+    for e in out.values():
+        e["numbers"].sort()
+        e["n"] = len(e["numbers"])
+        e["first"], e["last"] = year_label(e["y0"]), year_label(e["y1"])
+    return out
+
+
+def prune_era_copies(era_id):
+    """Drop every season value that merely repeats its era's.
+
+    A season stores only where it departs from its era - that is what the
+    highlight on its form means, and what lets the era's preset reach it.
+    After an era changes, some departures stop being departures; this
+    lets those seasons follow the era again. Returns how many went.
+    """
+    db = get_flask_db()
+    era = db.execute("SELECT * FROM era WHERE id = ?", (era_id,)).fetchone()
+    if era is None:
+        return 0
+    gone = db.execute("""
+        DELETE FROM season_rule_value
+        WHERE season_id IN (SELECT id FROM season WHERE era_id = ?)
+          AND EXISTS (SELECT 1 FROM era_rule_value ev
+                      WHERE ev.era_id = ? AND ev.rule_id = season_rule_value.rule_id
+                        AND ev.value = season_rule_value.value)""",
+        (era_id, era_id)).rowcount
+    for col in ["points_scheme"] + [f[0] for f in SPEC_FIELDS]:
+        if era[col] not in (None, ""):
+            gone += db.execute(
+                f"UPDATE season SET {col} = NULL WHERE era_id = ? AND {col} = ?",
+                (era_id, era[col])).rowcount
+    return gone
+
+
 @app.route("/eras")
 def list_eras():
+    """Every championship as a row across the years, its eras laid along it."""
     db = get_flask_db()
-    rows = db.execute("""
-        SELECT era.*, championship.name AS champ_name,
-               sc.name AS start_year_name, ec.name AS end_year_name,
-               (SELECT COUNT(*) FROM season WHERE season.era_id = era.id) AS seasons
-        FROM era
-        JOIN championship ON era.championship_id = championship.id
-        LEFT JOIN year sc ON era.start_year_id = sc.id
-        LEFT JOIN year ec ON era.end_year_id = ec.id
-        ORDER BY championship.name, era.name
+    m = timeline_model()
+    lanes = {L["id"]: L for L in m["lanes"]}
+    spans = era_spans()
+    champs = db.execute("""
+        SELECT * FROM championship ORDER BY sort_order, tier, name COLLATE NOCASE
     """).fetchall()
-    championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
-    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
-    return render_template("eras.html", eras=rows, championships=championships,
-                           years=years)
+    eras = db.execute("SELECT * FROM era ORDER BY championship_id, id").fetchall()
+    rows = []
+    for c in champs:
+        L = lanes.get(c["id"])
+        placed = {e["id"]: e for e in (L["eras"] if L else [])}
+        bars, unused = [], []
+        for e in (e for e in eras if e["championship_id"] == c["id"]):
+            p = placed.get(e["id"])
+            item = {"era": e, "color": m["era_color"].get(e["id"], ERA_PALETTE[0]),
+                    "span": spans.get(e["id"])}
+            if p is not None:
+                item["x"] = L["x"] + p["a"] * L["w"]
+                item["w"] = max((p["b"] - p["a"]) * L["w"], 0.25)
+                bars.append(item)
+            else:
+                unused.append(item)
+        tier = c["tier"] if c["tier"] in LEAGUES else 3
+        rows.append({"champ": c, "bars": bars, "unused": unused,
+                     "accent": c["accent_color"] or LEAGUES[tier][1]})
+    return render_template("eras.html", rows=rows, years=m["years"],
+                           span=m["span"], now=m["now"], championships=champs,
+                           era_count=len(eras),
+                           seasons_covered=sum(s["n"] for s in spans.values()))
 
 
 @app.route("/eras/add", methods=["POST"])
 def add_era():
+    """An era is named and given a championship here; everything it sets -
+    spec, scoring, rules - is filled in on its own page, which is where
+    this sends you."""
     name = request.form.get("name", "").strip()
     champ_id = request.form.get("championship_id", type=int)
-    base_rules = request.form.get("base_rules", "").strip() or None
-    start_year = request.form.get("start_year_id", type=int) or None
-    end_year = request.form.get("end_year_id", type=int) or None
     if not name or not champ_id:
-        flash("Era name and championship are required.")
+        flash("An era needs a name and a championship.")
         return redirect(url_for("list_eras"))
     db = get_flask_db()
-    db.execute(
-        "INSERT INTO era (championship_id, name, base_rules, start_year_id, end_year_id) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (champ_id, name, base_rules, start_year, end_year),
-    )
+    cur = db.execute("INSERT INTO era (championship_id, name) VALUES (?, ?)",
+                     (champ_id, name))
     db.commit()
-    flash(f"Era '{name}' created.")
-    return redirect(url_for("list_eras"))
+    flash(f"Era '{name}' created - now set what it brings.")
+    return redirect(url_for("edit_era", eid=cur.lastrowid))
 
 
 @app.route("/eras/<int:eid>/edit", methods=["GET", "POST"])
 def edit_era(eid):
     db = get_flask_db()
+    era = db.execute("SELECT * FROM era WHERE id = ?", (eid,)).fetchone()
+    if era is None:
+        flash("Era not found.")
+        return redirect(url_for("list_eras"))
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         champ_id = request.form.get("championship_id", type=int)
-        base_rules = request.form.get("base_rules", "").strip() or None
-        start_year = request.form.get("start_year_id", type=int) or None
-        end_year = request.form.get("end_year_id", type=int) or None
         if not name or not champ_id:
-            flash("Era name and championship are required.")
+            flash("An era needs a name and a championship.")
             return redirect(url_for("edit_era", eid=eid))
+        scheme = request.form.get("points_scheme", "").strip() or None
+        if scheme and _parse_scheme(scheme) is None:
+            flash("Points scoring must be whole numbers separated by commas.")
+            return redirect(url_for("edit_era", eid=eid))
+        if scheme:
+            scheme = ",".join(str(p) for p in _parse_scheme(scheme))
+        spec = []
+        for col, _label, _ph, kind in SPEC_FIELDS:
+            raw = request.form.get(col, "").strip()
+            if kind == "number":
+                spec.append(int(raw) if raw.isdigit() and int(raw) > 0 else None)
+            else:
+                spec.append(raw or None)
         db.execute(
-            "UPDATE era SET championship_id = ?, name = ?, base_rules = ?, "
-            "start_year_id = ?, end_year_id = ? WHERE id = ?",
-            (champ_id, name, base_rules, start_year, end_year, eid),
-        )
+            "UPDATE era SET name = ?, championship_id = ?, base_rules = ?, "
+            "points_scheme = ?, " + ", ".join(f"{c} = ?" for c, *_ in SPEC_FIELDS)
+            + " WHERE id = ?",
+            [name, champ_id, request.form.get("base_rules", "").strip() or None,
+             scheme] + spec + [eid])
+        save_rule_values("era_rule_value", "era_id", eid, request.form)
+        followed = prune_era_copies(eid)
+        g.pop("_scheme_cache", None)
         db.commit()
-        flash("Era updated.")
-        return redirect(url_for("list_eras"))
-    row = db.execute("SELECT * FROM era WHERE id = ?", (eid,)).fetchone()
-    if row is None:
-        flash("Era not found.")
-        return redirect(url_for("list_eras"))
-    championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
-    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
-    return render_template("edit_era.html", era=row, championships=championships,
-                           years=years)
+        flash("Era saved." + (f" {followed} season setting%s now match the era "
+                              "and follow it again." % ("" if followed == 1 else "s")
+                              if followed else ""))
+        return redirect(url_for("edit_era", eid=eid))
+
+    championships = db.execute(
+        "SELECT * FROM championship ORDER BY sort_order, tier, name COLLATE NOCASE").fetchall()
+    seasons = db.execute("""
+        SELECT s.id, s.season_number, s.is_completed FROM season s
+        WHERE s.era_id = ? ORDER BY s.season_number""", (eid,)).fetchall()
+    # How many seasons depart from this preset, rule by rule, so the form
+    # can say what a change here will and will not reach.
+    departs = {r["rule_id"]: r["n"] for r in db.execute("""
+        SELECT v.rule_id, COUNT(*) AS n FROM season_rule_value v
+        JOIN season s ON s.id = v.season_id WHERE s.era_id = ?
+        GROUP BY v.rule_id""", (eid,))}
+    return render_template("edit_era.html", era=era, championships=championships,
+                           seasons=seasons, span=era_spans().get(eid),
+                           rules=rule_rows(era_id=eid), departs=departs,
+                           spec_fields=SPEC_FIELDS,
+                           default_scheme=", ".join(str(p) for p in points_scheme()))
 
 
 @app.route("/eras/<int:eid>/delete", methods=["POST"])
 def delete_era(eid):
-    return _safe_delete("era", "id", eid, "list_eras")
+    """The era's preset goes with it - but only if the era itself can go.
+    One transaction: if seasons still use the era, the delete fails and
+    the preset is rolled back with it, so a refused delete loses nothing."""
+    db = get_flask_db()
+    try:
+        db.execute("DELETE FROM era_rule_value WHERE era_id = ?", (eid,))
+        db.execute("DELETE FROM era WHERE id = ?", (eid,))
+        db.commit()
+        flash("Era deleted.")
+    except sqlite3.IntegrityError:
+        db.rollback()
+        flash("Cannot delete this era: seasons still use it. Move them to "
+              "another era first.")
+    return redirect(url_for("list_eras"))
 
 
 # ===========================================================================
@@ -4360,76 +4493,207 @@ def delete_era(eid):
 # ===========================================================================
 
 # ---------------------------------------------------------------------------
-# Season rules
+# Rules: a catalogue, an era's preset, and a season's departures from it
 #
-# A season's rules are a set of named toggles the user defines, kept apart
-# from the free-text extra_rules note, which stays exactly as it was.
+# The catalogue is edited in Settings and nowhere else. An era is a preset
+# of rules (and of car spec and points scoring); a season plays by its
+# era's preset except where it says otherwise. So every value lives in one
+# of two tables, and a season's effective value for a rule is its own if it
+# has one, otherwise its era's, otherwise not set:
+#
+#   era_rule_value     the preset
+#   season_rule_value  the season's departures from it
+#
+# A season never stores a value equal to its era's. That is what makes a
+# departure mean something - it is the only thing highlighted on the form -
+# and what lets a change to the era's preset reach every season that did
+# not choose otherwise.
 # ---------------------------------------------------------------------------
-def season_rules(include_archived=False):
-    """The rule catalogue, archived ones last."""
+RULE_KINDS = {"switch": "Toggle", "choice": "Buttons",
+              "scale": "Slider", "number": "Number"}
+# Drawn inside another rule's row rather than listed on their own.
+INLINE_RULES = ("penalty_threshold",)
+
+
+def rule_options(rule):
+    """A rule's options, in order. For a switch the first one is "on"."""
+    return [o.strip() for o in (rule["options"] or "").split("|") if o.strip()]
+
+
+def rule_catalogue(listed=True):
+    """Every rule in Settings order. `listed` leaves out the ones drawn
+    inside another rule's row - the ban threshold lives with Penalty points."""
+    rows = g.get("_rule_catalogue")
+    if rows is None:
+        rows = get_flask_db().execute(
+            "SELECT * FROM season_rule WHERE is_archived = 0 "
+            "ORDER BY sort_order, id").fetchall()
+        g._rule_catalogue = rows
+    if listed:
+        return [r for r in rows if r["rule_key"] not in INLINE_RULES]
+    return rows
+
+
+def rule_by_key(key):
+    return next((r for r in rule_catalogue(listed=False)
+                 if r["rule_key"] == key), None)
+
+
+def _rule_values(table, owner, owner_id):
+    if not owner_id:
+        return {}
+    return {r["rule_id"]: r["value"] for r in get_flask_db().execute(
+        f"SELECT rule_id, value FROM {table} WHERE {owner} = ? "
+        "AND value IS NOT NULL", (owner_id,))}
+
+
+def era_rule_values(era_id):
+    """{rule_id: value} - the era's preset."""
+    return _rule_values("era_rule_value", "era_id", era_id)
+
+
+def season_rule_overrides(season_id):
+    """{rule_id: value} - only where the season departs from its era."""
+    return _rule_values("season_rule_value", "season_id", season_id)
+
+
+def season_rule_value(season_id, key):
+    """The value a season plays by for one rule: its own, else its era's,
+    else None. What the scoring reads."""
+    cache = g.setdefault("_rule_value_cache", {})
+    if (season_id, key) not in cache:
+        rule, value = rule_by_key(key), None
+        if rule is not None:
+            row = get_flask_db().execute("""
+                SELECT COALESCE(
+                    (SELECT value FROM season_rule_value
+                     WHERE season_id = s.id AND rule_id = ?),
+                    (SELECT value FROM era_rule_value
+                     WHERE era_id = s.era_id AND rule_id = ?)) AS v
+                FROM season s WHERE s.id = ?""",
+                (rule["id"], rule["id"], season_id)).fetchone()
+            value = row["v"] if row else None
+        cache[(season_id, key)] = value
+    return cache[(season_id, key)]
+
+
+def rule_is_on(rule, value):
+    """True when a switch rule stands at its first option."""
+    opts = rule_options(rule) if rule is not None else []
+    return bool(opts) and value == opts[0]
+
+
+def rule_rows(era_id=None, season_id=None):
+    """Each listed rule, ready for a form or a page: the value in force,
+    the era's value underneath it, and whether the season departs from it.
+    With no season_id this is simply the era's preset."""
+    era_vals = era_rule_values(era_id)
+    own = season_rule_overrides(season_id)
+
+    def one(r):
+        ev, sv = era_vals.get(r["id"]), own.get(r["id"])
+        return {"rule": r, "options": rule_options(r), "era": ev, "own": sv,
+                "value": sv if sv is not None else ev, "custom": sv is not None}
+
+    threshold = rule_by_key("penalty_threshold")
+    out = []
+    for r in rule_catalogue():
+        row = one(r)
+        if r["rule_key"] == "penalty_points" and threshold is not None:
+            row["threshold"] = one(threshold)
+        out.append(row)
+    return out
+
+
+def clean_rule_value(rule, raw):
+    """A posted value, or None for "not set". Anything that is not one of
+    the rule's options - or, for a number, not a whole number above zero -
+    is not set, rather than stored as something the app cannot read."""
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    if rule["kind"] == "number":
+        try:
+            n = int(raw)
+        except ValueError:
+            return None
+        return str(n) if n > 0 else None
+    return raw if raw in rule_options(rule) else None
+
+
+def save_rule_values(table, owner, owner_id, form, inherited=None):
+    """Write every posted rule_<id> field for one era or one season.
+
+    Only fields the form actually posted are touched. Blank means not set
+    (an era) or inherit (a season). For a season, `inherited` is its era's
+    preset and a value equal to it is not stored: a switch put back where
+    the era has it is not a departure, and must follow the era if the era
+    changes.
+    """
     db = get_flask_db()
-    clause = "" if include_archived else "WHERE is_archived = 0"
-    return db.execute(f"""
-        SELECT * FROM season_rule {clause}
-        ORDER BY is_archived, name COLLATE NOCASE
-    """).fetchall()
+    inherited = inherited or {}
+    changed = 0
+    for r in rule_catalogue(listed=False):
+        field = "rule_%d" % r["id"]
+        if field not in form:
+            continue
+        value = clean_rule_value(r, form.get(field))
+        if value is not None and inherited.get(r["id"]) == value:
+            value = None
+        if value is None:
+            changed += db.execute(
+                f"DELETE FROM {table} WHERE {owner} = ? AND rule_id = ?",
+                (owner_id, r["id"])).rowcount
+        else:
+            db.execute(
+                f"INSERT INTO {table} ({owner}, rule_id, value) VALUES (?, ?, ?) "
+                f"ON CONFLICT({owner}, rule_id) DO UPDATE SET value = excluded.value",
+                (owner_id, r["id"], value))
+            changed += 1
+    # Rules feed the scoring: every memoised figure is now stale.
+    for key in ("_rule_value_cache", "_scoring_cache", "_threshold_cache"):
+        g.pop(key, None)
+    invalidate_standings()
+    return changed
 
 
-def season_rule_states(season_id):
-    """{rule_id: True} for the rules switched on. A missing row means off."""
-    db = get_flask_db()
-    return {r["season_rule_id"]: bool(r["is_on"]) for r in db.execute(
-        "SELECT season_rule_id, is_on FROM season_rule_state WHERE season_id = ?",
-        (season_id,)).fetchall()}
+def set_season_rule(season_id, key, value):
+    """Set one rule on one season by its key - the scoring switches on the
+    season page, and the tests. Follows the same no-copy-of-the-era rule."""
+    rule = rule_by_key(key)
+    if rule is None:
+        return
+    era = get_flask_db().execute(
+        "SELECT era_id FROM season WHERE id = ?", (season_id,)).fetchone()
+    save_rule_values("season_rule_value", "season_id", season_id,
+                     {"rule_%d" % rule["id"]: value or ""},
+                     inherited=era_rule_values(era["era_id"]) if era else {})
 
 
-def save_season_rule_states(season_id, form):
-    """Store one row per rule the form displayed, on or off.
-
-    The form says which rules it showed, in rules_shown. That matters for a
-    rule archived while a season still had it switched on: it is rendered so
-    the season's history stays visible and editable, and unticking it has to
-    actually take. Walking the live catalogue instead would silently drop
-    that edit. A form without rules_shown falls back to the non-archived
-    catalogue."""
-    db = get_flask_db()
-    shown = (form.get("rules_shown") or "").strip()
-    if shown:
-        ids = [int(part) for part in shown.split(",") if part.strip().isdigit()]
-    else:
-        ids = [r["id"] for r in season_rules()]
-
-    for rule_id in ids:
-        on = 1 if form.get("rule_%d" % rule_id) else 0
-        db.execute(
-            "INSERT INTO season_rule_state (season_id, season_rule_id, is_on) "
-            "VALUES (?, ?, ?) ON CONFLICT(season_id, season_rule_id) "
-            "DO UPDATE SET is_on = excluded.is_on",
-            (season_id, rule_id, on),
-        )
+# The car spec an era sets and a season may override, in the order the
+# forms show them: (column, label, placeholder, input type).
+SPEC_FIELDS = [
+    ("spec_engine",    "Engine configuration", "e.g. 4.7L V12",         "text"),
+    ("spec_induction", "Forced induction",     "None if aspirated",     "text"),
+    ("spec_hp",        "Power (hp)",           "e.g. 1060",             "number"),
+    ("spec_kg",        "Weight (kg)",          "e.g. 780",              "number"),
+    ("spec_gearbox",   "Gearbox",              "e.g. 8 gears",          "text"),
+    ("spec_drive",     "Drive",                "RWD, AWD or FWD",       "text"),
+    ("spec_tyres",     "Tyre type",            "e.g. Default Slick/Wet", "text"),
+    ("spec_disc",      "Disc size",            'e.g. 17"',              "text"),
+]
 
 
-def inherit_season_rules(new_season_id, era_id):
-    """Copy the toggles from the most recent earlier season in the same era.
-
-    A starting point, not a rule: the user can change any of them straight
-    away on the season's edit form."""
-    db = get_flask_db()
-    previous = db.execute("""
-        SELECT s.id FROM season s
-        JOIN year c ON s.year_id = c.id
-        WHERE s.era_id = ? AND s.id != ?
-        ORDER BY c.id DESC, s.season_number DESC
-        LIMIT 1
-    """, (era_id, new_season_id)).fetchone()
-    if previous is None:
-        return 0
-    copied = db.execute("""
-        INSERT INTO season_rule_state (season_id, season_rule_id, is_on)
-        SELECT ?, season_rule_id, is_on FROM season_rule_state
-        WHERE season_id = ?
-    """, (new_season_id, previous["id"])).rowcount
-    return copied
+def season_spec(season_row, era_row):
+    """[(column, label, value, from_era)] - each spec field in force for a
+    season: its own value if it has one, else its era's."""
+    out = []
+    for col, label, _ph, _t in SPEC_FIELDS:
+        own = season_row[col] if col in season_row.keys() else None
+        era = era_row[col] if era_row is not None and col in era_row.keys() else None
+        value = own if own not in (None, "") else era
+        out.append((col, label, value, own in (None, "") and value not in (None, "")))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -4574,10 +4838,11 @@ def penalty_threshold(season_id):
     """Penalty points that earn a ban, or None where a season sets none."""
     cache = g.setdefault("_threshold_cache", {})
     if season_id not in cache:
-        row = get_flask_db().execute(
-            "SELECT penalty_threshold FROM season WHERE id = ?",
-            (season_id,)).fetchone()
-        n = row["penalty_threshold"] if row else None
+        raw = season_rule_value(season_id, "penalty_threshold")
+        try:
+            n = int(raw) if raw is not None else None
+        except ValueError:
+            n = None
         cache[season_id] = n if n and n > 0 else None
     return cache[season_id]
 
@@ -5291,14 +5556,8 @@ def add_season():
          spec_engine, start_quarter, end_quarter, end_year_id),
     )
     new_id = db.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
-
-    # The form posts the toggles it was shown, already pre-filled from the
-    # previous season. If it posted none at all - an older form, or a season
-    # created before any rules existed - fall back to inheriting directly.
-    if request.form.get("rules_present"):
-        save_season_rule_states(new_id, request.form)
-    else:
-        inherit_season_rules(new_id, era_id)
+    # Nothing to copy: a new season plays by its era's spec, scoring and
+    # rules until its edit page says otherwise.
     db.commit()
     flash(f"Season #{season_number} created.")
     return redirect(url_for("season_detail", sid=new_id))
@@ -5306,37 +5565,53 @@ def add_season():
 
 @app.route("/seasons/<int:sid>/edit", methods=["GET", "POST"])
 def edit_season(sid):
+    """A season plays by its era - its spec, its scoring, its rules - and
+    this form holds only what the season does differently. Every inherited
+    value is shown faintly or plainly; everything the season changes is
+    highlighted, and blank means "same as the era"."""
     db = get_flask_db()
+    row = db.execute("SELECT * FROM season WHERE id = ?", (sid,)).fetchone()
+    if row is None:
+        abort(404)
     if request.method == "POST":
         era_id = request.form.get("era_id", type=int)
         year_id = posted_year_id("year_number", "year_id")
         season_number = request.form.get("season_number", type=int)
-        summary = request.form.get("summary", "").strip() or None
-        scheme_raw = request.form.get("points_scheme", "").strip() or None
-        if scheme_raw and _parse_scheme(scheme_raw) is None:
-            flash("Points scheme must be whole numbers separated by commas.")
+        if not era_id or not year_id or season_number is None:
+            flash("A season needs an era, a starting year and a number.")
             return redirect(url_for("edit_season", sid=sid))
-        fl_pts = 1 if request.form.get("fl_points") else 0
-        pen_pts = 1 if request.form.get("penalty_points") else 0
-        threshold = request.form.get("penalty_threshold", type=int)
-        extra_rules = request.form.get("extra_rules", "").strip() or None
-        spec_kg = request.form.get("spec_kg", type=int)
-        spec_hp = request.form.get("spec_hp", type=int)
-        spec_engine = request.form.get("spec_engine", "").strip() or None
-        start_quarter = request.form.get("start_quarter", 1, type=int)
-        end_quarter = request.form.get("end_quarter", 4, type=int)
-        end_year_id = posted_year_id("end_year_number", "end_year_id")
+        scheme = request.form.get("points_scheme", "").strip() or None
+        if scheme and _parse_scheme(scheme) is None:
+            flash("Points scoring must be whole numbers separated by commas.")
+            return redirect(url_for("edit_season", sid=sid))
+        if scheme:
+            scheme = ",".join(str(p) for p in _parse_scheme(scheme))
+        spec = []
+        for col, _label, _ph, kind in SPEC_FIELDS:
+            raw = request.form.get(col, "").strip()
+            if kind == "number":
+                spec.append(int(raw) if raw.isdigit() and int(raw) > 0 else None)
+            else:
+                spec.append(raw or None)
         db.execute(
-            "UPDATE season SET era_id=?, year_id=?, season_number=?, extra_rules=?, "
-            "spec_kg=?, spec_hp=?, spec_engine=?, start_quarter=?, end_quarter=?, "
-            "end_year_id=?, summary=?, points_scheme=?, fl_points=?, "
-            "penalty_points=?, penalty_threshold=? WHERE id=?",
-            (era_id, year_id, season_number, extra_rules, spec_kg, spec_hp,
-             spec_engine, start_quarter, end_quarter, end_year_id, summary,
-             scheme_raw, fl_pts, pen_pts,
-             threshold if threshold and threshold > 0 else None, sid),
-        )
-        save_season_rule_states(sid, request.form)
+            "UPDATE season SET era_id = ?, year_id = ?, season_number = ?, "
+            "start_quarter = ?, end_quarter = ?, end_year_id = ?, summary = ?, "
+            "extra_rules = ?, points_scheme = ?, "
+            + ", ".join(f"{c} = ?" for c, *_ in SPEC_FIELDS) + " WHERE id = ?",
+            [era_id, year_id, season_number,
+             request.form.get("start_quarter", 1, type=int),
+             request.form.get("end_quarter", 4, type=int),
+             posted_year_id("end_year_number", "end_year_id"),
+             request.form.get("summary", "").strip() or None,
+             request.form.get("extra_rules", "").strip() or None,
+             scheme] + spec + [sid])
+        # Measured against the era the season is in NOW - moving it to
+        # another era keeps what it changed, and drops what the new era
+        # already has.
+        save_rule_values("season_rule_value", "season_id", sid, request.form,
+                         inherited=era_rule_values(era_id))
+        prune_era_copies(era_id)
+        g.pop("_scheme_cache", None)
         db.commit()
         # The address carries the season number and the championship, and
         # this form can change both. Drop the memoised address so the
@@ -5345,23 +5620,19 @@ def edit_season(sid):
         g.pop("_season_addr", None)
         flash("Season updated.")
         return redirect(url_for("season_detail", sid=sid))
-    row = db.execute("SELECT * FROM season WHERE id = ?", (sid,)).fetchone()
-    if row is None:
-        abort(404)
+
+    era = db.execute("SELECT * FROM era WHERE id = ?", (row["era_id"],)).fetchone()
     eras = db.execute("""
-        SELECT era.*, championship.name AS champ_name
+        SELECT era.*, championship.name AS champ_name, championship.id AS champ_id
         FROM era JOIN championship ON era.championship_id = championship.id
-        ORDER BY championship.name, era.name
+        ORDER BY championship.sort_order, championship.name COLLATE NOCASE, era.id
     """).fetchall()
     years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
-    states = season_rule_states(sid)
-    # Archived rules stay visible on a season that actually used one.
-    shown = list(season_rules())
-    shown += [r for r in season_rules(include_archived=True)
-              if r["is_archived"] and states.get(r["id"])]
-    return render_template("edit_season.html", season=row, eras=eras,
-                           years=years, rules=shown, rule_states=states,
-                           default_scheme=", ".join(str(p) for p in points_scheme()))
+    return render_template("edit_season.html", season=row, era=era, eras=eras,
+                           years=years, rules=rule_rows(era_id=row["era_id"], season_id=sid),
+                           spec_fields=SPEC_FIELDS,
+                           era_scheme=(era["points_scheme"] if era and era["points_scheme"]
+                                       else ", ".join(str(p) for p in points_scheme())))
 
 
 @app.route("/seasons/<int:sid>/delete", methods=["POST"])
@@ -5371,7 +5642,21 @@ def delete_season(sid):
         "JOIN era ON era.id = season.era_id WHERE season.id = ?", (sid,)).fetchone()
     if row is None:
         abort(404)
-    return _safe_delete("season", "id", sid, "championship_hub", cid=row["cid"])
+    # Every season carries rule values now, so they go first - in the same
+    # transaction as the season, so a season that still has races or
+    # entries keeps its rules when its delete is refused.
+    db = get_flask_db()
+    try:
+        db.execute("DELETE FROM season_rule_value WHERE season_id = ?", (sid,))
+        db.execute("DELETE FROM season_rule_state WHERE season_id = ?", (sid,))
+        db.execute("DELETE FROM season WHERE id = ?", (sid,))
+        db.commit()
+        flash("Season deleted.")
+    except sqlite3.IntegrityError:
+        db.rollback()
+        flash("Cannot delete this season: it still has races, entries or "
+              "results. Remove those first.")
+    return redirect(url_for("championship_hub", cid=row["cid"]))
 
 
 @app.route("/<champ>/season<int:n>")
@@ -5461,9 +5746,12 @@ def season_detail(champ, n):
         staff_in_post[t["franchise_id"]] = franchise_appointments(
             t["franchise_id"], open_only=True)
 
-    states = season_rule_states(sid)
-    active_rules = [r for r in season_rules(include_archived=True)
-                    if states.get(r["id"])]
+    # What the season plays by: its own rules and spec where it has them,
+    # its era's everywhere else.
+    era_row = db.execute("SELECT * FROM era WHERE id = ?", (season["era_id"],)).fetchone()
+    rules_in_force = rule_rows(era_id=season["era_id"], season_id=sid)
+    spec_in_force = season_spec(season, era_row)
+    fl_on, pen_on = season_scoring(sid)
 
     # The ground is the era's colour. Eras are coloured by their index
     # WITHIN their own championship, the same way the timeline and the
@@ -5484,7 +5772,9 @@ def season_detail(champ, n):
                            season_images=gallery_for(season_id=sid),
                            results_by_race=results_by_race, standings=standings,
                            teams=teams, staff_in_post=staff_in_post,
-                           active_rules=active_rules, board=season_board(sid),
+                           rules_in_force=rules_in_force, spec_in_force=spec_in_force,
+                           fl_on=fl_on, pen_on=pen_on,
+                           ban_at=penalty_threshold(sid), board=season_board(sid),
                            all_circuits=db.execute(
                                "SELECT id, name, gp_tag FROM circuit "
                                "ORDER BY name COLLATE NOCASE").fetchall(),
@@ -5556,13 +5846,16 @@ def save_season_scoring(sid):
     fl = 1 if request.form.get("fl_points") else 0
     pen = 1 if request.form.get("penalty_points") else 0
     threshold = request.form.get("penalty_threshold", type=int)
-    db.execute(
-        "UPDATE season SET fl_points = ?, penalty_points = ?, "
-        "penalty_threshold = ? WHERE id = ?",
-        (fl, pen, threshold if threshold and threshold > 0 else None, sid))
-    # The switches feed compute_standings, so every memoised figure for
-    # this season is now stale.
-    invalidate_standings()
+    # Written as the season's rules, through the same save as the edit
+    # form - so a switch put back where the era has it stops being a
+    # departure from the era rather than becoming a copy of it.
+    for key, on in (("fl_points", fl), ("penalty_points", pen)):
+        rule = rule_by_key(key)
+        if rule is not None:
+            opts = rule_options(rule)
+            set_season_rule(sid, key, opts[0] if on else opts[-1])
+    set_season_rule(sid, "penalty_threshold",
+                    str(threshold) if threshold and threshold > 0 else "")
     db.commit()
     bits = []
     bits.append("fastest lap %s" % ("scores a point" if fl else "scores nothing"))
@@ -8038,68 +8331,144 @@ def add_news_category():
 #  SETTINGS
 # ===========================================================================
 
+def parse_rule_options(raw):
+    """"Yes / No", "Yes|No" or "Yes, No" -> ["Yes", "No"], without repeats."""
+    out, seen = [], set()
+    for part in re.split(r"\s*[|/,]\s*", (raw or "").strip()):
+        if part and part.lower() not in seen:
+            out.append(part)
+            seen.add(part.lower())
+    return out
+
+
+def rule_kind_for(options, show_as):
+    """What a rule is follows from its options: none is a number, two is a
+    switch, more are buttons or - if asked for - a slider. One option is
+    no choice at all, and is refused (None)."""
+    if not options:
+        return "number"
+    if len(options) == 1:
+        return None
+    if len(options) == 2:
+        return "switch"
+    return "scale" if show_as == "scale" else "choice"
+
+
+def _remap_rule_values(rule_id, old, new):
+    """Carry stored values across an edit of a rule's options.
+
+    Same number of options: each value follows its option by position, so
+    renaming "Yes" to "On" relabels every era and season that had "Yes".
+    Done through placeholders, so a swap ("Yes|No" -> "No|Yes") cannot
+    turn both into one. A different number: values that are still an
+    option stay; the rest are cleared, and counted.
+    """
+    db = get_flask_db()
+    cleared = 0
+    for table in ("era_rule_value", "season_rule_value"):
+        if old and len(old) == len(new):
+            for i, o in enumerate(old):
+                db.execute(f"UPDATE {table} SET value = ? WHERE rule_id = ? AND value = ?",
+                           ("\x00%d" % i, rule_id, o))
+            for i, n in enumerate(new):
+                db.execute(f"UPDATE {table} SET value = ? WHERE rule_id = ? AND value = ?",
+                           (n, rule_id, "\x00%d" % i))
+        else:
+            if new:
+                marks = ",".join("?" * len(new))
+                cleared += db.execute(
+                    f"DELETE FROM {table} WHERE rule_id = ? AND value NOT IN ({marks})",
+                    [rule_id] + new).rowcount
+            else:
+                # Now a number: an option label is not one.
+                cleared += db.execute(
+                    f"DELETE FROM {table} WHERE rule_id = ? AND value GLOB '*[^0-9]*'",
+                    (rule_id,)).rowcount
+    return cleared
+
+
 @app.route("/settings/rules/add", methods=["POST"])
 def add_season_rule():
     name = request.form.get("name", "").strip()
+    options = parse_rule_options(request.form.get("options"))
+    kind = rule_kind_for(options, request.form.get("show_as"))
     if not name:
         flash("A rule needs a name.")
-        return redirect(url_for("settings"))
+        return redirect(url_for("settings") + "#rules")
+    if kind is None:
+        flash("A rule needs two options or more - or none at all, to be a number.")
+        return redirect(url_for("settings") + "#rules")
     db = get_flask_db()
+    last = db.execute("SELECT COALESCE(MAX(sort_order), 0) AS m FROM season_rule").fetchone()["m"]
     db.execute(
-        "INSERT INTO season_rule (name, description) VALUES (?, ?)",
-        (name, request.form.get("description", "").strip() or None),
-    )
+        "INSERT INTO season_rule (name, description, kind, options, sort_order) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (name, request.form.get("description", "").strip() or None, kind,
+         "|".join(options) or None, last + 10))
+    invalidate_standings()
     db.commit()
-    flash(f"Rule '{name}' added.")
-    return redirect(url_for("settings"))
+    flash(f"Rule '{name}' added - every era and season can now set it.")
+    return redirect(url_for("settings") + "#rules")
 
 
 @app.route("/rules/<int:rid>/edit", methods=["POST"])
 def edit_season_rule(rid):
-    name = request.form.get("name", "").strip()
-    if not name:
-        flash("A rule needs a name.")
-        return redirect(url_for("settings"))
-    db = get_flask_db()
-    db.execute(
-        "UPDATE season_rule SET name = ?, description = ? WHERE id = ?",
-        (name, request.form.get("description", "").strip() or None, rid),
-    )
-    db.commit()
-    flash("Rule updated.")
-    return redirect(url_for("settings"))
-
-
-@app.route("/rules/<int:rid>/archive", methods=["POST"])
-def archive_season_rule(rid):
-    """Hide a rule from new seasons. History keeps it."""
     db = get_flask_db()
     rule = db.execute("SELECT * FROM season_rule WHERE id = ?", (rid,)).fetchone()
     if rule is None:
         flash("Rule not found.")
-        return redirect(url_for("settings"))
-    now = 0 if rule["is_archived"] else 1
-    db.execute("UPDATE season_rule SET is_archived = ? WHERE id = ?", (now, rid))
+        return redirect(url_for("settings") + "#rules")
+    name = request.form.get("name", "").strip()
+    if not name:
+        flash("A rule needs a name.")
+        return redirect(url_for("settings") + "#rules")
+    old = rule_options(rule)
+    new = parse_rule_options(request.form.get("options"))
+    kind = rule_kind_for(new, request.form.get("show_as"))
+    if kind is None:
+        flash("A rule needs two options or more - or none at all, to be a number.")
+        return redirect(url_for("settings") + "#rules")
+    # The app reads the system rules to score seasons, so they keep their
+    # shape: a switch stays a switch of two, the threshold stays a number.
+    # Their names, descriptions and option labels are still yours.
+    if rule["is_system"] and kind != rule["kind"]:
+        flash(f"'{rule['name']}' is used to score seasons, so it has to stay "
+              + ("a number." if rule["kind"] == "number" else "a switch of two options."))
+        return redirect(url_for("settings") + "#rules")
+    cleared = _remap_rule_values(rid, old, new) if new != old else 0
+    db.execute("UPDATE season_rule SET name = ?, description = ?, kind = ?, options = ? "
+               "WHERE id = ?",
+               (name, request.form.get("description", "").strip() or None, kind,
+                "|".join(new) or None, rid))
+    invalidate_standings()
     db.commit()
-    flash(f"Rule '{rule['name']}' " + ("archived." if now else "restored."))
-    return redirect(url_for("settings"))
+    flash(f"Rule '{name}' saved."
+          + (f" {cleared} setting{'s' if cleared != 1 else ''} no longer matched an "
+             "option and were cleared." if cleared else ""))
+    return redirect(url_for("settings") + "#rules")
 
 
 @app.route("/rules/<int:rid>/delete", methods=["POST"])
 def delete_season_rule(rid):
-    """Only ever possible while no season references the rule."""
+    """Remove a rule and every era's and season's setting for it. The bin's
+    confirmation says how many that is; the system rules cannot go."""
     db = get_flask_db()
-    used = db.execute(
-        "SELECT COUNT(*) AS c FROM season_rule_state WHERE season_rule_id = ?",
-        (rid,)).fetchone()["c"]
-    if used:
-        flash(f"That rule is used by {used} season(s) — archive it instead, "
-              "so the history stays intact.")
-        return redirect(url_for("settings"))
+    rule = db.execute("SELECT * FROM season_rule WHERE id = ?", (rid,)).fetchone()
+    if rule is None:
+        flash("Rule not found.")
+        return redirect(url_for("settings") + "#rules")
+    if rule["is_system"]:
+        flash(f"'{rule['name']}' is used to score seasons and cannot be removed.")
+        return redirect(url_for("settings") + "#rules")
+    gone = db.execute("DELETE FROM era_rule_value WHERE rule_id = ?", (rid,)).rowcount
+    gone += db.execute("DELETE FROM season_rule_value WHERE rule_id = ?", (rid,)).rowcount
+    db.execute("DELETE FROM season_rule_state WHERE season_rule_id = ?", (rid,))
     db.execute("DELETE FROM season_rule WHERE id = ?", (rid,))
+    invalidate_standings()
     db.commit()
-    flash("Rule deleted.")
-    return redirect(url_for("settings"))
+    flash(f"Rule '{rule['name']}' removed"
+          + (f", with {gone} era and season setting{'s' if gone != 1 else ''}." if gone else "."))
+    return redirect(url_for("settings") + "#rules")
 
 
 @app.route("/settings/remove-test-data", methods=["POST"])
@@ -8118,6 +8487,16 @@ def remove_test_data():
         dependent = db.execute("""
             DELETE FROM season_rule_state
             WHERE season_id IN (SELECT id FROM season WHERE is_seed = 1)
+        """).rowcount
+        # Rule values are not seeded either, and hang off seeded seasons
+        # and eras the same way.
+        dependent += db.execute("""
+            DELETE FROM season_rule_value
+            WHERE season_id IN (SELECT id FROM season WHERE is_seed = 1)
+        """).rowcount
+        dependent += db.execute("""
+            DELETE FROM era_rule_value
+            WHERE era_id IN (SELECT id FROM era WHERE is_seed = 1)
         """).rowcount
         if dependent > 0:
             removed.append("season rule states %d" % dependent)
@@ -8149,15 +8528,8 @@ def remove_test_data():
 def settings():
     db = get_flask_db()
     if request.method == "POST":
-        scheme = request.form.get("points_scheme", "").strip()
-        try:
-            parsed = [int(p.strip()) for p in scheme.split(",") if p.strip()]
-            if not parsed:
-                raise ValueError
-            set_setting("points_scheme", ",".join(str(p) for p in parsed))
-        except ValueError:
-            flash("Points scheme must be a comma-separated list of integers.")
-            return redirect(url_for("settings"))
+        # Points scoring is not an app setting any more: it belongs to an
+        # era, and a season overrides it where the history changed.
         for tier in LEAGUES:
             # The champion's SLP is derived from the league's licence
             # class now, so there is nothing here to save.
@@ -8188,10 +8560,12 @@ def settings():
             f"SELECT COUNT(*) AS c FROM {table} WHERE is_seed = 1"
         ).fetchone()["c"]
 
-    rules = season_rules(include_archived=True)
-    rule_usage = {r["season_rule_id"]: r["c"] for r in db.execute(
-        "SELECT season_rule_id, COUNT(*) AS c FROM season_rule_state "
-        "WHERE is_on = 1 GROUP BY season_rule_id").fetchall()}
+    rules = rule_catalogue(listed=False)
+    rule_usage = {}
+    for table, key in (("era_rule_value", "eras"), ("season_rule_value", "seasons")):
+        for r in db.execute(f"SELECT rule_id, COUNT(*) AS c FROM {table} "
+                            "WHERE value IS NOT NULL GROUP BY rule_id"):
+            rule_usage.setdefault(r["rule_id"], {"eras": 0, "seasons": 0})[key] = r["c"]
     penalties = penalty_kinds(include_archived=True)
     penalty_usage = {r["penalty_kind_id"]: r["c"] for r in db.execute(
         "SELECT penalty_kind_id, COUNT(*) AS c FROM race_result "
@@ -8202,7 +8576,7 @@ def settings():
                            franchise_tiers=FRANCHISE_TIERS,
                            staff_tiers=STAFF_TIERS,
                            seed_rows=seed_rows,
-                           rules=rules, rule_usage=rule_usage,
+                           rules=rules, rule_usage=rule_usage, rule_kinds=RULE_KINDS,
                            penalties=penalties, penalty_usage=penalty_usage,
                            wallpapers=wallpapers(), motions=DASH_MOTION)
 

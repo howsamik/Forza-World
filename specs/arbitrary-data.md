@@ -131,6 +131,56 @@ team, its only customer).
 standing in for an unknown engine on 14 teams from 10 countries, so it has
 no origin to record.
 
+## What was written on 2026-09-18
+
+### Derived — the 18 rule sheets, as era presets (167 values)
+
+Formula X seasons 1–18 each carried a freeform rule sheet in the free
+note. When eras became presets, the user asked for the rules to leave the
+note and become the new switches, buttons and numbers. Each sheet is kept
+word for word in [rule-sheets-2026-09-18.md](rule-sheets-2026-09-18.md),
+and the database was backed up first
+(`backups/ifma-20260918-121624-before-rule-sheets.db`).
+
+**How a preset was chosen.** For every rule and every spec field, an era
+takes the value most of its seasons' sheets give; a tie goes to the
+earliest season. A season stores only where its sheet differs from that
+— 95 era values and 20 season departures. Points scoring the same way,
+over every season in the era. Nothing was invented: every value is a
+sheet's own, and every one has a `derived` row in `data_note`.
+
+**Translations, all stated by the user or by the sheet itself.**
+"Brake systems" is ABS. "Big Crash DNF (100%)" is Damage DNF. "Braking
+only", "Braking Only" and the typo "Breaking only" are one option. "Car
+restrictions" splits at its " - " into engine configuration and forced
+induction, kept in the sheet's own words (`NA`, `default TT`, `Race TT`,
+`Race TT + AL`). `15'' wheels, 8 gears` is the disc size and the gearbox;
+a gearbox of `-` or `~` is not recorded. "Generation" restates the era and
+was dropped. Four values the user's options did not name, decided by the
+user: **3-Round Elimination** qualifying (S5–S11) counts as *Full*;
+**Partially-Fixed** weather (S2–S5) counts as *Fixed*; S1's **Fixed**
+qualifying roll is *None*; S16's **Unlimited** races per day is left
+unspecified.
+
+**Stability Control** is not on the user's list of rules but every sheet
+records it, so it was added to the catalogue as an ordinary rule — it can
+be removed in Settings.
+
+**One correction, made the same day.** GEN 1's gearbox first came out as
+"8 gears" because the vote ignored S1 and S2's `-`. Counted properly the
+era records none; S3 and S4 keep "8 gears" as their own
+(`backups/ifma-20260918-121731-before-gearbox-fix.db`).
+
+**What it changed, and what it did not.** Standings are identical in all
+31 seasons. One switch moved: Formula X S20's fastest-lap point, which
+was only the old column's default and now follows GEN 5's "Yes" — S20 has
+no races, so no score moved. Every free note is now empty; anything a
+sheet said that no rule holds would have stayed in it.
+
+**Undoing it** is restoring the backup above. `clear_arbitrary.py
+--derived` knows the rule tables, but the import also cleared values
+that repeated their era, which that script cannot put back.
+
 ## Replacing it with the real thing
 
 Entering a real fastest lap over an invented one does **not** clear the

@@ -560,6 +560,44 @@ def init_db():
             FOREIGN KEY (season_rule_id) REFERENCES season_rule(id)
         )
     """)
+    # season_rule_state above is RETIRED (2026-09-18). It held on/off per
+    # season with no era behind it, was never used, and is left empty
+    # rather than dropped. The two tables below replace it.
+
+    # -- RULE VALUES ------------------------------------------------------
+    # An era is a preset of rules; a season plays by its era's preset
+    # except where it says otherwise. So a value lives in one of two
+    # places, and a season's effective value is its own if it has one,
+    # else its era's:
+    #
+    #   era_rule_value     the preset. No row (or NULL) = not set.
+    #   season_rule_value  a departure from the preset. No row = inherit.
+    #
+    # A value is the option's label as written in the catalogue ("Yes",
+    # "Braking only") or, for a number rule, the number as text. Each row
+    # has its own id so the data_note ledger can point at it.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS era_rule_value (
+            id       INTEGER PRIMARY KEY AUTOINCREMENT,
+            era_id   INTEGER NOT NULL,
+            rule_id  INTEGER NOT NULL,
+            value    TEXT,
+            UNIQUE (era_id, rule_id),
+            FOREIGN KEY (era_id)  REFERENCES era(id),
+            FOREIGN KEY (rule_id) REFERENCES season_rule(id)
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS season_rule_value (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            season_id  INTEGER NOT NULL,
+            rule_id    INTEGER NOT NULL,
+            value      TEXT,
+            UNIQUE (season_id, rule_id),
+            FOREIGN KEY (season_id) REFERENCES season(id),
+            FOREIGN KEY (rule_id)   REFERENCES season_rule(id)
+        )
+    """)
 
     # ── INDEXES ───────────────────────────────────────────────────────────
     index_statements = [
@@ -587,6 +625,10 @@ def init_db():
         "CREATE INDEX IF NOT EXISTS idx_staff_founded ON staff(founded_franchise_id)",
         "CREATE INDEX IF NOT EXISTS idx_rule_state_season ON season_rule_state(season_id)",
         "CREATE INDEX IF NOT EXISTS idx_rule_state_rule ON season_rule_state(season_rule_id)",
+        "CREATE INDEX IF NOT EXISTS idx_era_rule_era ON era_rule_value(era_id)",
+        "CREATE INDEX IF NOT EXISTS idx_era_rule_rule ON era_rule_value(rule_id)",
+        "CREATE INDEX IF NOT EXISTS idx_season_rule_season ON season_rule_value(season_id)",
+        "CREATE INDEX IF NOT EXISTS idx_season_rule_rule ON season_rule_value(rule_id)",
     ]
     for stmt in index_statements:
         cur.execute(stmt)
@@ -599,14 +641,142 @@ def init_db():
     # that stops the app from opening at all.
     for stmt in [
         "CREATE INDEX IF NOT EXISTS idx_result_penalty ON race_result(penalty_kind_id)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_rule_key ON season_rule(rule_key) "
+        "WHERE rule_key IS NOT NULL",
     ]:
         cur.execute(stmt)
 
     _seed_defaults(cur)
+    _seed_rules(cur)
+    _carry_scoring_into_rules(cur)
 
     conn.commit()
     conn.close()
     print("SUCCESS: IFMA database initialized successfully.")
+
+
+# The rule catalogue a new database starts with, in settings order:
+# (rule_key, name, kind, options, description, is_system).
+#
+# kind      switch  two options, shown as a toggle; the FIRST is "on"
+#           choice  several options, shown as buttons
+#           scale   several options in order, shown as a slider
+#           number  a number; blank means unspecified
+#
+# The three is_system rules are read by the app - they change how a
+# season is scored - so Settings can rename them and rewrite their
+# descriptions but cannot delete them. penalty_threshold is shown inside
+# the Penalty points row rather than as a rule of its own.
+RULE_DEFAULTS = [
+    ("difficulty", "Drivatar difficulty", "scale",
+     "Rookie|Average|Above Average|Highly Skilled|Advanced|Professional|Unbeatable",
+     "How strong the AI drivers - the Drivatars - are.", 0),
+    ("fl_points", "Fastest lap points", "switch", "Yes|No",
+     "Whether the season awards +1 point for the fastest lap.", 1),
+    ("penalty_points", "Penalty points", "switch", "Yes|No",
+     "Whether the season punishes drivers with accumulating penalty points "
+     "that may lead to a one-season ban. The number beside it is the ban "
+     "threshold.", 1),
+    ("penalty_threshold", "Ban threshold", "number", None,
+     "Penalty points that earn a ban from the next season of the "
+     "championship. Blank means no ban.", 1),
+    ("rewind", "Rewind", "switch", "Yes|No",
+     "Whether the in-game rewind may be used.", 0),
+    ("traction_control", "Traction control", "switch", "Yes|No",
+     "Whether the traction control assist is allowed.", 0),
+    ("stability_control", "Stability control", "switch", "Yes|No",
+     "Whether the stability control assist is allowed.", 0),
+    ("abs", "ABS", "switch", "Yes|No",
+     "Whether anti-lock brakes are allowed.", 0),
+    ("launch_control", "Launch control", "switch", "Yes|No",
+     "Whether launch control is allowed at the start.", 0),
+    ("hud_map", "HUD map", "switch", "Yes|No",
+     "Whether the map on the drivers' HUD is allowed.", 0),
+    ("hud_speedometer", "HUD speedometer", "switch", "Yes|No",
+     "Whether the speedometer on the drivers' HUD is allowed.", 0),
+    ("driving_line", "Driving line", "choice", "Full|Braking only|No",
+     "Whether the driving line aid is displayed - all of it, only the "
+     "braking zones, or not at all.", 0),
+    ("damage", "Damage", "choice", "Simulated|Cosmetic|Damage points|Off",
+     "Simulated: in-game damage to individual body parts and tyres. "
+     "Cosmetic: shown, but no handicap. Damage points: damage calculated "
+     "from impact force in newtons - 1000 points at the start, a 20% "
+     "slowdown below 500 and an 80% slowdown below 50. Off: no damage, "
+     "visual or mechanical.", 0),
+    ("damage_dnf", "Damage DNF", "switch", "Yes|No",
+     "Whether a driver with 100% engine damage (simulated) or under 50 "
+     "damage points is out of the race.", 0),
+    ("races_per_day", "Races per day", "number", None,
+     "How many races are run per day. Blank means unspecified.", 0),
+    ("max_teams", "Maximum allowed teams", "number", None,
+     "The most teams the season admits. Blank means unspecified.", 0),
+    ("weather", "Weather conditions", "choice", "Fixed|Rolled|Freeroam",
+     "How the weather at each round is chosen.", 0),
+    ("qualification", "Qualification", "choice", "None|Rolled|Semi|Full",
+     "None: every driver races. Rolled: a chance selection of 12 drivers. "
+     "Semi: one clean hotlap on the circuit sets the order. Full: full "
+     "qualifying on the track - the best lap sets the starting order.", 0),
+]
+
+
+def _seed_rules(cur):
+    """Give a database its rule catalogue.
+
+    The system rules are made sure of every time, because the app reads
+    them. The rest are seeded ONCE, the first time a database meets this
+    code, and never again - otherwise a rule the user deleted in Settings
+    would come back on the next launch.
+    """
+    for order, (key, name, kind, options, desc, system) in enumerate(RULE_DEFAULTS):
+        if not system:
+            continue
+        if cur.execute("SELECT 1 FROM season_rule WHERE rule_key = ?", (key,)).fetchone():
+            continue
+        cur.execute(
+            "INSERT INTO season_rule (rule_key, name, description, kind, options, "
+            "sort_order, is_system) VALUES (?, ?, ?, ?, ?, ?, 1)",
+            (key, name, desc, kind, options, order * 10))
+
+    if cur.execute("SELECT 1 FROM app_setting WHERE key = 'rules_seeded'").fetchone():
+        return
+    for order, (key, name, kind, options, desc, system) in enumerate(RULE_DEFAULTS):
+        if system or cur.execute(
+                "SELECT 1 FROM season_rule WHERE rule_key = ?", (key,)).fetchone():
+            continue
+        cur.execute(
+            "INSERT INTO season_rule (rule_key, name, description, kind, options, "
+            "sort_order, is_system) VALUES (?, ?, ?, ?, ?, ?, 0)",
+            (key, name, desc, kind, options, order * 10))
+    cur.execute("INSERT OR REPLACE INTO app_setting (key, value) VALUES ('rules_seeded', '1')")
+
+
+def _carry_scoring_into_rules(cur):
+    """Move each season's old scoring columns into the rule tables, once.
+
+    Until 2026-09-18 a season's fastest-lap point, penalty points and ban
+    threshold were three columns on the season. They are rules now, read
+    through the same era-then-season lookup as every other rule, so the
+    columns' values are carried across as the season's own values - which
+    keeps every season scoring exactly as it did. The old columns are
+    left in place and no longer read.
+    """
+    if cur.execute("SELECT 1 FROM app_setting WHERE key = 'scoring_carried'").fetchone():
+        return
+    ids = {k: r[0] for k, r in (
+        (k, cur.execute("SELECT id FROM season_rule WHERE rule_key = ?", (k,)).fetchone())
+        for k in ("fl_points", "penalty_points", "penalty_threshold")) if r}
+    for sid, fl, pen, thr in cur.execute(
+            "SELECT id, fl_points, penalty_points, penalty_threshold FROM season").fetchall():
+        values = {"fl_points": "Yes" if fl else "No",
+                  "penalty_points": "Yes" if pen else "No",
+                  "penalty_threshold": str(thr) if thr and thr > 0 else None}
+        for key, value in values.items():
+            if value is None or key not in ids:
+                continue
+            cur.execute(
+                "INSERT OR IGNORE INTO season_rule_value (season_id, rule_id, value) "
+                "VALUES (?, ?, ?)", (sid, ids[key], value))
+    cur.execute("INSERT OR REPLACE INTO app_setting (key, value) VALUES ('scoring_carried', '1')")
 
 
 # Every table the test fill writes to. Ordered so that deleting straight
@@ -667,6 +837,34 @@ def _migrate(conn, cur):
         ("season",      "penalty_threshold", "INTEGER"),
         # A team's country belongs to the lineage, not to one season's entry.
         ("franchise",  "country",          "TEXT"),
+        # The rule catalogue (season_rule) grows from on/off switches into
+        # rules of four kinds - a switch between two options, a choice of
+        # several shown as buttons, a scale shown as a slider, or a number -
+        # each with its options written as "A|B|C". rule_key names the few
+        # rules the app itself reads (fastest lap, penalties); those are
+        # is_system and cannot be deleted.
+        ("season_rule", "rule_key",        "TEXT"),
+        ("season_rule", "kind",            "TEXT NOT NULL DEFAULT 'switch'"),
+        ("season_rule", "options",         "TEXT"),
+        ("season_rule", "sort_order",      "INTEGER NOT NULL DEFAULT 0"),
+        ("season_rule", "is_system",       "INTEGER NOT NULL DEFAULT 0"),
+        # An era is a preset: its car spec and its points scoring. A season
+        # takes both from its era and may override any of them - the real
+        # history needs it, GEN 3 ran 900hp and then 1000hp.
+        ("era",        "points_scheme",    "TEXT"),
+        ("era",        "spec_kg",          "INTEGER"),
+        ("era",        "spec_hp",          "INTEGER"),
+        ("era",        "spec_engine",      "TEXT"),
+        ("era",        "spec_induction",   "TEXT"),
+        ("era",        "spec_tyres",       "TEXT"),
+        ("era",        "spec_disc",        "TEXT"),
+        ("era",        "spec_gearbox",     "TEXT"),
+        ("era",        "spec_drive",       "TEXT"),
+        ("season",     "spec_induction",   "TEXT"),
+        ("season",     "spec_tyres",       "TEXT"),
+        ("season",     "spec_disc",        "TEXT"),
+        ("season",     "spec_gearbox",     "TEXT"),
+        ("season",     "spec_drive",       "TEXT"),
         # A manufacturer's country of origin - what the manufacturers list
         # filters by. Empty until someone sets it: nothing in the imported
         # data carried one.

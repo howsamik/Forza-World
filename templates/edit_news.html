@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Edit Story{% endblock %}
 {% block page %}
 
@@ -11,15 +12,18 @@
   </div>
 </div>
 
-<div class="card form-card reveal">
+<div class="card fcard reveal">
   <form class="card-pad" method="post">
-    <div class="form-grid">
-      <div class="field span-2">
-        <label for="n-desc">Story</label>
-        <textarea id="n-desc" name="description" required>{{ item.description }}</textarea>
+
+    {% call ui.section('Story', 'What happened, in a sentence or two.', 1) %}
+      <div class="field">
+        <label for="n-desc" class="visually-hidden">Story</label>
+        <textarea id="n-desc" name="description" rows="4" required>{{ item.description }}</textarea>
       </div>
-      <div class="field span-2">
-        <label>Category</label>
+    {% endcall %}
+
+    {% call ui.section('Category', 'What kind of story it is — it decides the colour it files under.', 1) %}
+      <div class="field">
         <div class="cat-picker" data-cat-picker="#n-cat">
           {% for cat in categories %}
           <button type="button" class="cat-pill {{ 'active' if cat.name == item.category_tag }}" data-cat="{{ cat.name }}" data-color="{{ cat.color }}"
@@ -28,6 +32,9 @@
         </div>
         <input type="hidden" id="n-cat" name="category_tag" value="{{ item.category_tag or '' }}">
       </div>
+    {% endcall %}
+
+    {% call ui.section('Placement', 'When it happened, and which series it belongs to. No championship files it as worldwide news.', 3) %}
       <div class="field">
         <label for="n-year">Year</label>
         <select id="n-year" name="year_id" required>
@@ -35,22 +42,23 @@
         </select>
       </div>
       <div class="field">
-        <label for="n-champ">Championship (blank = worldwide)</label>
+        <label for="n-champ">Championship</label>
         <select id="n-champ" name="championship_id">
           <option value="">— Worldwide —</option>
           {% for ch in championships %}<option value="{{ ch.id }}" {{ 'selected' if ch.id == item.championship_id }}>{{ ch.name }}</option>{% endfor %}
         </select>
       </div>
       <div class="field">
-        <label for="n-season">Season (optional)</label>
+        <label for="n-season">Season</label>
         <select id="n-season" name="season_id">
           <option value="">— None —</option>
           {% for s in seasons %}<option value="{{ s.id }}" {{ 'selected' if s.id == item.season_id }}>{{ s.champ_name }} S{{ s.season_number }} · {{ s.year_name }}</option>{% endfor %}
         </select>
       </div>
-    </div>
+    {% endcall %}
+
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save story</button>
       <a class="btn btn-ghost" href="{{ url_for('list_news') }}">Cancel</a>
     </div>
   </form>

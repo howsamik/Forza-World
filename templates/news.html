@@ -53,8 +53,8 @@
     <div class="card">
       <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Publish Story</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_news') }}">
-        <div class="form-grid">
-          <div class="field span-2">
+        <div class="fgrid" style="--cols: 3">
+          <div class="field wide">
             <label for="n-desc">Story</label>
             <textarea id="n-desc" name="description" placeholder="What happened in the racing world…" required></textarea>
           </div>

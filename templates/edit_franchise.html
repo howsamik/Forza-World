@@ -13,26 +13,13 @@
   </div>
 </div>
 
-<div class="card form-card reveal">
+<div class="card fcard reveal">
   <form class="card-pad" method="post" enctype="multipart/form-data">
-    <div class="form-grid">
+
+    {% call ui.section('Lineage', 'A team across every season it raced, under whatever names it used. Its country and logo belong here, so they carry across all of them.', 2) %}
       <div class="field">
         <label for="f-name">Original name</label>
         <input id="f-name" type="text" name="original_name" value="{{ franchise.original_name }}" required>
-      </div>
-      <div class="field">
-        <label for="f-parent">Derived from</label>
-        <select id="f-parent" name="parent_franchise_id">
-          <option value="">— None (original) —</option>
-          {% for f in franchises %}
-          <option value="{{ f.id }}" {{ 'selected' if f.id == franchise.parent_franchise_id }}>{{ f.original_name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label>Country</label>
-        {{ ui.flag_picker('country', franchise.country) }}
-        <div class="hint">The team's country belongs to the lineage, so it carries across every season.</div>
       </div>
       <div class="field">
         <label for="f-status">Status</label>
@@ -42,23 +29,41 @@
           {% endfor %}
         </select>
       </div>
-      <div class="field span-2">
-        <label for="f-history">Written history</label>
-        <textarea id="f-history" name="history" rows="14"
-                  placeholder="The team's story. Leave a blank line between paragraphs.">{{ franchise.history or '' }}</textarea>
-        <div class="hint">Shown on the franchise profile. A blank line starts a new paragraph.</div>
+      <div class="field">
+        <label>Country</label>
+        {{ ui.flag_picker('country', franchise.country) }}
       </div>
-      <div class="field span-2">
-        <label>Team logo</label>
+      <div class="field">
+        <label for="f-parent">Derived from</label>
+        <select id="f-parent" name="parent_franchise_id">
+          <option value="">— None (original) —</option>
+          {% for f in franchises %}
+          <option value="{{ f.id }}" {{ 'selected' if f.id == franchise.parent_franchise_id }}>{{ f.original_name }}</option>
+          {% endfor %}
+        </select>
+        <div class="hint">Only for a buyout or a takeover — a rename is not a new lineage.</div>
+      </div>
+    {% endcall %}
+
+    {% call ui.section('Logo', 'Shown wherever the team appears. A single season can still override it on its team entry.', 1) %}
+      <div class="field">
         {{ ui.uploader('logo_image', url_for('uploaded_file', filename=franchise.logo_image) if franchise.logo_image else None, contain=True, label='Drop a logo or click to browse') }}
         {% if franchise.logo_image %}
         <label class="check-row" style="margin-top:8px"><input type="checkbox" name="remove_logo" value="1"> Remove current logo</label>
         {% endif %}
-        <div class="hint">Belongs to the lineage, so it carries across every season. A single season can still override it on the team entry.</div>
       </div>
-    </div>
+    {% endcall %}
+
+    {% call ui.section('Written history', 'The team\'s story, shown on its profile. A blank line starts a new paragraph.', 1) %}
+      <div class="field">
+        <label for="f-history" class="visually-hidden">Written history</label>
+        <textarea id="f-history" name="history" rows="14"
+                  placeholder="The team's story…">{{ franchise.history or '' }}</textarea>
+      </div>
+    {% endcall %}
+
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save constructor</button>
       <a class="btn btn-ghost" href="{{ url_for('list_franchises') }}">Cancel</a>
     </div>
   </form>

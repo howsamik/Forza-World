@@ -29,7 +29,7 @@
     <div class="card">
       <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Sign Contract</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_contract') }}">
-        <div class="form-grid">
+        <div class="fgrid" style="--cols: 4">
           <div class="field">
             <label for="co-driver">Driver</label>
             <select id="co-driver" name="driver_id" required>

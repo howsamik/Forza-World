@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Edit Race{% endblock %}
 {% block page %}
 
@@ -11,9 +12,10 @@
   </div>
 </div>
 
-<div class="card form-card reveal">
+<div class="card fcard reveal">
   <form class="card-pad" method="post">
-    <div class="form-grid">
+
+    {% call ui.section('Round', 'Where it was run, where it falls in the calendar, and how long it was.', 3) %}
       <div class="field">
         <label for="r-circuit">Circuit</label>
         <select id="r-circuit" name="circuit_id" required>
@@ -30,6 +32,9 @@
         <label for="r-laps">Laps</label>
         <input id="r-laps" type="number" name="laps_count" min="1" value="{{ race.laps_count or '' }}">
       </div>
+    {% endcall %}
+
+    {% call ui.section('Conditions', 'The weather and the time of day it ran in.', 2) %}
       <div class="field">
         <label for="r-weather">Weather</label>
         <input id="r-weather" type="text" name="weather_tag" value="{{ race.weather_tag or '' }}">
@@ -38,9 +43,10 @@
         <label for="r-tod">Time of day</label>
         <input id="r-tod" type="text" name="time_of_day" value="{{ race.time_of_day or '' }}">
       </div>
-    </div>
+    {% endcall %}
+
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save round</button>
       <a class="btn btn-ghost" href="{{ url_for('list_races') }}">Cancel</a>
     </div>
   </form>

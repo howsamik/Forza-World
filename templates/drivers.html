@@ -37,7 +37,7 @@
     <div class="card">
       <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Sign Driver</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_driver') }}">
-        <div class="form-grid">
+        <div class="fgrid" style="--cols: 3">
           <div class="field">
             <label for="d-name">Full name</label>
             <input id="d-name" type="text" name="full_name" placeholder="e.g. Rex Carrera" required>

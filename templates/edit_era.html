@@ -1,61 +1,95 @@
 {% extends "base.html" %}
-{% block title %}Edit Era{% endblock %}
+{% import "_components.html" as ui %}
+{% block title %}{{ era.name }}{% endblock %}
 {% block page %}
 
-<a class="back-link reveal" href="{{ url_for('list_eras') }}"><svg><use href="#i-back"/></svg>Back to Eras</a>
+<a class="back-link reveal" href="{{ url_for('list_eras') }}"><svg><use href="#i-back"/></svg>All eras</a>
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><i class="tone-dot"></i> Competition · #{{ era.id }}</div>
-    <h1 class="page-title">Edit era</h1>
-    <p class="page-sub">{{ era.name }}</p>
+    <div class="eyebrow"><i class="tone-dot"></i> Era preset · #{{ era.id }}</div>
+    <h1 class="page-title">{{ era.name }}</h1>
+    <p class="page-sub">
+      {% if span %}Year {{ span.first }}{{ '–' ~ span.last if span.last != span.first }}
+        · {{ span.n }} season{{ '' if span.n == 1 else 's' }}
+      {% else %}Not used by any season yet{% endif %}</p>
   </div>
 </div>
 
-<div class="card form-card reveal">
-  <form class="card-pad" method="post">
-    <div class="form-grid">
-      <div class="field">
-        <label for="e-name">Era name</label>
-        <input id="e-name" type="text" name="name" value="{{ era.name }}" required>
-      </div>
-      <div class="field">
-        <label for="e-champ">Championship</label>
-        <select id="e-champ" name="championship_id" required>
-          {% for ch in championships %}
-          <option value="{{ ch.id }}" {{ 'selected' if ch.id == era.championship_id }}>{{ ch.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="e-start">Covers from year</label>
-        <select id="e-start" name="start_year_id">
-          <option value="">— Unset —</option>
-          {% for c in years %}
-          <option value="{{ c.id }}" {{ 'selected' if c.id == era.start_year_id }}>{{ c.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="e-end">Until year</label>
-        <select id="e-end" name="end_year_id">
-          <option value="">— Ongoing —</option>
-          {% for c in years %}
-          <option value="{{ c.id }}" {{ 'selected' if c.id == era.end_year_id }}>{{ c.name }}</option>
-          {% endfor %}
-        </select>
-        <div class="hint">Eras run over years independently per championship — leave "Ongoing" for the current era.</div>
-      </div>
-      <div class="field span-2">
-        <label for="e-rules">Base rules</label>
-        <textarea id="e-rules" name="base_rules">{{ era.base_rules or '' }}</textarea>
-      </div>
+<div class="card fcard reveal">
+<form class="card-pad" method="post">
+
+  {% call ui.section('Era', 'An era belongs to one championship. Its dates are never typed in: it runs from its first season to its last.', 2) %}
+    <div class="field">
+      <label for="e-name">Name</label>
+      <input id="e-name" type="text" name="name" value="{{ era.name }}" required>
     </div>
-    <div class="form-actions">
-      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
-      <a class="btn btn-ghost" href="{{ url_for('list_eras') }}">Cancel</a>
+    <div class="field">
+      <label for="e-champ">Championship</label>
+      <select id="e-champ" name="championship_id" required>
+        {% for c in championships %}
+        <option value="{{ c.id }}" {{ 'selected' if c.id == era.championship_id }}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
     </div>
-  </form>
+    <div class="field wide">
+      <label>Seasons in this era</label>
+      {% if seasons %}
+      <div class="flag-row">
+        {% for s in seasons %}
+        <a class="flag-tag" href="{{ url_for('season_detail', sid=s.id) }}">Season {{ s.season_number }}</a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="fact">None yet<small>A season joins an era from its own edit page, or when it is created on the championship's page.</small></div>
+      {% endif %}
+    </div>
+  {% endcall %}
+
+  {% call ui.section('Car spec', 'What every season of the era races with. A season can override any of it where the history changed mid-era.', 2) %}
+    {% for col, label, ph, kind in spec_fields %}
+    <div class="field">
+      <label for="e-{{ col }}">{{ label }}</label>
+      <input id="e-{{ col }}" type="{{ kind }}" name="{{ col }}" placeholder="{{ ph }}"
+             {% if kind == 'number' %}min="1" inputmode="numeric"{% endif %}
+             value="{{ era[col] if era[col] is not none else '' }}">
+    </div>
+    {% endfor %}
+  {% endcall %}
+
+  {% call ui.section('Points scoring', 'Points for 1st, 2nd, 3rd and so on. A season can override it for itself — the history changed schemes mid-era more than once.', 1) %}
+    <div class="field">
+      <label for="e-pts">Points per finishing position</label>
+      <input id="e-pts" type="text" name="points_scheme" value="{{ era.points_scheme or '' }}"
+             placeholder="Blank uses {{ default_scheme }}">
+      <div class="hint">Comma-separated, best first. Anyone beyond the list scores nothing.</div>
+    </div>
+  {% endcall %}
+
+  {% call ui.section('Rules', 'The preset every season of the era plays by. Leave a rule unset if the era never settled it.' ~ ((' <b>' ~ departs | length ~ '</b> of these are changed by a season for itself; that season keeps its own setting.') if departs else ''), 1) %}
+    {{ ui.rule_list(rules, 'era') }}
+  {% endcall %}
+
+  {% call ui.section('Description', 'A few lines about the era, in your own words.', 1) %}
+    <div class="field">
+      <label for="e-desc" class="visually-hidden">Description</label>
+      <textarea id="e-desc" name="base_rules" rows="4"
+        placeholder="What defined this era…">{{ era.base_rules or '' }}</textarea>
+    </div>
+  {% endcall %}
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save era</button>
+    <a class="btn btn-ghost" href="{{ url_for('list_eras') }}">Cancel</a>
+  </div>
+</form>
 </div>
+
+{% if not seasons %}
+<form method="post" action="{{ url_for('delete_era', eid=era.id) }}" style="margin-top:14px"
+      data-confirm="Delete the era '{{ era.name }}' and its preset? No season uses it.">
+  <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg>Delete this era</button>
+</form>
+{% endif %}
 
 {% endblock %}

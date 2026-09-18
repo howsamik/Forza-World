@@ -34,7 +34,7 @@
       <span class="sort-note">
         {{ current.missing }} of {{ current.rounds }} without one{% if current.invented %} ·
         <b style="color:var(--err)">{{ current.invented }} invented</b>{% endif %} ·
-        the point {{ 'counts' if current.fl_points else 'does not count' }} this season</span>
+        the point {{ 'counts' if current_fl_on else 'does not count' }} this season</span>
     </div>
     {% if current.invented %}
     <div class="card-pad" style="padding-top:0">

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_components.html" as ui %}
 {% block title %}Edit Contract{% endblock %}
 {% block page %}
 
@@ -13,9 +14,10 @@
 </div>
 
 {% set is_known = contract.role in CONTRACT_ROLES %}
-<div class="card form-card reveal">
+<div class="card fcard reveal">
   <form class="card-pad" method="post">
-    <div class="form-grid">
+
+    {% call ui.section('Seat', 'The driver\'s role in the team, and which seat is theirs.', 3) %}
       <div class="field">
         <label for="co-role">Role</label>
         <select id="co-role" name="role_select" data-role-select>
@@ -35,9 +37,13 @@
         </select>
         <span data-reserve-note class="pill pill-grey" style="display:none; align-self:flex-start">Reserve — no seat</span>
       </div>
+    {% endcall %}
+
+    {% call ui.section('Terms', 'Their number, what they are paid, and for how long.', 3) %}
       <div class="field">
         <label for="co-num">Race number</label>
-        <input id="co-num" type="number" name="race_number" min="0" max="999" value="{{ contract.race_number if contract.race_number is not none else '' }}">
+        <input id="co-num" type="number" name="race_number" min="0" max="999" value="{{ contract.race_number if contract.race_number is not none else '' }}"
+               placeholder="Their preferred">
       </div>
       <div class="field">
         <label for="co-salary">Salary</label>
@@ -47,9 +53,10 @@
         <label for="co-dur">Duration (years)</label>
         <input id="co-dur" type="number" name="duration_years" min="1" value="{{ contract.duration_years }}" required>
       </div>
-    </div>
+    {% endcall %}
+
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save contract</button>
       <a class="btn btn-ghost" href="{{ url_for('list_contracts') }}">Cancel</a>
     </div>
   </form>

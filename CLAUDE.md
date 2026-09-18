@@ -789,6 +789,30 @@ manufacturers all use it; a new list with a country should, rather than
 growing its own copy. `manufacturer.country` was added for this and starts
 empty.
 
+**An era is a preset; a season stores only its departures.** Rules live
+in `season_rule` (the catalogue: `rule_key`, `kind`, `options` as "A|B|C",
+`is_system`), `era_rule_value` (the preset) and `season_rule_value` (a
+season's departures). A season's value for a rule is its own, else its era's,
+else not set — `season_rule_value(sid, key)`; the scoring helpers
+(`season_scoring`, `penalty_threshold`, `points_scheme`) all read through that,
+and not set is off. Every save goes through `save_rule_values`, which never
+stores a season value equal to its era's, and `prune_era_copies` drops the
+ones an era change makes redundant — that invariant is what the highlight on
+the season form means. Spec and points scoring follow the same rule, as
+columns: `era.spec_*` / `era.points_scheme`, overridden by the season's own.
+**Retired, not dropped:** `season.fl_points`, `season.penalty_points`,
+`season.penalty_threshold` (carried into the rule tables once by
+`_carry_scoring_into_rules`, never read again) and `season_rule_state`. The
+catalogue is seeded once (`rules_seeded`), so a rule deleted in Settings stays
+deleted. Deleting a season or an era clears its rule values in the same
+transaction, so a refused delete keeps them.
+
+**Edit pages use sections.** `{% call ui.section(title, text, cols) %}` inside
+a `.card.fcard`, fields as `.field` (`.wide` for a full row, `.span-2`), and
+`ui.rule_list(rows, 'era'|'season')` for rules. Do not name a state class
+`.unset` — base.html already has a global `.unset::before { content: "— " }`,
+which is how every "not set" rule once grew a stray dash.
+
 **A list can send you back to the row you left.** Mark the widget
 `data-return-rows` and give each row `data-id`; following any link out of
 a row records where that row sat on screen. Coming back to the list with

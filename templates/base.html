@@ -754,6 +754,243 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .back-link svg { width: 15px; height: 15px; }
 .form-card { max-width: 860px; }
 .hint { font-size: var(--fs-caption); color: var(--text-3); margin-top: 6px; line-height: 1.5; }
+/* ── Edit forms, in sections ──────────────────────────────────────
+   Every edit page is the same shape: sections top to bottom, each with
+   a heading and one line of explanation on the left and its fields on
+   the right, in a deliberate number of columns - rather than one grid
+   that packs fields wherever they happen to fit. The save bar follows
+   the page down a long form.
+
+   overflow: clip rather than the card's hidden: it clips the same, but
+   does not make the card a scroll container, which is what lets the
+   save bar stick to the window instead of to the card. */
+.fcard { max-width: 1020px; overflow: clip; }
+.fsec { display: grid; grid-template-columns: minmax(170px, 230px) minmax(0, 1fr);
+        gap: 14px 36px; padding: 24px 0; border-top: 1px solid var(--hairline); }
+.fsec:first-child { border-top: 0; padding-top: 2px; }
+.fsec-h h2 { margin: 0 0 5px; font-size: 14px; font-weight: 700; color: var(--text-1);
+             letter-spacing: 0; }
+.fsec-h p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--text-3); }
+.fsec-h p a { color: var(--a3); }
+.fgrid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+         gap: 16px 18px; align-content: start; }
+.fgrid > .wide { grid-column: 1 / -1; }
+.fgrid .hint { margin-top: 0; }
+/* A read-only fact inside a form: a derived value nobody types. */
+.fact { font-size: 13.5px; color: var(--text-1); padding: 11px 0 0; }
+.fact small { display: block; color: var(--text-3); font-size: 12px; margin-top: 3px; }
+.fcard .form-actions {
+  position: sticky; bottom: 0; z-index: 6;
+  margin: 8px -28px calc(-1 * var(--sp-6)); padding: 14px 28px;
+  background: linear-gradient(180deg, rgba(18,20,30,.9), rgba(14,16,24,.97));
+  border-top: 1px solid var(--hairline);
+}
+.fcard .form-actions .spacer { flex: 1; }
+@media (max-width: 820px) {
+  .fsec { grid-template-columns: minmax(0, 1fr); }
+  .fgrid { --cols: 1 !important; }
+}
+
+/* ── A "?" that explains ──
+   The explanation is the tooltip's own text, so it is also what a screen
+   reader announces; focusable, so it opens from the keyboard too. */
+.qtip { position: relative; display: inline-grid; place-items: center; flex-shrink: 0;
+        width: 17px; height: 17px; border-radius: 50%; cursor: help;
+        font-size: 10.5px; font-weight: 800; line-height: 1; color: var(--text-3);
+        border: 1px solid var(--stroke-hi); background: rgba(255,255,255,.03);
+        transition: color .15s ease, border-color .15s ease; }
+.qtip:hover, .qtip:focus-visible { color: var(--text-1); border-color: var(--accent);
+                                   outline: none; }
+.qtip::after { content: attr(data-tip); position: absolute; z-index: 40;
+  left: 50%; bottom: calc(100% + 9px); width: max-content; max-width: 300px;
+  transform: translate(-50%, 4px); padding: 9px 11px; border-radius: 9px;
+  background: #151822; border: 1px solid var(--stroke-hi); box-shadow: var(--shadow-1);
+  color: var(--text-2); font-size: 12px; font-weight: 500; line-height: 1.5;
+  white-space: normal; text-align: left; pointer-events: none;
+  opacity: 0; transition: opacity .15s ease, transform .15s ease; }
+.qtip:hover::after, .qtip:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+
+/* ── Rules ─────────────────────────────────────────────────────────
+   One row per rule: its name, a "?" with what it means, and a control
+   shaped by what the rule is - a switch for two options, buttons for a
+   few, a slider for a scale, a box for a number.
+
+   On a season the controls show the value in force. A rule the season
+   has changed away from its era's preset is tinted, with a bar down the
+   edge and a ↺ that puts it back; everything else is simply the era. */
+.rules { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+         gap: 4px 16px; }
+.rule { display: flex; align-items: center; justify-content: space-between;
+        flex-wrap: wrap; gap: 8px 14px; min-height: 46px; padding: 7px 10px 7px 12px;
+        border-radius: 10px; transition: background .18s ease, box-shadow .18s ease; }
+.rule:hover { background: rgba(255,255,255,.025); }
+.rule-l { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rule-n { font-size: 13px; font-weight: 600; color: var(--text-1); }
+.rule-c { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.rule-v { font-size: 12px; font-weight: 600; color: var(--text-2); min-width: 92px;
+          text-align: right; white-space: nowrap; }
+.rule.is-unset .rule-v { color: var(--text-3); font-weight: 500; font-style: italic; }
+.rule-x { width: 24px; height: 24px; border-radius: 7px; border: 0; cursor: pointer;
+          background: none; color: var(--text-3); font-size: 14px; line-height: 1;
+          visibility: hidden; transition: color .15s ease, background .15s ease; }
+.rule-x:hover { color: var(--text-1); background: rgba(255,255,255,.07); }
+.rule[data-mode="season"].custom > .rule-c > .rule-x,
+.rule[data-mode="era"]:not(.is-unset) > .rule-c > .rule-x { visibility: visible; }
+.rule[data-mode="season"].custom {
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent); }
+.rule[data-mode="season"].custom .rule-n::after {
+  content: "changed"; margin-left: 8px; padding: 1px 6px; border-radius: 99px;
+  font-size: 10px; font-weight: 700; letter-spacing: .02em; vertical-align: 1px;
+  color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* The switch. Not set sits in the middle, dimmed. */
+.sw { position: relative; flex-shrink: 0; width: 40px; height: 23px; padding: 0;
+      border-radius: 99px; border: 1px solid var(--stroke-hi); cursor: pointer;
+      background: rgba(255,255,255,.07); transition: background .2s ease, border-color .2s ease; }
+.sw i { position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; border-radius: 50%;
+        background: var(--text-2); transition: transform .2s var(--ease-out), background .2s ease, opacity .2s ease; }
+.sw[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 75%, transparent);
+                           border-color: transparent; }
+.sw[aria-checked="true"] i { transform: translateX(17px); background: #fff; }
+.rule.is-unset .sw i { transform: translateX(8.5px); opacity: .4; }
+.sw:focus-visible, .seg button:focus-visible, .scale input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }
+
+/* A few options: buttons in one well. */
+.seg { display: inline-flex; flex-wrap: wrap; padding: 2px; gap: 2px; border-radius: 9px;
+       background: rgba(0,0,0,.24); border: 1px solid var(--stroke); }
+.seg button { border: 0; background: none; cursor: pointer; font: inherit; font-size: 12px;
+              font-weight: 700; color: var(--text-3); padding: 5px 10px; border-radius: 7px;
+              white-space: nowrap; transition: color .15s ease, background .15s ease; }
+.seg button:hover { color: var(--text-1); }
+.seg button[aria-checked="true"] { color: var(--text-1); background: rgba(255,255,255,.13);
+                                   box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+
+/* A scale: a slider with its steps marked. */
+.scale { display: flex; align-items: center; gap: 10px; }
+.scale input[type=range] { width: 150px; accent-color: var(--accent); cursor: pointer; }
+.rule.is-unset .scale input[type=range] { opacity: .45; }
+
+/* A number, and the ban threshold that rides along with penalty points. */
+.rule-num { width: 118px; font: inherit; font-size: 13px; color: var(--text-1);
+            background: rgba(0,0,0,.22); border: 1px solid transparent; outline: none;
+            border-radius: var(--r-sm); padding: 7px 10px; box-shadow: inset 0 1px 0 rgba(0,0,0,.25); }
+.rule-num:focus { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.rule-num::placeholder { color: var(--text-3); }
+.rule-sub { display: inline-flex; align-items: center; gap: 7px; font-size: 12px;
+            color: var(--text-3); padding: 3px 4px 3px 8px; border-radius: 8px; }
+.rule-sub .rule-num { width: 84px; padding: 6px 8px; }
+.rule-sub.custom { background: color-mix(in srgb, var(--accent) 14%, transparent);
+                   color: var(--text-2); }
+.rule-sub .rule-x { width: 20px; height: 20px; font-size: 12px; }
+.rule-sub[data-mode="season"].custom .rule-x,
+.rule-sub[data-mode="era"]:not(.is-unset) .rule-x { visibility: visible; }
+.rules-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 12px;
+                font-size: 12px; color: var(--text-3); }
+.rules-legend b { color: var(--text-2); font-weight: 600; }
+/* ── A season's rules, read-only on its page ── */
+.rin { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 18px; }
+.rin-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0;
+           border-bottom: 1px solid var(--hairline); font-size: 12.5px; }
+.rin-n { color: var(--text-2); }
+.rin-v { color: var(--text-1); font-weight: 700; text-align: right; }
+.rin-row.is-unset .rin-v { color: var(--text-3); font-weight: 500; font-style: italic; }
+.rin-row.custom .rin-n::before { content: ""; display: inline-block; width: 6px; height: 6px;
+  margin-right: 7px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+.rin-row.custom .rin-v { color: var(--accent); }
+
+/* ── The rule catalogue, in Settings ── */
+.rcat { display: flex; flex-direction: column; }
+.rcat-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 10px;
+            align-items: center; padding: 8px 0; border-top: 1px solid var(--hairline); }
+.rcat-head { border-top: 0; padding-top: 0; font-size: 11.5px; font-weight: 700;
+             color: var(--text-3); grid-template-columns: 200px minmax(0, 1fr) 280px 118px 40px; }
+.rcat-f { display: grid; grid-template-columns: 200px minmax(0, 1fr) 280px 70px 38px;
+          gap: 10px; align-items: center; }
+.rcat-row.sub .rcat-f { padding-left: 18px; grid-template-columns: 182px minmax(0, 1fr) 280px 70px 38px; }
+.rcat-row.sub { border-top-style: dashed; }
+.rcat-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rcat-name small { font-size: 11px; color: var(--text-3); padding-left: 2px; }
+.rcat-opts { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 6px; }
+.rcat-in { width: 100%; font: inherit; font-size: 13px; color: var(--text-1);
+           background: rgba(0,0,0,.22); border: 1px solid transparent; outline: none;
+           border-radius: var(--r-sm); padding: 8px 10px; box-shadow: inset 0 1px 0 rgba(0,0,0,.25); }
+.rcat-in:focus { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.rcat-in[readonly], .rcat-in:disabled { opacity: .45; }
+.rcat-in::placeholder { color: var(--text-3); }
+select.rcat-in option { background-color: #141522; }
+.rcat-kind { font-size: 11px; font-weight: 700; color: var(--text-3); text-align: center;
+             padding: 3px 0; border-radius: 99px; border: 1px solid var(--stroke); }
+.rcat-del { display: flex; justify-content: center; }
+.rcat-lock { display: inline-grid; place-items: center; width: 30px; height: 30px; color: var(--text-3); cursor: help; }
+.rcat-lock svg { width: 14px; height: 14px; }
+.rcat-add { display: grid; grid-template-columns: 200px minmax(0, 1fr) 280px 150px auto;
+            gap: 10px; align-items: end; margin-top: 18px; padding-top: 16px;
+            border-top: 1px solid var(--stroke); }
+@media (max-width: 1100px) {
+  .rcat-head { display: none; }
+  .rcat-f, .rcat-row.sub .rcat-f, .rcat-add { grid-template-columns: minmax(0, 1fr); }
+}
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden;
+                   clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Eras, by championship ────────────────────────────────────────
+   A row per championship across the years; each era a bar from its
+   first season to its last. Positions are year fractions over --span,
+   the same coordinates the timeline uses, so an era sits here exactly
+   where its seasons sit there. The name column stays put while the
+   years scroll. */
+.erax { padding: 6px 0 10px; }
+.erax-frame { overflow-x: auto; }
+.erax-track { min-width: calc(220px + var(--span) * 64px); padding: 0 18px 0 0; }
+.erax-ruler, .erax-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+.erax-head { position: sticky; left: 0; z-index: 2; display: flex; align-items: center;
+             gap: 8px; padding: 0 12px 0 20px; background: var(--surface-4, #161925); }
+.erax-ruler { height: 34px; }
+.erax-yrs { position: relative; }
+.erax-yrs span { position: absolute; top: 12px; left: calc(var(--i) / var(--span) * 100%);
+                 font-size: 10.5px; font-weight: 700; color: var(--text-3);
+                 font-variant-numeric: tabular-nums; padding-left: 4px; }
+.erax-row { min-height: 64px; border-top: 1px solid var(--hairline); }
+.erax-champ { font-size: 13.5px; font-weight: 700; color: var(--text-1); text-decoration: none;
+              padding-left: 10px; box-shadow: inset 3px 0 0 var(--acc); line-height: 1.3; }
+.erax-champ:hover { color: var(--accent); }
+.erax-add { margin-left: auto; width: 24px; height: 24px; border-radius: 7px; cursor: pointer;
+            border: 1px solid var(--stroke); background: none; color: var(--text-3);
+            font-size: 15px; line-height: 1; opacity: 0; transition: opacity .15s ease, color .15s ease; }
+.erax-row:hover .erax-add, .erax-add:focus-visible { opacity: 1; }
+.erax-add:hover { color: var(--text-1); border-color: var(--stroke-hi); }
+.erax-lane { position: relative; min-height: 64px;
+  background-image: linear-gradient(to right, var(--hairline) 1px, transparent 1px);
+  background-size: calc(100% / var(--span)) 100%; }
+.erax-bar { position: absolute; top: 10px; bottom: 10px;
+  left: calc(var(--x) / var(--span) * 100%); width: calc(var(--w) / var(--span) * 100% - 4px);
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0;
+  padding: 0 11px; border-radius: 9px; text-decoration: none; overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ec) 34%, transparent),
+                                      color-mix(in srgb, var(--ec) 20%, transparent));
+  border: 1px solid color-mix(in srgb, var(--ec) 55%, transparent);
+  box-shadow: inset 3px 0 0 var(--ec);
+  transition: transform .15s ease, box-shadow .15s ease, background .15s ease; }
+.erax-bar:hover { transform: translateY(-1px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ec) 48%, transparent),
+                                      color-mix(in srgb, var(--ec) 28%, transparent));
+  box-shadow: inset 3px 0 0 var(--ec), 0 6px 18px rgba(0,0,0,.35); }
+.erax-bar b { font-size: 12.5px; font-weight: 700; color: #fff; white-space: nowrap;
+              overflow: hidden; text-overflow: ellipsis; }
+.erax-bar small { font-size: 10.5px; font-weight: 600; color: rgba(255,255,255,.7);
+                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                  font-variant-numeric: tabular-nums; }
+.erax-none { position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+             font-size: 12px; color: var(--text-3); font-style: italic; }
+.erax-unused { display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+               padding: 0 18px 12px 250px; font-size: 11.5px; color: var(--text-3); }
+.erax-chip { font-size: 11.5px; font-weight: 700; color: var(--text-1); text-decoration: none;
+             padding: 3px 9px; border-radius: 99px;
+             border: 1px dashed color-mix(in srgb, var(--ec) 70%, transparent); }
+.erax-chip:hover { background: color-mix(in srgb, var(--ec) 18%, transparent); }
+
 .divider { height: 1px; background: var(--hairline); margin: var(--sp-5) 0; }
 
 /* ── Entry hub tiles ────────────────────────────────────────────── */
@@ -3571,7 +3808,8 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
     <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3m0 13v3m9.5-9.5h-3m-13 0h-3m16.2-6.7-2.1 2.1M6.4 17.6l-2.1 2.1m15.4 0-2.1-2.1M6.4 6.4 4.3 4.3"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v13a1.6 1.6 0 0 0-1.6-1.5H5.5A1.5 1.5 0 0 1 4 16Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v13a1.6 1.6 0 0 1 1.6-1.5h4.9A1.5 1.5 0 0 0 20 16Z"/></symbol>
-    <symbol id="i-grip" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/></symbol>
   </defs>
 </svg>
 
@@ -4750,6 +4988,69 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
       new ResizeObserver(function () { size(el); })
         .observe(el.querySelector('.tlx-frame'));
     }
+  });
+})();
+/* ── Rule controls ─────────────────────────────────────────────────
+   Each [data-rule] keeps its value in a hidden input, which is what the
+   form posts: blank means "not set" on an era and "same as the era" on a
+   season. The visible control only ever shows the value in force - the
+   season's own, else the era's.
+
+   On a season, setting a rule to exactly what the era has is not a
+   change: the hidden value goes back to blank and the highlight goes, so
+   what is saved is only what really differs from the era. */
+(function () {
+  var rules = document.querySelectorAll('[data-rule]');
+  if (!rules.length) return;
+  rules.forEach(function (el) {
+    var own = function (sel) {
+      // This rule's own parts, never those of a rule nested inside it.
+      return [].filter.call(el.querySelectorAll(sel), function (n) {
+        return n.closest('[data-rule]') === el; });
+    };
+    var hidden = own('input[type=hidden]')[0];
+    if (!hidden) return;
+    var mode = el.getAttribute('data-mode');
+    var kind = el.getAttribute('data-kind');
+    var era = el.getAttribute('data-era') || '';
+    var opts = (el.getAttribute('data-options') || '').split('|').filter(Boolean);
+    var label = own('.rule-v')[0];
+
+    function inForce() { return hidden.value || (mode === 'season' ? era : ''); }
+    function paint() {
+      var v = inForce();
+      el.classList.toggle('is-unset', !v);
+      el.classList.toggle('custom', mode === 'season' && !!hidden.value);
+      if (label) label.textContent = v || (mode === 'season' ? 'Not set in the era' : 'Not set');
+      own('.sw').forEach(function (b) {
+        b.setAttribute('aria-checked', v && v === opts[0] ? 'true' : 'false'); });
+      own('.seg button').forEach(function (b) {
+        b.setAttribute('aria-checked', b.getAttribute('data-v') === v ? 'true' : 'false'); });
+      own('.scale input').forEach(function (r) {
+        var i = opts.indexOf(v); r.value = i < 0 ? 0 : i;
+        r.setAttribute('aria-valuetext', v || 'Not set'); });
+      own('input.rule-num').forEach(function (n) {
+        if (document.activeElement !== n) n.value = hidden.value; });
+    }
+    function set(v) {
+      v = (v || '').trim();
+      if (mode === 'season' && v === era) v = '';
+      hidden.value = v;
+      paint();
+    }
+    own('.sw').forEach(function (b) {
+      b.addEventListener('click', function () {
+        set(inForce() === opts[0] ? opts[1] : opts[0]); }); });
+    own('.seg button').forEach(function (b) {
+      b.addEventListener('click', function () { set(b.getAttribute('data-v')); }); });
+    own('.scale input').forEach(function (r) {
+      r.addEventListener('input', function () { set(opts[parseInt(r.value, 10)]); }); });
+    own('input.rule-num').forEach(function (n) {
+      n.addEventListener('input', function () { set(n.value); });
+      n.addEventListener('blur', paint); });
+    own('.rule-x').forEach(function (x) {
+      x.addEventListener('click', function () { set(''); }); });
+    paint();
   });
 })();
 /* ── Coming back to the row you left ─────────────────────────────

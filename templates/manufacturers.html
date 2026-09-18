@@ -30,7 +30,7 @@
     <div class="card">
       <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Register Manufacturer</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_manufacturer') }}">
-        <div class="form-grid">
+        <div class="fgrid" style="--cols: 4">
           <div class="field">
             <label for="m-name">Name</label>
             <input id="m-name" type="text" name="name" placeholder="e.g. Kessler Automotive" required>

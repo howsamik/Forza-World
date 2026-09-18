@@ -77,6 +77,24 @@ class IsolatedDBTestCase(unittest.TestCase):
         self.app_context.pop()
 
 
+def set_rule(db, season_id, key, value, table="season_rule_value", owner="season_id"):
+    """Set one rule on one season by its key - or clear it, with None.
+    Writes the table directly, the way the old tests wrote the columns."""
+    rid = db.execute("SELECT id FROM season_rule WHERE rule_key = ?", (key,)).fetchone()[0]
+    if value is None:
+        db.execute(f"DELETE FROM {table} WHERE {owner} = ? AND rule_id = ?", (season_id, rid))
+    else:
+        db.execute(f"INSERT INTO {table} ({owner}, rule_id, value) VALUES (?, ?, ?) "
+                   f"ON CONFLICT({owner}, rule_id) DO UPDATE SET value = excluded.value",
+                   (season_id, rid, value))
+    db.commit()
+    ifma_app.invalidate_standings()
+
+
+def set_era_rule(db, era_id, key, value):
+    set_rule(db, era_id, key, value, "era_rule_value", "era_id")
+
+
 class TestIFMALogic(IsolatedDBTestCase):
 
     # ------------------------------------------------------------------
@@ -1175,205 +1193,6 @@ class TestNewFields(IsolatedDBTestCase):
 
 
 # ======================================================================
-#  Season rule toggles
-# ======================================================================
-class TestSeasonRules(IsolatedDBTestCase):
-
-    def setUp(self):
-        super().setUp()
-        self.client = ifma_app.app.test_client()
-        self.db.execute("INSERT INTO year (id, name) VALUES (1, 'Year 1')")
-        self.db.execute("INSERT INTO year (id, name) VALUES (2, 'Year 2')")
-        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'F1', 1)")
-        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Era A')")
-        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (2, 1, 'Era B')")
-        self.db.commit()
-
-    def _rule(self, name, archived=0):
-        self.db.execute("INSERT INTO season_rule (name, is_archived) VALUES (?, ?)",
-                        (name, archived))
-        self.db.commit()
-        return self.db.execute("SELECT id FROM season_rule WHERE name = ?",
-                               (name,)).fetchone()["id"]
-
-    def _season(self, sid, era_id=1, year_id=1, number=1):
-        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
-                        "VALUES (?, ?, ?, ?)", (sid, era_id, year_id, number))
-        self.db.commit()
-
-    def _set(self, season_id, rule_id, on=1):
-        self.db.execute("INSERT INTO season_rule_state (season_id, season_rule_id, "
-                        "is_on) VALUES (?, ?, ?)", (season_id, rule_id, on))
-        self.db.commit()
-
-    # -- catalogue -----------------------------------------------------
-
-    def test_rule_is_user_defined(self):
-        r = self.client.post("/settings/rules/add",
-                             data={"name": "Refuelling", "description": "Mid-race stops"},
-                             follow_redirects=True)
-        self.assertEqual(r.status_code, 200)
-        row = self.db.execute("SELECT * FROM season_rule").fetchone()
-        self.assertEqual(row["name"], "Refuelling")
-        self.assertEqual(row["is_archived"], 0)
-
-    def test_nameless_rule_is_refused(self):
-        self.client.post("/settings/rules/add", data={"name": "   "})
-        self.assertEqual(
-            self.db.execute("SELECT COUNT(*) AS c FROM season_rule").fetchone()["c"], 0)
-
-    def test_archiving_hides_from_new_seasons_but_keeps_history(self):
-        rid = self._rule("Tyre war")
-        self._season(1)
-        self._set(1, rid, 1)
-        self.client.post(f"/rules/{rid}/archive")
-
-        # gone from the catalogue offered to a new season
-        self.assertNotIn(rid, [r["id"] for r in ifma_app.season_rules()])
-        # but the season that used it still records it
-        self.assertTrue(ifma_app.season_rule_states(1)[rid])
-        page = self.client.get("/seasons/1/edit")
-        self.assertIn(b"Tyre war", page.data)
-        self.assertIn(b"archived", page.data)
-
-    def test_archive_toggles_back(self):
-        rid = self._rule("Reverse grid")
-        self.client.post(f"/rules/{rid}/archive")
-        self.client.post(f"/rules/{rid}/archive")
-        row = self.db.execute("SELECT * FROM season_rule WHERE id = ?", (rid,)).fetchone()
-        self.assertEqual(row["is_archived"], 0)
-
-    def test_a_referenced_rule_cannot_be_deleted(self):
-        rid = self._rule("Sprint races")
-        self._season(1)
-        self._set(1, rid, 1)
-        r = self.client.post(f"/rules/{rid}/delete", follow_redirects=True)
-        self.assertIn(b"archive it instead", r.data)
-        self.assertEqual(
-            self.db.execute("SELECT COUNT(*) AS c FROM season_rule").fetchone()["c"], 1)
-
-    def test_an_unused_rule_can_be_deleted(self):
-        rid = self._rule("Typo Rul")
-        self.client.post(f"/rules/{rid}/delete")
-        self.assertEqual(
-            self.db.execute("SELECT COUNT(*) AS c FROM season_rule").fetchone()["c"], 0)
-
-    # -- per-season state ----------------------------------------------
-
-    def test_absent_row_means_off(self):
-        self._rule("Never touched")
-        self._season(1)
-        self.assertEqual(ifma_app.season_rule_states(1), {})
-
-    def test_toggles_save_from_the_edit_form(self):
-        a = self._rule("Refuelling")
-        b = self._rule("Tyre war")
-        self._season(1)
-        self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "year_id": 1, "season_number": 1,
-            "rule_%d" % a: "1",     # b left off
-        })
-        states = ifma_app.season_rule_states(1)
-        self.assertTrue(states[a])
-        self.assertFalse(states[b])
-
-    def test_turning_a_rule_off_again_sticks(self):
-        a = self._rule("Refuelling")
-        self._season(1)
-        self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "year_id": 1, "season_number": 1, "rule_%d" % a: "1"})
-        self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "year_id": 1, "season_number": 1})
-        self.assertFalse(ifma_app.season_rule_states(1)[a])
-
-    def test_free_note_is_kept_untouched(self):
-        self._rule("Refuelling")
-        self._season(1)
-        note = "Anything at all, written by hand.\nSecond line."
-        self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "year_id": 1, "season_number": 1, "extra_rules": note})
-        row = self.db.execute("SELECT extra_rules FROM season WHERE id = 1").fetchone()
-        self.assertEqual(row["extra_rules"], note)
-
-    # -- inheritance ---------------------------------------------------
-
-    def test_a_new_season_inherits_the_previous_one_in_its_era(self):
-        a = self._rule("Refuelling")
-        b = self._rule("Tyre war")
-        self._season(1, era_id=1, year_id=1, number=1)
-        self._set(1, a, 1)
-        self._set(1, b, 0)
-
-        self.client.post("/seasons/add", data={
-            "era_id": 1, "year_id": 2, "season_number": 2})
-        new_id = self.db.execute(
-            "SELECT id FROM season WHERE season_number = 2").fetchone()["id"]
-        states = ifma_app.season_rule_states(new_id)
-        self.assertTrue(states[a], "the rule that was on should carry over")
-        self.assertFalse(states[b], "the rule that was off should stay off")
-
-    def test_inheritance_does_not_cross_eras(self):
-        a = self._rule("Refuelling")
-        self._season(1, era_id=1, year_id=1, number=1)
-        self._set(1, a, 1)
-
-        self.client.post("/seasons/add", data={
-            "era_id": 2, "year_id": 2, "season_number": 1})
-        new_id = self.db.execute(
-            "SELECT id FROM season WHERE era_id = 2").fetchone()["id"]
-        self.assertEqual(ifma_app.season_rule_states(new_id), {})
-
-    def test_the_first_season_of_an_era_inherits_nothing(self):
-        self._rule("Refuelling")
-        self.client.post("/seasons/add", data={
-            "era_id": 1, "year_id": 1, "season_number": 1})
-        new_id = self.db.execute("SELECT id FROM season").fetchone()["id"]
-        self.assertEqual(ifma_app.season_rule_states(new_id), {})
-
-    def test_the_form_wins_over_inheritance(self):
-        """A create form that posted toggles is the user's choice."""
-        a = self._rule("Refuelling")
-        self._season(1, era_id=1, year_id=1, number=1)
-        self._set(1, a, 1)
-
-        self.client.post("/seasons/add", data={
-            "era_id": 1, "year_id": 2, "season_number": 2,
-            "rules_present": "1",       # form shown, checkbox left off
-        })
-        new_id = self.db.execute(
-            "SELECT id FROM season WHERE season_number = 2").fetchone()["id"]
-        self.assertFalse(ifma_app.season_rule_states(new_id)[a])
-
-    def test_inheritance_takes_the_latest_season_not_the_first(self):
-        a = self._rule("Refuelling")
-        self._season(1, era_id=1, year_id=1, number=1)
-        self._set(1, a, 1)
-        self._season(2, era_id=1, year_id=2, number=2)
-        self._set(2, a, 0)
-
-        self.client.post("/seasons/add", data={
-            "era_id": 1, "year_id": 2, "season_number": 3})
-        new_id = self.db.execute(
-            "SELECT id FROM season WHERE season_number = 3").fetchone()["id"]
-        self.assertFalse(ifma_app.season_rule_states(new_id)[a],
-                         "should follow season 2, not season 1")
-
-    # -- display -------------------------------------------------------
-
-    def test_active_rules_show_on_the_season_page(self):
-        a = self._rule("Refuelling")
-        self._rule("Tyre war")
-        self._season(1)
-        self._set(1, a, 1)
-        # The id form is now a redirect to /<championship>/season<n>;
-        # following it exercises both.
-        page = self.client.get("/seasons/1", follow_redirects=True)
-        self.assertEqual(page.status_code, 200)
-        self.assertIn(b"Refuelling", page.data)
-        self.assertNotIn(b"Tyre war", page.data)
-
-
-# ======================================================================
 #  Regressions found by auditing the cleanup spec
 # ======================================================================
 class TestCleanupRegressions(IsolatedDBTestCase):
@@ -1426,7 +1245,8 @@ class TestCleanupRegressions(IsolatedDBTestCase):
         self.db.commit()
         self.client.post("/settings/remove-test-data", data={"confirm": "REMOVE"})
         self.assertEqual(
-            self.db.execute("SELECT COUNT(*) AS c FROM season_rule").fetchone()["c"],
+            self.db.execute("SELECT COUNT(*) AS c FROM season_rule WHERE id = ?",
+                            (rid,)).fetchone()["c"],
             1, "the rule definition must survive")
 
     def test_rule_state_on_a_real_season_is_untouched(self):
@@ -1443,62 +1263,6 @@ class TestCleanupRegressions(IsolatedDBTestCase):
         self.assertEqual(
             self.db.execute("SELECT COUNT(*) AS c FROM season_rule_state "
                             "WHERE season_id = 2").fetchone()["c"], 1)
-
-    # -- bug 2 ---------------------------------------------------------
-
-    def test_an_archived_rule_can_be_switched_off(self):
-        """The form showed a checkbox that saving then ignored."""
-        rid = self._rule("Tyre war")
-        self.db.execute("INSERT INTO season_rule_state (season_id, "
-                        "season_rule_id, is_on) VALUES (1, ?, 1)", (rid,))
-        self.db.commit()
-        self.client.post(f"/rules/{rid}/archive")
-
-        page = self.client.get("/seasons/1/edit")
-        self.assertIn(b"Tyre war", page.data, "shown because the season used it")
-
-        # Submit with the box unticked, exactly as the form would.
-        self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "year_id": 1, "season_number": 1,
-            "rules_shown": str(rid),
-        })
-        self.assertFalse(ifma_app.season_rule_states(1).get(rid),
-                         "unticking an archived rule must take effect")
-
-    def test_a_rule_not_shown_is_left_alone(self):
-        """Saving must not silently clear rules the form never rendered."""
-        shown = self._rule("Shown")
-        hidden = self._rule("Not shown")
-        for r in (shown, hidden):
-            self.db.execute("INSERT INTO season_rule_state (season_id, "
-                            "season_rule_id, is_on) VALUES (1, ?, 1)", (r,))
-        self.db.commit()
-
-        self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "year_id": 1, "season_number": 1,
-            "rules_shown": str(shown),      # only this one was on the page
-        })
-        states = ifma_app.season_rule_states(1)
-        self.assertFalse(states[shown], "the rendered box was unticked")
-        self.assertTrue(states[hidden], "the absent rule keeps its value")
-
-    def test_a_form_without_rules_shown_still_works(self):
-        """Back-compat: fall back to the non-archived catalogue."""
-        rid = self._rule("Refuelling")
-        self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "year_id": 1, "season_number": 1,
-            "rule_%d" % rid: "1",
-        })
-        self.assertTrue(ifma_app.season_rule_states(1)[rid])
-
-    def test_rules_shown_ignores_rubbish(self):
-        rid = self._rule("Refuelling")
-        self.client.post("/seasons/1/edit", data={
-            "era_id": 1, "year_id": 1, "season_number": 1,
-            "rules_shown": "abc,,%d, ,999x" % rid,
-            "rule_%d" % rid: "1",
-        })
-        self.assertTrue(ifma_app.season_rule_states(1)[rid])
 
 
 class TestFranchiseLineage(IsolatedDBTestCase):
@@ -2461,9 +2225,7 @@ class TestSeasonBoard(IsolatedDBTestCase):
         ifma_app.invalidate_standings()
         self.assertEqual(self._board()["drivers"][0]["pts"], 10)
 
-        self.db.execute("UPDATE season SET fl_points = 1 WHERE id = 1")
-        self.db.commit()
-        ifma_app.invalidate_standings()
+        set_rule(self.db, 1, "fl_points", "Yes")
         b = self._board()
         self.assertTrue(b["fl_on"])
         self.assertEqual(b["drivers"][0]["pts"], 11)
@@ -2471,8 +2233,7 @@ class TestSeasonBoard(IsolatedDBTestCase):
 
     def test_penalty_points_are_a_tally_not_a_deduction(self):
         """They sit in their own column and change nobody's points."""
-        self.db.execute("UPDATE season SET penalty_points = 1 WHERE id = 1")
-        self.db.commit()
+        set_rule(self.db, 1, "penalty_points", "Yes")
         self._result(1, 1, 1, pen="Causing a collision", pp=3)
         b = self._board()
         row = [r for r in b["drivers"] if r["id"] == 1][0]
@@ -2667,12 +2428,14 @@ class TestPenalties(IsolatedDBTestCase):
         # Three seasons of Formula X, numbered with a GAP: 1, 2, 5.
         for sid, num in ((1, 1), (2, 2), (3, 5)):
             self.db.execute(
-                "INSERT INTO season (id, era_id, year_id, season_number, "
-                "penalty_points, penalty_threshold) VALUES (?, 1, 1, ?, 1, 5)",
-                (sid, num))
+                "INSERT INTO season (id, era_id, year_id, season_number) "
+                "VALUES (?, 1, 1, ?)", (sid, num))
         # One season of the other series, to prove a ban does not cross.
-        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number, "
-                        "penalty_points, penalty_threshold) VALUES (4, 2, 1, 1, 1, 5)")
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (4, 2, 1, 1)")
+        for sid in (1, 2, 3, 4):
+            set_rule(self.db, sid, "penalty_points", "Yes")
+            set_rule(self.db, sid, "penalty_threshold", "5")
         self.db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
         self.db.execute("INSERT INTO circuit (id, name) VALUES (1, 'Track')")
         for sid in (1, 2, 3, 4):
@@ -2791,8 +2554,7 @@ class TestPenalties(IsolatedDBTestCase):
 
     def test_the_tally_counts_even_when_the_switch_is_off(self):
         """The switch decides what the page prints, not what happened."""
-        self.db.execute("UPDATE season SET penalty_points = 0 WHERE id = 1")
-        self.db.commit()
+        set_rule(self.db, 1, "penalty_points", "No")
         pid = self._kind("Track limits", 1)
         self._give(1, self._races(1)[0], 1, pid)
         with ifma_app.app.test_request_context():
@@ -2820,8 +2582,7 @@ class TestPenalties(IsolatedDBTestCase):
             self.assertEqual(ifma_app.season_bans(1), [])
 
     def test_no_threshold_bans_nobody(self):
-        self.db.execute("UPDATE season SET penalty_threshold = NULL WHERE id = 1")
-        self.db.commit()
+        set_rule(self.db, 1, "penalty_threshold", None)
         big = self._kind("Everything", 50)
         self._give(1, self._races(1)[0], 1, big)
         with ifma_app.app.test_request_context():
@@ -2929,17 +2690,17 @@ class TestPenalties(IsolatedDBTestCase):
         r = self.client.post("/seasons/1/scoring", data={
             "fl_points": "1", "penalty_points": "1", "penalty_threshold": "6"})
         self.assertEqual(r.status_code, 302)
-        row = self.db.execute("SELECT fl_points, penalty_points, "
-                              "penalty_threshold FROM season WHERE id = 1").fetchone()
-        self.assertEqual(tuple(row), (1, 1, 6))
+        ifma_app.invalidate_standings()
+        self.assertEqual(ifma_app.season_scoring(1), (True, True))
+        self.assertEqual(ifma_app.penalty_threshold(1), 6)
 
     def test_unticking_actually_clears(self):
         self.client.post("/seasons/1/scoring", data={
             "fl_points": "1", "penalty_points": "1", "penalty_threshold": "6"})
         self.client.post("/seasons/1/scoring", data={"penalty_threshold": ""})
-        row = self.db.execute("SELECT fl_points, penalty_points, "
-                              "penalty_threshold FROM season WHERE id = 1").fetchone()
-        self.assertEqual(tuple(row), (0, 0, None))
+        ifma_app.invalidate_standings()
+        self.assertEqual(ifma_app.season_scoring(1), (False, False))
+        self.assertIsNone(ifma_app.penalty_threshold(1))
 
     def test_it_touches_nothing_else_on_the_season(self):
         """The edit form rewrites every field; this must not."""
@@ -2947,9 +2708,11 @@ class TestPenalties(IsolatedDBTestCase):
                         "summary = 'kept' WHERE id = 1")
         self.db.commit()
         self.client.post("/seasons/1/scoring", data={"fl_points": "1"})
-        row = self.db.execute("SELECT points_scheme, spec_hp, summary, fl_points "
+        row = self.db.execute("SELECT points_scheme, spec_hp, summary "
                               "FROM season WHERE id = 1").fetchone()
-        self.assertEqual(tuple(row), ("9,8,7", 900, "kept", 1))
+        self.assertEqual(tuple(row), ("9,8,7", 900, "kept"))
+        ifma_app.invalidate_standings()
+        self.assertTrue(ifma_app.season_scoring(1)[0])
 
     def test_the_switch_moves_the_standings_immediately(self):
         """The route must invalidate what compute_standings memoised."""
@@ -3992,6 +3755,256 @@ class TestCountryFilters(IsolatedDBTestCase):
         self.db.commit()
         html = self._html("/manufacturers")
         self.assertIn("No manufacturer has a country set yet", html)
+
+
+# ======================================================================
+#  Rules as era presets
+# ======================================================================
+class TestRulePresets(IsolatedDBTestCase):
+    """An era is a preset - spec, scoring, rules - and a season plays by it
+    except where it says otherwise. A season stores only its departures."""
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        db = self.db
+        db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 0', 1)")
+        db.execute("INSERT INTO year (id, name, year_number) VALUES (2, 'Year 1', 2)")
+        db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        db.execute("INSERT INTO era (id, championship_id, name, points_scheme, spec_hp, spec_engine) "
+                   "VALUES (1, 1, 'GEN 1', '20,16,14', 889, '3.6L V8')")
+        db.execute("INSERT INTO era (id, championship_id, name) VALUES (2, 1, 'GEN 2')")
+        db.execute("INSERT INTO season (id, era_id, year_id, season_number) VALUES (1, 1, 1, 1)")
+        db.execute("INSERT INTO season (id, era_id, year_id, season_number) VALUES (2, 1, 2, 2)")
+        db.commit()
+        self.rid = lambda key: db.execute(
+            "SELECT id FROM season_rule WHERE rule_key = ?", (key,)).fetchone()[0]
+
+    def _own(self, sid):
+        return {r[0]: r[1] for r in self.db.execute(
+            "SELECT r.rule_key, v.value FROM season_rule_value v "
+            "JOIN season_rule r ON r.id = v.rule_id WHERE v.season_id = ?", (sid,))}
+
+    # -- the catalogue -------------------------------------------------
+
+    def test_the_catalogue_starts_with_the_users_rules(self):
+        keys = {r[0] for r in self.db.execute("SELECT rule_key FROM season_rule")}
+        for k in ("difficulty", "fl_points", "penalty_points", "penalty_threshold", "rewind",
+                  "traction_control", "abs", "launch_control", "hud_map", "hud_speedometer",
+                  "driving_line", "damage", "damage_dnf", "races_per_day", "max_teams",
+                  "weather", "qualification"):
+            self.assertIn(k, keys)
+
+    def test_a_deleted_rule_does_not_come_back_on_the_next_launch(self):
+        rid = self.rid("rewind")
+        self.client.post("/rules/%d/delete" % rid)
+        self.assertIsNone(self.db.execute("SELECT 1 FROM season_rule WHERE id = ?", (rid,)).fetchone())
+        ifma_app.init_db()
+        self.assertIsNone(self.db.execute(
+            "SELECT 1 FROM season_rule WHERE rule_key = 'rewind'").fetchone())
+
+    def test_a_system_rule_cannot_be_deleted(self):
+        rid = self.rid("fl_points")
+        self.client.post("/rules/%d/delete" % rid)
+        self.assertIsNotNone(self.db.execute("SELECT 1 FROM season_rule WHERE id = ?", (rid,)).fetchone())
+
+    def test_deleting_a_rule_takes_its_values_with_it(self):
+        set_era_rule(self.db, 1, "rewind", "No")
+        set_rule(self.db, 1, "rewind", "Yes")
+        self.client.post("/rules/%d/delete" % self.rid("rewind"))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM era_rule_value").fetchone()[0], 0)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM season_rule_value").fetchone()[0], 0)
+
+    def test_the_kind_follows_the_options(self):
+        k = ifma_app.rule_kind_for
+        self.assertEqual(k([], None), "number")
+        self.assertEqual(k(["Yes", "No"], None), "switch")
+        self.assertEqual(k(["A", "B", "C"], None), "choice")
+        self.assertEqual(k(["A", "B", "C"], "scale"), "scale")
+        self.assertIsNone(k(["Only"], None))
+
+    def test_options_parse_whatever_separator_was_typed(self):
+        p = ifma_app.parse_rule_options
+        self.assertEqual(p("Full / Braking only / No"), ["Full", "Braking only", "No"])
+        self.assertEqual(p("Yes|No"), ["Yes", "No"])
+        self.assertEqual(p("A, B, a"), ["A", "B"])
+
+    def test_adding_a_rule(self):
+        self.client.post("/settings/rules/add", data={
+            "name": "Refuelling", "description": "Pit refuelling", "options": "Allowed / Banned"})
+        row = self.db.execute("SELECT kind, options FROM season_rule WHERE name = 'Refuelling'").fetchone()
+        self.assertEqual(tuple(row), ("switch", "Allowed|Banned"))
+
+    def test_renaming_options_carries_every_value_across(self):
+        set_era_rule(self.db, 1, "rewind", "Yes")
+        set_rule(self.db, 1, "rewind", "No")
+        self.client.post("/rules/%d/edit" % self.rid("rewind"),
+                         data={"name": "Rewind", "options": "Allowed / Banned"})
+        self.assertEqual(self.db.execute("SELECT value FROM era_rule_value").fetchone()[0], "Allowed")
+        self.assertEqual(self._own(1)["rewind"], "Banned")
+
+    def test_swapping_options_does_not_merge_them(self):
+        set_era_rule(self.db, 1, "rewind", "Yes")
+        set_rule(self.db, 1, "rewind", "No")
+        self.client.post("/rules/%d/edit" % self.rid("rewind"),
+                         data={"name": "Rewind", "options": "No / Yes"})
+        self.assertEqual(self.db.execute("SELECT value FROM era_rule_value").fetchone()[0], "No")
+        self.assertEqual(self._own(1)["rewind"], "Yes")
+
+    def test_a_system_rule_keeps_its_shape(self):
+        self.client.post("/rules/%d/edit" % self.rid("fl_points"),
+                         data={"name": "FL", "options": "A / B / C"})
+        row = self.db.execute("SELECT name, kind FROM season_rule WHERE rule_key = 'fl_points'").fetchone()
+        self.assertEqual(tuple(row), ("Fastest lap points", "switch"))
+
+    # -- inheritance ---------------------------------------------------
+
+    def test_a_season_plays_by_its_eras_preset(self):
+        set_era_rule(self.db, 1, "fl_points", "Yes")
+        self.assertEqual(ifma_app.season_scoring(1), (True, False))
+        self.assertEqual(self._own(1), {})
+
+    def test_a_season_value_beats_the_era(self):
+        set_era_rule(self.db, 1, "fl_points", "Yes")
+        set_rule(self.db, 2, "fl_points", "No")
+        self.assertEqual(ifma_app.season_scoring(1)[0], True)
+        self.assertEqual(ifma_app.season_scoring(2)[0], False)
+
+    def test_a_value_equal_to_the_eras_is_not_stored(self):
+        set_era_rule(self.db, 1, "damage", "Cosmetic")
+        rid = self.rid("damage")
+        ifma_app.save_rule_values("season_rule_value", "season_id", 1,
+                                  {"rule_%d" % rid: "Cosmetic"},
+                                  inherited=ifma_app.era_rule_values(1))
+        self.assertNotIn("damage", self._own(1))
+
+    def test_an_era_change_lets_a_matching_season_follow_it_again(self):
+        set_era_rule(self.db, 1, "damage", "Cosmetic")
+        set_rule(self.db, 1, "damage", "Simulated")
+        set_era_rule(self.db, 1, "damage", "Simulated")
+        self.assertEqual(ifma_app.prune_era_copies(1), 1)
+        self.assertNotIn("damage", self._own(1))
+
+    def test_not_set_is_off_for_the_scoring(self):
+        self.assertEqual(ifma_app.season_scoring(1), (False, False))
+        self.assertIsNone(ifma_app.penalty_threshold(1))
+
+    def test_the_threshold_comes_from_the_era_too(self):
+        set_era_rule(self.db, 1, "penalty_threshold", "9")
+        self.assertEqual(ifma_app.penalty_threshold(2), 9)
+
+    def test_a_bad_value_is_not_stored(self):
+        rid = self.rid("damage")
+        ifma_app.save_rule_values("era_rule_value", "era_id", 1, {"rule_%d" % rid: "Explosive"})
+        self.assertEqual(ifma_app.era_rule_values(1), {})
+
+    # -- scoring and spec ---------------------------------------------
+
+    def test_points_scheme_season_then_era_then_default(self):
+        self.assertEqual(ifma_app.points_scheme(1), [20, 16, 14])
+        self.db.execute("UPDATE season SET points_scheme = '25,18' WHERE id = 1")
+        self.db.commit(); ifma_app.invalidate_standings()
+        self.assertEqual(ifma_app.points_scheme(1), [25, 18])
+        self.db.execute("UPDATE season SET era_id = 2, points_scheme = NULL WHERE id = 1")
+        self.db.commit(); ifma_app.invalidate_standings()
+        self.assertEqual(ifma_app.points_scheme(1)[:3], [25, 18, 15])
+
+    def test_spec_season_then_era(self):
+        season = self.db.execute("SELECT * FROM season WHERE id = 1").fetchone()
+        era = self.db.execute("SELECT * FROM era WHERE id = 1").fetchone()
+        spec = {c: (v, from_era) for c, _l, v, from_era in ifma_app.season_spec(season, era)}
+        self.assertEqual(spec["spec_hp"], (889, True))
+        self.db.execute("UPDATE season SET spec_hp = 900 WHERE id = 1"); self.db.commit()
+        season = self.db.execute("SELECT * FROM season WHERE id = 1").fetchone()
+        spec = {c: (v, from_era) for c, _l, v, from_era in ifma_app.season_spec(season, era)}
+        self.assertEqual(spec["spec_hp"], (900, False))
+
+    # -- the forms -----------------------------------------------------
+
+    def test_the_era_form_saves_spec_scoring_and_rules(self):
+        r = self.client.post("/eras/2/edit", data={
+            "name": "GEN 2", "championship_id": "1", "points_scheme": "25, 18, 16",
+            "spec_hp": "845", "spec_engine": "6.0L V12",
+            "rule_%d" % self.rid("damage"): "Cosmetic",
+            "rule_%d" % self.rid("max_teams"): "11"})
+        self.assertEqual(r.status_code, 302)
+        era = self.db.execute("SELECT points_scheme, spec_hp, spec_engine FROM era WHERE id = 2").fetchone()
+        self.assertEqual(tuple(era), ("25,18,16", 845, "6.0L V12"))
+        self.assertEqual(ifma_app.era_rule_values(2)[self.rid("damage")], "Cosmetic")
+
+    def test_the_season_form_stores_only_departures(self):
+        set_era_rule(self.db, 1, "damage", "Cosmetic")
+        self.client.post("/seasons/1/edit", data={
+            "era_id": "1", "year_id": "1", "season_number": "1",
+            "rule_%d" % self.rid("damage"): "Cosmetic",
+            "rule_%d" % self.rid("rewind"): "Yes",
+            "spec_hp": "889"})
+        own = self._own(1)
+        self.assertNotIn("damage", own, "the era's own value is not a departure")
+        self.assertEqual(own.get("rewind"), "Yes")
+        self.assertIsNone(self.db.execute("SELECT spec_hp FROM season WHERE id = 1").fetchone()[0],
+                          "a spec equal to the era's is not stored either")
+
+    def test_the_season_form_shows_what_it_inherits(self):
+        set_era_rule(self.db, 1, "damage", "Cosmetic")
+        html = self.client.get("/seasons/1/edit").get_data(as_text=True)
+        self.assertIn('data-era="Cosmetic"', html)
+        self.assertIn("889", html)
+
+    # -- eras ----------------------------------------------------------
+
+    def test_an_eras_dates_come_from_its_seasons(self):
+        spans = ifma_app.era_spans()
+        self.assertEqual((spans[1]["first"], spans[1]["last"], spans[1]["n"]), (0, 1, 2))
+        self.assertNotIn(2, spans, "an era no season uses has no dates")
+
+    def test_a_new_championship_starts_with_era_1(self):
+        self.client.post("/championships/add", data={"name": "Formula Z", "tier": "3"})
+        cid = self.db.execute("SELECT id FROM championship WHERE name = 'Formula Z'").fetchone()[0]
+        self.assertEqual([r[0] for r in self.db.execute(
+            "SELECT name FROM era WHERE championship_id = ?", (cid,))], ["Era 1"])
+
+    def test_the_eras_page_draws_every_championship(self):
+        html = self.client.get("/eras").get_data(as_text=True)
+        self.assertIn("erax-bar", html)
+        self.assertIn("GEN 1", html)
+        self.assertIn("Not used by a season yet", html)
+
+    def test_an_era_in_use_cannot_be_deleted_and_keeps_its_preset(self):
+        set_era_rule(self.db, 1, "damage", "Cosmetic")
+        self.client.post("/eras/1/delete")
+        self.assertIsNotNone(self.db.execute("SELECT 1 FROM era WHERE id = 1").fetchone())
+        self.assertEqual(ifma_app.era_rule_values(1)[self.rid("damage")], "Cosmetic")
+
+    def test_an_unused_era_goes_with_its_preset(self):
+        set_era_rule(self.db, 2, "damage", "Cosmetic")
+        self.client.post("/eras/2/delete")
+        self.assertIsNone(self.db.execute("SELECT 1 FROM era WHERE id = 2").fetchone())
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM era_rule_value").fetchone()[0], 0)
+
+    def test_a_season_with_rules_can_still_be_deleted(self):
+        set_rule(self.db, 2, "rewind", "Yes")
+        self.client.post("/seasons/2/delete")
+        self.assertIsNone(self.db.execute("SELECT 1 FROM season WHERE id = 2").fetchone())
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM season_rule_value WHERE season_id = 2").fetchone()[0], 0)
+
+    # -- the one-time carry -------------------------------------------
+
+    def test_the_old_scoring_columns_are_carried_once(self):
+        self.db.execute("DELETE FROM app_setting WHERE key = 'scoring_carried'")
+        self.db.execute("UPDATE season SET fl_points = 1, penalty_threshold = 7 WHERE id = 2")
+        self.db.commit()
+        ifma_app.init_db()
+        ifma_app.invalidate_standings()
+        self.assertEqual(ifma_app.season_scoring(2), (True, False))
+        self.assertEqual(ifma_app.penalty_threshold(2), 7)
+        # And never again: a later edit to the dead column changes nothing.
+        self.db.execute("UPDATE season SET fl_points = 0 WHERE id = 2")
+        self.db.commit()
+        ifma_app.init_db()
+        ifma_app.invalidate_standings()
+        self.assertTrue(ifma_app.season_scoring(2)[0])
 
 
 if __name__ == "__main__":

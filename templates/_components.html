@@ -342,3 +342,78 @@
   {% endif %}
 </div>
 {% endmacro %}
+
+{# ── Edit form sections ───────────────────────────────────────────
+   {% call ui.section('Season', 'When it ran.', 3) %} fields {% endcall %}
+   A heading and one line of explanation on the left, the fields on the
+   right in `cols` columns. A field with class "wide" takes the full row. #}
+{% macro section(title, text='', cols=2) %}
+<section class="fsec">
+  <header class="fsec-h"><h2>{{ title }}</h2>{% if text %}<p>{{ text | safe }}</p>{% endif %}</header>
+  <div class="fgrid" style="--cols: {{ cols }}">{{ caller() }}</div>
+</section>
+{% endmacro %}
+
+{# ── One rule and its control ─────────────────────────────────────
+   `row` comes from rule_rows() in app.py.
+   mode 'era'     the era's preset; blank is "not set", × clears it.
+   mode 'season'  the value in force; a change away from the era is
+                  highlighted, and ↺ puts it back to the era's.       #}
+{% macro rule_control(row, mode) %}
+{% set r = row.rule %}
+<div class="rule{{ ' custom' if mode == 'season' and row.custom }}{{ ' is-unset' if row.value is none }}"
+     data-rule data-mode="{{ mode }}" data-kind="{{ r.kind }}"
+     data-era="{{ row.era if row.era is not none else '' }}"
+     data-options="{{ row.options | join('|') }}">
+  <div class="rule-l">
+    <span class="rule-n">{{ r.name }}</span>
+    {% if r.description %}<span class="qtip" tabindex="0" role="img"
+      aria-label="{{ r.description }}" data-tip="{{ r.description }}">?</span>{% endif %}
+  </div>
+  <div class="rule-c">
+    <input type="hidden" name="rule_{{ r.id }}"
+           value="{{ (row.own if mode == 'season' else row.value) or '' }}">
+    {% if r.kind == 'switch' and row.options | length == 2 %}
+      <span class="rule-v"></span>
+      <button type="button" class="sw" role="switch" aria-label="{{ r.name }}"
+              aria-checked="{{ 'true' if row.value == row.options[0] else 'false' }}"><i></i></button>
+    {% elif r.kind == 'scale' and row.options %}
+      <span class="scale"><span class="rule-v"></span>
+        <input type="range" min="0" max="{{ row.options | length - 1 }}" step="1"
+               aria-label="{{ r.name }}"></span>
+    {% elif r.kind == 'number' %}
+      <input class="rule-num" type="number" min="1" inputmode="numeric" aria-label="{{ r.name }}"
+             placeholder="{{ (row.era ~ ' in era') if mode == 'season' and row.era else 'Unspecified' }}">
+    {% else %}
+      <span class="seg" role="radiogroup" aria-label="{{ r.name }}">
+        {% for o in row.options %}<button type="button" role="radio" data-v="{{ o }}"
+          aria-checked="{{ 'true' if row.value == o else 'false' }}">{{ o }}</button>{% endfor %}
+      </span>
+    {% endif %}
+    {% if row.threshold %}{% set t = row.threshold %}
+    <span class="rule-sub{{ ' custom' if mode == 'season' and t.custom }}{{ ' is-unset' if t.value is none }}"
+          data-rule data-mode="{{ mode }}" data-kind="number"
+          data-era="{{ t.era if t.era is not none else '' }}" data-options=""
+          title="{{ t.rule.description or '' }}">
+      <input type="hidden" name="rule_{{ t.rule.id }}"
+             value="{{ (t.own if mode == 'season' else t.value) or '' }}">
+      {{ t.rule.name }}
+      <input class="rule-num" type="number" min="1" inputmode="numeric" aria-label="{{ t.rule.name }}"
+             placeholder="{{ (t.era ~ ' in era') if mode == 'season' and t.era else 'No ban' }}">
+      <button type="button" class="rule-x" title="{{ 'Back to the era' if mode == 'season' else 'Clear' }}"
+              aria-label="{{ 'Back to the era' if mode == 'season' else 'Clear' }}">{{ '↺' if mode == 'season' else '×' }}</button>
+    </span>
+    {% endif %}
+    <button type="button" class="rule-x" title="{{ 'Back to the era\'s setting' if mode == 'season' else 'Clear - not set' }}"
+            aria-label="{{ 'Back to the era\'s setting' if mode == 'season' else 'Clear' }}">{{ '↺' if mode == 'season' else '×' }}</button>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro rule_list(rows, mode) %}
+{% if mode == 'season' %}
+<div class="rules-legend"><span><b>Plain</b> — the era's preset</span>
+  <span><b>Highlighted</b> — changed for this season; ↺ puts it back</span></div>
+{% endif %}
+<div class="rules">{% for row in rows %}{{ rule_control(row, mode) }}{% endfor %}</div>
+{% endmacro %}

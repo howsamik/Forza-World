@@ -14,13 +14,27 @@
 </div>
 
 {% set is_known = person.role in STAFF_ROLES %}
-<div class="card form-card reveal">
+<div class="card fcard reveal">
   <form class="card-pad" method="post">
-    <div class="form-grid">
+
+    {% call ui.section('Person', 'Who they are and whether they are still in the paddock.', 2) %}
       <div class="field">
         <label for="s-name">Full name</label>
         <input id="s-name" type="text" name="full_name" value="{{ person.full_name }}" required>
       </div>
+      <div class="field">
+        <label>Nationality</label>
+        {{ ui.flag_picker('nationality', person.nationality) }}
+      </div>
+      <div class="field">
+        <label for="s-status">Status</label>
+        <select id="s-status" name="status">
+          {% for s in STAFF_STATUSES %}<option value="{{ s }}" {{ 'selected' if person.status == s }}>{{ s | capitalize }}</option>{% endfor %}
+        </select>
+      </div>
+    {% endcall %}
+
+    {% call ui.section('Role', 'What they do. A custom role covers anything the list does not.', 2) %}
       <div class="field">
         <label for="s-role">Role</label>
         <select id="s-role" name="role_select" data-role-select>
@@ -31,10 +45,6 @@
       <div class="field" data-role-custom {{ 'style=display:none' if is_known }}>
         <label for="s-role-custom">Custom role</label>
         <input id="s-role-custom" type="text" name="role_custom" value="{{ '' if is_known else (person.role or '') }}" placeholder="e.g. Head of Aerodynamics">
-      </div>
-      <div class="field">
-        <label>Nationality</label>
-        {{ ui.flag_picker('nationality', person.nationality) }}
       </div>
       <div class="field">
         <label for="s-exp">Experience rating</label>
@@ -50,30 +60,30 @@
         </select>
         <div class="hint">Shown on the profile as "Founded [team]".</div>
       </div>
+    {% endcall %}
+
+    {% call ui.section('Prestige', 'Worked out from results unless you pin it. A pinned tier is marked as set by hand on the profile.', 1) %}
       <div class="field">
-        <label for="s-status">Status</label>
-        <select id="s-status" name="status">
-          {% for s in STAFF_STATUSES %}<option value="{{ s }}" {{ 'selected' if person.status == s }}>{{ s | capitalize }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="s-override">Prestige override</label>
+        <label for="s-override">Prestige tier</label>
         <select id="s-override" name="prestige_override">
           <option value="">Computed from results</option>
           {% for idx, name in tiers %}
           <option value="tier{{ idx }}" {{ 'selected' if person.prestige_override in ['tier' ~ idx, name] }}>{{ name }}</option>
           {% endfor %}
         </select>
-        <div class="hint">Leave on "Computed" to let results drive the tier. Pick one to pin it — the profile then marks it as manually set. Stored by tier slot, so renaming a tier in Settings keeps it attached.</div>
+        <div class="hint">Stored by tier slot, so renaming a tier in Settings keeps it attached.</div>
       </div>
-      <div class="field" style="grid-column:1/-1">
-        <label for="s-ach">Achievements</label>
+    {% endcall %}
+
+    {% call ui.section('Achievements', 'Free text, one per line. Not parsed.', 1) %}
+      <div class="field">
+        <label for="s-ach" class="visually-hidden">Achievements</label>
         <textarea id="s-ach" name="achievements" rows="4" placeholder="One per line">{{ person.achievements or '' }}</textarea>
-        <div class="hint">Free text, one per line. Not parsed.</div>
       </div>
-    </div>
+    {% endcall %}
+
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save Changes</button>
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save person</button>
       <a class="btn btn-ghost" href="{{ url_for('staff_profile', sid=person.id) }}">Cancel</a>
     </div>
   </form>

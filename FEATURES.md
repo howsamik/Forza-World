@@ -49,23 +49,27 @@ constructor points records (new signings start at 0); and the rulebook. —
 **Built**, rulebook text still to be written; super wins depend on the
 fastest-lap flag, which the document import rarely carried.
 
-**Eras** — named groups of seasons inside one championship where a specific
-ruleset applies. An era runs for however long it needs to, names the years it
-covers, and points at the rulesets that apply during it. — **Built**
+**Eras** — presets. An era belongs to one championship and sets what its
+seasons play by: the car spec (engine configuration, forced induction, power,
+weight, gearbox, drive, tyre type, disc size), the points scoring, and a value
+for every rule. It has no dates of its own — it runs from its first season to
+its last. — **Built** 2026-09-18. The Eras page draws every championship as a
+row across the years with its eras laid along it; each opens its editor. A
+new championship starts with one era, "Era 1".
 
 **Seasons** — belong to an era. Each carries:
 
 - season number — **Built**
 - start and end position: year plus quarter, and optionally a later end year — **Built**
-- **showcar specs** — weight, power, engine. The showcar is what the
-  association presents as the rules-compliant car for that season; it is
-  representative, not raced. — **Built**
-- **specific rules** — small rules that change season to season, each an
-  individual toggle. — **Built**. The catalogue is defined in Settings; each
-  season switches rules on or off, and a new season starts from the previous
-  season's settings in the same era. Archiving keeps a rule out of new seasons
-  without disturbing the ones that used it. The old freeform field survives
-  alongside as a free note, unparsed.
+- **spec, scoring and rules from its era** — **Built** 2026-09-18. A
+  season plays by its era's preset except where it says otherwise, and stores
+  only those departures. On its edit page every inherited value shows plainly
+  (spec and scoring faintly in their boxes) and every departure is
+  highlighted, with ↺ to put it back; set a rule back to the era's and it
+  stops being a departure. Filled-in points scoring overrides the era's.
+- a **free note** — anything the rules do not cover, kept as written. The 18
+  freeform rule sheets were moved into the rules on 2026-09-18 (the originals
+  are in `specs/rule-sheets-2026-09-18.md`).
 - race calendar — round number, circuit, and the top three drivers and teams
   per race — **Built**
 - its own page, at `/<championship>/season<n>` — **Built**. The calendar
@@ -472,8 +476,21 @@ terms. — **Built**
 
 ## 12. Settings
 
-Points-per-position scheme, champion Super Licence bonus, and team prize money
-per league level. — **Built**
+Team prize money per league level. — **Built**. Points scoring is no longer
+a setting: it belongs to eras and seasons.
+
+**Season rules** — the catalogue every era and season chooses from, edited
+here and only here: each rule's name, the description behind its ?, and its
+options. Two options make a switch (the first is "on"), more make buttons or
+a slider, none makes a number. A + adds a rule; a bin removes one and every
+era's and season's setting for it. Fastest-lap points, penalty points and
+the ban threshold score seasons, so they can be renamed but not removed. —
+**Built** 2026-09-18.
+
+**Edit pages** — every one is laid out in sections: a heading and one line of
+what it covers on the left, its fields in deliberate columns on the right,
+and a save bar that follows a long form down. The add panels on the lists
+use the same columns. — **Built** 2026-09-18.
 
 Customisable dashboards: every view is an 8-column widget grid where widgets
 can be dragged, resized and removed, remembered per view. Optional top

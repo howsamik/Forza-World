@@ -56,7 +56,7 @@
     <div class="card">
       <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create championship</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_championship') }}">
-        <div class="form-grid">
+        <div class="fgrid" style="--cols: 3">
           <div class="field">
             <label for="ch-name">Name</label>
             <input id="ch-name" type="text" name="name" placeholder="e.g. IFMA World Championship" required>
@@ -73,6 +73,8 @@
             </div>
           </div>
         </div>
+        <div class="hint" style="margin-top:12px">It starts with one era, "Era 1". Set that era's car spec,
+          scoring and rules on the <a href="{{ url_for('list_eras') }}" style="color:var(--a3)">Eras page</a>.</div>
         <div class="form-actions">
           <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Create</button>
           <button class="btn btn-ghost" type="button" data-toggle="#add-panel">Cancel</button>

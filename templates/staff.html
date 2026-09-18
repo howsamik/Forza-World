@@ -47,7 +47,7 @@
     <div class="card">
       <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Hire Staff</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_staff') }}">
-        <div class="form-grid">
+        <div class="fgrid" style="--cols: 4">
           <div class="field">
             <label for="s-name">Full name</label>
             <input id="s-name" type="text" name="full_name" placeholder="e.g. Jean Todt" required>
@@ -85,7 +85,7 @@
               {% for s in STAFF_STATUSES %}<option value="{{ s }}">{{ s | capitalize }}</option>{% endfor %}
             </select>
           </div>
-          <div class="field" style="grid-column:1/-1">
+          <div class="field wide" style="grid-column:1/-1">
             <label for="s-ach">Achievements</label>
             <textarea id="s-ach" name="achievements" rows="3" placeholder="One per line"></textarea>
           </div>

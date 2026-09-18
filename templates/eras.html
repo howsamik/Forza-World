@@ -7,115 +7,111 @@
   <div>
     <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
     <h1 class="page-title">Eras</h1>
-    <p class="page-sub">Rule templates that seasons inherit from — each era covers a run of years of its championship, independently of other series.</p>
+    <p class="page-sub">An era is a preset: the car spec, the points scoring and the rules its
+      seasons play by. Each championship is a row, its eras laid along the years they ran —
+      open one to change what it sets.</p>
   </div>
   <div class="head-actions">
-    <span class="count-chip">{{ eras | length }} defined</span>
-    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Era</button>
+    <span class="count-chip">{{ era_count }} era{{ '' if era_count == 1 else 's' }} · {{ seasons_covered }} seasons</span>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New era</button>
   </div>
 </div>
-
-<div class="toolbar bare reveal">
-  {{ ui.layout_bar('eras') }}
-</div>
-
-{{ ui.shelf('eras', [('stat-total','Eras'), ('stat-champs','Championships'), ('stat-open','Open-ended'),
-    ('stat-seasons','Seasons covered'), ('table','Era table')]) }}
-
 
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
     <div class="card">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create Era</div></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>New era</div></div>
+      {% if championships %}
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_era') }}">
-        <div class="form-grid">
+        <div class="fgrid" style="--cols: 2">
           <div class="field">
             <label for="e-name">Era name</label>
-            <input id="e-name" type="text" name="name" placeholder="e.g. Turbo Era" required>
+            <input id="e-name" type="text" name="name" placeholder="e.g. GEN 6 - Hybrid era" required>
           </div>
           <div class="field">
             <label for="e-champ">Championship</label>
             <select id="e-champ" name="championship_id" required>
-              <option value="">— Select —</option>
-              {% for ch in championships %}<option value="{{ ch.id }}">{{ ch.name }}</option>{% endfor %}
+              {% for c in championships %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
             </select>
-          </div>
-          <div class="field">
-            <label for="e-start">Covers from year</label>
-            <select id="e-start" name="start_year_id">
-              <option value="">— Unset —</option>
-              {% for c in years %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
-            </select>
-          </div>
-          <div class="field">
-            <label for="e-end">Until year</label>
-            <select id="e-end" name="end_year_id">
-              <option value="">— Ongoing —</option>
-              {% for c in years %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
-            </select>
-          </div>
-          <div class="field span-2">
-            <label for="e-rules">Base rules</label>
-            <textarea id="e-rules" name="base_rules" placeholder="Baseline regulations for every season in this era…"></textarea>
           </div>
         </div>
+        <div class="hint">No dates to enter: an era runs from its first season to its last.
+          Its spec, scoring and rules are set on the next page.</div>
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Create</button>
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Create and set up</button>
           <button class="btn btn-ghost" type="button" data-toggle="#add-panel">Cancel</button>
         </div>
       </form>
+      {% else %}
+      <div class="card-pad"><div class="empty">An era belongs to a championship, and there are none yet.
+        <a href="{{ url_for('list_championships') }}" style="color:var(--a3)">Create a championship</a> first —
+        it starts with an era of its own.</div></div>
+      {% endif %}
     </div>
   </div>
 </div>
 
-{% set open_e = eras | rejectattr('end_year_id') | list %}
-{% set ch = eras | map(attribute='champ_name') | unique | list %}
-
-<div class="wgrid" data-wgrid="eras">
-
-{{ ui.stat_tile('stat-total', 'Eras', eras | length, 'i-era') }}
-{{ ui.stat_tile('stat-champs', 'Championships', ch | length, 'i-trophy') }}
-{{ ui.stat_tile('stat-open', 'Still open', open_e | length, 'i-flag', sub='no end year set') }}
-{{ ui.stat_tile('stat-seasons', 'Seasons covered', eras | sum(attribute='seasons'), 'i-season') }}
-
-<div class="widget" data-id="table" style="--w:8; --h:6">
-<div class="card reveal" style="height:100%">
-  {% if eras %}
-  <div class="table-wrap wbody">
-    <table class="tbl">
-      <thead><tr><th>#</th><th>Era</th><th>Championship</th><th>Year Coverage</th><th>Base Rules</th><th class="t-right">Actions</th></tr></thead>
-      <tbody data-reorder="eras">
-        {% for e in eras %}
-        <tr data-id="{{ e.id }}">
-          <td class="t-num">{{ e.id }}</td>
-          <td class="t-strong">{{ e.name }}</td>
-          <td><span class="pill pill-violet">{{ e.champ_name }}</span></td>
-          <td>
-            {% if e.start_year_name or e.end_year_name %}
-              <span class="pill pill-cyan">{{ e.start_year_name or '…' }} → {{ e.end_year_name or 'ongoing' }}</span>
-            {% else %}—{% endif %}
-          </td>
-          <td style="white-space:normal; max-width:340px">{{ (e.base_rules or '—') | truncate(70) }}</td>
-          <td>
-            <div class="t-actions">
-              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_era', eid=e.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
-              <form method="post" action="{{ url_for('delete_era', eid=e.id) }}" data-confirm="Delete era '{{ e.name }}'?">
-                <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
-              </form>
-            </div>
-          </td>
-        </tr>
+{% if rows %}
+{#  One row per championship across the years. An era's bar runs from its
+    first season's start to its last season's end - nothing here is a
+    date anyone typed. An era no season uses yet has no place on the line,
+    so it is listed under its row instead.  #}
+<div class="card erax reveal" style="--span: {{ span }}">
+  <div class="erax-frame" tabindex="0" aria-label="Eras by championship, scrolls sideways">
+    <div class="erax-track">
+      <div class="erax-ruler">
+        <div class="erax-head"></div>
+        <div class="erax-yrs">
+          {% for y in years %}<span style="--i: {{ loop.index0 }}">{{ year_label(y.year_number) }}</span>{% endfor %}
+        </div>
+      </div>
+      {% for r in rows %}
+      <div class="erax-row" style="--acc: {{ r.accent }}">
+        <div class="erax-head">
+          <a class="erax-champ" href="{{ url_for('championship_hub', cid=r.champ.id) }}">{{ r.champ.name }}</a>
+          <button class="erax-add" type="button" data-toggle="#add-panel" data-new-era="{{ r.champ.id }}"
+                  title="New era for {{ r.champ.name }}" aria-label="New era for {{ r.champ.name }}">+</button>
+        </div>
+        <div class="erax-lane">
+          {% for b in r.bars %}{% set sp = b.span %}
+          <a class="erax-bar" href="{{ url_for('edit_era', eid=b.era.id) }}"
+             style="--x: {{ b.x }}; --w: {{ b.w }}; --ec: {{ b.color }}"
+             title="{{ b.era.name }} · Year {{ sp.first }}{{ '–' ~ sp.last if sp.last != sp.first }} · {{ sp.n }} season{{ '' if sp.n == 1 else 's' }} — open to edit">
+            <b>{{ b.era.name }}</b>
+            <small>Y{{ sp.first }}{{ '–' ~ sp.last if sp.last != sp.first }} · S{{ sp.numbers[0] }}{{ '–' ~ sp.numbers[-1] if sp.n > 1 }}</small>
+          </a>
+          {% endfor %}
+          {% if not r.bars %}<span class="erax-none">No seasons yet</span>{% endif %}
+        </div>
+      </div>
+      {% if r.unused %}
+      <div class="erax-unused">
+        <span>Not used by a season yet</span>
+        {% for u in r.unused %}
+        <a class="erax-chip" href="{{ url_for('edit_era', eid=u.era.id) }}" style="--ec: {{ u.color }}">{{ u.era.name }}</a>
         {% endfor %}
-      </tbody>
-    </table>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
   </div>
-  {% else %}
-  <div class="empty"><svg><use href="#i-era"/></svg><br>No eras yet — define the first rule template.</div>
-  {% endif %}
 </div>
+{% else %}
+<div class="card reveal"><div class="empty"><svg><use href="#i-era"/></svg><br>
+  No championships yet. <a href="{{ url_for('list_championships') }}" style="color:var(--a3)">Create one</a> —
+  it starts with its first era.</div></div>
+{% endif %}
 
-</div>
-
-</div>
+<script>
+/* The + on a row opens the form with that championship already chosen. */
+document.querySelectorAll('[data-new-era]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var sel = document.getElementById('e-champ');
+    if (sel) sel.value = b.getAttribute('data-new-era');
+    var name = document.getElementById('e-name');
+    if (name) setTimeout(function () { name.focus(); }, 250);
+  });
+});
+</script>
 
 {% endblock %}

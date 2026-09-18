@@ -29,7 +29,7 @@
     <div class="card">
       <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create Circuit</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_circuit') }}" enctype="multipart/form-data">
-        <div class="form-grid">
+        <div class="fgrid" style="--cols: 4">
           <div class="field">
             <label for="ci-name">Circuit name</label>
             <input id="ci-name" type="text" name="name" placeholder="e.g. Horizon Festival GP" required>
@@ -100,7 +100,7 @@
             </div>
             <input type="hidden" id="ci-rating-add" name="rating" value="">
           </div>
-          <div class="field span-2">
+          <div class="field wide">
             <label>Track layout image</label>
             {{ ui.uploader('layout_image', None, contain=True, label='PNG/JPG/SVG of the circuit map') }}
           </div>

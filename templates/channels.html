@@ -20,7 +20,7 @@
     <div class="card">
       <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create masthead</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_channel') }}">
-        <div class="form-grid">
+        <div class="fgrid" style="--cols: 2">
           <div class="field">
             <label for="c-name">Name</label>
             <input id="c-name" type="text" name="name" placeholder="e.g. Pit Lane Weekly" required>

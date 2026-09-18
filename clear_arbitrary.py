@@ -42,6 +42,12 @@ RESET_TO = {
     # Real-world countries of origin, filled on the user's instruction on
     # 2026-09-17 and recorded as derived - only --derived reverts them.
     ("manufacturer", "country"): None,
+    # Rule values - an era's preset or a season's departure. Cleared is
+    # "not set" / "same as the era". The 2026-09-18 rule-sheet import is
+    # recorded here as derived, but its real undo is its backup: it also
+    # CLEARED season values that merely repeated their era.
+    ("era_rule_value", "value"): None,
+    ("season_rule_value", "value"): None,
 }
 
 

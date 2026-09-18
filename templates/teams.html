@@ -29,7 +29,7 @@
     <div class="card">
       <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Register Team Entry</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_team') }}" enctype="multipart/form-data">
-        <div class="form-grid">
+        <div class="fgrid" style="--cols: 3">
           <div class="field">
             <label for="t-name">Team name</label>
             <input id="t-name" type="text" name="team_name" placeholder="e.g. Apex Racing Blue" required>
@@ -80,7 +80,7 @@
               <input type="text" name="color_accent" placeholder="#00d4ff" value="#00d4ff">
             </div>
           </div>
-          <div class="field span-2">
+          <div class="field wide">
             <label>Team logo</label>
             {{ ui.uploader('logo_image', None, contain=True, label='PNG/SVG with transparent background works best') }}
           </div>
