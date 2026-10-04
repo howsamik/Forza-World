@@ -696,6 +696,14 @@ doubled. `.gt` mixes its own `--sticky` from the page ground, and the
 row-hover rule restates it or the bleed-through returns on the row under
 the pointer.
 
+**A sticky header also has to sit above its rows: give it a z-index.**
+`.tbl thead th` had none, so it painted in document order and anything in
+the body that makes its own layer - the hub's `position: relative` podium
+count, a constructor logo's `drop-shadow` filter, a dimmed row's opacity -
+came later and scrolled over the header. It is `z-index: 3` now, above the
+sticky first columns (2) that `.gt` and `.cmp` pin; `TestStickyHeaders`
+holds it there.
+
 **Correcting the user's own data: word boundaries, and know when to
 stop.** The 2026-09-10 pass fixed six marque spellings (`Maseratti`,
 `VolksWagen`, `Alpha Romeo`, `Infinity`, `KIA`, `Citroen`) and 31 rows of
@@ -806,6 +814,11 @@ columns: `era.spec_*` / `era.points_scheme`, overridden by the season's own.
 catalogue is seeded once (`rules_seeded`), so a rule deleted in Settings stays
 deleted. Deleting a season or an era clears its rule values in the same
 transaction, so a refused delete keeps them.
+An era also has two **tracking** switches, `track_qualifying` and
+`track_poles` - what it records, not what it races by - so they are
+era-only columns, not rules, and a season does not override them. Only the
+era form reads them; the recording and the stat columns are on the build
+order (FEATURES.md §6).
 
 **Every page of a kind has the same structure, whatever its data.** A
 season with less recorded - all of Formula S, or FX S1 with no fastest-lap

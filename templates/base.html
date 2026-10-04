@@ -213,7 +213,8 @@
 .blob, .dot, .feed-dot, .tl-bar .tl-dot, .tone-dot, .stat-icon, .car-nav, .cc-new-plus,
 .pill, .cat-pill, .league-badge, .count-chip, .shelf-chip, .tab-btn, .tabs,
 .btn, .nav-link, .flag-tag, .lin-node, .ctl-bar, .cb-go, .fw-bar,
-.w-res::after, .stars-wrap, .conflict-flag {
+.w-res::after, .stars-wrap, .conflict-flag,
+.sw, .sw i, .sw-box, .sw-box::before {
   corner-shape: round;
 }
 ::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); color: #fff; }
@@ -605,8 +606,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   border-bottom: 1px solid var(--stroke); white-space: nowrap;
   /* Solid enough to cover rows scrolling under it; no backdrop-filter,
      which on a sticky element inside a scroll container repaints the
-     blur on every scroll frame. */
-  position: sticky; top: 0; background: rgba(20,23,32,.96);
+     blur on every scroll frame.
+     The z-index is what keeps rows UNDER it. Without one the header is
+     painted in plain document order, so anything in the body that makes
+     its own layer - a positioned podium count, a logo with a drop-shadow
+     filter, a dimmed row's opacity - came after it and scrolled over the
+     top of it. 3 clears the sticky first columns (2) some tables pin. */
+  position: sticky; top: 0; z-index: 3; background: rgba(20,23,32,.96);
 }
 .tbl tbody td { padding: 13px 18px; border-bottom: 1px solid var(--hairline);
                 color: var(--text-2); white-space: nowrap; vertical-align: middle; }
@@ -854,6 +860,20 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
                            border-color: transparent; }
 .sw[aria-checked="true"] i { transform: translateX(17px); background: #fff; }
 .rule.is-unset .sw i { transform: translateX(8.5px); opacity: .4; }
+/* The same switch as a plain checkbox, for an on/off that is not a rule
+   (an era's tracking) and so has no not-set state to show. */
+.sw-box { appearance: none; -webkit-appearance: none; margin: 0;
+          position: relative; flex-shrink: 0; width: 40px; height: 23px;
+          border-radius: 99px; border: 1px solid var(--stroke-hi); cursor: pointer;
+          background: rgba(255,255,255,.07); transition: background .2s ease, border-color .2s ease; }
+.sw-box::before { content: ""; position: absolute; top: 2px; left: 2px;
+                  width: 17px; height: 17px; border-radius: 50%; background: var(--text-2);
+                  transition: transform .2s var(--ease-out), background .2s ease; }
+.sw-box:checked { background: color-mix(in srgb, var(--accent) 75%, transparent);
+                  border-color: transparent; }
+.sw-box:checked::before { transform: translateX(17px); background: #fff; }
+label.rule { cursor: pointer; }
+.sw-box:focus-visible,
 .sw:focus-visible, .seg button:focus-visible, .scale input:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }
 
@@ -2978,13 +2998,18 @@ a.hub-card { text-decoration: none; color: inherit; }
 /* Overflowing: stop centring, lay the track out and let it drift. */
 .champ-rail.marquee { justify-content: flex-start; width: max-content;
                       animation: rail-drift var(--drift, 60s) linear infinite; }
+/* Reduced motion and too many to fit: scroll by hand instead. */
+.champ-rail-wrap.scrolls { overflow-x: auto; scrollbar-width: thin; }
+.champ-rail-wrap.scrolls .champ-rail { justify-content: flex-start; width: max-content; }
 .champ-rail-wrap:hover .champ-rail.marquee,
 .champ-rail.marquee.held { animation-play-state: paused; }
 @keyframes rail-drift { to { transform: translateX(calc(-1 * var(--half, 50%))); } }
 
 .champ-btn {
   --accent: var(--a2);
-  position: relative; flex: 0 0 var(--cb-w, 340px);
+  /* Never wider than the rail: on a narrow window one card fills it and
+     the rest drift past, rather than the cards stacking into rows. */
+  position: relative; flex: 0 0 min(var(--cb-w, 340px), var(--rail-w, 100vw));
   height: var(--cb-h, 85px); align-self: flex-start;
   border-radius: var(--r-md); overflow: hidden; cursor: pointer;
   color: inherit; text-decoration: none; display: block; min-width: 0;
@@ -2998,7 +3023,7 @@ a.hub-card { text-decoration: none; color: inherit; }
 }
 .champ-btn:focus-visible { outline: 2px solid var(--a3); outline-offset: 3px; }
 .champ-btn.open {
-  flex-basis: calc(var(--cb-w, 340px) * 1.5); height: 100%;
+  flex-basis: min(calc(var(--cb-w, 340px) * 1.5), var(--rail-w, 100vw)); height: 100%;
   border-radius: var(--r-lg);
   box-shadow: 0 0 46px -8px color-mix(in srgb, var(--accent) 72%, transparent),
               0 22px 60px -26px #000;
@@ -3080,9 +3105,6 @@ a.hub-card { text-decoration: none; color: inherit; }
 .cb-go svg { width: 13px; height: 13px; transform: rotate(180deg); }
 
 @media (max-width: 900px) {
-  .champ-rail { flex-wrap: wrap; justify-content: flex-start; }
-  .champ-btn { --cb-w: 100%; }
-  .champ-btn.open { flex-basis: 100%; height: 260px; }
   .cb-flavour { max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -4183,31 +4205,47 @@ document.querySelectorAll('[data-count]').forEach(function (el) {
     el.textContent = el.dataset.text || el.textContent;
   }
 
+  /* Every card on the rail, the marquee's copies included. A copy has to
+     open like the card it copies: half the time it is the one under the
+     pointer, and a card that ignores you reads as a broken one. */
+  function cards() { return rail.querySelectorAll('.champ-btn'); }
+
   function open(btn) {
     if (btn.classList.contains('open')) return;
-    btns.forEach(function (o) { if (o !== btn) { o.classList.remove('open'); untype(o); } });
+    cards().forEach(function (o) { if (o !== btn) { o.classList.remove('open'); untype(o); } });
     btn.classList.add('open');
     type(btn);
   }
   function closeAll() {
-    btns.forEach(function (o) { o.classList.remove('open'); untype(o); });
+    cards().forEach(function (o) { o.classList.remove('open'); untype(o); });
+    rail.classList.remove('held');
   }
 
-  btns.forEach(function (btn) {
-    if (fine) {
-      btn.addEventListener('mouseenter', function () { open(btn); });
-    }
-    btn.addEventListener('click', function (e) {
-      if (e.target.closest('.cb-go')) return;         // that one is a link
-      if (!btn.classList.contains('open')) { e.preventDefault(); open(btn); }
+  /* Delegated, so the copies made below answer exactly as the originals
+     do without a second set of listeners to keep in step. */
+  if (fine) {
+    rail.addEventListener('mouseover', function (e) {
+      var btn = e.target.closest('.champ-btn');
+      if (btn) open(btn);
     });
-    btn.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        if (btn.classList.contains('open')) closeAll(); else open(btn);
-      } else if (e.key === 'Escape') { closeAll(); }
-    });
-    btn.addEventListener('focus', function () { open(btn); });
+  }
+  rail.addEventListener('click', function (e) {
+    var btn = e.target.closest('.champ-btn');
+    if (!btn || e.target.closest('.cb-go')) return;  // that one is a link
+    if (!btn.classList.contains('open')) { e.preventDefault(); open(btn); }
+  });
+  rail.addEventListener('keydown', function (e) {
+    var btn = e.target.closest('.champ-btn');
+    if (!btn) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      if (e.target.closest('.cb-go')) return;
+      e.preventDefault();
+      if (btn.classList.contains('open')) closeAll(); else open(btn);
+    } else if (e.key === 'Escape') { closeAll(); }
+  });
+  rail.addEventListener('focusin', function (e) {
+    var btn = e.target.closest('.champ-btn');
+    if (btn) open(btn);
   });
 
   if (fine) wrap.addEventListener('mouseleave', closeAll);
@@ -4215,61 +4253,75 @@ document.querySelectorAll('[data-count]').forEach(function (el) {
     if (!e.target.closest('[data-champ-rail-wrap]')) closeAll();
   });
 
-  /* ── marquee, only when the set genuinely overflows ──
-     Driven by a ResizeObserver rather than a timer: the widget grid sets
-     its own width after layout, and a one-shot measurement taken before
-     that reports a container far narrower than it ends up, which is what
-     made this clone the set when it plainly fitted. The clones are made
-     once and then simply shown or hidden. */
+  /* ── marquee, only when the set does not fit ──
+     The decision is arithmetic, not a measurement. Every closed card is
+     the same width - its own --cb-w, or the whole rail when the rail is
+     narrower than one card - so whether n cards fit is n widths plus the
+     gaps between them. Measuring the cards instead read whatever state
+     they were caught in: mid-way through closing, or the full-width
+     stacked layout a narrow window used to switch to, where the widths
+     added up to several times the rail. That is what cloned two series
+     that plainly fitted and drove them off the left edge into an empty
+     gap.
+
+     Once it runs, the copies follow the originals at the same 16px gap,
+     and the track moves by exactly one set plus one gap, so the first
+     copy lands where the first card started and the loop has no seam. */
   var GAP = 16;
+  var PAD = 4;                                // the rail's own side padding
   var clones = [];
 
   function makeClones() {
     if (clones.length) return;
     btns.forEach(function (b) {
       var c = b.cloneNode(true);
+      c.classList.remove('open');
       c.setAttribute('aria-hidden', 'true');
       c.setAttribute('tabindex', '-1');
-      c.classList.remove('open');
+      c.querySelectorAll('a, button, [tabindex]').forEach(function (el) {
+        el.setAttribute('tabindex', '-1');
+      });
       rail.appendChild(c);
       clones.push(c);
     });
   }
 
-  function apply() {
-    if (reduce) return;
-    // An open card is temporarily much wider; measuring then would always
-    // read as overflowing.
-    if (rail.querySelector('.champ-btn.open')) return;
-    var avail = wrap.clientWidth;
-    if (avail < 200) return;                 // not laid out yet
-    var natural = btns.reduce(function (w, b) {
-      return w + b.getBoundingClientRect().width;
-    }, 0) + GAP * Math.max(0, btns.length - 1);
+  function cardWidth(avail) {
+    var w = parseFloat(getComputedStyle(btns[0]).getPropertyValue('--cb-w')) || 340;
+    return Math.min(w, avail - PAD);
+  }
 
-    if (natural > avail + 4) {
+  function apply() {
+    var avail = wrap.clientWidth;
+    if (avail < 120) return;                  // not laid out yet
+    rail.style.setProperty('--rail-w', (avail - PAD) + 'px');
+    var w = cardWidth(avail);
+    var set = btns.length * w + GAP * (btns.length - 1);
+    var overflows = btns.length > 1 && set > avail - PAD + 0.5;
+
+    if (overflows && !reduce) {
       makeClones();
       clones.forEach(function (c) { c.style.display = ''; });
-      var half = natural + GAP;
-      rail.style.setProperty('--half', half + 'px');
+      var step = set + GAP;
+      rail.style.setProperty('--half', step + 'px');
       // A steady ~26 px/s regardless of how many series there are.
-      rail.style.setProperty('--drift', Math.max(20, Math.round(half / 26)) + 's');
+      rail.style.setProperty('--drift', Math.max(20, Math.round(step / 26)) + 's');
       rail.classList.add('marquee');
+      wrap.classList.remove('scrolls');
     } else {
-      clones.forEach(function (c) { c.style.display = 'none'; });
+      clones.forEach(function (c) { c.classList.remove('open'); c.style.display = 'none'; });
       rail.classList.remove('marquee');
+      // Asked for no motion: the rail scrolls by hand instead of drifting.
+      wrap.classList.toggle('scrolls', overflows);
     }
   }
 
-  if (window.ResizeObserver) {
-    new ResizeObserver(apply).observe(wrap);
-  } else {
-    window.addEventListener('resize', apply);
-  }
-  requestAnimationFrame(function () { requestAnimationFrame(apply); });
-  setTimeout(apply, 600);                    // fonts can reflow the plates
+  if (window.ResizeObserver) new ResizeObserver(apply).observe(wrap);
+  window.addEventListener('resize', apply);
+  apply();
+  requestAnimationFrame(apply);
 
-  /* Touch: hold the drift while a card is open. */
+  /* Touch: hold the drift while a card is open; closing lets it go. */
   wrap.addEventListener('touchstart', function () { rail.classList.add('held'); },
                         { passive: true });
 })();

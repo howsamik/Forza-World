@@ -860,6 +860,13 @@ def _migrate(conn, cur):
         ("era",        "spec_disc",        "TEXT"),
         ("era",        "spec_gearbox",     "TEXT"),
         ("era",        "spec_drive",       "TEXT"),
+        # What an era RECORDS, as against what it races by: whether
+        # qualifying results and pole positions are kept for its rounds.
+        # Off by default - no imported history recorded either. Nothing
+        # reads them yet beyond the era form; the recording itself is on
+        # the build order in FEATURES.md.
+        ("era",        "track_qualifying", "INTEGER NOT NULL DEFAULT 0"),
+        ("era",        "track_poles",      "INTEGER NOT NULL DEFAULT 0"),
         ("season",     "spec_induction",   "TEXT"),
         ("season",     "spec_tyres",       "TEXT"),
         ("season",     "spec_disc",        "TEXT"),

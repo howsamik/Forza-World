@@ -410,6 +410,22 @@
 </div>
 {% endmacro %}
 
+{#  An on/off a form posts as a checkbox: the same row and the same switch
+    as a rule, without the rule machinery (no not-set state, no era to
+    fall back to). No data-rule, so the rules script leaves it alone.  #}
+{% macro track_switch(name, on, label, tip) %}
+<label class="rule">
+  <span class="rule-l">
+    <span class="rule-n">{{ label }}</span>
+    <span class="qtip" tabindex="0" role="img" aria-label="{{ tip }}" data-tip="{{ tip }}">?</span>
+  </span>
+  <span class="rule-c">
+    <input class="sw-box" type="checkbox" role="switch" name="{{ name }}" value="1"
+           aria-label="{{ label }}" {{ 'checked' if on }}>
+  </span>
+</label>
+{% endmacro %}
+
 {% macro rule_list(rows, mode) %}
 {% if mode == 'season' %}
 <div class="rules-legend"><span><b>Plain</b> — the era's preset</span>

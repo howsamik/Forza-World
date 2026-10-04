@@ -4439,10 +4439,13 @@ def edit_era(eid):
                 spec.append(raw or None)
         db.execute(
             "UPDATE era SET name = ?, championship_id = ?, base_rules = ?, "
-            "points_scheme = ?, " + ", ".join(f"{c} = ?" for c, *_ in SPEC_FIELDS)
+            "points_scheme = ?, track_qualifying = ?, track_poles = ?, "
+            + ", ".join(f"{c} = ?" for c, *_ in SPEC_FIELDS)
             + " WHERE id = ?",
             [name, champ_id, request.form.get("base_rules", "").strip() or None,
-             scheme] + spec + [eid])
+             scheme,
+             1 if request.form.get("track_qualifying") else 0,
+             1 if request.form.get("track_poles") else 0] + spec + [eid])
         save_rule_values("era_rule_value", "era_id", eid, request.form)
         followed = prune_era_copies(eid)
         g.pop("_scheme_cache", None)

@@ -57,6 +57,13 @@ its last. — **Built** 2026-09-18. The Eras page draws every championship as a
 row across the years with its eras laid along it; each opens its editor. A
 new championship starts with one era, "Era 1".
 
+**Era tracking** — what an era *records*, as against what it races by: two
+switches, **Qualifying** and **Pole positions**, on the era only (a season
+does not override them). — **Partial** 2026-10-04: the switches are stored
+(`era.track_qualifying`, `era.track_poles`) and edited in the era form's
+Tracking section. The recording and the stat columns are not built; see
+§6 of the build order.
+
 **Seasons** — belong to an era. Each carries:
 
 - season number — **Built**
@@ -640,3 +647,20 @@ does not exist yet.
      own view directly?
   2. Do the standings order and the points totals move with it, or only
      which cells are shown?
+- **Qualifying and pole position tracking** — the era switches landed
+  2026-10-04; the tracking system is marked to do and not started. The
+  user's rule for display: **if any era of a championship has the switch
+  on, even once, that championship's stat tables show the stat** — the
+  hub's drivers and constructors tables, and the profiles' per-championship
+  tables. Across every season of that championship, per the same-structure
+  rule: a season whose era did not track it shows the column dimmed with a
+  dash, not a missing column. Still to decide before building:
+  1. Where it is entered — a qualifying column on the season results grid
+     for rounds of a tracking era is the obvious place.
+  2. Storage — a qualifying position per `race_result`, or a separate
+     table, given that a driver can qualify and then not start.
+  3. Whether a pole is derived from qualifying P1 when an era tracks both,
+     and stored on its own when it tracks poles only (the reason they are
+     two switches).
+  4. Which stats: poles, front rows, average grid, best grid, positions
+     gained?

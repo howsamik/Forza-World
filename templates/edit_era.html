@@ -70,6 +70,15 @@
     {{ ui.rule_list(rules, 'era') }}
   {% endcall %}
 
+  {#  What the era records, as against the rules it races by. Era-only:
+      a season does not override these.  #}
+  {% call ui.section('Tracking', "What is recorded for the rounds of this era, beyond the results. Recording these is not built yet: switching one on marks the era, and once any era of a championship tracks a stat, that championship's stat tables will show it.", 1) %}
+    <div class="rules">
+      {{ ui.track_switch('track_qualifying', era.track_qualifying, 'Qualifying', "Each driver's qualifying position for every round of the era.") }}
+      {{ ui.track_switch('track_poles', era.track_poles, 'Pole positions', 'Who started each round of the era from pole.') }}
+    </div>
+  {% endcall %}
+
   {% call ui.section('Description', 'A few lines about the era, in your own words.', 1) %}
     <div class="field">
       <label for="e-desc" class="visually-hidden">Description</label>

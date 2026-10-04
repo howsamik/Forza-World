@@ -3779,6 +3779,24 @@ class TestCountryFilters(IsolatedDBTestCase):
 # ======================================================================
 #  Rules as era presets
 # ======================================================================
+class TestStickyHeaders(unittest.TestCase):
+    """A table's pinned header has to stay above the rows scrolling under
+    it. With no z-index it is painted in document order, and anything in
+    the body that makes its own layer - the positioned podium count, a
+    logo's drop-shadow filter - scrolled over the top of it."""
+
+    def test_the_pinned_table_header_sits_above_its_rows(self):
+        import re
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "templates", "base.html"), encoding="utf-8") as f:
+            css = f.read()
+        block = re.search(r"\n\.tbl thead th \{(.*?)\}", css, re.S).group(1)
+        self.assertIn("position: sticky", block)
+        z = re.search(r"z-index:\s*(\d+)", block)
+        self.assertIsNotNone(z, "the sticky header needs a z-index")
+        self.assertGreaterEqual(int(z.group(1)), 3, "above the sticky first columns (2)")
+
+
 class TestRulePresets(IsolatedDBTestCase):
     """An era is a preset - spec, scoring, rules - and a season plays by it
     except where it says otherwise. A season stores only its departures."""
@@ -3950,6 +3968,24 @@ class TestRulePresets(IsolatedDBTestCase):
         era = self.db.execute("SELECT points_scheme, spec_hp, spec_engine FROM era WHERE id = 2").fetchone()
         self.assertEqual(tuple(era), ("25,18,16", 845, "6.0L V12"))
         self.assertEqual(ifma_app.era_rule_values(2)[self.rid("damage")], "Cosmetic")
+
+    def test_the_era_form_saves_and_clears_its_tracking_switches(self):
+        base = {"name": "GEN 1", "championship_id": "1", "points_scheme": "20,16,14",
+                "spec_hp": "889", "spec_engine": "3.6L V8"}
+        self.assertEqual(tuple(self.db.execute(
+            "SELECT track_qualifying, track_poles FROM era WHERE id = 2").fetchone()), (0, 0),
+            "an era that never set them tracks nothing")
+        self.client.post("/eras/1/edit", data=dict(base, track_qualifying="1"))
+        self.assertEqual(tuple(self.db.execute(
+            "SELECT track_qualifying, track_poles, spec_hp FROM era WHERE id = 1").fetchone()),
+            (1, 0, 889))
+        html = self.client.get("/eras/1/edit").get_data(as_text=True)
+        self.assertRegex(html, r'name="track_qualifying" value="1"\s+aria-label="Qualifying" checked')
+        self.assertRegex(html, r'name="track_poles" value="1"\s+aria-label="Pole positions" >')
+        # An unticked box posts nothing, and that has to read as off.
+        self.client.post("/eras/1/edit", data=dict(base, track_poles="1"))
+        self.assertEqual(tuple(self.db.execute(
+            "SELECT track_qualifying, track_poles FROM era WHERE id = 1").fetchone()), (0, 1))
 
     def test_the_season_form_stores_only_departures(self):
         set_era_rule(self.db, 1, "damage", "Cosmetic")
