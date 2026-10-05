@@ -11,7 +11,43 @@
   </div>
   <div class="head-actions">
     <span class="count-chip">{{ loans | length }} on record</span>
-    <a class="btn btn-primary" href="{{ url_for('list_teams') }}"><svg><use href="#i-loan"/></svg>Grant via Teams</a>
+    <button class="btn btn-primary" data-toggle="#grant-panel"><svg><use href="#i-loan"/></svg>Grant a loan</button>
+  </div>
+</div>
+
+{#  The borrower is a constructor's entry in a season still running: a
+    finished season's books are closed. The same form sits on each of
+    those entries' own pages, in their Credit panel.  #}
+<div class="collapse" id="grant-panel">
+  <div class="collapse-inner">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-loan"/></svg>Grant a voluntary loan</div>
+        <span class="sort-note">10% interest, added to the season's budget straight away</span></div>
+      {% if borrowers %}
+      <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('grant_loan') }}"
+            data-confirm="Grant this voluntary loan at 10% interest?">
+        <div class="fgrid" style="--cols: 3">
+          <div class="field span-2">
+            <label for="ln-who">Borrower — a season entry in a running season</label>
+            <select id="ln-who" name="team_entry_id" required>
+              <option value="">— Select —</option>
+              {% for b in borrowers %}<option value="{{ b.id }}">{{ b.team_name }} · {{ b.champ_name }} S{{ b.season_number }} · budget {{ b.current_budget | compact }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="ln-amt">Amount</label>
+            <input id="ln-amt" type="number" name="amount" step="0.01" min="1" required>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Grant</button>
+          <button class="btn btn-ghost" type="button" data-toggle="#grant-panel">Cancel</button>
+        </div>
+      </form>
+      {% else %}
+      <div class="empty">No season is running, so nobody can borrow. Credit opens when a season does.</div>
+      {% endif %}
+    </div>
   </div>
 </div>
 
@@ -39,7 +75,7 @@
   <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr>
-        <th>#</th><th>Team</th><th class="t-right">Principal</th><th class="t-right">Interest</th>
+        <th>#</th><th>Season entry</th><th class="t-right">Principal</th><th class="t-right">Interest</th>
         <th class="t-right">Total Due</th><th>Type</th><th>Taken</th><th>Status</th><th class="t-right">Actions</th>
       </tr></thead>
       <tbody>
@@ -47,7 +83,8 @@
         {% set due = l.principal_amount * (1 + l.interest_rate) %}
         <tr>
           <td class="t-num">{{ l.id }}</td>
-          <td class="t-strong">{{ l.team_name }}</td>
+          <td class="t-strong"><a class="plain" href="{{ url_for('team_profile', tid=l.team_entry_id) }}">{{ l.team_name }}</a>
+            <span class="pill pill-grey">{{ l.champ_name }} S{{ l.season_number }}</span></td>
           <td class="t-right"><span class="money">{{ l.principal_amount | money }}</span></td>
           <td class="t-right t-num">{{ (l.interest_rate * 100) | round | int }}%</td>
           <td class="t-right"><span class="money {{ 'neg-val' if not l.is_paid }}">{{ due | money }}</span></td>

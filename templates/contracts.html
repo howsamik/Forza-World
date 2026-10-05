@@ -24,11 +24,15 @@
     ('stat-drivers','Drivers under contract'), ('table','Contract table')]) }}
 
 
-<div class="collapse" id="add-panel">
+{#  Opened from a season entry's page ("Sign a driver"), the form is
+    already open on that entry, and signing goes back there.  #}
+<div class="collapse{{ ' open' if pick }}" id="add-panel">
   <div class="collapse-inner">
     <div class="card">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Sign Contract</div></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Sign contract</div>
+        {% if back %}<a class="btn btn-ghost btn-sm" href="{{ back }}"><svg><use href="#i-back"/></svg>Back to the season entry</a>{% endif %}</div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_contract') }}">
+        {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
         <div class="fgrid" style="--cols: 4">
           <div class="field">
             <label for="co-driver">Driver</label>
@@ -38,11 +42,12 @@
             </select>
           </div>
           <div class="field">
-            <label for="co-team">Team entry (live seasons)</label>
+            <label for="co-team">Season entry</label>
             <select id="co-team" name="team_entry_id" required>
               <option value="">— Select —</option>
-              {% for t in teams %}<option value="{{ t.id }}">{{ t.team_name }} · {{ t.year_name }} S{{ t.season_number }}</option>{% endfor %}
+              {% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if t.id == pick }}>{{ t.team_name }} · {{ t.champ_name }} S{{ t.season_number }}</option>{% endfor %}
             </select>
+            <div class="hint">A constructor's entry in a running season. To sign for an entry in a finished season, use Sign a driver on that entry's page.</div>
           </div>
           <div class="field">
             <label for="co-role">Role</label>
@@ -102,7 +107,7 @@
   <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr>
-        <th>Driver</th><th>No.</th><th>Team</th><th>Season</th><th>Role</th><th>Seat</th>
+        <th>Driver</th><th>No.</th><th>Season entry</th><th>Season</th><th>Role</th><th>Seat</th>
         <th class="t-right">Salary</th><th class="t-right">Years</th><th class="t-right">Actions</th>
       </tr></thead>
       <tbody data-reorder="contracts">
@@ -110,8 +115,8 @@
         <tr data-id="{{ c.id }}">
           <td class="t-strong">{{ c.driver_name }}</td>
           <td><span class="num-plate" style="min-width:30px;height:30px;font-size:13px">{{ c.race_number if c.race_number is not none else '—' }}</span></td>
-          <td>{{ c.team_name }}</td>
-          <td><span class="pill pill-violet">{{ c.year_name }} S{{ c.season_number }}</span></td>
+          <td><a class="plain" href="{{ url_for('team_profile', tid=c.team_entry_id) }}">{{ c.team_name }}</a></td>
+          <td><span class="pill pill-violet" title="{{ c.year_name }}">{{ c.champ_name }} S{{ c.season_number }}</span></td>
           <td>{{ c.role or '—' }}</td>
           <td>{% if c.priority_order %}<span class="pos {{ 'pos-1' if c.priority_order == 1 else 'pos-2' }}">{{ c.priority_order }}</span>{% else %}<span class="pill pill-grey">Reserve</span>{% endif %}</td>
           <td class="t-right"><span class="money">{{ c.salary | money }}</span></td>

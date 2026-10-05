@@ -177,6 +177,21 @@
 <span class="vtl-span">S{{ it.first }}{% if it.last != it.first %}–S{{ it.last }}{% endif %}{% if it.rows | length > 1 %} <i>· {{ it.rows | length }} seasons</i>{% endif %}</span>
 {% endmacro %}
 
+{# Every season of one spell, as chips.
+   A spell - a run of seasons under one name - has no page of its own; its
+   seasons do. So a spell is not a link, and each chip is: that season's
+   entry, with where it finished. `here` marks the entry whose page this
+   is. The rows come from lineage_seasons() in app.py. #}
+{% macro stint_chips(it, here=None) %}
+<div class="flag-row sn-row">
+  {% for r in it.rows %}
+  <a class="flag-tag sn{{ ' on' if r.id == here }}{{ (' sn-p' ~ r.pos) if r.pos and r.pos <= 3 and r.is_completed }}"
+     href="{{ url_for('team_profile', tid=r.id) }}"{% if r.id == here %} aria-current="page"{% endif %}
+     title="{{ r.champ_name }} season {{ r.season_number }} · {{ r.team_name }}{% if r.pos %} · {{ 'finished' if r.is_completed else 'running' }} P{{ r.pos }}{% endif %}{{ ' · Crown Championship' if r.crown }}">S{{ r.season_number }}{% if r.pos %}<b>P{{ r.pos }}</b>{% endif %}</a>
+  {% endfor %}
+</div>
+{% endmacro %}
+
 {# A lifecycle state, written out. The old badge said LIVE for everything
    and struck the word through when it wasn't, which reads as a glitch
    rather than a state. Kinds: live, done, idle, soon. #}

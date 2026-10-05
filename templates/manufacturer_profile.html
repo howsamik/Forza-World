@@ -30,14 +30,17 @@
 
 {{ ui.shelf('manufacturer', [
     ('stat-wins','Wins'), ('stat-podiums','Podiums'), ('stat-points','Points'),
-    ('stat-supplied','Teams supplied'), ('timeline','Supply timeline')]) }}
+    ('stat-supplied','Constructors supplied'), ('timeline','Supply timeline')]) }}
 
 <div class="wgrid" data-wgrid="manufacturer">
 
 {{ ui.stat_tile('stat-wins', 'Wins', manufacturer.stat_total_wins or 0, 'i-trophy') }}
 {{ ui.stat_tile('stat-podiums', 'Podiums', manufacturer.stat_total_podiums or 0, 'i-result') }}
 {{ ui.stat_tile('stat-points', 'Points', manufacturer.stat_total_points or 0, 'i-bolt') }}
-{{ ui.stat_tile('stat-supplied', 'Teams supplied', timeline | length, 'i-team') }}
+{#  Constructors, not seasons: one lineage powered for twenty seasons is
+    one team supplied, not twenty.  #}
+{{ ui.stat_tile('stat-supplied', 'Constructors supplied', timeline | map(attribute='franchise_id') | unique | list | length, 'i-team',
+                sub=(timeline | length) ~ ' season entr' ~ ('y' if timeline | length == 1 else 'ies')) }}
 
 <div class="widget" data-id="timeline" style="--w:8; --h:6">
   <div class="card reveal" style="height:100%">

@@ -83,7 +83,57 @@ A team entry is derived by grouping a lineage's season rows on
 *does* start a new entry (Alpine → Renault Sport, Lotus Formula X → House
 Lotus). `entry_name` is the manual override for a name that changes while
 the entry does not — a title sponsor joining it, as in NEOM CycloneFox
-Motorsport or NEOM Audi Sport. It is editable on the team-entry form.
+Motorsport or NEOM Audi Sport. It is editable on the season entry form.
+
+**A season entry is one season of a lineage, and has no list of its own.**
+The user's rule, 2026-10-05: "Each individual team in each season is part
+of a lineage" - the flat Teams list, which drew 321 `team_entry` rows as 321
+teams, "should not exist as such anymore". The TABLE is untouched (see
+above: do not flatten it). What changed is where a row is found:
+
+- `/teams` is a redirect to Constructors (`list_teams`, kept so an old
+  address lands somewhere). Nothing may link to it; `TestTheFlatTeamListIsGone`
+  scans every template and page. There is no "Teams" in the Paddock, which is
+  Contracts and Loans.
+- A season entry is reached two ways only: from its **lineage** (the
+  profile's Season entries table, one row per season under a heading per
+  championship) or from its **season** (the season page's Constructors
+  table). `/franchises` is the one registry of teams, so its search matches
+  any name a lineage raced under and its engine suppliers - "Alpine" has to
+  find Renault Sport - and each row carries the spans it raced in and its
+  entries in a running season.
+- Its page (`/teams/<id>`, endpoint still `team_profile` so the links into it
+  did not change) says whose season it is: the back link and the line under
+  the title name the lineage AND the season, the walker steps to the lineage's
+  previous and next season in that championship, and every season of the
+  lineage is a chip with this one marked. `/teams` sits under the **World**
+  hub in `base.html`, in the hubs table and in both hidden navs' own tuples.
+- `lineage_seasons(fid)` is the one row set for all of that - the table, the
+  spell chips, the walker - with `pos` from `constructor_ranks()`, so the
+  finish agrees with the hub and exists for Formula S. Do not write a second
+  query for a lineage's seasons.
+- **Anything that spans seasons links to the lineage; anything inside one
+  season links to the season entry.** A spell (a run of seasons under one
+  name) is not a page: its title is not a link, and each of its seasons is a
+  chip (`ui.stint_chips`). Linking a spell to its first season is what left
+  most season entries unreachable from their own lineage.
+- A new one starts from its lineage: `/teams/new` is the form when it knows
+  the lineage ("Enter a season", on the lineage) and asks for it first when it
+  only knows the season ("Enter a constructor", on the season page), listing
+  the constructors that raced the season before at the top. The form opens on
+  what the lineage carried - name, team entry, engine supplier, and any livery
+  it really has. **Never a placeholder**: an empty colour box stores NULL, the
+  pickers carry no `name`, and `livery()` derives a colour until one is set.
+  Refusals re-render the form with what was typed. Registering and editing
+  share `_team_form.html`, so the two forms cannot grow apart.
+- Delete is on the edit page and says what blocks it (`_entry_blockers`);
+  it lands on the lineage. Credit is for a running season on both entrances
+  (`_grant_voluntary_loan`): the entry's own Credit panel and the ledger's
+  grant form.
+
+The season entry page is the one profile that is still not a widget grid.
+When it is converted, do not name its grid `teams`: stale `ifma-wgrid-teams`
+and `ifma-order-teams` keys from the deleted list are still in browsers.
 
 Each derived entry carries its own colours and its own share of the record.
 The constructor carries the totals, **kept per championship**, because a
@@ -295,7 +345,8 @@ EXISTS` — that is safe for existing databases.
 `fmt_compact` for currency, `prestige_rank` for prestige tiers, `flag_svg` for
 nationality flags, `save_upload` / `delete_upload` for images, `_safe_delete`
 for delete routes, `get_setting` / `set_setting` for settings,
-`franchise_chain` and `franchise_name_history` for lineage display.
+`franchise_chain` for a lineage's succession and `lineage_seasons` for its
+seasons.
 
 **Inter is served, not fetched.** `fonts/Inter.ttf` and `Inter-Italic.ttf`
 are the two variable faces, served by the `/fonts/<name>` route from a
@@ -377,8 +428,11 @@ entries has a real `color_primary`, so `livery(color, name)` falls back
 to the same stable per-name hue that draws the team's generated badge —
 without it every tinted row would be the one fallback shade and the
 colour would distinguish nothing. A real livery entered later overrides
-it. The "Livery" swatch column still shows the stored colours, unset and
-grey, because that column is a record, not a distinguisher.
+it. The "Livery" swatch column (on a lineage's Season entries table) shows
+the stored colours only, an unset one drawn as an empty dashed box, because
+that column is a record, not a distinguisher - and so does the season entry's
+own page, which takes its tone from `livery()` rather than painting an unset
+team violet and cyan.
 
 Controls are full pills. Nav rows are pills. Tabs sit in one pill-shaped
 well. Chips are tonal with no ring. Fields are tonal wells, not black boxes.
@@ -768,7 +822,15 @@ of twenty seasons is meant to be read as a grid.
 machinery in `base.html` is generic and keyed by `data-wgrid="<name>"`, with
 the layout kept per grid in `localStorage`. Use the `layout_bar`, `shelf`,
 and `stat_tile` macros in `_components.html`; a new page gets a grid by
-following any converted page, not by writing fresh markup.
+following any converted page, not by writing fresh markup. (The season
+entry page, `team_profile.html`, is the one profile not converted yet.)
+
+A panel added to a page AFTER a layout was saved is in no saved order. The
+loader places it directly after the panel it follows in the template,
+wherever that panel has been dragged to - it used to be left first on the
+page, above the stat tiles, on every page of the kind. So a new panel needs
+no layout-version bump; put it after a panel that is always emitted, add it
+to the page's `ui.shelf`, and never wrap it in `{% if %}`.
 
 A panel marked **`data-fit`** opens exactly tall enough, in whole grid rows,
 that nothing in it scrolls; its `--h` in the template is only an estimate to

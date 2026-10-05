@@ -1,116 +1,42 @@
 {% extends "base.html" %}
 {% import "_components.html" as ui %}
-{% block title %}Edit Team{% endblock %}
+{% block title %}Edit {{ team.team_name }} · {{ team.champ_name }} S{{ team.season_number }}{% endblock %}
 {% block page %}
 
-<a class="back-link reveal" href="{{ url_for('team_profile', tid=team.id) }}"><svg><use href="#i-back"/></svg>Back to Profile</a>
+<a class="back-link reveal" href="{{ back or url_for('team_profile', tid=team.id) }}"><svg><use href="#i-back"/></svg>Back to {{ team.team_name }}</a>
 
 <div class="page-head reveal">
   <div>
-    <div class="eyebrow"><i class="tone-dot"></i> Paddock · #{{ team.id }}</div>
-    <h1 class="page-title">Edit team entry</h1>
-    <p class="page-sub">{{ team.team_name }}</p>
+    <div class="eyebrow"><i class="tone-dot"></i> Constructors · {{ team.franchise_name }}</div>
+    <h1 class="page-title">Edit season entry</h1>
+    <p class="page-sub">{{ team.team_name }} · {{ team.champ_name }} season {{ team.season_number }}</p>
   </div>
 </div>
 
 <div class="card fcard reveal">
   <form class="card-pad" method="post" enctype="multipart/form-data">
+    {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
 
-    {% call ui.section('Entry', 'This team in this one season: which lineage it belongs to and whose engines it runs.', 2) %}
-      <div class="field">
-        <label for="t-name">Team name</label>
-        <input id="t-name" type="text" name="team_name" value="{{ team.team_name }}" required>
-      </div>
-      <div class="field">
-        <label for="t-entry">Team entry</label>
-        <input id="t-entry" type="text" name="entry_name" list="entry-names"
-               value="{{ team.entry_name or '' }}" placeholder="{{ team.team_name }}">
-        <datalist id="entry-names">
-          {% for e in sibling_entries %}<option value="{{ e }}">{% endfor %}
-        </datalist>
-        <div class="hint">Which run of seasons this one belongs to. Blank lets the team name group
-          it — right for an ordinary rename. Fill it in when the name changed but the entry did not.</div>
-      </div>
-      <div class="field">
-        <label for="t-fr">Constructors lineage</label>
-        <select id="t-fr" name="franchise_id" required>
-          {% for f in franchises %}<option value="{{ f.id }}" {{ 'selected' if f.id == team.franchise_id }}>{{ f.original_name }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="t-manu">Manufacturer</label>
-        <select id="t-manu" name="manufacturer_id" required>
-          {% for m in manufacturers %}<option value="{{ m.id }}" {{ 'selected' if m.id == team.manufacturer_id }}>{{ m.name }}</option>{% endfor %}
-        </select>
-      </div>
-    {% endcall %}
-
-    {% call ui.section('Car', 'What this entry named its chassis and engine this season.', 2) %}
-      <div class="field">
-        <label for="t-car">Car model</label>
-        <input id="t-car" type="text" name="car_model" value="{{ team.car_model or '' }}" placeholder="e.g. FFXevo3">
-      </div>
-      <div class="field">
-        <label for="t-eng">Engine model</label>
-        <input id="t-eng" type="text" name="engine_model" value="{{ team.engine_model or '' }}" placeholder="e.g. FlareEvo3">
-      </div>
-    {% endcall %}
-
-    {% call ui.section('Money and standing', 'Its budget, its strikes, and where it finished.', 3) %}
-      <div class="field">
-        <label for="t-budget">Current budget</label>
-        <input id="t-budget" type="number" name="current_budget" step="0.01" value="{{ team.current_budget }}" required>
-      </div>
-      <div class="field">
-        <label for="t-strikes">Strikes</label>
-        <input id="t-strikes" type="number" name="strikes" min="0" value="{{ team.strikes }}" required>
-      </div>
-      <div class="field">
-        <label for="t-wcc">Final WCC position</label>
-        <input id="t-wcc" type="number" name="wcc_position" min="1" max="30"
-               value="{{ team.wcc_position or '' }}" placeholder="Empty while it runs">
-      </div>
-      <div class="hint wide">The WCC position is the recorded result. Standings elsewhere are computed from the season's points scoring.</div>
-    {% endcall %}
-
-    {% call ui.section('Livery', 'Its colours this season — the tint behind its rows and names across the app.', 3) %}
-      <div class="field">
-        <label>Primary</label>
-        <div class="color-pair">
-          <input type="color" value="{{ team.color_primary or '#ff2e63' }}">
-          <input type="text" name="color_primary" placeholder="#ff2e63" value="{{ team.color_primary or '' }}">
-        </div>
-      </div>
-      <div class="field">
-        <label>Secondary</label>
-        <div class="color-pair">
-          <input type="color" value="{{ team.color_secondary or '#8b5cf6' }}">
-          <input type="text" name="color_secondary" placeholder="#8b5cf6" value="{{ team.color_secondary or '' }}">
-        </div>
-      </div>
-      <div class="field">
-        <label>Accent</label>
-        <div class="color-pair">
-          <input type="color" value="{{ team.color_accent or '#00d4ff' }}">
-          <input type="text" name="color_accent" placeholder="#00d4ff" value="{{ team.color_accent or '' }}">
-        </div>
-      </div>
-    {% endcall %}
-
-    {% call ui.section('Logo', 'This season only. Leave it empty and the lineage\'s logo shows.', 1) %}
-      <div class="field">
-        {{ ui.uploader('logo_image', url_for('uploaded_file', filename=team.logo_image) if team.logo_image else None, contain=True, label='Replace the logo (leave empty to keep current)') }}
-        {% if team.logo_image %}
-        <label class="check-row" style="margin-top:8px"><input type="checkbox" name="remove_logo" value="1"> Remove current logo</label>
-        {% endif %}
-      </div>
-    {% endcall %}
+    {% include "_team_form.html" %}
 
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save team entry</button>
-      <a class="btn btn-ghost" href="{{ url_for('team_profile', tid=team.id) }}">Cancel</a>
+      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save season entry</button>
+      <a class="btn btn-ghost" href="{{ back or url_for('team_profile', tid=team.id) }}">Cancel</a>
     </div>
   </form>
 </div>
+
+{#  Always here, like every other piece of the page. When something still
+    hangs off the entry it says what, instead of offering a button that
+    would only be refused.  #}
+{% if blockers %}
+<p class="hint reveal" style="margin-top:14px">This season entry cannot be deleted while it still has
+  {{ blockers | join(', ') }}. Remove those first.</p>
+{% else %}
+<form method="post" action="{{ url_for('delete_team', tid=team.id) }}" style="margin-top:14px"
+      data-confirm="Delete {{ team.team_name }}'s entry in {{ team.champ_name }} season {{ team.season_number }}? Nothing else depends on it.">
+  <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg>Delete this season entry</button>
+</form>
+{% endif %}
 
 {% endblock %}

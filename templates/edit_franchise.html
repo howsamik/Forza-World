@@ -45,7 +45,7 @@
       </div>
     {% endcall %}
 
-    {% call ui.section('Logo', 'Shown wherever the team appears. A single season can still override it on its team entry.', 1) %}
+    {% call ui.section('Logo', 'Shown wherever the team appears. A single season can still override it on its season entry.', 1) %}
       <div class="field">
         {{ ui.uploader('logo_image', url_for('uploaded_file', filename=franchise.logo_image) if franchise.logo_image else None, contain=True, label='Drop a logo or click to browse') }}
         {% if franchise.logo_image %}

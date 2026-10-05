@@ -914,6 +914,43 @@ label.rule { cursor: pointer; }
 .pill.is-off { color: var(--text-3); background: transparent;
                border: 1px dashed var(--stroke-hi); text-decoration: none; }
 a.pill.is-off:hover { color: var(--text-2); border-color: var(--text-3); }
+/* A control that is in its place but has nowhere to go - the walker at
+   the first or last season of a run. */
+.btn.is-off { opacity: .38; pointer-events: none; }
+
+/* ── A season entry: one season of a constructor lineage ──
+   Under its title, whose season it is and which season: both parents. */
+.entry-of { margin-top: 6px; font-size: 14px; color: var(--text-2); }
+.entry-of a { color: var(--text-1); font-weight: 700; text-decoration: none;
+              border-bottom: 1px solid color-mix(in srgb, var(--tone, var(--accent)) 55%, transparent); }
+.entry-of a:hover { border-bottom-color: var(--text-1); }
+/* Season chips under a spell: every season is a link, with its finish. */
+.sn-row { margin-top: 8px; }
+.flag-tag.sn { padding: 3px 9px; gap: 5px; }
+.flag-tag.sn b { font-size: 10.5px; color: var(--text-3); }
+.flag-tag.sn-p1 b { color: var(--gold); }
+.flag-tag.sn-p2 b { color: var(--silver); }
+.flag-tag.sn-p3 b { color: var(--bronze); }
+/* The lineage's season table: a compact row per season. */
+.tbl.se tbody td { padding-top: 9px; padding-bottom: 9px; }
+.tbl.se .se-drv { white-space: normal; min-width: 150px; max-width: 250px;
+                  font-size: 12.5px; line-height: 1.4; }
+.tbl.se .state { margin-left: 6px; }
+.tbl.se .pill-amber { margin-left: 6px; }
+/* The Constructors list: its spans may wrap, and it is a little tighter
+   sideways, so the row of pills never pushes the table past its panel. */
+.tbl.cl thead th, .tbl.cl tbody td { padding-left: 12px; padding-right: 12px; }
+.tbl.cl thead th:first-child, .tbl.cl tbody td:first-child { padding-left: 18px; }
+.tbl.cl .cl-raced { white-space: normal; min-width: 150px; line-height: 2.05; }
+.tbl.cl .cl-raced .pill { white-space: nowrap; }
+/* The amount box of a one-line form. */
+.row-input { width: 120px; padding: 6px 10px; font: inherit; font-size: 12.5px;
+             color: var(--text-1); background: rgba(0,0,0,.28);
+             border: 1px solid var(--stroke); border-radius: var(--r-xs); }
+.row-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+/* Links inside small print take the page's accent, not a brand colour. */
+.fact small a, .hint a, .empty a { color: var(--accent); }
+
 /* A results column whose rule is off this season. */
 .gt .gt-tot.off, .gt tbody .gt-tot.sub.off { color: var(--text-3); opacity: .55; font-weight: 600; }
 
@@ -1136,6 +1173,10 @@ tr.row-shine > td {
 .swatch { display: inline-block; width: 16px; height: 16px; border-radius: 5px;
           border: 1px solid rgba(255,255,255,.25); vertical-align: middle; }
 .swatch-row { display: inline-flex; gap: 5px; align-items: center; }
+/* A livery colour nobody set: drawn as empty, never filled in with a
+   placeholder that would read as a choice. */
+.swatch.is-unset { background: transparent; border-style: dashed;
+                   border-color: var(--stroke-hi); }
 .color-pair { display: flex; gap: 8px; align-items: center; }
 .color-pair input[type=color] { width: 42px; height: 38px; padding: 3px; cursor: pointer;
   background: rgba(0,0,0,.28); border: 1px solid var(--stroke); border-radius: var(--r-sm); }
@@ -3770,16 +3811,19 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
 </script>
 </head>
 {# The five hubs, once: the bar reads them for its links and active
-   state, and the body takes its tone from whichever owns this path. #}
+   state, and the body takes its tone from whichever owns this path.
+   /teams is under World: a season entry's page is one season of a
+   constructor lineage, so it lights Constructors' hub. There is no list
+   of teams, in the Paddock or anywhere. #}
 {% set hubs = [
       ('list_championships', 'i-trophy', 'Championships',
        ('/championships', '/eras', '/seasons', '/races', '/results')),
       ('timeline',       'i-year',  'Timeline',  ('/timeline',)),
       ('world',             'i-circuit','World',
        ('/world', '/circuits', '/drivers', '/staff', '/appointments',
-        '/franchises', '/manufacturers')),
+        '/franchises', '/teams', '/manufacturers')),
       ('paddock',           'i-team',   'Paddock',
-       ('/paddock', '/teams', '/contracts', '/loans')),
+       ('/paddock', '/contracts', '/loans')),
       ('list_news',         'i-news',   'Newsroom',  ('/news', '/channels')),
     ] %}
 {% set tone = namespace(v='') %}
@@ -3913,7 +3957,7 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
         </div>
       </div>
       <div class="island-item">
-        <a class="island-link {{ 'active' if request.path.startswith(('/circuits','/drivers','/staff','/appointments','/franchises','/manufacturers')) }}" href="{{ url_for('list_circuits') }}">
+        <a class="island-link {{ 'active' if request.path.startswith(('/circuits','/drivers','/staff','/appointments','/franchises','/teams','/manufacturers')) }}" href="{{ url_for('list_circuits') }}">
           <svg><use href="#i-circuit"/></svg><span class="lbl">World</span></a>
         <div class="subgraph">
           <a class="sub-node" href="{{ url_for('list_circuits') }}"><svg><use href="#i-circuit"/></svg>Circuits</a>
@@ -3924,10 +3968,9 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
         </div>
       </div>
       <div class="island-item">
-        <a class="island-link {{ 'active' if request.path.startswith(('/teams','/contracts','/loans')) }}" href="{{ url_for('list_teams') }}">
+        <a class="island-link {{ 'active' if request.path.startswith(('/paddock','/contracts','/loans')) }}" href="{{ url_for('paddock') }}">
           <svg><use href="#i-team"/></svg><span class="lbl">Paddock</span></a>
         <div class="subgraph">
-          <a class="sub-node" href="{{ url_for('list_teams') }}"><svg><use href="#i-team"/></svg>Teams</a>
           <a class="sub-node" href="{{ url_for('list_contracts') }}"><svg><use href="#i-contract"/></svg>Contracts</a>
           <a class="sub-node" href="{{ url_for('list_loans') }}"><svg><use href="#i-loan"/></svg>Loans</a>
         </div>
@@ -3978,14 +4021,12 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
         <svg><use href="#i-helmet"/></svg>Drivers</a>
       <a class="nav-link {{ 'active' if path.startswith(('/staff','/appointments')) }}" href="{{ url_for('list_staff') }}">
         <svg><use href="#i-shield"/></svg>Staff</a>
-      <a class="nav-link {{ 'active' if path.startswith('/franchises') }}" href="{{ url_for('list_franchises') }}">
+      <a class="nav-link {{ 'active' if path.startswith(('/franchises', '/teams')) }}" href="{{ url_for('list_franchises') }}">
         <svg><use href="#i-shield"/></svg>Constructors</a>
       <a class="nav-link {{ 'active' if path.startswith('/manufacturers') }}" href="{{ url_for('list_manufacturers') }}">
         <svg><use href="#i-factory"/></svg>Manufacturers</a>
 
       <div class="nav-label">Paddock</div>
-      <a class="nav-link {{ 'active' if path.startswith('/teams') }}" href="{{ url_for('list_teams') }}">
-        <svg><use href="#i-team"/></svg>Teams</a>
       <a class="nav-link {{ 'active' if path.startswith('/contracts') }}" href="{{ url_for('list_contracts') }}">
         <svg><use href="#i-contract"/></svg>Contracts</a>
       <a class="nav-link {{ 'active' if path.startswith('/loans') }}" href="{{ url_for('list_loans') }}">
@@ -4039,7 +4080,10 @@ document.querySelectorAll('.reveal').forEach(function (el, i) {
   var t = document.querySelector('.main .page-title'),
       c = document.getElementById('fwCrumb');
   if (!t || !c || !('IntersectionObserver' in window)) return;
-  c.textContent = t.textContent.replace(/\s+/g, ' ').trim();
+  /* data-crumb where the title alone would not place the page: a season
+     entry's title is the name it raced under that season, and twenty
+     seasons can share one. */
+  c.textContent = (t.getAttribute('data-crumb') || t.textContent).replace(/\s+/g, ' ').trim();
   new IntersectionObserver(function (es) {
     var e = es[0];
     c.classList.toggle('show', !e.isIntersecting && e.boundingClientRect.top < 120);
@@ -4644,10 +4688,15 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
      that would take a panel the user deliberately showed off the page. */
   try { localStorage.setItem(verKey, String(LAYOUT_VERSION)); } catch (e) {}
   if (saved) {
-    var map = {}; widgets().forEach(function (w) { map[w.getAttribute('data-id')] = w; });
+    /* The order the template wrote them in, before the saved order is
+       applied: it is where a panel the layout has never seen belongs. */
+    var tmpl = widgets();
+    var known = {};
+    var map = {}; tmpl.forEach(function (w) { map[w.getAttribute('data-id')] = w; });
     saved.forEach(function (s) {
       var w = map[s.id];
       if (!w) return;
+      known[s.id] = true;
       if (s.w) w.style.setProperty('--w', s.w);
       if (s.h) w.style.setProperty('--h', s.h);
       if (s.sized) w.dataset.sized = '1';
@@ -4659,6 +4708,18 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
          said it was on the page. */
       w.style.display = s.hidden ? 'none' : '';
       grid.appendChild(w);
+    });
+    /* A panel added to the page after the layout was saved is in no saved
+       order. Left alone it stayed where the template put it while every
+       saved panel was re-appended after it - so it opened as the FIRST
+       thing on the page, above the stat tiles, on every page of the kind.
+       Each one goes directly after the panel it follows in the template,
+       wherever the user has dragged that panel to. Walked in template
+       order, so the panel before it has always been placed already. */
+    tmpl.forEach(function (w, i) {
+      if (known[w.getAttribute('data-id')]) return;
+      if (i === 0) grid.insertBefore(w, grid.firstChild);
+      else tmpl[i - 1].after(w);
     });
   }
   // controls injected per widget

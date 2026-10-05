@@ -176,10 +176,28 @@ rows sharing a name. — **Built** (agreed 2026-09-08).
 **Written team history** — long-form prose on the franchise, shown on the
 profile and editable on the franchise form. — **Built**.
 
-A team's presence in one season is a **team entry**, which carries that
+A lineage's presence in one season is a **season entry**, which carries that
 season's own budget, colours, manufacturer and logo. A team changing engine
-supplier or livery between seasons creates a new entry rather than editing
-history.
+supplier or livery between seasons creates a new season entry rather than
+editing history. (A **team entry** is the run of seasons under one name,
+derived, with no page of its own.)
+
+**A season entry is part of its lineage, not a thing with a list of its
+own.** — **Built** 2026-10-05. There is no Teams list: `/teams` forwards to
+Constructors, which is the one registry and finds a lineage by any name it
+raced under or by its engines. A season entry is reached from its lineage
+(the profile's Season entries table: every season, under a heading per
+championship, with what it was entered as, its engines and car, where it
+finished, wins, podiums, drivers, budget and livery) or from its season. Its
+own page names both parents, walks to the lineage's previous and next season
+in that championship, and shows every season of the lineage as a chip. A new
+one is registered from the lineage ("Enter a season") or from a season page
+("Enter a constructor", which lists the constructors that raced the season
+before first), on a form that opens on the name, team entry, engine supplier
+and real livery the lineage carried and never stores a colour nobody chose.
+Any season can be entered, finished ones included. Delete is on the edit
+page and says what is in the way. Still open: the page itself is not a
+widget grid yet; "carry the whole grid forward" in one step is not built.
 
 Each team carries:
 
@@ -473,8 +491,10 @@ each with the link that fixes it. Contradictions should read zero. — **Built**
 backup API, and a CSV bundle with a README explaining how the ids join.
 Restoring is a manual file swap; there is no import. — **Built**
 
-**Search** — on drivers, teams, contracts, news, circuits, staff, constructors
-and manufacturers. — **Built**
+**Search** — on drivers, contracts, news, circuits, staff, constructors and
+manufacturers. Constructors are found by any name they raced under and by
+their engine suppliers as well as by their own name, since that list is the
+only list of teams. — **Built**
 
 **Glossary** (`/glossary`) — the three levels of "team" and the counting
 terms. — **Built**
@@ -520,7 +540,9 @@ reported on that basis. The runner moved to the end of the file on
 2026-09-12 and all 132 passed. Twelve more landed on 2026-09-13
 covering the gallery write routes and the year calendar — 144 now.
 
-**Most write routes still have no test.** The suite is 214 cases and
+**Most write routes still have no test.** The suite is 408 cases (the
+season-entry routes - register, edit, delete, loan - gained theirs on
+2026-10-05) and
 covers the logic that decides what the app *says* — standings, crowns,
 entry grouping, timelines, filters, export, the season board — but the
 write paths are where data gets corrupted silently. The results grid is

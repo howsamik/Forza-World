@@ -196,7 +196,9 @@
     {% else %}
     <div class="empty"><svg><use href="#i-helmet"/></svg><br>
       No drivers under contract for this season — there is nothing to fill in.<br>
-      <a href="{{ url_for('list_contracts') }}" style="color:var(--a3)">Sign some drivers</a> first.</div>
+      A driver signs for a constructor's entry in the season: open the entry from the
+      <a href="{{ url_for('season_detail', sid=season.id) }}">season page</a> and use Sign a driver,
+      or go to <a href="{{ url_for('list_contracts') }}">Contracts</a>.</div>
     {% endif %}
   </div>
 </form>

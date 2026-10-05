@@ -21,6 +21,8 @@
         <span class="league-badge" style="color:{{ rank_color }}; border-color:{{ rank_color }}66; background:{{ rank_color }}1a">★ {{ rank_label }} · {{ prestige }} PP</span>
       </div>
     </div>
+    <a class="btn btn-primary" href="{{ url_for('new_team', franchise_id=franchise.id, back=request.path) }}"
+       title="Register this constructor's entry in a season"><svg><use href="#i-plus"/></svg>Enter a season</a>
     <a class="btn btn-ghost" href="{{ url_for('compare', kind='constructors', id=franchise.id) }}"><svg><use href="#i-result"/></svg>Compare</a>
     <a class="btn btn-ghost" href="{{ url_for('edit_franchise', fid=franchise.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
   </div>
@@ -34,8 +36,8 @@
 {{ ui.shelf('franchise', [
     ('stat-wins','Wins'), ('stat-podiums','Podiums'), ('stat-titles','Titles'),
     ('stat-entries','Entries'), ('lineage','Lineage'), ('entries','Team entries'),
-    ('champs','By championship'),
-    ('history','Written history'), ('timeline','Season entries'),
+    ('champs','By championship'), ('seasons','Season entries'),
+    ('history','Written history'), ('timeline','Team entries over time'),
     ('staff','Staff timeline'), ('children','Successors')]) }}
 
 <div class="wgrid" data-wgrid="franchise">
@@ -44,7 +46,7 @@
   {{ ui.stat_tile('stat-podiums', 'Podiums', franchise.stat_total_podiums or 0, 'i-trophy') }}
   {{ ui.stat_tile('stat-titles', 'Titles', franchise.stat_championships or 0, 'i-trophy') }}
   {{ ui.stat_tile('stat-entries', 'Team entries', entries | length, 'i-shield',
-                  sub=(timeline | length) ~ ' seasons') }}
+                  sub=(timeline | length) ~ ' season entries') }}
 
   {# ── Succession chain ── #}
   <div class="widget" data-id="lineage" style="--w:4; --h:2">
@@ -143,6 +145,68 @@
     </div>
   </div>
 
+  {# ── Season entries ──
+     The lineage's seasons, one row each: this is where a season's team
+     lives. There is no list of them anywhere else - a season entry is one
+     season OF a lineage, so it is found on its lineage (here) or on its
+     season. Grouped under a heading per championship, since a lineage
+     can race in more than one and their season numbers would interleave.
+     Every column is on every row; a fact not recorded shows as not
+     recorded. No data-reorder: the order is the history. #}
+  <div class="widget" data-id="seasons" id="seasons" data-fit data-return-rows
+       style="--w:8; --h:{{ [2, ((timeline | length) * 0.55 + 2) | round(0, 'ceil') | int] | max }}">
+    <div class="card reveal" style="height:100%">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-era"/></svg>Season entries</div>
+        <span class="sort-note">{{ timeline | length }} season{{ '' if timeline | length == 1 else 's' }} entered · each opens that season of {{ franchise.original_name }}</span></div>
+      {% if entry_lanes %}
+      <div class="table-wrap wbody">
+        <table class="tbl se">
+          <thead><tr>
+            <th>Season</th><th>Entered as</th><th>Engines</th><th>Car</th>
+            <th class="t-center" title="Where it finished in the constructors' standings">Finish</th>
+            <th class="t-right">Wins</th><th class="t-right">Podiums</th>
+            <th>Drivers</th><th class="t-right">Budget</th><th>Livery</th><th class="t-right">Edit</th>
+          </tr></thead>
+          <tbody>
+            {% for lane in entry_lanes %}
+            {% set lg = LEAGUES.get(lane.tier, LEAGUES[3]) %}
+            <tr class="grp" style="--lane:{{ lg[1] }}"><td colspan="11">
+              <a class="plain" href="{{ url_for('championship_hub', cid=lane.id) }}">{{ lane.champ }}</a>
+              <span class="sort-note">{{ lg[0] }}</span></td></tr>
+            {% for it in lane.stints %}{% for t in it.rows %}
+            <tr class="livery" data-id="{{ t.id }}" style="--cp:{{ livery(t.color_primary, t.team_name) }}">
+              <td><a class="pill pill-grey" href="{{ url_for('season_detail', sid=t.season_id) }}"
+                     title="Open {{ t.champ_name }} season {{ t.season_number }}">S{{ t.season_number }}</a>
+                <span class="sort-note">{{ t.year_name }}</span></td>
+              <td class="t-strong"><a class="plain" href="{{ url_for('team_profile', tid=t.id) }}">{{ t.team_name }}</a>
+                {% if not t.is_completed %}{{ ui.state('live') }}{% endif %}
+                {% if t.crown %}<span class="pill pill-amber" title="Both titles this season">Crown Championship</span>{% endif %}</td>
+              <td>{{ t.manufacturer_name }}{% if t.engine_model %} <span class="sort-note">{{ t.engine_model }}</span>{% endif %}</td>
+              <td>{% if t.car_model %}{{ t.car_model }}{% else %}<span class="fade">—</span>{% endif %}</td>
+              <td class="t-center pc">{% if t.pos %}<span class="pos pos-sm {{ ('pos-' ~ t.pos) if t.pos <= 3 and t.is_completed else 'pos-x' }}"
+                    title="{{ 'Finished' if t.is_completed else 'Running' }} P{{ t.pos }}">{{ t.pos }}</span>{% else %}<span class="fade" title="No results and no recorded position">—</span>{% endif %}</td>
+              <td class="t-right t-num t-strong">{{ t.wins }}</td>
+              <td class="t-right t-num">{{ t.podiums }}</td>
+              <td class="se-drv">{% if t.drivers %}{{ t.drivers }}{% else %}<span class="fade">Nobody signed</span>{% endif %}</td>
+              <td class="t-right"><span class="money {{ 'neg-val' if t.current_budget < 0 else 'pos-val' }}">{{ t.current_budget | money }}</span></td>
+              <td><span class="swatch-row" title="{{ 'Livery this season' if t.color_primary else 'No livery set - the row colour is drawn from the name' }}">
+                {% for c in [t.color_primary, t.color_secondary, t.color_accent] %}<span class="swatch{{ '' if c else ' is-unset' }}"{% if c %} style="background:{{ c }}"{% endif %}></span>{% endfor %}</span></td>
+              <td class="fade"><div class="t-actions">
+                <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_team', tid=t.id, back=url_for('franchise_profile', fid=franchise.id, row=t.id)) }}"
+                   title="Edit this season entry" aria-label="Edit {{ t.team_name }}, season {{ t.season_number }}"><svg><use href="#i-edit"/></svg></a></div></td>
+            </tr>
+            {% endfor %}{% endfor %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty"><svg><use href="#i-era"/></svg><br>{{ franchise.original_name }} has not entered a season yet.
+        <a href="{{ url_for('new_team', franchise_id=franchise.id, back=request.path) }}">Enter it in one</a>.</div>
+      {% endif %}
+    </div>
+  </div>
+
   {# ── Written history ── #}
   {% if franchise.history %}
   <div class="widget" data-id="history" style="--w:8; --h:4">
@@ -158,11 +222,17 @@
   </div>
   {% endif %}
 
-  {# ── Season entries ── #}
+  {# ── Team entries over time ──
+     The spells: each run of seasons under one name, per championship.
+     This panel was titled "Season entries" while showing spells, and a
+     spell's title linked to its FIRST season only - which left every
+     other season of the lineage with no way in from its own lineage. A
+     spell is not a page, so its title is not a link now; each of its
+     seasons is, as a chip. #}
   <div class="widget" data-id="timeline" style="--w:8; --h:5">
     <div class="card reveal" style="height:100%">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-era"/></svg>Season Entries</div>
-        <span class="sort-note">Results, cars, suppliers and drivers over time</span></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-era"/></svg>Team entries over time</div>
+        <span class="sort-note">Each run of seasons under one name, and every season in it</span></div>
       <div class="wbody card-pad">
         {% if entry_lanes %}
         {{ ui.lane_open(entry_lanes) }}
@@ -170,12 +240,14 @@
           {{ ui.lane_head(lane) }}
           {% for it in lane.stints %}
           {% set t = it.row %}
-          {% set best = it.rows | selectattr('wcc_position') | map(attribute='wcc_position') | list %}
+          {#  Finished seasons only, and from the merged order - the raw
+              recorded column is empty for all of Formula S.  #}
+          {% set best = it.rows | selectattr('is_completed') | selectattr('pos') | map(attribute='pos') | list %}
           <div class="vtl-item {{ 'done' if it.rows[-1].is_completed }}"{% if t.color_primary %} style="--lane: {{ t.color_primary }}"{% endif %}>
             <div class="vtl-head">
               {% if best %}<span class="wcc p{{ best | min if best | min <= 3 else 'x' }}"
-                    title="Best finish across this spell">{{ best | min }}</span>{% endif %}
-              <span class="vtl-title"><a class="plain" href="{{ url_for('team_profile', tid=t.id) }}">{{ it.key }}</a></span>
+                    title="Best finish across these seasons">{{ best | min }}</span>{% endif %}
+              <span class="vtl-title">{{ it.key }}</span>
               {% if not it.rows[-1].is_completed %}<span class="pill pill-green"><span class="dot"></span>Running</span>{% endif %}
               {{ ui.span(it) }}
             </div>
@@ -190,6 +262,7 @@
                 {% if engines %}<span class="spec"><span class="k">Engines</span><span class="v">{{ engines | join(', ') }}</span></span>{% endif %}
               </div>
               {% endif %}
+              {{ ui.stint_chips(it) }}
             </div>
           </div>
           {% endfor %}

@@ -1957,7 +1957,7 @@ def take_voluntary_loan(team_entry_id, amount):
         "SELECT * FROM team_entry WHERE id = ?", (team_entry_id,)
     ).fetchone()
     if te is None:
-        return "Team entry not found."
+        return "Season entry not found."
 
     if te["current_budget"] < 0:
         return "Team is in debt -- voluntary loans are not available (emergency loan required)."
@@ -2187,7 +2187,8 @@ def world():
     cards = _hub_counts(db, [
         ("Drivers", "The grid roster, numbers and career stats", "i-helmet",
          "list_drivers", "SELECT COUNT(*) FROM driver"),
-        ("Constructors", "Lineages and how they passed on", "i-shield",
+        ("Constructors", "Lineages, every season they entered, and how "
+                         "they passed on", "i-shield",
          "list_franchises", "SELECT COUNT(*) FROM franchise"),
         ("Staff", "CEOs and engineers, and where they served", "i-shield",
          "list_staff", "SELECT COUNT(*) FROM staff"),
@@ -2205,11 +2206,13 @@ def world():
 
 @app.route("/paddock")
 def paddock():
-    """Everything that belongs to one season's entry list."""
+    """The dealings of a season: who signed for whom, and who borrowed.
+
+    The teams themselves are not here. A season's team is one season of a
+    constructor lineage, and is reached through its lineage or through
+    its season - there is no list of them as things in their own right."""
     db = get_flask_db()
     cards = _hub_counts(db, [
-        ("Teams", "Per-season entries, liveries and budgets", "i-team",
-         "list_teams", "SELECT COUNT(*) FROM team_entry"),
         ("Contracts", "Who drove for whom, and in which seat", "i-contract",
          "list_contracts", "SELECT COUNT(*) FROM contract"),
         ("Loans", "The credit ledger", "i-loan",
@@ -2217,8 +2220,8 @@ def paddock():
     ])
     return render_template("hub.html", hub={
         "eyebrow": "Paddock", "title": "Paddock", "accent": "",
-        "sub": "A season's entry list: the teams that registered, who they "
-               "signed, and what it cost them.",
+        "sub": "The dealings of a season: who each constructor signed, and "
+               "what it borrowed.",
     }, cards=cards)
 
 
@@ -2919,11 +2922,15 @@ def health_checks():
             GROUP BY te.season_id
             HAVING SUM(CASE WHEN te.wcc_position IS NOT NULL THEN 1 ELSE 0 END) > 0
                AND SUM(CASE WHEN te.wcc_position IS NULL THEN 1 ELSE 0 END) > 0)""")
-    orphan_pos = q("""
-        SELECT COUNT(*) FROM team_entry te WHERE te.wcc_position IS NOT NULL
+    orphan_sql = """
+        FROM team_entry te WHERE te.wcc_position IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM race_result rr
             JOIN race r ON r.id = rr.race_id
-            WHERE rr.team_entry_id = te.id AND r.season_id = te.season_id)""")
+            WHERE rr.team_entry_id = te.id AND r.season_id = te.season_id)"""
+    orphan_pos = q("SELECT COUNT(*)" + orphan_sql)
+    # No page lists season entries any more, so the link goes to the
+    # first one at fault - on its form, where the position is typed.
+    orphan_first = db.execute("SELECT te.id" + orphan_sql + " LIMIT 1").fetchone()
     groups.append(("Contradictions", "i-shield",
         "A number that disagrees with what it is derived from. These are bugs, not backlog.", [
         ("Driver stats vs their results", bad_drivers, q("SELECT COUNT(*) FROM driver"),
@@ -2933,7 +2940,9 @@ def health_checks():
         ("Race numbers shared in one season", dupes, None,
          url_for("list_drivers"), "Two drivers claiming one number in the same season."),
         ("Recorded finishes with no results", orphan_pos, None,
-         url_for("list_teams"), "A season entry with a final position but no races to support it."),
+         url_for("edit_team", tid=orphan_first["id"]) if orphan_first
+         else url_for("list_franchises"),
+         "A season entry with a final position but no races to support it."),
         ("Raced circuits with no GP tag", untagged_circuits, None,
          url_for("list_circuits"),
          "A season's results table has one column per round headed by the "
@@ -2954,7 +2963,7 @@ def health_checks():
     # ── Gaps: fields that exist and are empty ───────────────────────
     groups.append(("Gaps to fill", "i-grip",
         "Fields the app shows and the data does not have yet. Bulk entry is the fast way in.", [
-        ("Team liveries",
+        ("Season entries with no livery",
          q("SELECT COUNT(*) FROM team_entry WHERE color_primary IS NULL OR color_primary = ''"),
          q("SELECT COUNT(*) FROM team_entry"), url_for("bulk_liveries"),
          "Until these are set, a team's colour on any table is derived from its name."),
@@ -3003,7 +3012,7 @@ def health_checks():
         ("Circuits never raced on",
          q("SELECT COUNT(*) FROM circuit WHERE id NOT IN (SELECT circuit_id FROM race)"),
          q("SELECT COUNT(*) FROM circuit"), url_for("list_circuits"), ""),
-        ("Constructors with no entries",
+        ("Constructors with no season entries",
          q("SELECT COUNT(*) FROM franchise WHERE id NOT IN (SELECT franchise_id FROM team_entry)"),
          q("SELECT COUNT(*) FROM franchise"), url_for("list_franchises"), ""),
         # A backup nobody has looked at in a month is not a backup. The
@@ -3564,15 +3573,20 @@ GLOSSARY = [
         ("Constructor lineage", "The permanent identity — the whole thing, "
             "across every rename and every championship. This is what a "
             "constructor's totals belong to, and what the Constructors page "
-            "lists. Called a lineage because it survives its own names."),
+            "lists. Called a lineage because it survives its own names. It "
+            "is the only one of the three with a list of its own: there is "
+            "no list of teams."),
         ("Team entry", "One run of seasons the lineage raced under a single "
             "name. Alpine and Renault Sport are two entries of one lineage; "
             "a title sponsor joining the name does not start a new one. Each "
-            "entry has its own colours and its own share of the record."),
-        ("Season entry", "That team in one specific season, carrying that "
-            "season's budget, livery, manufacturer, car and line-up. "
-            "Changing engine supplier between seasons makes a new season "
-            "entry, never an edit to the last one."),
+            "entry has its own colours and its own share of the record. It "
+            "has no page: it is a panel on its lineage's page."),
+        ("Season entry", "One season of a lineage, carrying that season's "
+            "budget, livery, manufacturer, car and line-up. Changing engine "
+            "supplier between seasons makes a new season entry, never an "
+            "edit to the last one. It is a page under its lineage, reached "
+            "from the lineage's Season entries or from the season it was "
+            "entered in - never from a list of its own."),
         ("Manufacturer", "The engine supplier. A manufacturer powers teams; "
             "it does not enter the championship itself."),
         ("Driver contract", "One driver at one season entry: the seat, the "
@@ -3584,8 +3598,8 @@ GLOSSARY = [
     ("How results are counted", "i-trophy", [
         ("WDC", "The drivers' championship: the driver who finished a season "
                 "top of the points."),
-        ("WCC", "The constructors' championship: the team entry that finished "
-                "top. Where the source documents record a final position, "
+        ("WCC", "The constructors' championship: the season entry that "
+                "finished top. Where the source documents record a final position, "
                 "that record is the truth and the app follows it."),
         ("Crown Championship", "Both titles in one season - the drivers' "
                   "champion raced for the team that also won the "
@@ -6335,7 +6349,7 @@ def _validate_appointment(v):
     START is rejected. Positions compare as (year number, quarter), the
     same pairing ranges_overlap uses."""
     if not v["franchise_id"]:
-        return "Pick a team for the appointment."
+        return "Pick a constructor for the appointment."
     if not v["start_year_id"]:
         return "Start year is required."
     if v["start_quarter"] not in QUARTERS:
@@ -6556,9 +6570,10 @@ def franchise_entries(fid):
         SELECT rr.team_entry_id AS te, COUNT(*) races,
                SUM(CASE WHEN rr.finish_position = 1 AND rr.status = 'classified'
                         THEN 1 ELSE 0 END) wins,
-               SUM(CASE WHEN rr.finish_position <= 3 THEN 1 ELSE 0 END) podiums,
+               SUM(CASE WHEN rr.finish_position <= 3 AND rr.status = 'classified'
+                        THEN 1 ELSE 0 END) podiums,
                SUM(CASE WHEN rr.finish_position = 1 AND rr.fastest_lap = 1
-                        THEN 1 ELSE 0 END) supers,
+                        AND rr.status = 'classified' THEN 1 ELSE 0 END) supers,
                SUM(CASE WHEN rr.status = 'DNF' THEN 1 ELSE 0 END) dnf
         FROM race_result rr WHERE rr.team_entry_id IN ({marks})
         GROUP BY rr.team_entry_id""", ids)}
@@ -6614,6 +6629,76 @@ def franchise_entries(fid):
                                   for sp in entries[k]["spans"]))
     return ([entries[k] for k in order],
             sorted(champs.values(), key=lambda c: (c["tier"], c["champ"])))
+
+
+def lineage_seasons(fid):
+    """Every season entry of one lineage, oldest first, with what each
+    season came to.
+
+    A season's team is not a thing of its own: it is one season of a
+    constructor lineage. So everything that shows a lineage's seasons -
+    the table and the timeline on the lineage page, the walker and the
+    chips on a season entry's own page - reads this one row set, and they
+    cannot disagree about which seasons there were.
+
+    `pos` is the place in the merged constructor order, constructor_ranks(),
+    the one answer to "who finished where": it agrees with the hub and the
+    season page, and it exists for Formula S, which records no position
+    at all. None means the entry has neither a result nor a recorded
+    place. `crown` is both titles, and only once the season has finished -
+    a leader is not a champion.
+    """
+    db = get_flask_db()
+    rows = db.execute("""
+        SELECT te.*, season.season_number, season.is_completed,
+               year.name AS year_name,
+               championship.name AS champ_name, championship.id AS champ_id,
+               championship.tier AS champ_tier,
+               manufacturer.name AS manufacturer_name,
+               (SELECT COUNT(*) FROM race_result rr
+                WHERE rr.team_entry_id = te.id AND rr.finish_position = 1
+                  AND rr.status = 'classified')                       AS wins,
+               (SELECT COUNT(*) FROM race_result rr
+                WHERE rr.team_entry_id = te.id AND rr.finish_position <= 3
+                  AND rr.status = 'classified')                       AS podiums,
+               (SELECT GROUP_CONCAT(d.full_name, ', ') FROM contract c
+                JOIN driver d ON c.driver_id = d.id
+                WHERE c.team_entry_id = te.id)                        AS drivers
+        FROM team_entry te
+        JOIN season ON te.season_id = season.id
+        JOIN year ON season.year_id = year.id
+        JOIN era ON season.era_id = era.id
+        JOIN championship ON era.championship_id = championship.id
+        JOIN manufacturer ON te.manufacturer_id = manufacturer.id
+        WHERE te.franchise_id = ?
+        ORDER BY year.year_number, season.season_number
+    """, (fid,)).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        ranks, _order = constructor_ranks(r["season_id"])
+        d["pos"] = ranks.get(r["id"])
+        d["crown"] = bool(d["pos"] == 1 and r["is_completed"]
+                          and all(team_entry_titles(r["id"], r["season_id"])))
+        out.append(d)
+    return out
+
+
+def lineage_neighbours(seasons, te_id):
+    """(previous, next) season entry of the same lineage in the same
+    championship as `te_id`, from lineage_seasons() rows.
+
+    The neighbour that EXISTS, not the next number: a lineage sits seasons
+    out, and one in two championships must not walk from one into the
+    other."""
+    here = next((r for r in seasons if r["id"] == te_id), None)
+    if here is None:
+        return None, None
+    run = sorted((r for r in seasons if r["champ_id"] == here["champ_id"]),
+                 key=lambda r: r["season_number"])
+    i = run.index(here)
+    return (run[i - 1] if i > 0 else None,
+            run[i + 1] if i < len(run) - 1 else None)
 
 
 def franchise_name_history(fid):
@@ -6967,18 +7052,86 @@ def delete_appointment(aid):
 @app.route("/franchises")
 def list_franchises():
     db = get_flask_db()
+    # raced_as, entered_as and engines exist to be searched. This is the
+    # only list of teams there is, so it has to find a lineage by any name
+    # it ever raced under - "Alpine" has to find Renault Sport - and by
+    # whose engines it ran, which the old list of season entries did.
     rows = db.execute("""
         SELECT f.*, pf.original_name AS parent_name,
-               (SELECT COUNT(*) FROM team_entry WHERE team_entry.franchise_id = f.id) AS entries
+               (SELECT COUNT(*) FROM team_entry WHERE team_entry.franchise_id = f.id) AS entries,
+               (SELECT GROUP_CONCAT(DISTINCT te.team_name) FROM team_entry te
+                WHERE te.franchise_id = f.id) AS raced_as,
+               (SELECT GROUP_CONCAT(DISTINCT te.entry_name) FROM team_entry te
+                WHERE te.franchise_id = f.id) AS entered_as,
+               (SELECT GROUP_CONCAT(DISTINCT m.name) FROM team_entry te
+                JOIN manufacturer m ON m.id = te.manufacturer_id
+                WHERE te.franchise_id = f.id) AS engines
         FROM franchise f
         LEFT JOIN franchise pf ON f.parent_franchise_id = pf.id
         ORDER BY f.original_name
     """).fetchall()
+
+    # Where each lineage raced, folded from ONE pass over the season
+    # entries rather than a query per lineage: the spans it raced in, the
+    # entries it has in a running season, and the names it used.
+    raced = {}
+    for r in db.execute("""
+            SELECT te.franchise_id AS fid, te.id AS te_id, te.team_name,
+                   te.entry_name, s.season_number AS n, s.is_completed,
+                   c.id AS champ_id, c.name AS champ, c.tier
+            FROM team_entry te
+            JOIN season s ON s.id = te.season_id
+            JOIN era e ON e.id = s.era_id
+            JOIN championship c ON c.id = e.championship_id
+            ORDER BY te.franchise_id, c.tier, c.name, s.season_number"""):
+        e = raced.setdefault(r["fid"], {"spans": [], "running": [], "names": []})
+        sp = e["spans"][-1] if e["spans"] else None
+        if sp and sp["champ_id"] == r["champ_id"] and r["n"] <= sp["last"] + 1:
+            sp["last"] = max(sp["last"], r["n"])
+        else:
+            sp = {"champ_id": r["champ_id"], "champ": r["champ"], "tier": r["tier"],
+                  "first": r["n"], "last": r["n"], "running": None}
+            e["spans"].append(sp)
+        if not r["is_completed"]:
+            # The span that reaches a running season is where the lineage
+            # races NOW: it is marked, and opens that season's entry.
+            live = {"te_id": r["te_id"], "champ": r["champ"],
+                    "n": r["n"], "name": r["team_name"]}
+            sp["running"] = live
+            e["running"].append(live)
+        for nm in (r["team_name"], r["entry_name"]):
+            if nm and nm not in e["names"]:
+                e["names"].append(nm)
+
     q = request.args.get("q", "").strip()
-    rows = search_rows(rows, q, "original_name", "country", "status")
-    rows, countries = country_filter(rows, "country", "list_franchises", q=q)
+    rows = search_rows(rows, q, "original_name", "country", "status",
+                       "raced_as", "entered_as", "engines")
+    # A lineage found by something other than its own name says what it
+    # was found by - a name it no longer carries, or whose engines it ran -
+    # or the match looks like a mistake.
+    via = {}
+    if q:
+        needle = q.lower()
+        for r in rows:
+            if needle in (r["original_name"] or "").lower():
+                continue
+            hits = [n for n in raced.get(r["id"], {}).get("names", [])
+                    if needle in n.lower()]
+            if hits:
+                via[r["id"]] = "raced as " + ", ".join(hits[:3])
+                continue
+            makers = [m for m in (r["engines"] or "").split(",")
+                      if needle in m.lower()]
+            if makers:
+                via[r["id"]] = "ran %s engines" % ", ".join(makers[:3])
+    grid = request.args.get("grid") == "1"
+    if grid:
+        rows = [r for r in rows if raced.get(r["id"], {}).get("running")]
+    rows, countries = country_filter(rows, "country", "list_franchises", q=q,
+                                     grid="1" if grid else None)
     return render_template("franchises.html", franchises=rows, q=q,
-                           countries=countries, nat=countries.chosen)
+                           countries=countries, nat=countries.chosen,
+                           raced=raced, via=via, grid=grid)
 
 
 @app.route("/franchises/add", methods=["POST"])
@@ -7013,31 +7166,7 @@ def franchise_profile(fid):
         flash("Constructors lineage not found.")
         return redirect(url_for("list_franchises"))
 
-    timeline = db.execute("""
-        SELECT te.*, season.season_number, season.is_completed,
-               season.id AS season_id,
-               year.name AS year_name, year.id AS year_order,
-               championship.name AS champ_name, championship.id AS champ_id,
-               championship.tier AS champ_tier,
-               manufacturer.name AS manufacturer_name,
-               (SELECT COUNT(*) FROM race_result rr JOIN race r ON rr.race_id = r.id
-                WHERE rr.team_entry_id = te.id AND rr.finish_position = 1
-                  AND rr.status = 'classified')                       AS wins,
-               (SELECT COUNT(*) FROM race_result rr JOIN race r ON rr.race_id = r.id
-                WHERE rr.team_entry_id = te.id AND rr.finish_position <= 3
-                  AND rr.status = 'classified')                       AS podiums,
-               (SELECT GROUP_CONCAT(d.full_name, ', ') FROM contract c
-                JOIN driver d ON c.driver_id = d.id
-                WHERE c.team_entry_id = te.id)                        AS drivers
-        FROM team_entry te
-        JOIN season ON te.season_id = season.id
-        JOIN year ON season.year_id = year.id
-        JOIN era ON season.era_id = era.id
-        JOIN championship ON era.championship_id = championship.id
-        JOIN manufacturer ON te.manufacturer_id = manufacturer.id
-        WHERE te.franchise_id = ?
-        ORDER BY year.year_number, season.season_number
-    """, (fid,)).fetchall()
+    timeline = lineage_seasons(fid)
 
     children = db.execute(
         "SELECT * FROM franchise WHERE parent_franchise_id = ? ORDER BY original_name",
@@ -7055,8 +7184,7 @@ def franchise_profile(fid):
                            staff_timeline=staff_timeline,
                            chain=franchise_chain(fid),
                            entries=entries, champ_totals=champ_totals,
-                           entry_lanes=timeline_lanes(timeline, entry_key),
-                           name_history=franchise_name_history(fid))
+                           entry_lanes=timeline_lanes(timeline, entry_key))
 
 
 @app.route("/franchises/<int:fid>/edit", methods=["GET", "POST"])
@@ -7216,89 +7344,284 @@ def delete_manufacturer(mid):
 
 
 # ===========================================================================
-#  TEAM ENTRIES
+#  SEASON ENTRIES
 # ===========================================================================
+#
+# A season's team is one season of a constructor lineage. It has a page of
+# its own - the line-up, the results and the money are all per season - but
+# it is not a thing in its own right, and there is no list of them. It is
+# reached through its lineage (Constructors) or through its season; it is
+# created from one of those two; and its page says whose season it is.
+#
+# The table stays exactly as it was: one team_entry row per lineage per
+# season. This is about where a row is found, not how it is stored.
 
 @app.route("/teams")
 def list_teams():
-    db = get_flask_db()
-    rows = db.execute("""
-        SELECT te.*,
-               franchise.original_name AS franchise_name,
-               manufacturer.name       AS manufacturer_name,
-               season.season_number,
-               season.is_completed,
-               year.name              AS year_name,
-               championship.name       AS champ_name
-        FROM team_entry te
-        JOIN franchise    ON te.franchise_id    = franchise.id
-        JOIN manufacturer ON te.manufacturer_id = manufacturer.id
-        JOIN season       ON te.season_id       = season.id
-        JOIN year        ON season.year_id    = year.id
-        JOIN era          ON season.era_id      = era.id
-        JOIN championship ON era.championship_id = championship.id
-        ORDER BY year.year_number DESC, championship.name, te.team_name
-    """).fetchall()
-    franchises = db.execute("SELECT * FROM franchise ORDER BY original_name").fetchall()
-    manufacturers = db.execute("SELECT * FROM manufacturer ORDER BY name").fetchall()
-    seasons = db.execute("""
-        SELECT season.*, year.name AS year_name, championship.name AS champ_name
+    """The flat list of every season's team is gone.
+
+    It drew 321 rows as 321 teams, when they are 42 constructors and the
+    seasons each one entered. The Constructors list is the registry. The
+    old address forwards there so a bookmark still lands somewhere, and a
+    search carries over, because that list finds a lineage by any name it
+    raced under.
+    """
+    return redirect(url_for("list_franchises", q=request.args.get("q") or None))
+
+
+def _season_brief(db, sid):
+    """The few facts that name a season to a person, or None."""
+    if not sid:
+        return None
+    return db.execute("""
+        SELECT season.id, season.season_number, season.is_completed,
+               year.name AS year_name, championship.id AS champ_id,
+               championship.name AS champ_name
         FROM season
         JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
-        WHERE season.is_completed = 0
-        ORDER BY year.year_number DESC, championship.name
-    """).fetchall()
-    q = request.args.get("q", "").strip()
-    rows = search_rows(rows, q, "team_name", "franchise_name", "manufacturer_name",
-                       "year_name")
+        WHERE season.id = ?""", (sid,)).fetchone()
+
+
+def _entry_season_choices(db, fid):
+    """[(championship, [seasons])] the lineage can still enter, newest first.
+
+    Every season is on offer, finished ones included: this is a history,
+    and an entry missing from a season years ago has to be fillable. The
+    seasons the lineage is already in are left out - a lineage enters a
+    season once (UNIQUE franchise_id, season_id).
+    """
+    taken = {r["season_id"] for r in db.execute(
+        "SELECT season_id FROM team_entry WHERE franchise_id = ?", (fid,))}
+    groups, index = [], {}
+    for s in db.execute("""
+            SELECT season.id, season.season_number, season.is_completed,
+                   year.name AS year_name, championship.name AS champ_name
+            FROM season
+            JOIN year ON season.year_id = year.id
+            JOIN era ON season.era_id = era.id
+            JOIN championship ON era.championship_id = championship.id
+            ORDER BY championship.tier, championship.name,
+                     season.season_number DESC"""):
+        if s["id"] in taken:
+            continue
+        if s["champ_name"] not in index:
+            index[s["champ_name"]] = []
+            groups.append((s["champ_name"], index[s["champ_name"]]))
+        index[s["champ_name"]].append(s)
+    return groups
+
+
+def _entry_to_carry(db, fid, season=None):
+    """The season entry a new one for this lineage starts from, or None.
+
+    A constructor does not arrive at a season as a stranger: it raced the
+    one before under a name, with somebody's engines, in its colours.
+    That is the nearest EARLIER season in the same championship; failing
+    that the nearest later one (a gap being filled in), and failing that
+    its latest entry anywhere.
+    """
+    rows = db.execute("""
+        SELECT te.*, season.season_number, championship.id AS champ_id,
+               championship.name AS champ_name
+        FROM team_entry te
+        JOIN season ON te.season_id = season.id
+        JOIN year ON season.year_id = year.id
+        JOIN era ON season.era_id = era.id
+        JOIN championship ON era.championship_id = championship.id
+        WHERE te.franchise_id = ?
+        ORDER BY year.year_number DESC, season.season_number DESC""",
+        (fid,)).fetchall()
+    if not rows:
+        return None
+    if season is not None:
+        same = [r for r in rows if r["champ_id"] == season["champ_id"]]
+        earlier = [r for r in same if r["season_number"] < season["season_number"]]
+        if earlier:
+            return max(earlier, key=lambda r: r["season_number"])
+        if same:
+            return min(same, key=lambda r: r["season_number"])
+    return rows[0]
+
+
+def _entry_form_values(form):
+    """The season-entry fields as posted, typed. A blank is None, so an
+    untouched livery stores nothing rather than an empty string."""
+    text = lambda k: (form.get(k, "") or "").strip() or None
+    return {
+        "team_name": (form.get("team_name", "") or "").strip(),
+        "entry_name": text("entry_name"),
+        "manufacturer_id": form.get("manufacturer_id", type=int),
+        "car_model": text("car_model"),
+        "engine_model": text("engine_model"),
+        "current_budget": form.get("current_budget", type=float) or 0,
+        "strikes": form.get("strikes", type=int) or 0,
+        "wcc_position": form.get("wcc_position", type=int) or None,
+        "color_primary": text("color_primary"),
+        "color_secondary": text("color_secondary"),
+        "color_accent": text("color_accent"),
+    }
+
+
+def _entry_form_page(db, franchise, season, back, values=None):
+    """The registration form for one more season of `franchise`.
+
+    With no posted `values` it opens on what the lineage carried into the
+    season - its name, its team entry, its engine supplier and any livery
+    it actually has. Never a placeholder: a colour nobody chose is left
+    unset, and livery() derives one from the name until someone does.
+    The car and the engine are named per season, so those start empty.
+    """
+    carried = None
+    if values is None:
+        carried = _entry_to_carry(db, franchise["id"], season)
+        values = {
+            "team_name": carried["team_name"] if carried else franchise["original_name"],
+            "entry_name": carried["entry_name"] if carried else None,
+            "manufacturer_id": carried["manufacturer_id"] if carried else None,
+            "car_model": None, "engine_model": None, "current_budget": None,
+            "strikes": 0, "wcc_position": None,
+            "color_primary": carried["color_primary"] if carried else None,
+            "color_secondary": carried["color_secondary"] if carried else None,
+            "color_accent": carried["color_accent"] if carried else None,
+        }
+    values = dict(values, id=None, logo_image=None,
+                  franchise_id=franchise["id"],
+                  season_id=season["id"] if season else None)
     return render_template(
-        "teams.html", teams=rows, franchises=franchises,
-        manufacturers=manufacturers, seasons=seasons, q=q,
-    )
+        "new_team.html", pick=False, franchise=franchise, season=season,
+        team=values, carried=carried, is_new=True, back=back,
+        seasons=_entry_season_choices(db, franchise["id"]),
+        manufacturers=db.execute("SELECT * FROM manufacturer ORDER BY name").fetchall(),
+        sibling_entries=[r["nm"] for r in db.execute(
+            "SELECT DISTINCT COALESCE(entry_name, team_name) AS nm FROM team_entry "
+            "WHERE franchise_id = ? ORDER BY nm", (franchise["id"],))])
+
+
+def _entry_lineage_picker(db, season, back):
+    """Step one of registering: whose season is it?
+
+    Opened from a season page, the lineages that raced the season before
+    come first - building a grid is mostly re-entering the same
+    constructors - and the ones already entered are shown as done rather
+    than offered again.
+    """
+    lineages = db.execute(
+        "SELECT id, original_name, country, status FROM franchise "
+        "ORDER BY original_name COLLATE NOCASE").fetchall()
+    entered, last_ids, prev = set(), set(), None
+    if season is not None:
+        entered = {r["franchise_id"] for r in db.execute(
+            "SELECT franchise_id FROM team_entry WHERE season_id = ?", (season["id"],))}
+        prev, _next = season_neighbours(season["id"], season["champ_id"])
+        if prev is not None:
+            last_ids = {r["franchise_id"] for r in db.execute(
+                "SELECT franchise_id FROM team_entry WHERE season_id = ?", (prev["id"],))}
+    return render_template(
+        "new_team.html", pick=True, season=season, prev=prev, back=back,
+        returning=[f for f in lineages if f["id"] in last_ids and f["id"] not in entered],
+        others=[f for f in lineages if f["id"] not in last_ids and f["id"] not in entered],
+        already=[f for f in lineages if f["id"] in entered])
+
+
+@app.route("/teams/new")
+def new_team():
+    """Register a season entry: one more season of a constructor lineage.
+
+    The lineage comes first, because the entry is a season OF it. Opened
+    with one (from the lineage's own page) this is the form; opened
+    without (from a season page) it asks which lineage, then is the form.
+    """
+    db = get_flask_db()
+    back = local_path(request.args.get("back"))
+    season = _season_brief(db, request.args.get("season_id", type=int))
+    fid = request.args.get("franchise_id", type=int)
+    franchise = db.execute("SELECT * FROM franchise WHERE id = ?", (fid,)).fetchone() if fid else None
+    if franchise is None:
+        return _entry_lineage_picker(db, season, back)
+    if season is not None:
+        dup = db.execute(
+            "SELECT id FROM team_entry WHERE franchise_id = ? AND season_id = ?",
+            (fid, season["id"])).fetchone()
+        if dup:
+            flash("%s already has an entry in %s season %d." % (
+                franchise["original_name"], season["champ_name"], season["season_number"]))
+            return redirect(url_for("team_profile", tid=dup["id"]))
+    return _entry_form_page(db, franchise, season, back)
 
 
 @app.route("/teams/add", methods=["POST"])
 def add_team():
-    team_name = request.form.get("team_name", "").strip()
-    franchise_id = request.form.get("franchise_id", type=int)
-    season_id = request.form.get("season_id", type=int)
-    manufacturer_id = request.form.get("manufacturer_id", type=int)
-    budget = request.form.get("current_budget", 0, type=float)
-    if not team_name or not franchise_id or not season_id or not manufacturer_id:
-        flash("All team entry fields are required.")
-        return redirect(url_for("list_teams"))
     db = get_flask_db()
+    back = local_path(request.form.get("back"))
+    fid = request.form.get("franchise_id", type=int)
+    franchise = db.execute("SELECT * FROM franchise WHERE id = ?", (fid,)).fetchone() if fid else None
+    season = _season_brief(db, request.form.get("season_id", type=int))
+    if franchise is None:
+        flash("Choose the constructor this season belongs to first.")
+        return redirect(url_for("new_team", season_id=season["id"] if season else None,
+                                back=back))
+    v = _entry_form_values(request.form)
+
+    # Refusals put the form back with what was typed still in it. Sending
+    # the user away to a list - which this used to do - loses the form.
+    problem = None
+    if season is None or not v["team_name"] or not v["manufacturer_id"]:
+        problem = "A season entry needs a season, a name and a manufacturer."
+    elif db.execute("SELECT 1 FROM team_entry WHERE franchise_id = ? AND season_id = ?",
+                    (fid, season["id"])).fetchone():
+        problem = ("%s already has an entry in %s season %d. A lineage enters "
+                   "a season once." % (franchise["original_name"],
+                                       season["champ_name"], season["season_number"]))
+        season = None
+    if problem:
+        flash(problem)
+        return _entry_form_page(db, franchise, season, back, values=v)
+
     logo = save_upload(request.files.get("logo_image"), "team")
     try:
-        db.execute(
+        cur = db.execute(
             "INSERT INTO team_entry (franchise_id, season_id, manufacturer_id, team_name, "
-            "current_budget, color_primary, color_secondary, color_accent, logo_image) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (franchise_id, season_id, manufacturer_id, team_name, budget,
-             request.form.get("color_primary", "").strip() or None,
-             request.form.get("color_secondary", "").strip() or None,
-             request.form.get("color_accent", "").strip() or None,
-             logo),
-        )
+            "entry_name, car_model, engine_model, current_budget, strikes, wcc_position, "
+            "color_primary, color_secondary, color_accent, logo_image) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (fid, season["id"], v["manufacturer_id"], v["team_name"], v["entry_name"],
+             v["car_model"], v["engine_model"], v["current_budget"], v["strikes"],
+             v["wcc_position"], v["color_primary"], v["color_secondary"],
+             v["color_accent"], logo))
         db.commit()
-        flash(f"Team entry '{team_name}' registered.")
     except sqlite3.IntegrityError:
+        db.rollback()
         delete_upload(logo)
-        flash("This franchise already has an entry in the selected season.")
-    return redirect(url_for("list_teams"))
+        flash("That season entry could not be registered - check the season "
+              "and the manufacturer.")
+        return _entry_form_page(db, franchise, season, back, values=v)
+    flash("Season entry '%s' registered for %s season %d." % (
+        v["team_name"], season["champ_name"], season["season_number"]))
+    if request.form.get("again"):
+        # Building a grid: straight back to "which constructor?" for the
+        # same season, with the way home kept.
+        return redirect(url_for("new_team", season_id=season["id"], back=back))
+    return redirect(back or url_for("team_profile", tid=cur.lastrowid))
 
 
 @app.route("/teams/<int:tid>")
 def team_profile(tid):
+    """One season of a constructor lineage.
+
+    The endpoint keeps its old name so the links into it did not have to
+    change, but the page is not a "team profile": it is a lineage's season,
+    with both of its parents one click away - the lineage it is a season
+    of, and the season it was entered in.
+    """
     db = get_flask_db()
     team = db.execute("""
         SELECT te.*, franchise.original_name AS franchise_name,
-               franchise.id AS fr_id,
+               franchise.id AS fr_id, franchise.logo_image AS fr_logo,
                manufacturer.name AS manufacturer_name,
-               season.season_number, season.is_completed, season.id AS season_id,
-               year.name AS year_name,
+               season.season_number, season.is_completed,
+               year.name AS year_name, championship.id AS champ_id,
                championship.name AS champ_name, championship.tier AS champ_tier
         FROM team_entry te
         JOIN franchise ON te.franchise_id = franchise.id
@@ -7310,8 +7633,8 @@ def team_profile(tid):
         WHERE te.id = ?
     """, (tid,)).fetchone()
     if team is None:
-        flash("Team entry not found.")
-        return redirect(url_for("list_teams"))
+        flash("Season entry not found.")
+        return redirect(url_for("list_franchises"))
 
     roster = db.execute("""
         SELECT c.*, d.full_name, d.nationality, d.preferred_number, d.status AS driver_status
@@ -7331,29 +7654,11 @@ def team_profile(tid):
         ORDER BY race.round_number, (rr.finish_position IS NULL), rr.finish_position
     """, (tid,)).fetchall()
 
-    # Franchise lineage timeline: every entry of the same franchise.
-    franchise_timeline = db.execute("""
-        SELECT te.*, season.season_number, year.name AS year_name,
-               championship.name AS champ_name, championship.tier AS champ_tier,
-               manufacturer.name AS manufacturer_name,
-               (SELECT COUNT(*) FROM race_result rr JOIN race r ON rr.race_id = r.id
-                WHERE rr.team_entry_id = te.id AND rr.finish_position = 1
-                  AND rr.status = 'classified')  AS wins,
-               (SELECT COUNT(*) FROM race_result rr JOIN race r ON rr.race_id = r.id
-                WHERE rr.team_entry_id = te.id AND rr.finish_position <= 3
-                  AND rr.status = 'classified')  AS podiums,
-               (SELECT GROUP_CONCAT(d.full_name, ', ') FROM contract c
-                JOIN driver d ON c.driver_id = d.id
-                WHERE c.team_entry_id = te.id)   AS drivers
-        FROM team_entry te
-        JOIN season ON te.season_id = season.id
-        JOIN year ON season.year_id = year.id
-        JOIN era ON season.era_id = era.id
-        JOIN championship ON era.championship_id = championship.id
-        JOIN manufacturer ON te.manufacturer_id = manufacturer.id
-        WHERE te.franchise_id = ?
-        ORDER BY year.year_number, season.season_number
-    """, (team["fr_id"],)).fetchall()
+    # Every season of the lineage, from the one helper the lineage page
+    # reads too: the chips, the walker and this season's own place.
+    seasons = lineage_seasons(team["fr_id"])
+    here = next((r for r in seasons if r["id"] == tid), None)
+    before, after = lineage_neighbours(seasons, tid)
 
     loans = db.execute(
         "SELECT * FROM loan WHERE team_entry_id = ? ORDER BY is_paid, id DESC", (tid,)
@@ -7381,58 +7686,110 @@ def team_profile(tid):
     staff_past = [a for a in all_staff if a["end_year_id"] is not None]
 
     return render_template("team_profile.html", team=team, roster=roster,
-                           results=results, franchise_timeline=franchise_timeline,
-                           lineage_lanes=timeline_lanes(franchise_timeline, entry_key),
+                           results=results,
+                           lineage_lanes=timeline_lanes(seasons, entry_key),
+                           lineage_count=len(seasons),
+                           pos=here["pos"] if here else None,
+                           crown=bool(here and here["crown"]),
+                           before=before, after=after,
                            loans=loans, sponsors=sponsors,
                            sponsor_income=sponsor_income, stats=stats,
                            drivers=drivers, staff_current=staff_current,
                            staff_past=staff_past)
 
 
+def _entry_blockers(db, tid):
+    """What still hangs off a season entry and so stops it being deleted,
+    in words: ['2 contracts', '44 results']. Empty means it can go."""
+    out = []
+    for table, one, many in (("contract", "contract", "contracts"),
+                             ("race_result", "result", "results"),
+                             ("loan", "loan", "loans"),
+                             ("sponsor", "sponsor", "sponsors")):
+        n = db.execute(f"SELECT COUNT(*) FROM {table} WHERE team_entry_id = ?",
+                       (tid,)).fetchone()[0]
+        if n:
+            out.append("%d %s" % (n, one if n == 1 else many))
+    return out
+
+
 @app.route("/teams/<int:tid>/edit", methods=["GET", "POST"])
 def edit_team(tid):
     db = get_flask_db()
     if request.method == "POST":
-        existing = db.execute("SELECT logo_image FROM team_entry WHERE id = ?", (tid,)).fetchone()
-        logo = existing["logo_image"] if existing else None
+        existing = db.execute(
+            "SELECT franchise_id, season_id, manufacturer_id, logo_image "
+            "FROM team_entry WHERE id = ?", (tid,)).fetchone()
+        if existing is None:
+            flash("Season entry not found.")
+            return redirect(url_for("list_franchises"))
+        back = local_path(request.form.get("back"))
+        v = _entry_form_values(request.form)
+        new_fid = request.form.get("franchise_id", type=int) or existing["franchise_id"]
+        if not v["team_name"] or not v["manufacturer_id"]:
+            flash("A season entry needs a name and a manufacturer.")
+            return redirect(url_for("edit_team", tid=tid, back=back))
+        old_logo = existing["logo_image"]
         new_logo = save_upload(request.files.get("logo_image"), "team")
-        if new_logo:
-            delete_upload(logo)
-            logo = new_logo
-        elif request.form.get("remove_logo"):
-            delete_upload(logo)
-            logo = None
-        db.execute(
-            "UPDATE team_entry SET team_name=?, entry_name=?, franchise_id=?, "
-            "manufacturer_id=?, current_budget=?, strikes=?, color_primary=?, "
-            "color_secondary=?, color_accent=?, logo_image=?, car_model=?, "
-            "engine_model=?, wcc_position=? WHERE id=?",
-            (
-                request.form.get("team_name", "").strip(),
-                # Blank means "group me by my team name", which is what an
-                # ordinary rename wants.
-                request.form.get("entry_name", "").strip() or None,
-                request.form.get("franchise_id", type=int),
-                request.form.get("manufacturer_id", type=int),
-                request.form.get("current_budget", 0, type=float),
-                request.form.get("strikes", 0, type=int),
-                request.form.get("color_primary", "").strip() or None,
-                request.form.get("color_secondary", "").strip() or None,
-                request.form.get("color_accent", "").strip() or None,
-                logo,
-                request.form.get("car_model", "").strip() or None,
-                request.form.get("engine_model", "").strip() or None,
-                request.form.get("wcc_position", type=int) or None,
-                tid,
-            ),
-        )
-        db.commit()
-        flash("Team entry updated.")
-        return redirect(url_for("team_profile", tid=tid))
-    row = db.execute("SELECT * FROM team_entry WHERE id = ?", (tid,)).fetchone()
+        logo = new_logo or (None if request.form.get("remove_logo") else old_logo)
+        try:
+            db.execute(
+                "UPDATE team_entry SET team_name=?, entry_name=?, franchise_id=?, "
+                "manufacturer_id=?, current_budget=?, strikes=?, color_primary=?, "
+                "color_secondary=?, color_accent=?, logo_image=?, car_model=?, "
+                "engine_model=?, wcc_position=? WHERE id=?",
+                # A blank team entry means "group me by my name", which is
+                # what an ordinary rename wants.
+                (v["team_name"], v["entry_name"], new_fid, v["manufacturer_id"],
+                 v["current_budget"], v["strikes"], v["color_primary"],
+                 v["color_secondary"], v["color_accent"], logo, v["car_model"],
+                 v["engine_model"], v["wcc_position"], tid))
+            db.commit()
+        except sqlite3.IntegrityError:
+            # Almost always: moved to a lineage that already has this
+            # season. This used to be a bare error page - reached after the
+            # old logo had already been deleted from disk.
+            db.rollback()
+            delete_upload(new_logo)
+            taken = db.execute(
+                "SELECT 1 FROM team_entry WHERE franchise_id = ? AND season_id = ? AND id != ?",
+                (new_fid, existing["season_id"], tid)).fetchone()
+            flash("That lineage already has an entry in this season - a lineage "
+                  "enters a season once. Nothing was changed." if taken else
+                  "That could not be saved - check the lineage and the "
+                  "manufacturer. Nothing was changed.")
+            return redirect(url_for("edit_team", tid=tid, back=back))
+        # Only once the row is safely written does the old file go.
+        if logo != old_logo:
+            delete_upload(old_logo)
+        # Its results now count for another lineage, or another engine
+        # supplier. Those totals are cached, and a cache that outlives its
+        # data is the bug - so both sides of the move are recounted.
+        moved = new_fid != existing["franchise_id"]
+        reengined = v["manufacturer_id"] != existing["manufacturer_id"]
+        if moved or reengined:
+            recompute_constructor_stats(
+                franchise_ids=(existing["franchise_id"], new_fid) if moved else (),
+                manufacturer_ids=(existing["manufacturer_id"], v["manufacturer_id"])
+                if reengined else ())
+            db.commit()
+        flash("Season entry updated.")
+        return redirect(back or url_for("team_profile", tid=tid))
+
+    row = db.execute("""
+        SELECT te.*, franchise.original_name AS franchise_name,
+               season.season_number, season.is_completed,
+               year.name AS year_name, championship.name AS champ_name
+        FROM team_entry te
+        JOIN franchise ON te.franchise_id = franchise.id
+        JOIN season ON te.season_id = season.id
+        JOIN year ON season.year_id = year.id
+        JOIN era ON season.era_id = era.id
+        JOIN championship ON era.championship_id = championship.id
+        WHERE te.id = ?""", (tid,)).fetchone()
     if row is None:
-        flash("Team entry not found.")
-        return redirect(url_for("list_teams"))
+        flash("Season entry not found.")
+        return redirect(url_for("list_franchises"))
     franchises = db.execute("SELECT * FROM franchise ORDER BY original_name").fetchall()
     manufacturers = db.execute("SELECT * FROM manufacturer ORDER BY name").fetchall()
     # The entries this lineage already has, to pick from rather than retype.
@@ -7440,12 +7797,42 @@ def edit_team(tid):
         "SELECT DISTINCT COALESCE(entry_name, team_name) AS nm FROM team_entry "
         "WHERE franchise_id = ? ORDER BY nm", (row["franchise_id"],))]
     return render_template("edit_team.html", team=row, franchises=franchises,
-                           manufacturers=manufacturers, sibling_entries=sibling_entries)
+                           manufacturers=manufacturers, sibling_entries=sibling_entries,
+                           is_new=False, blockers=_entry_blockers(db, tid),
+                           back=local_path(request.args.get("back")))
 
 
 @app.route("/teams/<int:tid>/delete", methods=["POST"])
 def delete_team(tid):
-    return _safe_delete("team_entry", "id", tid, "list_teams")
+    """Delete a season entry, and land on the lineage it was a season of.
+
+    Written out rather than left to _safe_delete, which has one address
+    for success and refusal alike and names the table in its message. A
+    refusal here says what is in the way and stays on the form; a success
+    has only the lineage left to go back to.
+    """
+    db = get_flask_db()
+    row = db.execute(
+        "SELECT franchise_id, team_name, logo_image FROM team_entry WHERE id = ?",
+        (tid,)).fetchone()
+    if row is None:
+        flash("Season entry not found.")
+        return redirect(url_for("list_franchises"))
+    blockers = _entry_blockers(db, tid)
+    if blockers:
+        flash("Cannot delete this season entry while it still has %s."
+              % ", ".join(blockers))
+        return redirect(url_for("edit_team", tid=tid))
+    try:
+        db.execute("DELETE FROM team_entry WHERE id = ?", (tid,))
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        flash("Cannot delete this season entry: other records still point at it.")
+        return redirect(url_for("edit_team", tid=tid))
+    delete_upload(row["logo_image"])
+    flash("Season entry '%s' deleted." % row["team_name"])
+    return redirect(url_for("franchise_profile", fid=row["franchise_id"]))
 
 
 # ===========================================================================
@@ -7481,7 +7868,7 @@ def terminate_sponsor(sid):
     sp = db.execute("SELECT * FROM sponsor WHERE id = ?", (sid,)).fetchone()
     if sp is None:
         flash("Sponsor not found.")
-        return redirect(url_for("list_teams"))
+        return redirect(url_for("list_franchises"))
     db.execute("UPDATE sponsor SET status = 'terminated' WHERE id = ?", (sid,))
     db.commit()
     flash(f"Sponsorship with '{sp['name']}' terminated.")
@@ -7494,20 +7881,40 @@ def delete_sponsor(sid):
     sp = db.execute("SELECT * FROM sponsor WHERE id = ?", (sid,)).fetchone()
     if sp is None:
         flash("Sponsor not found.")
-        return redirect(url_for("list_teams"))
+        return redirect(url_for("list_franchises"))
     db.execute("DELETE FROM sponsor WHERE id = ?", (sid,))
     db.commit()
     flash("Sponsor removed.")
     return redirect(url_for("team_profile", tid=sp["team_entry_id"]))
 
 
+def _grant_voluntary_loan(tid, amount):
+    """Grant a voluntary loan from a form, and say what happened.
+
+    Both entrances - the Credit panel on a season entry's page and the
+    grant form on the ledger - come through here, so they cannot disagree
+    about who may borrow: credit is for a season that is still running.
+    A finished season's books are closed; its form is not offered, and a
+    request that arrives anyway is refused rather than back-dated.
+    """
+    row = get_flask_db().execute("""
+        SELECT season.is_completed FROM team_entry te
+        JOIN season ON season.id = te.season_id WHERE te.id = ?""", (tid,)).fetchone()
+    if row is None:
+        return "Season entry not found."
+    if row["is_completed"]:
+        return ("No loan was made: that season is completed, and credit is "
+                "only open while a season runs.")
+    return take_voluntary_loan(tid, amount)
+
+
 @app.route("/teams/<int:tid>/loan", methods=["POST"])
 def team_loan(tid):
-    """Take a voluntary loan for a team."""
-    amount = request.form.get("amount", 0, type=float)
-    msg = take_voluntary_loan(tid, amount)
-    flash(msg)
-    return redirect(url_for("list_teams"))
+    """A voluntary loan, asked for on the season entry's own page."""
+    flash(_grant_voluntary_loan(tid, request.form.get("amount", 0, type=float)))
+    if get_flask_db().execute("SELECT 1 FROM team_entry WHERE id = ?", (tid,)).fetchone() is None:
+        return redirect(url_for("list_franchises"))
+    return redirect(url_for("team_profile", tid=tid))
 
 
 # ===========================================================================
@@ -7522,29 +7929,43 @@ def list_contracts():
                driver.full_name   AS driver_name,
                te.team_name       AS team_name,
                season.season_number,
-               year.name         AS year_name
+               year.name         AS year_name,
+               championship.name AS champ_name
         FROM contract
         JOIN driver     ON contract.driver_id     = driver.id
         JOIN team_entry te ON contract.team_entry_id = te.id
         JOIN season     ON te.season_id            = season.id
         JOIN year      ON season.year_id         = year.id
+        JOIN era        ON season.era_id           = era.id
+        JOIN championship ON era.championship_id   = championship.id
         ORDER BY year.year_number DESC, te.team_name,
                  (contract.priority_order IS NULL), contract.priority_order
     """).fetchall()
     drivers = db.execute(
         "SELECT id, full_name, preferred_number FROM driver ORDER BY full_name"
     ).fetchall()
+    # Who can be signed for: the season entries of running seasons - plus
+    # the one this page was opened for, whatever its season. "Sign a
+    # driver" on a season entry's page comes here with that entry named,
+    # and an entry filled in for a finished season needs a line-up too.
+    pick = request.args.get("team_entry_id", type=int)
     teams = db.execute("""
-        SELECT te.id, te.team_name, season.season_number, year.name AS year_name
+        SELECT te.id, te.team_name, season.season_number,
+               championship.name AS champ_name
         FROM team_entry te
         JOIN season ON te.season_id = season.id
-        JOIN year ON season.year_id = year.id
-        WHERE season.is_completed = 0
-        ORDER BY te.team_name
-    """).fetchall()
+        JOIN era ON season.era_id = era.id
+        JOIN championship ON era.championship_id = championship.id
+        WHERE season.is_completed = 0 OR te.id = ?
+        ORDER BY te.team_name COLLATE NOCASE
+    """, (pick,)).fetchall()
+    if pick not in [t["id"] for t in teams]:
+        pick = None
     q = request.args.get("q", "").strip()
-    rows = search_rows(rows, q, "driver_name", "team_name", "role")
-    return render_template("contracts.html", contracts=rows, drivers=drivers, teams=teams, q=q)
+    rows = search_rows(rows, q, "driver_name", "team_name", "role", "champ_name")
+    return render_template("contracts.html", contracts=rows, drivers=drivers,
+                           teams=teams, q=q, pick=pick,
+                           back=local_path(request.args.get("back")))
 
 
 def _contract_form_fields():
@@ -7568,13 +7989,15 @@ def add_contract():
     role, is_reserve, priority_order, race_number = _contract_form_fields()
     salary = request.form.get("salary", 0, type=float)
     duration = request.form.get("duration_years", 1, type=int)
+    # Signed from a season entry's page, it goes back there.
+    done = local_path(request.form.get("back")) or url_for("list_contracts")
 
     if not driver_id or not team_entry_id:
-        flash("Driver and team are required.")
-        return redirect(url_for("list_contracts"))
+        flash("A contract needs a driver and a season entry.")
+        return redirect(done)
     if not is_reserve and priority_order not in (1, 2):
         flash("Seat priority (1 or 2) is required for non-reserve roles.")
-        return redirect(url_for("list_contracts"))
+        return redirect(done)
 
     db = get_flask_db()
     if race_number is None:
@@ -7603,8 +8026,8 @@ def add_contract():
                 flash(f"[WARNING] Number #{race_number} is claimed by multiple drivers "
                       f"in this season — resolve the clash.")
     except sqlite3.IntegrityError:
-        flash(f"Priority #{priority_order} is already assigned for this team entry.")
-    return redirect(url_for("list_contracts"))
+        flash(f"Priority #{priority_order} is already assigned for this season entry.")
+    return redirect(done)
 
 
 @app.route("/contracts/<int:cid>/edit", methods=["GET", "POST"])
@@ -7631,7 +8054,7 @@ def edit_contract(cid):
             db.commit()
             flash("Contract updated.")
         except sqlite3.IntegrityError:
-            flash("Priority conflict: that priority is already assigned for this team entry.")
+            flash("Priority conflict: that priority is already assigned for this season entry.")
         return redirect(url_for("list_contracts"))
     row = db.execute("""
         SELECT contract.*, driver.full_name AS driver_name, te.team_name
@@ -7956,13 +8379,40 @@ def list_loans():
     db = get_flask_db()
     rows = db.execute("""
         SELECT loan.*, te.team_name, te.current_budget,
+               season.season_number, championship.name AS champ_name,
                year.name AS taken_year_name
         FROM loan
         JOIN team_entry te ON loan.team_entry_id = te.id
+        JOIN season ON te.season_id = season.id
+        JOIN era ON season.era_id = era.id
+        JOIN championship ON era.championship_id = championship.id
         LEFT JOIN year ON loan.taken_year_id = year.id
         ORDER BY loan.is_paid, loan.id DESC
     """).fetchall()
-    return render_template("loans.html", loans=rows)
+    # Who can borrow now: the entries of seasons still running.
+    borrowers = db.execute("""
+        SELECT te.id, te.team_name, te.current_budget, season.season_number,
+               championship.name AS champ_name
+        FROM team_entry te
+        JOIN season ON te.season_id = season.id
+        JOIN era ON season.era_id = era.id
+        JOIN championship ON era.championship_id = championship.id
+        WHERE season.is_completed = 0
+        ORDER BY championship.tier, championship.name, te.team_name COLLATE NOCASE
+    """).fetchall()
+    return render_template("loans.html", loans=rows, borrowers=borrowers)
+
+
+@app.route("/loans/grant", methods=["POST"])
+def grant_loan():
+    """A voluntary loan, granted from the ledger: the borrower is chosen
+    in the form rather than named by the address."""
+    tid = request.form.get("team_entry_id", type=int)
+    if not tid:
+        flash("Choose who is borrowing.")
+    else:
+        flash(_grant_voluntary_loan(tid, request.form.get("amount", 0, type=float)))
+    return redirect(url_for("list_loans"))
 
 
 @app.route("/loans/<int:lid>/edit", methods=["GET", "POST"])

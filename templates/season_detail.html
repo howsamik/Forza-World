@@ -251,7 +251,12 @@
   <div class="card reveal" style="height:100%">
     <div class="card-head">
       <div class="card-title"><svg><use href="#i-shield"/></svg>Constructors</div>
-      <span class="sort-note">{{ board.teams | length }} entries</span>
+      <span class="sort-note">{{ board.teams | length }} entr{{ 'y' if board.teams | length == 1 else 'ies' }}</span>
+      {#  A season's team is one season of a constructor, so it is added
+          by entering a constructor into the season - here - or a season
+          from the constructor's own page. There is no list to add it on.  #}
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('new_team', season_id=season.id, back=request.path) }}"
+         title="Register a constructor's entry in this season"><svg><use href="#i-plus"/></svg>Enter a constructor</a>
     </div>
     {% if board.teams %}
     <div class="table-wrap wbody">
@@ -289,7 +294,8 @@
       </table>
     </div>
     {% else %}
-    <div class="empty">No teams entered.</div>
+    <div class="empty">No constructor has entered this season yet.
+      <a href="{{ url_for('new_team', season_id=season.id, back=request.path) }}">Enter the first</a>.</div>
     {% endif %}
   </div>
 </div>
@@ -636,7 +642,7 @@
       {% set posts = staff_in_post.get(t.franchise_id, []) %}
       <div class="vtl-item {{ 'done' if not posts }}">
         <div class="vtl-head">
-          <span class="vtl-title">{{ t.franchise_name }}</span>
+          <span class="vtl-title"><a class="plain" href="{{ url_for('franchise_profile', fid=t.franchise_id) }}">{{ t.franchise_name }}</a></span>
           {% if not posts %}<span class="pill pill-amber">Nobody in post</span>{% endif %}
         </div>
         <div class="vtl-sub">
@@ -766,7 +772,8 @@
 <div class="widget hidden" data-id="teams" style="--w:4; --h:5; display:none">
   <div class="card reveal" style="height:100%">
     <div class="card-head"><div class="card-title"><svg><use href="#i-team"/></svg>Entered teams</div>
-      <span class="sort-note">Lineage, budget and who is in post</span></div>
+      <span class="sort-note">Lineage, budget and who is in post</span>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('new_team', season_id=season.id, back=request.path) }}"><svg><use href="#i-plus"/></svg>Enter a constructor</a></div>
     {% if teams %}
     <div class="table-wrap wbody">
       <table class="tbl">
@@ -776,7 +783,7 @@
           <tr class="livery" style="--cp:{{ livery(t.color_primary, t.team_name) }}">
             <td class="t-strong"><span class="swatch-row"><span class="swatch" style="background:{{ t.color_primary or '#5d6378' }}"></span>
               <a href="{{ url_for('team_profile', tid=t.id) }}" style="color:inherit; text-decoration:none">{{ t.team_name }}</a></span></td>
-            <td>{{ t.franchise_name }}</td>
+            <td><a class="plain" href="{{ url_for('franchise_profile', fid=t.franchise_id) }}">{{ t.franchise_name }}</a></td>
             <td>
               {% for a in staff_in_post.get(t.franchise_id, []) %}
               <a href="{{ url_for('staff_profile', sid=a.staff_id) }}" style="color:var(--text-2); text-decoration:none"
@@ -790,7 +797,8 @@
       </table>
     </div>
     {% else %}
-    <div class="empty">No teams registered.</div>
+    <div class="empty">No constructor has entered this season yet.
+      <a href="{{ url_for('new_team', season_id=season.id, back=request.path) }}">Enter the first</a>.</div>
     {% endif %}
   </div>
 </div>

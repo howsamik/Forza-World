@@ -70,7 +70,10 @@
         {% endfor %}
         <div class="vtl-item {{ 'done' if it.rows[-1].is_completed }}"{% if c.color_primary %} style="--lane: {{ c.color_primary }}"{% endif %}>
           <div class="vtl-head">
-            <span class="vtl-title"><a class="plain" href="{{ url_for('team_profile', tid=c.te_id) }}">{{ it.key }}</a></span>
+            {#  One season is a season entry and links to it. A run of
+                seasons is not a page - it links to the lineage, where each
+                of its seasons is.  #}
+            <span class="vtl-title"><a class="plain" href="{{ url_for('team_profile', tid=c.te_id) if it.rows | length == 1 else url_for('franchise_profile', fid=c.franchise_id) }}">{{ it.key }}</a></span>
             {% if c.role %}<span class="pill pill-grey">{{ c.role }}</span>{% endif %}
             {{ ui.span(it) }}
           </div>

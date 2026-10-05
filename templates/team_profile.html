@@ -1,64 +1,97 @@
 {% extends "base.html" %}
 {% import "_components.html" as ui %}
-{% block title %}{{ team.team_name }}{% endblock %}
+{% block title %}{{ team.team_name }} · {{ team.champ_name }} S{{ team.season_number }}{% endblock %}
 {% block page %}
 
-<a class="back-link reveal" href="{{ url_for('list_teams') }}"><svg><use href="#i-back"/></svg>Back to Teams</a>
+{#  A season entry: one season of a constructor lineage. It is not a team
+    in its own right, so the page opens by saying whose season it is, and
+    both parents are one click away - the lineage (the back link, the
+    line under the title, the chips at the foot) and the season it was
+    entered in. `row` puts the lineage's table back on this season's row.  #}
+<a class="back-link reveal" href="{{ url_for('franchise_profile', fid=team.fr_id, row=team.id) }}"><svg><use href="#i-back"/></svg>Back to {{ team.franchise_name }}</a>
 
 {% set lg = LEAGUES.get(team.champ_tier, LEAGUES[3]) %}
-{% set cp = team.color_primary or '#8b5cf6' %}
-{% set cs = team.color_secondary or '#5d6378' %}
-{% set ca = team.color_accent or '#00d4ff' %}
+{#  The colour that stands for it everywhere else: its own livery, else
+    the hue drawn from its name. Not a placeholder - a page that painted
+    every unset team violet and cyan showed a livery nobody chose.  #}
+{% set cp = livery(team.color_primary, team.team_name) %}
+{% set ca = team.color_accent or cp %}
+{% set logo = team.logo_image or team.fr_logo %}
 
-<div class="card reveal team-hero" style="margin-bottom:18px; overflow:visible; --tone: {{ cp }}; --tone-2: {{ ca }}; --team-glow: {{ cp }}55;
-     border-color: {{ cp }}55; box-shadow: var(--shadow-1), 0 0 60px -18px {{ cp }}88">
+<div class="card reveal team-hero" style="margin-bottom:18px; overflow:visible; --tone: {{ cp }}; --tone-2: {{ ca }};
+     --team-glow: color-mix(in srgb, {{ cp }} 33%, transparent);
+     border-color: color-mix(in srgb, {{ cp }} 33%, transparent);
+     box-shadow: var(--shadow-1), 0 0 60px -18px color-mix(in srgb, {{ cp }} 53%, transparent)">
   <div class="hero-strip"></div>
   <div class="card-pad" style="display:flex; gap:20px; align-items:center; flex-wrap:wrap; position:relative">
-    {% if team.logo_image %}<img class="team-logo" src="{{ url_for('uploaded_file', filename=team.logo_image) }}" alt="">{% endif %}
+    {% if logo %}<img class="team-logo" src="{{ url_for('uploaded_file', filename=logo) }}" alt="">{% endif %}
     <div style="flex:1; min-width:220px">
-      <h1 class="page-title" style="font-size:30px; text-shadow:0 0 26px {{ cp }}66">{{ team.team_name }}</h1>
+      <h1 class="page-title" style="font-size:30px"
+          data-crumb="{{ team.franchise_name }} · {{ team.champ_name }} S{{ team.season_number }}">{{ team.team_name }}</h1>
+      <div class="entry-of">
+        <a href="{{ url_for('franchise_profile', fid=team.fr_id, row=team.id) }}">{{ team.franchise_name }}</a>
+        in
+        <a href="{{ url_for('season_detail', sid=team.season_id) }}">{{ team.champ_name }} season {{ team.season_number }}</a>
+      </div>
       <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center">
         <span class="league-badge" style="color:{{ lg[1] }}; border-color:{{ lg[1] }}66; background:{{ lg[1] }}1a">{{ lg[0] }}</span>
-        <span class="pill pill-violet">{{ team.champ_name }} S{{ team.season_number }}</span>
+        {{ ui.state('done' if team.is_completed else 'live') }}
         <span class="pill pill-cyan">{{ team.year_name }}</span>
-        {% if team.is_completed %}<span class="pill pill-grey">Completed</span>{% else %}<span class="pill pill-green"><span class="dot"></span>Live</span>{% endif %}
-        <span class="swatch-row" style="margin-left:4px">
-          <span class="swatch" style="background:{{ cp }}"></span>
-          <span class="swatch" style="background:{{ cs }}"></span>
-          <span class="swatch" style="background:{{ ca }}"></span>
+        <span class="pill pill-grey" title="Engine supplier this season">{{ team.manufacturer_name }} engines</span>
+        {% if team.strikes %}<span class="pill pill-red">{{ team.strikes }} strike{{ '' if team.strikes == 1 else 's' }}</span>
+        {% else %}<span class="pill is-off">No strikes</span>{% endif %}
+        {#  The stored livery, as a record: a colour nobody set is drawn
+            unset, not filled in.  #}
+        <span class="swatch-row" style="margin-left:4px" title="Livery this season{{ '' if team.color_primary else ' - not set' }}">
+          {% for c in [team.color_primary, team.color_secondary, team.color_accent] %}
+          <span class="swatch{{ '' if c else ' is-unset' }}"{% if c %} style="background:{{ c }}"{% endif %}></span>
+          {% endfor %}
         </span>
       </div>
-      <div class="sort-note" style="margin-top:10px">
-        <a href="{{ url_for('franchise_profile', fid=team.fr_id) }}" style="color:{{ ca }};text-decoration:none">{{ team.franchise_name }}</a>
-        · powered by {{ team.manufacturer_name }}
-      </div>
-      {% if team.car_model or team.engine_model or team.wcc_position %}
       <div class="spec-row" style="margin-top:11px">
-        {% if team.wcc_position %}
-        <span class="spec"><span class="k">WCC</span><span class="wcc p{{ team.wcc_position if team.wcc_position <= 3 else 'x' }}">{{ team.wcc_position }}</span></span>
-        {% endif %}
-        {% if team.car_model %}<span class="spec"><span class="k">Car</span><span class="v">{{ team.car_model }}</span></span>{% endif %}
-        {% if team.engine_model %}<span class="spec"><span class="k">Engine</span><span class="v">{{ team.engine_model }}</span></span>{% endif %}
+        {% if pos %}
+        <span class="spec"><span class="k">{{ 'WCC' if team.is_completed else 'WCC so far' }}</span><span class="wcc p{{ pos if pos <= 3 else 'x' }}">{{ pos }}</span></span>
+        {% else %}<span class="pill is-off">No finish yet</span>{% endif %}
+        {% if crown %}<span class="pill pill-amber" title="Both titles this season: the drivers' and the constructors'">Crown Championship</span>{% endif %}
+        {% if team.car_model %}<span class="spec"><span class="k">Car</span><span class="v">{{ team.car_model }}</span></span>
+        {% else %}<a class="pill is-off" href="{{ url_for('edit_team', tid=team.id) }}">Car not named</a>{% endif %}
+        {% if team.engine_model %}<span class="spec"><span class="k">Engine</span><span class="v">{{ team.engine_model }}</span></span>
+        {% else %}<a class="pill is-off" href="{{ url_for('edit_team', tid=team.id) }}">Engine not named</a>{% endif %}
       </div>
-      {% endif %}
     </div>
     <div style="display:flex; gap:22px; flex-wrap:wrap">
       <div style="text-align:center"><div class="stat-num {{ 'neg-val' if team.current_budget < 0 else '' }}" style="font-size:24px">{{ team.current_budget | compact }}</div><div class="stat-label">Budget</div></div>
       <div style="text-align:center"><div class="stat-num" style="font-size:24px; color:{{ ca }}">{{ sponsor_income | compact }}</div><div class="stat-label">Sponsor / yr</div></div>
     </div>
-    <a class="btn btn-ghost" href="{{ url_for('edit_team', tid=team.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+    {#  The walk along the lineage: the season before and the season after
+        of this constructor in this championship - the ones that exist,
+        so a season sat out is stepped over. Both controls are always
+        here; at either end of the run one is switched off.  #}
+    <div class="head-actions">
+      {% if before %}
+      <a class="btn btn-ghost" title="{{ before.team_name }} in season {{ before.season_number }}"
+         aria-label="Previous season of {{ team.franchise_name }}"
+         href="{{ url_for('team_profile', tid=before.id) }}">← S{{ before.season_number }}</a>
+      {% else %}<span class="btn btn-ghost is-off" title="This is its first season in {{ team.champ_name }}">← first</span>{% endif %}
+      {% if after %}
+      <a class="btn btn-ghost" title="{{ after.team_name }} in season {{ after.season_number }}"
+         aria-label="Next season of {{ team.franchise_name }}"
+         href="{{ url_for('team_profile', tid=after.id) }}">S{{ after.season_number }} →</a>
+      {% else %}<span class="btn btn-ghost is-off" title="This is its latest season in {{ team.champ_name }}">latest →</span>{% endif %}
+      <a class="btn btn-ghost" href="{{ url_for('edit_team', tid=team.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+    </div>
   </div>
 </div>
 
-{# ── Team stats row ── #}
+{# ── This season's record ── #}
 <div class="stat-grid reveal" style="margin-bottom:18px">
-  <div class="card" style="border-color:{{ ca }}44"><div class="card-pad" style="text-align:center">
+  <div class="card" style="border-color:color-mix(in srgb, {{ ca }} 27%, transparent)"><div class="card-pad" style="text-align:center">
     <div class="stat-num" style="font-size:26px; color:{{ '#ffd166' if stats.crowns else 'var(--text-1)' }}">👑 {{ stats.crowns }}</div>
     <div class="stat-label hover-reveal">Crown Championships<span class="rv">WCC + WDC in one season</span></div>
   </div></div>
   <div class="card"><div class="card-pad" style="text-align:center">
     <div class="stat-num" style="font-size:26px">⚡ {{ stats.super_wins }}</div>
-    <div class="stat-label hover-reveal">SuperWins<span class="rv">Win + fastest lap, same race</span></div>
+    <div class="stat-label hover-reveal">Super wins<span class="rv">Win + fastest lap, same race</span></div>
   </div></div>
   <div class="card"><div class="card-pad" style="text-align:center">
     <div class="stat-num" style="font-size:26px">{{ stats.wins }}</div><div class="stat-label">Wins</div>
@@ -71,25 +104,26 @@
     <div class="stat-label">Podiums</div>
   </div></div>
   <div class="card"><div class="card-pad" style="text-align:center">
-    <div class="stat-num" style="font-size:26px">{{ stats.one_two }}</div><div class="stat-label">1-2 Finishes</div>
+    <div class="stat-num" style="font-size:26px">{{ stats.one_two }}</div><div class="stat-label">1–2 finishes</div>
   </div></div>
   <div class="card"><div class="card-pad" style="text-align:center">
     <div class="stat-num" style="font-size:26px">{{ stats.double_podium }}</div>
-    <div class="stat-label hover-reveal">Double Podiums<span class="rv">Two cars in the top 3</span></div>
+    <div class="stat-label hover-reveal">Double podiums<span class="rv">Two cars in the top 3</span></div>
   </div></div>
 </div>
 
 <div class="grid-2">
   <div class="stack">
     <div class="card reveal">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-helmet"/></svg>Lineup</div></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-helmet"/></svg>Line-up</div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('list_contracts', team_entry_id=team.id, back=request.path) }}"><svg><use href="#i-plus"/></svg>Sign a driver</a></div>
       {% if roster %}
       <div class="table-wrap"><table class="tbl">
         <thead><tr><th>No.</th><th>Driver</th><th>Role</th><th>Seat</th><th class="t-right">Salary</th></tr></thead>
         <tbody>
           {% for c in roster %}
           <tr>
-            <td><span class="num-plate" style="min-width:32px;height:32px;font-size:14px;border-color:{{ cp }}66">{{ c.race_number if c.race_number is not none else (c.preferred_number if c.preferred_number is not none else '—') }}</span></td>
+            <td><span class="num-plate" style="min-width:32px;height:32px;font-size:14px;border-color:color-mix(in srgb, {{ cp }} 40%, transparent)">{{ c.race_number if c.race_number is not none else (c.preferred_number if c.preferred_number is not none else '—') }}</span></td>
             <td class="t-strong"><a href="{{ url_for('driver_profile', did=c.driver_id) }}" style="color:inherit;text-decoration:none">{{ flag_svg(c.nationality, 17) }} {{ c.full_name }}</a>
               {% if c.driver_status == 'benched' %}<span class="pill pill-amber" style="margin-left:6px">Benched</span>{% elif c.driver_status == 'retired' %}<span class="pill pill-grey" style="margin-left:6px">Retired</span>{% endif %}</td>
             <td>{{ c.role or '—' }}</td>
@@ -103,7 +137,8 @@
     </div>
 
     <div class="card reveal">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-result"/></svg>Season Results</div></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-result"/></svg>Season results</div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('season_detail', sid=team.season_id) }}">The whole season</a></div>
       {% if results %}
       <div class="table-wrap"><table class="tbl">
         <thead><tr><th>Rnd</th><th>Circuit</th><th>Driver</th><th>Pos</th><th>Status</th><th class="t-right">SLP</th></tr></thead>
@@ -119,7 +154,7 @@
           {% endfor %}
         </tbody>
       </table></div>
-      {% else %}<div class="empty">No results recorded for this entry.</div>{% endif %}
+      {% else %}<div class="empty">No results recorded for this season entry.</div>{% endif %}
     </div>
   </div>
 
@@ -140,7 +175,7 @@
               <select id="sp-drv" name="driver_id"><option value="">— None —</option>{% for d in drivers %}<option value="{{ d.id }}">{{ d.full_name }}</option>{% endfor %}</select></div>
             <div class="field span-2"><label for="sp-cond">Condition (optional)</label><input id="sp-cond" type="text" name="condition" placeholder="e.g. bonus on every podium"></div>
           </div>
-          <div class="form-actions"><button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Sign Sponsor</button>
+          <div class="form-actions"><button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Sign sponsor</button>
             <button class="btn btn-ghost" type="button" data-toggle="#sp-panel">Cancel</button></div>
         </form>
       </div></div>
@@ -190,7 +225,7 @@
           {% endfor %}
         </div>
         {% else %}
-        <div class="empty">Nobody currently in post at this franchise.</div>
+        <div class="empty">Nobody currently in post at {{ team.franchise_name }}.</div>
         {% endif %}
 
         {% if staff_past %}
@@ -213,10 +248,15 @@
       </div>
     </div>
 
-    <div class="card reveal">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-era"/></svg>Constructors lineage</div></div>
+    {#  Where this season sits in its lineage: every season the
+        constructor entered, each a chip, this one marked. A run of
+        seasons under one name is a team entry and has no page - its
+        seasons do.  #}
+    <div class="card reveal" id="lineage-seasons">
+      <div class="card-head"><div class="card-title"><svg><use href="#i-era"/></svg>Season entries</div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('franchise_profile', fid=team.fr_id, row=team.id) }}">{{ team.franchise_name }}</a></div>
       <div class="card-pad">
-        {% if franchise_timeline %}
+        <div class="sort-note" style="margin-bottom:12px">All {{ lineage_count }} season{{ '' if lineage_count == 1 else 's' }} of this constructor. This one is marked.</div>
         {{ ui.lane_open(lineage_lanes) }}
         {% for lane in lineage_lanes %}
           {{ ui.lane_head(lane) }}
@@ -226,25 +266,39 @@
           <div class="vtl-item {{ '' if here else 'done' }}"
                {% if e.color_primary %}style="--lane: {{ e.color_primary }}"{% endif %}>
             <div class="vtl-head">
-              <span class="vtl-title"><a class="plain" href="{{ url_for('team_profile', tid=e.id) }}"
-                style="{{ 'color:var(--accent)' if here }}">{{ it.key }}</a></span>
-              {% if here %}<span class="pill pill-cyan">This entry</span>{% endif %}
+              <span class="vtl-title">{{ it.key }}</span>
               {{ ui.span(it) }}
             </div>
             <div class="vtl-sub">{{ it.rows | map(attribute='manufacturer_name') | unique | join(', ') }}
-              · {{ it.rows | sum(attribute='wins') }} wins · {{ it.rows | sum(attribute='podiums') }} podiums</div>
+              · {{ it.rows | sum(attribute='wins') }} wins · {{ it.rows | sum(attribute='podiums') }} podiums
+              {{ ui.stint_chips(it, team.id) }}</div>
           </div>
           {% endfor %}
           {{ ui.lane_close() }}
         {% endfor %}
         {{ ui.lane_set_close() }}
-        {% else %}<div class="empty">No lineage history.</div>{% endif %}
       </div>
     </div>
 
-    <div class="card reveal">
+    <div class="card reveal" id="credit">
       <div class="card-head"><div class="card-title"><svg><use href="#i-loan"/></svg>Credit</div>
         <a class="btn btn-ghost btn-sm" href="{{ url_for('list_loans') }}">Ledger</a></div>
+      {#  Credit is for a season still running. A finished season's books
+          are closed, and the panel says so rather than dropping the form
+          without a word.  #}
+      <div class="card-pad" style="padding-bottom:10px">
+        {% if team.is_completed %}
+        <div class="sort-note">This season is completed, so its credit is closed. No new loan can be taken against it.</div>
+        {% else %}
+        <form class="row-form" method="post" action="{{ url_for('team_loan', tid=team.id) }}"
+              data-confirm="Grant this voluntary loan to {{ team.team_name }} at 10% interest?">
+          <label for="loan-amt" class="sort-note">Voluntary loan</label>
+          <input id="loan-amt" class="row-input" type="number" name="amount" step="0.01" min="1" placeholder="Amount" required>
+          <button class="btn btn-ghost btn-sm" type="submit"><svg><use href="#i-loan"/></svg>Grant</button>
+        </form>
+        <div class="hint">At 10% interest, added to this season's budget straight away.</div>
+        {% endif %}
+      </div>
       {% if loans %}
       <div class="table-wrap"><table class="tbl">
         <thead><tr><th>#</th><th class="t-right">Principal</th><th class="t-right">Due</th><th>Status</th></tr></thead>

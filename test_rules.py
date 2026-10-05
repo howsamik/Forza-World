@@ -4062,5 +4062,711 @@ class TestRulePresets(IsolatedDBTestCase):
         self.assertTrue(ifma_app.season_scoring(2)[0])
 
 
+class SeasonEntryWorld(IsolatedDBTestCase):
+    """Two series, a lineage that raced in both with a gap, one that raced
+    once, and one that never entered anything.
+
+        Formula X  S1 done   S2 done   S5 running        Formula S  S1 running
+        Alpha      1 'Alpha GP'  2 'Alpha GP'  3 'Alpha'   4 'Alpha Junior'
+        Beta       5 'Beta Racing' (recorded P1, livery #112233, Thrust engines)
+        Dormant    -
+
+    team_entry ids are the numbers above. Alpha has a win in FX S1 but Beta
+    is RECORDED first there, so the merged order puts Alpha second.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        db = self.db
+        db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
+        db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        db.execute("INSERT INTO championship (id, name, tier) VALUES (2, 'Formula S', 3)")
+        db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
+        db.execute("INSERT INTO era (id, championship_id, name) VALUES (2, 2, 'Junior')")
+        for sid, era, num, done in ((1, 1, 1, 1), (2, 1, 2, 1), (3, 1, 5, 0), (4, 2, 1, 0)):
+            db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
+                       "VALUES (?, ?, 1, ?, ?)", (sid, era, num, done))
+        db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        db.execute("INSERT INTO manufacturer (id, name) VALUES (2, 'Thrust')")
+        db.execute("INSERT INTO circuit (id, name) VALUES (1, 'Track')")
+        for sid in (1, 2, 3, 4):
+            db.execute("INSERT INTO race (season_id, circuit_id, round_number) VALUES (?, 1, 1)", (sid,))
+        for fid, nm in ((1, "Alpha"), (2, "Beta"), (3, "Dormant")):
+            db.execute("INSERT INTO franchise (id, original_name) VALUES (?, ?)", (fid, nm))
+        for teid, sid, nm in ((1, 1, "Alpha GP"), (2, 2, "Alpha GP"), (3, 3, "Alpha"),
+                              (4, 4, "Alpha Junior")):
+            db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                       "team_name) VALUES (?, 1, ?, 1, ?)", (teid, sid, nm))
+        db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                   "team_name, wcc_position, color_primary) "
+                   "VALUES (5, 2, 1, 2, 'Beta Racing', 1, '#112233')")
+        for did, nm in ((1, "Ada"), (2, "Bo")):
+            db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (did, nm))
+        for teid in (1, 2, 3, 4):
+            for did in (1, 2):
+                db.execute("INSERT INTO contract (driver_id, team_entry_id, priority_order) "
+                           "VALUES (?, ?, ?)", (did, teid, did))
+        # Ada wins FX S1 round 1 for Alpha.
+        db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                   "finish_position, status) VALUES (1, 1, 1, 1, 'classified')")
+        db.commit()
+        ifma_app.invalidate_standings()
+
+    def _html(self, url):
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200, url)
+        return r.get_data(as_text=True)
+
+    def _entry(self, teid):
+        return self.db.execute("SELECT * FROM team_entry WHERE id = ?", (teid,)).fetchone()
+
+    def _count(self, table="team_entry"):
+        return self.db.execute("SELECT COUNT(*) FROM %s" % table).fetchone()[0]
+
+
+class TestTheFlatTeamListIsGone(SeasonEntryWorld):
+    """The user's rule, 2026-10-05: a season's team must not exist as a
+    separate entity in a list of its own - each one is part of a lineage."""
+
+    PAGES = ("/", "/world", "/paddock", "/entry", "/franchises", "/franchises/1",
+             "/franchises/3", "/teams/1", "/teams/3", "/teams/1/edit", "/teams/new",
+             "/teams/new?season_id=3", "/teams/new?franchise_id=2", "/loans", "/contracts",
+             "/health", "/glossary", "/formula-x/season1", "/formula-x/season5",
+             "/championships/1", "/drivers/1", "/manufacturers/1")
+
+    def test_the_old_address_forwards_to_constructors(self):
+        r = self.client.get("/teams")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/franchises"), r.headers["Location"])
+
+    def test_the_forward_keeps_a_search(self):
+        r = self.client.get("/teams?q=Alpha")
+        self.assertTrue(r.headers["Location"].endswith("/franchises?q=Alpha"), r.headers["Location"])
+
+    def test_no_page_links_to_a_list_of_teams(self):
+        import re
+        for url in self.PAGES:
+            html = self._html(url)
+            self.assertIsNone(re.search(r'href="/teams(\?[^"]*)?"', html),
+                              "%s still links a flat list of teams" % url)
+
+    def test_no_template_names_the_list_endpoint(self):
+        tdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
+        self.assertFalse(os.path.exists(os.path.join(tdir, "teams.html")))
+        for name in os.listdir(tdir):
+            with open(os.path.join(tdir, name), encoding="utf-8") as f:
+                self.assertNotIn("list_teams", f.read(), name)
+
+    def test_the_paddock_is_contracts_and_loans(self):
+        html = self._html("/paddock")
+        self.assertIn('href="/contracts"', html)
+        self.assertIn('href="/loans"', html)
+        self.assertNotIn('<div class="hub-name">Teams</div>', html)
+
+    def test_a_season_entry_lights_world_not_paddock(self):
+        for url in ("/teams/1", "/teams/1/edit", "/teams/new", "/teams/new?franchise_id=2"):
+            self.assertIn('data-tone="world"', self._html(url), url)
+        for url in ("/contracts", "/loans", "/paddock"):
+            self.assertIn('data-tone="paddock"', self._html(url), url)
+
+    def test_the_model_was_not_flattened(self):
+        """Still one row per lineage per season - this changed where a row
+        is found, not how it is stored."""
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM team_entry WHERE franchise_id = 1").fetchone()[0], 4)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO team_entry (franchise_id, season_id, manufacturer_id, "
+                            "team_name) VALUES (1, 1, 1, 'Twice')")
+        self.db.rollback()
+
+    def test_an_unknown_season_entry_goes_to_constructors(self):
+        for url in ("/teams/99999", "/teams/99999/edit"):
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 302, url)
+            self.assertTrue(r.headers["Location"].endswith("/franchises"), url)
+
+    def test_every_health_link_answers(self):
+        """No check may send the reader to a page that is not there - the
+        'recorded finish with no results' one used to point at the list."""
+        for _title, _icon, _blurb, checks in ifma_app.health_checks():
+            for check in checks:
+                url = check[3]
+                if not url:
+                    continue
+                self.assertEqual(self.client.get(url).status_code, 200,
+                                 "%s -> %s" % (check[0], url))
+
+    def test_the_orphaned_finish_links_the_entry_at_fault(self):
+        # Beta is recorded first in FX S1 and has no result there.
+        urls = [c[3] for _t, _i, _b, checks in ifma_app.health_checks() for c in checks
+                if c[0] == "Recorded finishes with no results"]
+        self.assertEqual(urls, ["/teams/5/edit"])
+
+    def test_a_missing_sponsor_falls_back_to_constructors(self):
+        for url in ("/sponsors/9999/terminate", "/sponsors/9999/delete"):
+            r = self.client.post(url)
+            self.assertTrue(r.headers["Location"].endswith("/franchises"), url)
+
+    def test_the_glossary_keeps_the_three_levels_apart(self):
+        terms = {t: m for _sec, _icon, items in ifma_app.GLOSSARY for t, m in items}
+        self.assertNotIn("team entry", terms["WCC"])
+        self.assertIn("season entry", terms["WCC"])
+        self.assertIn("no list of teams", terms["Constructor lineage"])
+        self.assertIn("never from a list", terms["Season entry"])
+
+
+class TestConstructorsListShowsWhereTheyRaced(SeasonEntryWorld):
+    """The one list of teams: a row per lineage, with the seasons it
+    entered folded into it."""
+
+    def _row(self, html, name):
+        import re
+        m = re.search(r'<tr data-id="\d+">(?:(?!</tr>).)*?>%s</a>.*?</tr>' % re.escape(name),
+                      html, re.S)
+        self.assertIsNotNone(m, name)
+        return m.group(0)
+
+    def test_a_span_per_run_per_championship(self):
+        row = self._row(self._html("/franchises"), "Alpha")
+        self.assertIn("Formula X S1–S2", row)
+        self.assertIn("Formula X S5", row, "a gap splits the span")
+        self.assertIn("Formula S S1", row)
+
+    def test_a_running_entry_is_linked_from_its_lineage(self):
+        row = self._row(self._html("/franchises"), "Alpha")
+        self.assertIn('href="/teams/3"', row)
+        self.assertIn('href="/teams/4"', row)
+        self.assertNotIn('href="/teams/1"', row, "a finished season is not 'on the grid'")
+
+    def test_the_running_span_is_the_one_that_is_lit(self):
+        row = self._row(self._html("/franchises"), "Alpha")
+        self.assertRegex(row, r'class="pill pill-green" href="/teams/3"\s+title="On the grid now: '
+                              r'Alpha in Formula X season 5"><span class="dot"></span>Formula X S5</a>')
+        # The finished run is not lit, and opens the lineage's own table.
+        self.assertRegex(row, r'href="/franchises/1#seasons" title="Formula X">Formula X S1–S2</a>')
+
+    def test_a_lineage_that_never_entered_keeps_the_cell(self):
+        html = self._html("/franchises")
+        dormant, alpha = self._row(html, "Dormant"), self._row(html, "Alpha")
+        self.assertIn("Never entered", dormant)
+        self.assertEqual(dormant.count("<td"), alpha.count("<td"))
+
+    def test_search_finds_a_lineage_by_a_name_it_raced_under(self):
+        html = self._html("/franchises?q=Alpha+Junior")
+        self.assertIn(">Alpha</a>", html)
+        self.assertIn("raced as Alpha Junior", html)
+        self.assertNotIn(">Beta</a>", html)
+
+    def test_search_finds_a_lineage_by_its_engines(self):
+        html = self._html("/franchises?q=Thrust")
+        self.assertIn(">Beta</a>", html)
+        self.assertIn("ran Thrust engines", html, "the match says what it matched")
+        self.assertNotIn(">Alpha</a>", html)
+
+    def test_on_the_grid_filters_and_says_so(self):
+        html = self._html("/franchises?grid=1")
+        self.assertIn(">Alpha</a>", html)
+        self.assertNotIn(">Beta</a>", html)
+        self.assertIn("Showing only the 1 constructor with an entry in a running season", html)
+        self.assertNotIn("Showing only the", self._html("/franchises"))
+
+
+class TestLineageProfileListsItsSeasons(SeasonEntryWorld):
+
+    def _panel(self, html, wid):
+        import re
+        m = re.search(r'<div class="widget[^"]*" data-id="%s".*?(?=<div class="widget|\Z)' % wid,
+                      html, re.S)
+        self.assertIsNotNone(m, wid)
+        return m.group(0)
+
+    def test_every_season_entry_is_reachable_from_its_lineage(self):
+        """The guard for the whole change. Before it, a lineage linked only
+        the FIRST season of each run, and the rest could be reached only
+        through the list that is now gone."""
+        for f in self.db.execute("SELECT id FROM franchise").fetchall():
+            html = self._html("/franchises/%d" % f["id"])
+            for te in self.db.execute("SELECT id FROM team_entry WHERE franchise_id = ?",
+                                      (f["id"],)).fetchall():
+                self.assertIn('href="/teams/%d"' % te["id"], html)
+
+    def test_rows_sit_under_a_heading_per_championship(self):
+        panel = self._panel(self._html("/franchises/1"), "seasons")
+        self.assertEqual(panel.count('<tr class="grp"'), 2)
+        self.assertLess(panel.index(">Formula X</a>"), panel.index(">Formula S</a>"))
+        order = [panel.index('data-id="%d"' % i) for i in (1, 2, 3, 4)]
+        self.assertEqual(order, sorted(order), "oldest first, the junior series after")
+
+    def test_a_row_shows_the_name_entered_under_that_season(self):
+        panel = self._panel(self._html("/franchises/1"), "seasons")
+        for name in ("Alpha GP", "Alpha Junior"):
+            self.assertIn(">%s</a>" % name, panel)
+
+    def test_the_finish_is_the_merged_order(self):
+        """Alpha tops FX S1 on points; Beta is recorded first. The record
+        wins, here as on the hub and the season page."""
+        alpha = self._panel(self._html("/franchises/1"), "seasons")
+        self.assertIn('title="Finished P2">2</span>', alpha)
+        beta = self._panel(self._html("/franchises/2"), "seasons")
+        self.assertIn('title="Finished P1">1</span>', beta)
+
+    def test_a_bare_season_keeps_every_column(self):
+        import re
+        panel = self._panel(self._html("/franchises/1"), "seasons")
+        rows = re.findall(r'<tr class="livery" data-id="\d+".*?</tr>', panel, re.S)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual({r.count("<td") for r in rows}, {11})
+        self.assertIn("No results and no recorded position", panel)   # FX S2
+
+    def test_an_unset_livery_is_drawn_unset(self):
+        self.assertIn('class="swatch is-unset"', self._panel(self._html("/franchises/1"), "seasons"))
+        self.assertIn('style="background:#112233"', self._panel(self._html("/franchises/2"), "seasons"))
+
+    def test_a_lineage_with_no_seasons_still_has_the_panel(self):
+        html = self._html("/franchises/3")
+        panel = self._panel(html, "seasons")
+        self.assertIn("has not entered a season yet", panel)
+        self.assertIn('href="/teams/new?franchise_id=3', panel)
+
+    def test_the_panel_is_on_the_show_or_hide_shelf(self):
+        html = self._html("/franchises/1")
+        self.assertIn('<div class="shelf-chip" data-id="seasons">Season entries</div>', html)
+        self.assertIn('<div class="shelf-chip" data-id="timeline">Team entries over time</div>', html)
+
+    def test_each_spell_links_every_one_of_its_seasons(self):
+        timeline = self._panel(self._html("/franchises/1"), "timeline")
+        for teid in (1, 2, 3, 4):
+            self.assertIn('href="/teams/%d"' % teid, timeline)
+
+    def test_enter_a_season_starts_from_the_lineage(self):
+        self.assertIn('href="/teams/new?franchise_id=1&amp;back=/franchises/1"',
+                      self._html("/franchises/1"))
+
+    def test_the_two_panels_count_podiums_the_same_way(self):
+        """A top-three finish that was not classified is not a podium on
+        either panel; they used to disagree."""
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (1, 2, 1, 2, 'DSQ')")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        entries, totals = ifma_app.franchise_entries(1)
+        seasons = ifma_app.lineage_seasons(1)
+        self.assertEqual(sum(e["podiums"] for e in entries), sum(s["podiums"] for s in seasons))
+        self.assertEqual(sum(s["podiums"] for s in seasons), 1)
+
+    def test_a_new_panel_lands_beside_its_template_neighbour(self):
+        """base.html, statically: a panel missing from a saved layout used
+        to be left first on the page, above the stat tiles."""
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "templates", "base.html"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn("if (known[w.getAttribute('data-id')]) return;", js)
+        self.assertIn("else tmpl[i - 1].after(w);", js)
+
+
+class TestSeasonEntryPage(SeasonEntryWorld):
+
+    def test_it_opens_on_whose_season_it_is(self):
+        html = self._html("/teams/2")
+        self.assertIn('href="/franchises/1?row=2"><svg><use href="#i-back"/></svg>Back to Alpha</a>', html)
+        self.assertNotIn("Back to Teams", html)
+        self.assertRegex(html, r'<div class="entry-of">\s*<a href="/franchises/1\?row=2">Alpha</a>\s*in\s*'
+                               r'<a href="/formula-x/season2">Formula X season 2</a>')
+
+    def test_the_title_is_the_name_that_season_and_the_tab_says_which(self):
+        html = self._html("/teams/4")
+        self.assertIn("<title>Alpha Junior · Formula S S1 · ", html)
+        self.assertIn('data-crumb="Alpha · Formula S S1"', html)
+
+    def test_the_walker_follows_the_lineage_in_its_championship(self):
+        html = self._html("/teams/2")
+        self.assertIn('href="/teams/1">← S1</a>', html)
+        self.assertIn('href="/teams/3">S5 →</a>', html, "the gap is stepped over")
+
+    def test_the_walker_keeps_both_controls_at_the_ends(self):
+        first, last, only = self._html("/teams/1"), self._html("/teams/3"), self._html("/teams/4")
+        self.assertIn('class="btn btn-ghost is-off"', first)
+        self.assertIn(">← first</span>", first)
+        self.assertIn(">latest →</span>", last)
+        # One season in Formula S: it never walks into the other series.
+        self.assertIn(">← first</span>", only)
+        self.assertIn(">latest →</span>", only)
+
+    def test_lineage_neighbours_skips_gaps_and_other_series(self):
+        seasons = ifma_app.lineage_seasons(1)
+        before, after = ifma_app.lineage_neighbours(seasons, 2)
+        self.assertEqual((before["id"], after["id"]), (1, 3))
+        self.assertEqual(ifma_app.lineage_neighbours(seasons, 4), (None, None))
+        self.assertEqual(ifma_app.lineage_neighbours(seasons, 999), (None, None))
+
+    def test_every_season_of_the_lineage_is_a_chip_and_this_one_is_marked(self):
+        import re
+        html = self._html("/teams/2")
+        block = html[html.index('id="lineage-seasons"'):html.index('id="credit"')]
+        for teid in (1, 2, 3, 4):
+            self.assertIn('href="/teams/%d"' % teid, block)
+        self.assertEqual(len(re.findall(r'aria-current="page"', block)), 1)
+        self.assertRegex(block, r'class="flag-tag sn on[^"]*"\s+href="/teams/2" aria-current="page"')
+
+    def test_the_place_is_the_merged_order_here_too(self):
+        self.assertIn('<span class="wcc p2">2</span>', self._html("/teams/1"))
+        self.assertIn("No finish yet", self._html("/teams/2"))
+
+    def test_a_bare_entry_still_has_every_piece(self):
+        html = self._html("/teams/5")
+        for piece in ("Line-up", "Season results", "Sponsorships", "Season entries", "Credit",
+                      "Car not named", "Engine not named", "No strikes",
+                      "No drivers contracted this season."):
+            self.assertIn(piece, html)
+
+    def test_an_unset_livery_is_not_painted_violet(self):
+        html = self._html("/teams/1")
+        hero = html[html.index("team-hero"):html.index('class="stat-grid')]
+        self.assertNotIn("#8b5cf6", hero)
+        self.assertNotIn("#00d4ff", hero)
+        self.assertIn("--tone: hsl(", hero)
+        self.assertIn("--tone: #112233", self._html("/teams/5"))
+
+    def test_credit_is_open_only_while_the_season_runs(self):
+        running, done = self._html("/teams/3"), self._html("/teams/1")
+        self.assertIn('action="/teams/3/loan"', running)
+        self.assertNotIn('action="/teams/1/loan"', done)
+        self.assertIn("its credit is closed", done)
+
+    def test_a_loan_returns_to_the_entry_it_was_asked_on(self):
+        r = self.client.post("/teams/3/loan", data={"amount": "1000"})
+        self.assertTrue(r.headers["Location"].endswith("/teams/3"), r.headers["Location"])
+        self.assertEqual(self._count("loan"), 1)
+        self.assertEqual(self._entry(3)["current_budget"], 1000)
+
+    def test_a_finished_season_is_refused_a_loan(self):
+        r = self.client.post("/teams/1/loan", data={"amount": "1000"})
+        self.assertTrue(r.headers["Location"].endswith("/teams/1"))
+        self.assertEqual(self._count("loan"), 0)
+        self.assertEqual(self._entry(1)["current_budget"], 0)
+
+    def test_sign_a_driver_opens_contracts_on_this_entry(self):
+        self.assertIn('href="/contracts?team_entry_id=1&amp;back=/teams/1"', self._html("/teams/1"))
+        html = self._html("/contracts?team_entry_id=1&back=/teams/1")
+        self.assertIn('<div class="collapse open" id="add-panel">', html)
+        self.assertRegex(html, r'<option value="1" selected>Alpha GP · Formula X S1</option>')
+        self.assertIn('name="back" value="/teams/1"', html)
+
+    def test_a_contract_signed_from_an_entry_returns_to_it(self):
+        self.db.execute("INSERT INTO driver (id, full_name) VALUES (3, 'Cy')")
+        self.db.commit()
+        r = self.client.post("/contracts/add", data={
+            "driver_id": "3", "team_entry_id": "5", "role_select": "Reserve", "back": "/teams/5"})
+        self.assertTrue(r.headers["Location"].endswith("/teams/5"), r.headers["Location"])
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM contract WHERE team_entry_id = 5").fetchone()[0], 1)
+
+    def test_the_contracts_list_stays_closed_and_running_only_by_itself(self):
+        html = self._html("/contracts")
+        self.assertIn('<div class="collapse" id="add-panel">', html)
+        self.assertNotIn('<option value="1" ', html, "a finished season is not on offer unasked")
+        self.assertIn('<option value="3" >Alpha · Formula X S5</option>', html)
+
+
+class TestRegisteringASeasonEntry(SeasonEntryWorld):
+    """A new season entry starts from its lineage."""
+
+    BASE = {"franchise_id": "2", "season_id": "2", "team_name": "Beta Racing",
+            "manufacturer_id": "2"}
+
+    def test_from_a_season_it_first_asks_whose_season(self):
+        html = self._html("/teams/new?season_id=2&back=/formula-x/season2")
+        self.assertIn("Enter a constructor", html)
+        # Beta raced the season before and is not in this one: it leads.
+        self.assertIn('href="/teams/new?franchise_id=2&amp;season_id=2&amp;back=/formula-x/season2"', html)
+        returning = html[html.index("Raced the season before"):html.index("Other constructors")]
+        self.assertIn("Beta", returning)
+        self.assertNotIn("Dormant", returning)
+        # Alpha is already in it: shown as done, not offered again.
+        self.assertNotIn("franchise_id=1&amp;season_id=2", html)
+        self.assertIn("Already entered", html)
+
+    def test_the_season_page_enters_a_constructor(self):
+        for url in ("/formula-x/season5", "/formula-x/season1"):
+            self.assertIn('href="/teams/new?season_id=', self._html(url), url)
+        self.assertIn('href="/teams/new?season_id=3&amp;back=/formula-x/season5"',
+                      self._html("/formula-x/season5"))
+
+    def test_the_form_opens_on_what_the_lineage_carried(self):
+        html = self._html("/teams/new?franchise_id=2&season_id=2")
+        self.assertIn('<input type="hidden" name="franchise_id" value="2">', html)
+        self.assertIn('<option value="2" selected>Season 2 · Year 1</option>', html)
+        self.assertIn('name="team_name" value="Beta Racing"', html)
+        self.assertIn('<option value="2" selected>Thrust</option>', html)
+        # A livery it really has is carried. It is data, not a placeholder.
+        self.assertIn('name="color_primary" placeholder="not set" value="#112233"', html)
+        self.assertIn("Opened on what it raced with in Formula X season 1", html)
+
+    def test_nothing_is_invented_for_a_lineage_with_no_livery(self):
+        html = self._html("/teams/new?franchise_id=3")     # Dormant: nothing to carry
+        for key in ("color_primary", "color_secondary", "color_accent"):
+            self.assertIn('name="%s" placeholder="not set" value=""' % key, html)
+        self.assertIn('name="team_name" value="Dormant"', html)
+        self.assertIn("first season on record", html)
+
+    def test_the_colour_pickers_send_nothing(self):
+        """A colour input can never be empty, so it must not have a name:
+        the old form's pickers are how pink, violet and cyan were stored
+        as every new team's livery."""
+        import re
+        html = self._html("/teams/new?franchise_id=3")
+        pickers = re.findall(r'<input type="color"[^>]*>', html)
+        self.assertEqual(len(pickers), 3)
+        for p in pickers:
+            self.assertNotIn("name=", p)
+
+    def test_seasons_already_entered_are_not_offered(self):
+        html = self._html("/teams/new?franchise_id=2")
+        form = html[html.index('id="t-season"'):html.index("</select>", html.index('id="t-season"'))]
+        self.assertNotIn(">Season 1 · Year 1<", form, "Beta is in FX S1 already")
+        self.assertIn(">Season 5 · Year 1 · running<", form)
+        self.assertIn('<optgroup label="Formula S">', form)
+
+    def test_asking_for_a_season_it_is_already_in_opens_that_entry(self):
+        r = self.client.get("/teams/new?franchise_id=1&season_id=1")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/teams/1"))
+
+    def test_unknown_ids_fall_back_to_choosing(self):
+        self.assertIn("Enter a constructor", self._html("/teams/new?franchise_id=999&season_id=999"))
+
+    def test_registering_stores_no_colour_nobody_chose(self):
+        r = self.client.post("/teams/add", data=dict(self.BASE, color_primary="", color_secondary="  "))
+        self.assertEqual(r.status_code, 302)
+        row = self.db.execute("SELECT * FROM team_entry WHERE franchise_id = 2 AND season_id = 2").fetchone()
+        self.assertEqual((row["color_primary"], row["color_secondary"], row["color_accent"]),
+                         (None, None, None))
+        self.assertEqual(row["current_budget"], 0)
+
+    def test_posting_the_form_as_it_opened_stores_only_what_was_carried(self):
+        import re
+        html = self._html("/teams/new?franchise_id=3&season_id=3")
+        data = {"franchise_id": "3", "season_id": "3", "manufacturer_id": "1"}
+        for name, value in re.findall(r'<input[^>]*type="(?:text|number)"[^>]*name="([a-z_]+)"[^>]*value="([^"]*)"', html):
+            data[name] = value
+        self.client.post("/teams/add", data=data)
+        row = self.db.execute("SELECT * FROM team_entry WHERE franchise_id = 3").fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual((row["color_primary"], row["color_secondary"], row["color_accent"]),
+                         (None, None, None))
+
+    def test_a_chosen_colour_and_the_car_are_stored(self):
+        self.client.post("/teams/add", data=dict(
+            self.BASE, color_primary="#abcdef", car_model="BR2", engine_model="T-2",
+            entry_name="Beta", current_budget="5000000", wcc_position="3"))
+        row = self.db.execute("SELECT * FROM team_entry WHERE franchise_id = 2 AND season_id = 2").fetchone()
+        self.assertEqual((row["color_primary"], row["color_secondary"]), ("#abcdef", None))
+        self.assertEqual((row["car_model"], row["engine_model"], row["entry_name"]), ("BR2", "T-2", "Beta"))
+        self.assertEqual((row["current_budget"], row["wcc_position"]), (5000000, 3))
+
+    def test_it_lands_on_the_new_entry(self):
+        r = self.client.post("/teams/add", data=self.BASE)
+        new = self.db.execute("SELECT id FROM team_entry WHERE franchise_id = 2 AND season_id = 2").fetchone()["id"]
+        self.assertTrue(r.headers["Location"].endswith("/teams/%d" % new), r.headers["Location"])
+
+    def test_it_returns_to_where_it_was_opened_from(self):
+        r = self.client.post("/teams/add", data=dict(self.BASE, back="/formula-x/season2"))
+        self.assertTrue(r.headers["Location"].endswith("/formula-x/season2"))
+
+    def test_a_return_address_off_the_app_is_not_followed(self):
+        for i, bad in enumerate(("//evil.example/x", "https://evil.example/x",
+                                 "javascript:alert(1)", "/\\evil.example")):
+            self.db.execute("DELETE FROM team_entry WHERE franchise_id = 2 AND season_id = 2")
+            self.db.commit()
+            r = self.client.post("/teams/add", data=dict(self.BASE, back=bad))
+            self.assertRegex(r.headers["Location"], r"/teams/\d+$", bad)
+            self.assertNotIn(bad, self._html("/teams/new?franchise_id=3&back=" + bad))
+
+    def test_register_and_enter_another_goes_back_to_choosing(self):
+        r = self.client.post("/teams/add", data=dict(self.BASE, again="1", back="/formula-x/season2"))
+        loc = r.headers["Location"]
+        self.assertIn("/teams/new?season_id=2", loc)
+        self.assertIn("back=/formula-x/season2", loc.replace("%2F", "/"))
+
+    def test_a_second_entry_in_one_season_is_refused_and_keeps_the_form(self):
+        before = self._count()
+        r = self.client.post("/teams/add", data={
+            "franchise_id": "1", "season_id": "1", "team_name": "Alpha Typed", "manufacturer_id": "1"})
+        self.assertEqual(r.status_code, 200, "refused in place, not sent to a list")
+        self.assertEqual(self._count(), before)
+        html = r.get_data(as_text=True)
+        self.assertIn("Alpha already has an entry in Formula X season 1", html)
+        self.assertIn('name="team_name" value="Alpha Typed"', html)
+
+    def test_a_missing_field_keeps_what_was_typed(self):
+        before = self._count()
+        r = self.client.post("/teams/add", data={
+            "franchise_id": "2", "season_id": "2", "team_name": "Beta Typed", "car_model": "BR9"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self._count(), before)
+        html = r.get_data(as_text=True)
+        self.assertIn("needs a season, a name and a manufacturer", html)
+        self.assertIn('name="team_name" value="Beta Typed"', html)
+        self.assertIn('name="car_model" value="BR9"', html)
+
+    def test_no_lineage_means_back_to_choosing(self):
+        r = self.client.post("/teams/add", data={"season_id": "2", "team_name": "Nobody"})
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/teams/new", r.headers["Location"])
+
+    def test_a_finished_season_can_be_filled_in(self):
+        """This is a history: an entry missing from a season years ago has
+        to be addable, so finished seasons are on offer."""
+        self.client.post("/teams/add", data=self.BASE)     # FX S2 is completed
+        self.assertIsNotNone(self.db.execute(
+            "SELECT 1 FROM team_entry WHERE franchise_id = 2 AND season_id = 2").fetchone())
+
+
+class TestEditingASeasonEntry(SeasonEntryWorld):
+
+    def _own_values(self, teid):
+        """The edit form's own fields, as a browser would post them back."""
+        import re
+        html = self._html("/teams/%d/edit" % teid)
+        data = {}
+        for name, value in re.findall(r'<input[^>]*type="(?:text|number)"[^>]*name="([a-z_]+)"[^>]*value="([^"]*)"', html):
+            data[name] = value
+        for name in ("franchise_id", "manufacturer_id"):
+            sel = html[html.index('name="%s"' % name):]
+            data[name] = re.search(r'<option value="(\d+)" selected', sel).group(1)
+        return data
+
+    def test_it_says_what_it_edits(self):
+        html = self._html("/teams/1/edit")
+        self.assertIn("Edit season entry", html)
+        self.assertIn("Save season entry", html)
+        self.assertNotIn("Edit team entry", html)
+        self.assertNotIn("Paddock ·", html)
+        self.assertIn("Constructors · Alpha", html)
+        self.assertIn("Alpha GP · Formula X season 1", html)
+        self.assertIn('<label for="t-entry">Team entry</label>', html, "that one is the run, and is right")
+
+    def test_saving_the_form_unchanged_changes_nothing(self):
+        for teid in (1, 5):
+            before = tuple(self._entry(teid))
+            r = self.client.post("/teams/%d/edit" % teid, data=self._own_values(teid))
+            self.assertEqual(r.status_code, 302)
+            self.assertEqual(tuple(self._entry(teid)), before)
+        self.assertIsNone(self._entry(1)["color_primary"], "an unset livery stays unset")
+
+    def test_it_returns_to_where_it_was_opened_from(self):
+        html = self._html("/teams/1/edit?back=/franchises/1%3Frow%3D1")
+        self.assertIn('name="back" value="/franchises/1?row=1"', html)
+        r = self.client.post("/teams/1/edit", data=dict(self._own_values(1), back="/franchises/1?row=1"))
+        self.assertTrue(r.headers["Location"].endswith("/franchises/1?row=1"))
+        r = self.client.post("/teams/1/edit", data=self._own_values(1))
+        self.assertTrue(r.headers["Location"].endswith("/teams/1"))
+
+    def test_moving_to_a_lineage_already_in_that_season_is_refused(self):
+        """Used to be a bare error page."""
+        before = tuple(self._entry(5))
+        r = self.client.post("/teams/5/edit", data=dict(self._own_values(5), franchise_id="1"))
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/teams/5/edit"))
+        self.assertEqual(tuple(self._entry(5)), before)
+
+    def test_moving_an_entry_recounts_both_lineages(self):
+        ifma_app.recompute_constructor_stats(franchise_ids=(1, 3))
+        self.db.commit()
+        self.assertEqual(self.db.execute("SELECT stat_total_wins FROM franchise WHERE id = 1").fetchone()[0], 1)
+        self.client.post("/teams/1/edit", data=dict(self._own_values(1), franchise_id="3"))
+        wins = dict(self.db.execute("SELECT id, stat_total_wins FROM franchise").fetchall())
+        self.assertEqual((wins[1], wins[3]), (0, 1))
+
+    def test_changing_the_engine_supplier_recounts_both_makers(self):
+        ifma_app.recompute_constructor_stats(manufacturer_ids=(1, 2))
+        self.db.commit()
+        wins = lambda: dict(self.db.execute("SELECT id, stat_total_wins FROM manufacturer").fetchall())
+        self.assertEqual((wins()[1], wins()[2]), (1, 0), "Alpha's win was on Power engines")
+        self.client.post("/teams/1/edit", data=dict(self._own_values(1), manufacturer_id="2"))
+        self.assertEqual((wins()[1], wins()[2]), (0, 1))
+
+    def test_the_budget_cannot_be_blanked_on_an_existing_entry(self):
+        import re
+        edit_form = self._html("/teams/1/edit")
+        new_form = self._html("/teams/new?franchise_id=3")
+        budget = lambda html: re.search(r'<input id="t-budget"[^>]*>', html, re.S).group(0)
+        self.assertIn("required", budget(edit_form))
+        self.assertNotIn("required", budget(new_form), "a new entry may leave it blank")
+
+    def test_an_entry_with_a_line_up_says_why_it_cannot_go(self):
+        html = self._html("/teams/1/edit")
+        self.assertIn("cannot be deleted while it still has\n  2 contracts, 1 result", html)
+        self.assertNotIn('action="/teams/1/delete"', html)
+        r = self.client.post("/teams/1/delete")
+        self.assertTrue(r.headers["Location"].endswith("/teams/1/edit"), "refused: stay on the form")
+        self.assertIsNotNone(self._entry(1))
+
+    def test_an_empty_entry_is_deleted_and_lands_on_its_lineage(self):
+        self.assertIn('action="/teams/5/delete"', self._html("/teams/5/edit"))
+        r = self.client.post("/teams/5/delete", follow_redirects=False)
+        self.assertTrue(r.headers["Location"].endswith("/franchises/2"), r.headers["Location"])
+        self.assertIsNone(self._entry(5))
+        html = self._html("/franchises/2")
+        self.assertIn("Season entry &#39;Beta Racing&#39; deleted.", html)
+        self.assertNotIn("team_entry", html)
+
+
+class TestTheLedgerGrantsItsOwnLoans(SeasonEntryWorld):
+
+    def test_the_form_offers_running_seasons_only(self):
+        html = self._html("/loans")
+        self.assertNotIn("Grant via Teams", html)
+        self.assertIn('action="/loans/grant"', html)
+        self.assertIn('<option value="3">Alpha · Formula X S5', html)
+        self.assertIn('<option value="4">Alpha Junior · Formula S S1', html)
+        self.assertNotIn('<option value="1">', html)
+
+    def test_with_nothing_running_it_says_so(self):
+        self.db.execute("UPDATE season SET is_completed = 1")
+        self.db.commit()
+        html = self._html("/loans")
+        self.assertIn("No season is running, so nobody can borrow", html)
+        self.assertIn('id="grant-panel"', html)
+
+    def test_granting_returns_to_the_ledger_and_names_the_season(self):
+        r = self.client.post("/loans/grant", data={"team_entry_id": "3", "amount": "2500"})
+        self.assertTrue(r.headers["Location"].endswith("/loans"))
+        self.assertEqual(self._entry(3)["current_budget"], 2500)
+        html = self._html("/loans")
+        self.assertIn('<a class="plain" href="/teams/3">Alpha</a>', html)
+        self.assertIn("Formula X S5", html)
+
+    def test_a_finished_season_is_refused_here_as_on_its_own_page(self):
+        self.client.post("/loans/grant", data={"team_entry_id": "1", "amount": "2500"})
+        self.assertEqual(self._count("loan"), 0)
+
+    def test_nobody_chosen_is_not_an_error(self):
+        r = self.client.post("/loans/grant", data={"amount": "2500"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self._count("loan"), 0)
+
+
+class TestSpansLinkToTheLineage(SeasonEntryWorld):
+    """Anything that spans seasons links to the lineage; anything inside
+    one season links to the season entry."""
+
+    def test_a_drivers_multi_season_spell_links_the_lineage(self):
+        html = self._html("/drivers/1")
+        self.assertIn('<a class="plain" href="/franchises/1">Alpha GP</a>', html)   # FX S1-S2
+        self.assertIn('<a class="plain" href="/teams/3">Alpha</a>', html)           # FX S5 alone
+
+    def test_a_manufacturer_counts_constructors_not_seasons(self):
+        import re
+        html = self._html("/manufacturers/1")
+        tile = re.search(r'class="widget stat" data-id="stat-supplied".*?</div>\s*</div>\s*</div>',
+                         html, re.S).group(0)
+        self.assertIn('data-count="1"', tile, "four seasons of Alpha is one constructor")
+        self.assertIn("Constructors supplied", tile)
+        self.assertIn("4 season entries", tile)
+
+
+
 if __name__ == "__main__":
     unittest.main()
