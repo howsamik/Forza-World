@@ -554,9 +554,14 @@
         <span class="ban-tag">Banned</span>
         <div style="min-width:0">
           <a class="pen-name" href="{{ url_for('driver_profile', did=b.id) }}">{{ b.name }}</a>
-          <div class="sort-note">{% if board.pen_rolling %}{{ b.points }} penalty points standing at round {{ b.at_round }}{% if b.carried_in %}, {{ b.carried_in }} of them from Season {{ b.carried_from.season_number }}{% endif %}, threshold {{ b.threshold }}{% else %}{{ b.points }} penalty points, threshold {{ b.threshold }}{% endif %} —
-            {% if b.misses %}misses Season {{ b.misses.season_number }}
-            {% else %}there is no later season to miss{% endif %}</div>
+          {#  A ban is as many seasons long as thresholds reached, and the
+              driver still finishes this one. Where points last a year
+              they are wiped when it ends - said here, because that is
+              why none of them shows up on next season's page.  #}
+          {% set short = b.seasons - (b.misses_all | length) %}
+          <div class="sort-note">{% if board.pen_rolling %}{{ b.points }} penalty points standing at round {{ b.at_round }}{% if b.carried_in %}, {{ b.carried_in }} of them from Season {{ b.carried_from.season_number }}{% endif %}, threshold {{ b.threshold }}{% else %}{{ b.points }} penalty points, threshold {{ b.threshold }}{% endif %}{% if b.seasons > 1 %}, reached {{ b.seasons }} times{% endif %} —
+            {% if b.seasons > 1 %}banned for {{ b.seasons }} seasons: {% endif %}{% if b.misses_all %}misses Season{{ 's' if b.misses_all | length > 1 }} {{ b.misses_all | map(attribute='season_number') | join(' and ' if b.misses_all | length == 2 else ', ') }}{% if short %}, and {{ short }} more not created yet{% endif %}{% else %}there is no later season to miss yet{% endif %}.
+            {% if board.pen_rolling %}The points {{ 'were wiped when this season ended' if season.is_completed else 'are wiped when this season ends' }}.{% endif %}</div>
         </div>
       </div>
       {% endfor %}
@@ -566,13 +571,13 @@
         <div style="min-width:0">
           <a class="pen-name" href="{{ url_for('driver_profile', did=b.id) }}">{{ b.name }}</a>
           <div class="sort-note">banned from this season by Season {{ b.from_season.season_number }}
-            ({{ b.points }} of {{ b.threshold }} penalty points)</div>
+            ({{ b.points }} of {{ b.threshold }} penalty points){% if b.seasons > 1 %} — season {{ b.serving }} of a {{ b.seasons }}-season ban{% endif %}</div>
         </div>
       </div>
       {% endfor %}
       {% if not board.bans and not board.serving %}
       <div class="empty" style="padding:14px 4px">
-        {% if ban_at %}Nobody reached the ban threshold of {{ ban_at }} penalty points, and nobody is serving a ban from the season before.
+        {% if ban_at %}Nobody reached the ban threshold of {{ ban_at }} penalty points, and nobody is serving a ban from an earlier season.
         {% else %}No ban threshold is set for this season, so nobody can be banned from the next one.{% endif %}
       </div>
       {% endif %}

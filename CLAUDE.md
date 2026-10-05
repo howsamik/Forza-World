@@ -748,12 +748,25 @@ counts in this season through round `min(q, rounds)` and is gone after it
 (the user's examples: S19 R7 expires in S20 before round 8; S16 R24 with a
 20-round S17 expires after S17's final round), so it never outlives the
 season after its own. `live` is what stands going into the NEXT round, and
-nothing carried stands in a finished season. `season_bans()` reads
-`reached`: the first round where the driver is GIVEN points and the standing
-total meets the threshold. **A ban is earned, not inherited** - without that
-clause the season that banned a driver would ban them again from the one
-after, for the same offences. With the switch off the ledger is the season's
-own tally and every caller behaves as before. `season_penalty_tally()` stays
+nothing carried stands in a finished season.
+
+**Reaching the threshold wipes the points when THAT SEASON ENDS, and each
+threshold reached is one season's ban** - the user's rule, 2026-10-05: "the
+driver always finishes the season ... but can't race the next", and reaching
+it more than once bans for "the exact amount of seasons as the amount of
+reached thresholds". Nothing is wiped mid-season, so the standing total
+keeps mounting and the second threshold is at twice the first: `bans` is the
+most thresholds the standing total has held (`standing // threshold`) at any
+round where the driver was GIVEN points - given, because a ban is earned,
+not inherited. The wipe is that a driver with `bans` in the season before
+carries nothing in; the ledger reads the previous season's ledger for it, so
+it holds down a run of seasons. `season_bans()` gives `seasons` (the ban's
+length), `misses_all` (the seasons missed, as far as they exist) and
+`misses` (the first); `season_ban_list()` looks back as many seasons as a
+ban can run and says which season of it is being `serving`. The ban's length
+is the ban rule, not part of the option: it counts the same in an era that
+wipes points every season. With the switch off the ledger is otherwise the
+season's own tally. `season_penalty_tally()` stays
 "this season's own offences"; anything that asks "is he over the limit" or
 "what stands against him" reads the ledger. It is cached in `g` and dropped
 by `invalidate_standings()`.

@@ -3612,12 +3612,16 @@ GLOSSARY = [
         ("Super win", "A win taken with the fastest lap of the race."),
         ("Penalty points", "A tally kept against a driver, apart from "
             "championship points, which it never touches. Reach the "
-            "season's ban threshold and the driver misses the next season "
-            "of that championship. Ordinarily a season counts its own and "
-            "everybody starts the next on nothing; in an era whose points "
-            "last a year, each one counts for a year from the round it was "
-            "earned in - through that same round of the next season - so a "
-            "driver can reach the threshold sooner."),
+            "season's ban threshold and the driver finishes the season but "
+            "misses the next one of that championship - and one more for "
+            "each further threshold reached before the season ends: with a "
+            "threshold of 5, ten points is two seasons out. Ordinarily a "
+            "season counts its own and everybody starts the next on "
+            "nothing; in an era whose points last a year, each one counts "
+            "for a year from the round it was earned in - through that same "
+            "round of the next season - so a driver can reach the threshold "
+            "sooner. There, reaching it wipes the driver's points when that "
+            "season ends, so none of them is carried into the next."),
         ("Podium", "A finish in the top three. The breakdown by gold, silver "
                    "and bronze is on hover wherever a podium count appears."),
         ("SLP", "Super Licence points, earned per result and accumulating "
@@ -4885,15 +4889,21 @@ def season_neighbours(sid, cid):
     EXISTS, not the next number, so a gap in the numbering cannot serve
     a ban twice or skip it.
     """
-    rows = get_flask_db().execute("""
-        SELECT season.id, season.season_number FROM season
-        JOIN era ON era.id = season.era_id
-        WHERE era.championship_id = ? ORDER BY season.season_number
-    """, (cid,)).fetchall()
+    rows = championship_seasons(cid)
     ids = [r["id"] for r in rows]
     i = ids.index(sid) if sid in ids else -1
     return (rows[i - 1] if i > 0 else None,
             rows[i + 1] if 0 <= i < len(rows) - 1 else None)
+
+
+def championship_seasons(cid):
+    """A championship's seasons in order: (id, season_number) rows. The
+    seasons that EXIST - a ban counts along these, not along the numbers."""
+    return get_flask_db().execute("""
+        SELECT season.id, season.season_number FROM season
+        JOIN era ON era.id = season.era_id
+        WHERE era.championship_id = ? ORDER BY season.season_number
+    """, (cid,)).fetchall()
 
 
 def _championship_of(season_id):
@@ -4967,11 +4977,19 @@ def penalty_ledger(season_id, championship_id=None):
     the ban threshold sooner: what is compared with the threshold is the
     points standing against them at that round, last season's included.
 
-    A ban is earned, not inherited. It falls at the first round where the
-    driver is GIVEN points and the total standing reaches the threshold.
-    Points carried in cannot ban anybody by themselves - or the season
-    that banned a driver would ban them again from the one after, for the
-    same offences, without their turning a wheel.
+    Reaching the threshold, as in F1, wipes the driver's points - but not
+    on the spot. The driver finishes the season with them still standing
+    (and still mounting), and they are wiped when THAT SEASON ENDS: none
+    of them is carried into the next. So nobody starts a season already
+    over the limit for offences a ban has answered.
+
+    And each threshold reached is one season's ban. The points keep
+    standing after the first, so the next is twice the threshold, then
+    three times: with a threshold of 5, five standing is one season out,
+    ten is two. `bans` is that count - the most thresholds the standing
+    total has held, at any round where the driver was GIVEN points. Given,
+    because a ban is earned, not inherited: points carried in cannot ban
+    anybody by themselves.
 
     Returns a dict:
       rolling    this season's points last a year
@@ -4987,8 +5005,11 @@ def penalty_ledger(season_id, championship_id=None):
                                 still counts going into the next round
                    carried_now  the sum of the live ones
                    live         points + carried_now: what stands now
+                   bans         how many thresholds were reached - the
+                                number of seasons the driver is banned for
                    reached      None, or {round, points, carried} at the
-                                round the threshold was reached
+                                round the threshold was FIRST reached
+                   last_reach   the same, for the latest one reached
     """
     cache = g.setdefault("_ledger_cache", {})
     if season_id in cache:
@@ -5016,18 +5037,29 @@ def penalty_ledger(season_id, championship_id=None):
     # no next round, so nothing carried is left standing in it.
     upcoming = None if span["done"] else run + 1
 
-    drivers = {did: dict(e, carried=[], carried_now=0, reached=None)
+    fresh = {"carried": [], "carried_now": 0, "bans": 0, "reached": None,
+             "last_reach": None}
+    drivers = {did: dict(e, **dict(fresh, carried=[]))
                for did, e in season_penalty_tally(season_id).items()}
     if prev is not None:
+        # Whoever reached the threshold last season had their points wiped
+        # when it ended. Last season's own ledger says who - which reads
+        # the one before it in turn, so a wipe is never missed down a run
+        # of seasons.
+        wiped = {did for did, e in
+                 penalty_ledger(prev["id"], championship_id)["drivers"].items()
+                 if e["bans"]}
         for did, e in season_penalty_tally(prev["id"]).items():
+            if did in wiped:
+                continue
             for k in e["kinds"]:
                 if not k["pts"]:
                     continue
                 # With no calendar yet there is nothing to cap it at.
                 until = min(k["round"], rounds) if rounds else k["round"]
-                d = drivers.setdefault(did, {
-                    "id": did, "name": e["name"], "points": 0, "count": 0,
-                    "kinds": [], "carried": [], "carried_now": 0, "reached": None})
+                d = drivers.setdefault(did, dict(
+                    fresh, id=did, name=e["name"], points=0, count=0,
+                    kinds=[], carried=[]))
                 d["carried"].append({
                     "round": k["round"], "pts": k["pts"], "name": k["name"],
                     "until": until,
@@ -5044,10 +5076,16 @@ def penalty_ledger(season_id, championship_id=None):
             if not k["pts"]:
                 continue
             carried = sum(c["pts"] for c in d["carried"] if c["until"] >= k["round"])
-            if own + carried >= threshold:
-                d["reached"] = {"round": k["round"], "points": own + carried,
-                                "carried": carried}
-                break
+            # How many thresholds what stands now amounts to. Nothing is
+            # wiped mid-season, so the count only ever climbs.
+            held = (own + carried) // threshold
+            if held > d["bans"]:
+                hit = {"round": k["round"], "points": own + carried,
+                       "carried": carried}
+                if d["reached"] is None:
+                    d["reached"] = hit
+                d["last_reach"] = hit
+                d["bans"] = held
 
     out = {"rolling": rolling, "prev": dict(prev) if prev is not None else None,
            "rounds": rounds, "run": run, "threshold": threshold, "drivers": drivers}
@@ -5058,12 +5096,15 @@ def penalty_ledger(season_id, championship_id=None):
 def season_bans(season_id, championship_id=None):
     """Who this season's penalties ban, and from which season.
 
-    A driver who reaches the season's threshold misses the next season of
-    that championship. A season with no threshold bans nobody, which is
-    every season until one is given a number. Where points last a year the
-    threshold is met by what stands against the driver at that round, so
-    `points` is that figure and `carried` how much of it came from the
-    season before; otherwise `points` is the season's own total.
+    A driver who reaches the season's threshold finishes the season and
+    misses the next one of that championship - and one more for every
+    further threshold reached before it ends: `seasons` is how many,
+    `misses_all` the seasons themselves as far as they exist yet, and
+    `misses` the first of them. A season with no threshold bans nobody,
+    which is every season until one is given a number. Where points last a
+    year the threshold is met by what stands against the driver at that
+    round, so `points` is that figure and `carried_in` how much of it came
+    from the season before; otherwise `points` is the season's own total.
     """
     threshold = penalty_threshold(season_id)
     if not threshold:
@@ -5072,33 +5113,52 @@ def season_bans(season_id, championship_id=None):
         championship_id = _championship_of(season_id)
     if championship_id is None:
         return []
-    _prev, nxt = season_neighbours(season_id, championship_id)
+    seasons = championship_seasons(championship_id)
+    ids = [s["id"] for s in seasons]
+    later = seasons[ids.index(season_id) + 1:] if season_id in ids else []
     ledger = penalty_ledger(season_id, championship_id)
     out = []
     for e in ledger["drivers"].values():
-        hit = e["reached"]
-        if hit is None:
+        if not e["bans"]:
             continue
+        hit = e["last_reach"]
+        missed = [dict(s) for s in later[:e["bans"]]]
         out.append(dict(
-            e, threshold=threshold, misses=dict(nxt) if nxt else None,
+            e, threshold=threshold, seasons=e["bans"],
+            misses=missed[0] if missed else None, misses_all=missed,
             points=hit["points"] if ledger["rolling"] else e["points"],
             at_round=hit["round"], carried_in=hit["carried"],
             carried_from=ledger["prev"]))
-    out.sort(key=lambda e: (-e["points"], e["name"]))
+    out.sort(key=lambda e: (-e["seasons"], -e["points"], e["name"]))
     return out
 
 
 def season_ban_list(season_id, championship_id=None):
-    """Drivers banned FROM this season by the previous one's penalties."""
+    """Drivers banned FROM this season.
+
+    By the season before - and by any earlier one whose ban runs this
+    long: two thresholds reached in season 19 keep a driver out of 20 and
+    21. Each entry says which season banned them (`from_season`) and which
+    season of that ban this is (`serving`, 1-based, of `seasons`). A
+    driver banned twice over is listed once, by the nearer season.
+    """
     if championship_id is None:
         championship_id = _championship_of(season_id)
     if championship_id is None:
         return []
-    prev, _nxt = season_neighbours(season_id, championship_id)
-    if prev is None:
+    seasons = championship_seasons(championship_id)
+    ids = [s["id"] for s in seasons]
+    if season_id not in ids:
         return []
-    return [dict(b, from_season=dict(prev))
-            for b in season_bans(prev["id"], championship_id)]
+    here = ids.index(season_id)
+    out, seen = [], set()
+    for back in range(1, here + 1):
+        source = seasons[here - back]
+        for b in season_bans(source["id"], championship_id):
+            if b["seasons"] >= back and b["id"] not in seen:
+                seen.add(b["id"])
+                out.append(dict(b, from_season=dict(source), serving=back))
+    return out
 
 
 def banned_but_racing(season_id, championship_id=None):

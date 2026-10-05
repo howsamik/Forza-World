@@ -2626,11 +2626,21 @@ class TestPenalties(IsolatedDBTestCase):
     def test_health_counts_a_ban_being_driven_through(self):
         with ifma_app.app.test_request_context():
             before = self._health_count(ifma_app.health_checks())
-        big = self._kind("Everything", 50)
-        self._give(1, self._races(1)[0], 1, big)
+        enough = self._kind("Enough", 5)       # the threshold, once: one season
+        self._give(1, self._races(1)[0], 1, enough)
         with ifma_app.app.test_request_context():
             after = self._health_count(ifma_app.health_checks())
         self.assertEqual((before, after), (0, 1))
+
+    def test_health_counts_every_season_of_a_longer_ban(self):
+        """Fifty points at a threshold of five is ten seasons out, and
+        Reckless is under contract in both of the seasons that follow."""
+        big = self._kind("Everything", 50)
+        self._give(1, self._races(1)[0], 1, big)
+        with ifma_app.app.test_request_context():
+            ifma_app.invalidate_standings()
+            self.assertEqual(ifma_app.season_bans(1)[0]["seasons"], 10)
+            self.assertEqual(self._health_count(ifma_app.health_checks()), 2)
 
     @staticmethod
     def _health_count(groups):
@@ -5186,23 +5196,147 @@ class TestPenaltyPointsLastAYear(IsolatedDBTestCase):
     # -- a ban is earned, not inherited ----------------------------------
 
     def test_points_carried_in_ban_nobody_by_themselves(self):
-        self.pen(2, 3, 5)                      # banned by season 17...
-        self.assertEqual(self.banned(2), [1])
-        self.assertEqual(self.entry(3)["live"], 5, "...and still carrying them into season 18")
-        self.assertEqual(self.banned(3), [], "but season 18 does not ban him again for them")
-
-    def test_offending_again_while_they_stand_does(self):
-        self.pen(2, 3, 5)
+        """A ban is earned at a round where points are GIVEN. It takes a
+        lower threshold this season for carried points alone to be at it,
+        and even then they wait for an offence."""
+        self.pen(2, 9, 4)                      # under season 17's five
+        set_rule(self.db, 3, "penalty_threshold", "3")
+        self.db.commit()
+        self.assertEqual(self.entry(3)["live"], 4)
+        self.assertEqual(self.banned(3), [], "four standing, a threshold of three, and no ban")
         self.pen(3, 2, 1)
-        self.assertEqual(self.entry(3)["reached"], {"round": 2, "points": 6, "carried": 5})
-        self.assertEqual(self.banned(3), [1])
+        self.assertEqual(self.banned(3), [1], "the offence is what bans")
 
     def test_a_penalty_with_no_points_bans_nobody(self):
-        self.pen(2, 7, 5)
+        self.pen(2, 9, 4)
+        set_rule(self.db, 3, "penalty_threshold", "3")
         self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, status, penalty) "
                         "VALUES (?, 1, 3, 'classified', 'a warning')", (self.race[(3, 2)],))
         self.db.commit()
         self.assertEqual(self.banned(3), [])
+
+    # -- reaching the threshold wipes the points, when the season ends --
+
+    def test_reaching_it_wipes_the_points_when_that_season_ends(self):
+        """The user's rule, 2026-10-05: as in F1 reaching the threshold
+        resets the points - "but only after the season in which the
+        threshold was reached ends"."""
+        self.pen(2, 3, 5)                      # season 17: at the threshold
+        self.assertEqual(self.banned(2), [1])
+        self.assertIsNone(self.entry(3), "none of them is carried into season 18")
+        self.pen(3, 2, 4)
+        e = self.entry(3)
+        self.assertEqual((e["carried"], e["live"]), ([], 4), "he starts season 18 on nothing")
+        self.assertEqual(self.banned(3), [], "so four more is not a ban")
+
+    def test_but_not_before_it_ends(self):
+        """The driver finishes the season, the points still standing and
+        still mounting."""
+        self.pen(3, 2, 5)
+        self.pen(3, 6, 2)
+        e = self.entry(3)
+        self.assertEqual((e["points"], e["live"], e["bans"]), (7, 7, 1))
+        self.assertIn('<span class="pen-pts">7<i>/5</i></span>', self._html("/formula-x/season18"))
+
+    def test_a_driver_who_stayed_under_it_keeps_his(self):
+        self.pen(2, 3, 5)                      # Reckless: wiped
+        self.pen(2, 9, 4, driver=2)            # Clean: one short, kept
+        self.assertIsNone(self.entry(3, driver=1))
+        self.assertEqual(self.entry(3, driver=2)["live"], 4)
+
+    def test_a_wipe_is_not_missed_down_a_run_of_seasons(self):
+        """Season 17's ban came from points carried out of season 16. It
+        still wipes what he earned in 17."""
+        self.pen(1, 24, 4)
+        self.pen(2, 20, 1)                     # five standing in 17's last round
+        self.assertEqual(self.banned(2), [1])
+        self.assertIsNone(self.entry(3))
+
+    # -- each threshold reached is a season out -------------------------
+
+    def test_each_threshold_reached_is_a_season_out(self):
+        """"He'll get banned for the exact amount of seasons as the amount
+        of reached thresholds." Nothing is wiped mid-season, so the second
+        threshold is at twice the first."""
+        self.pen(1, 3, 5)
+        self.pen(1, 9, 5)                      # ten standing in season 16
+        e = self.entry(1)
+        self.assertEqual(e["bans"], 2)
+        self.assertEqual(e["reached"]["round"], 3)
+        self.assertEqual(e["last_reach"], {"round": 9, "points": 10, "carried": 0})
+        ban = ifma_app.season_bans(1)[0]
+        self.assertEqual((ban["seasons"], ban["misses"]["season_number"]), (2, 17))
+        self.assertEqual([s["season_number"] for s in ban["misses_all"]], [17, 18])
+
+    def test_a_two_season_ban_is_served_in_both(self):
+        self.pen(1, 3, 10)                     # one penalty, two thresholds
+        ifma_app.invalidate_standings()
+        first = ifma_app.season_ban_list(2)
+        second = ifma_app.season_ban_list(3)
+        self.assertEqual([(b["id"], b["serving"], b["seasons"]) for b in first], [(1, 1, 2)])
+        self.assertEqual([(b["id"], b["serving"], b["from_season"]["season_number"]) for b in second],
+                         [(1, 2, 16)])
+        self.assertIn("season 2 of a 2-season ban", self._html("/formula-x/season18"))
+
+    def test_short_of_the_second_threshold_is_one_season(self):
+        self.pen(1, 3, 5)
+        self.pen(1, 9, 4)                      # nine
+        self.assertEqual(self.entry(1)["bans"], 1)
+        ifma_app.invalidate_standings()
+        self.assertEqual(ifma_app.season_ban_list(3), [], "out of 17, back for 18")
+
+    def test_thresholds_count_what_stands_last_seasons_included(self):
+        self.pen(2, 15, 4)                     # carried in, under the threshold
+        self.pen(3, 2, 6)                      # ten standing at round 2
+        e = self.entry(3)
+        self.assertEqual(e["bans"], 2)
+        self.assertEqual(e["last_reach"], {"round": 2, "points": 10, "carried": 4})
+
+    def test_expired_points_do_not_count_toward_a_second(self):
+        self.pen(2, 7, 4)
+        self.pen(3, 3, 1)                      # five standing: one
+        self.pen(3, 10, 4)                     # the four have expired: five again, not ten
+        e = self.entry(3)
+        self.assertEqual((e["points"], e["bans"]), (5, 1))
+
+    def test_a_ban_can_run_past_the_seasons_that_exist(self):
+        self.pen(3, 2, 10)                     # season 18 is the last there is
+        ifma_app.invalidate_standings()
+        ban = ifma_app.season_bans(3)[0]
+        self.assertEqual((ban["seasons"], ban["misses"], ban["misses_all"]), (2, None, []))
+        self.assertIn("banned for 2 seasons: there is no later season to miss yet",
+                      self._html("/formula-x/season18"))
+
+    def test_a_driver_banned_twice_over_is_listed_once_by_the_nearer_season(self):
+        self.pen(1, 3, 10)                     # season 16: out of 17 and 18
+        self.pen(2, 3, 5)                      # raced 17 anyway: out of 18 again
+        ifma_app.invalidate_standings()
+        lst = ifma_app.season_ban_list(3)
+        self.assertEqual([(b["id"], b["from_season"]["season_number"], b["serving"]) for b in lst],
+                         [(1, 17, 1)])
+
+    def test_without_the_option_a_ban_is_as_long_too(self):
+        """A season's ban per threshold is the ban rule, not part of the
+        option: an era that wipes points every season counts the same."""
+        self.last_a_year(1, on=False)
+        self.pen(1, 3, 10)
+        ifma_app.invalidate_standings()
+        ban = ifma_app.season_bans(1)[0]
+        self.assertEqual((ban["seasons"], ban["points"]), (2, 10))
+        self.assertEqual([b["id"] for b in ifma_app.season_ban_list(3)], [1])
+
+    def test_the_page_says_how_long_and_that_they_are_wiped(self):
+        self.pen(1, 3, 5)
+        self.pen(1, 9, 5)
+        html = self._html("/formula-x/season16")      # a finished season
+        self.assertIn("10 penalty points standing at round 9, threshold 5, reached 2 times", html)
+        self.assertIn("banned for 2 seasons: misses Seasons 17 and 18", html)
+        self.assertIn("The points were wiped when this season ended.", html)
+        self.pen(3, 2, 5)
+        running = self._html("/formula-x/season18")
+        self.assertIn("The points are wiped when this season ends.", running)
+        self.last_a_year(1, on=False)
+        self.assertNotIn("wiped when this season", self._html("/formula-x/season18").split("<body")[1])
 
     def test_the_ban_reports_how_it_was_reached(self):
         self.pen(2, 7, 4)

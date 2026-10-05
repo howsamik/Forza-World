@@ -207,15 +207,26 @@ counts through season 20's round 7 and is gone before round 8, and one earned
 in round 24 of a season followed by a 20-round season expires after that
 final round. It never outlives the season after its own. The ban threshold is
 met by what STANDS against a driver at a round, last season's unexpired
-points included, so a driver can reach it sooner. A ban is earned, not
-inherited: it falls at the first round where the driver is given points and
-the standing total reaches the threshold, so points carried in cannot ban
-anybody again by themselves. The season page prints what stands now (the P
-column, the Penalties panel with last season's as dashed chips) and a ban
-says how it was reached. Only where penalty points are counted; the season
-being tallied decides whether it inherits; a season that did not count them
-hands nothing on. A season cannot override it. Still to decide: whether
-reaching the threshold should wipe the driver's points, as it does in F1.
+points included, so a driver can reach it sooner. Reaching it wipes the
+driver's points as in F1, but only when that season ends: the driver finishes
+the season with them standing, and carries none into the next. The season
+page prints what stands now (the P column, the Penalties panel with last
+season's as dashed chips) and a ban says how it was reached. Only where
+penalty points are counted; the season being tallied decides whether it
+inherits; a season that did not count them hands nothing on. A season cannot
+override it.
+
+**A ban is a season long for each threshold reached.** — **Built**
+2026-10-05. Reach the threshold and the driver finishes the season but misses
+the next one of that championship; reach it again before the season ends and
+it is two. Nothing is wiped mid-season, so the second threshold is at twice
+the first: with a threshold of 5, ten points standing is two seasons out. A
+ban is earned at a round where the driver is given points, never by points
+carried in alone. The Bans panel says how long, which seasons are missed, and
+on a later season which season of the ban is being served; the ban list,
+`/health` and Carry the grid all follow the longer ban. Reported, not
+enforced, as before. The same in every era, whether or not its points last a
+year.
 
 **Carry the grid** — enter last season's constructors and line-ups into a
 new season from one form. — **Built** 2026-10-05. A season page offers it
@@ -574,7 +585,7 @@ reported on that basis. The runner moved to the end of the file on
 2026-09-12 and all 132 passed. Twelve more landed on 2026-09-13
 covering the gallery write routes and the year calendar — 144 now.
 
-**Most write routes still have no test.** The suite is 455 cases (the
+**Most write routes still have no test.** The suite is 468 cases (the
 season-entry routes - register, edit, delete, loan - gained theirs on
 2026-10-05) and
 covers the logic that decides what the app *says* — standings, crowns,
