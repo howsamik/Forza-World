@@ -103,6 +103,9 @@
     <input id="t-wcc" type="number" name="wcc_position" min="1" max="30"
            value="{{ team.wcc_position or '' }}" placeholder="Empty while it runs">
   </div>
+  {% if is_new and continues %}
+  <div class="hint wide">The budget and the strikes are carried from {{ carried.champ_name }} season {{ carried.season_number }}, which it closed on {{ carried.current_budget | money }}{% if carried.strikes %} with {{ carried.strikes }} strike{{ '' if carried.strikes == 1 else 's' }}{% endif %}. Change them if the new season starts differently.</div>
+  {% endif %}
   <div class="hint wide">The WCC position is the recorded result. Leave it empty and the place is worked out from the season's points.</div>
 {% endcall %}
 

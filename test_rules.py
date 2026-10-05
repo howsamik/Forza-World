@@ -4768,5 +4768,258 @@ class TestSpansLinkToTheLineage(SeasonEntryWorld):
 
 
 
+class TestCarryingTheGrid(SeasonEntryWorld):
+    """A new season is mostly last season's grid again, so one form enters
+    it whole: every ticked constructor, every ticked driver, one save.
+
+    On top of SeasonEntryWorld: Formula X season 6 (id 5), new and empty.
+    The season before it is S5 (id 3), where Alpha (entry 3, team entry
+    'Alpha Works', 5,000,000 and one strike, livery #aa0000) ran Ada and
+    Bo, and Beta (entry 6) ran Cy.
+    """
+
+    def setUp(self):
+        super().setUp()
+        db = self.db
+        db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
+                   "VALUES (5, 1, 1, 6, 0)")
+        db.execute("UPDATE team_entry SET entry_name = 'Alpha Works', current_budget = 5000000, "
+                   "strikes = 1, color_primary = '#aa0000', car_model = 'A5', engine_model = 'P5', "
+                   "logo_image = 'team_only_s5.png' WHERE id = 3")
+        db.execute("UPDATE contract SET role = 'Lead', race_number = 7, salary = 1000, "
+                   "duration_years = 3 WHERE team_entry_id = 3 AND driver_id = 1")
+        db.execute("UPDATE contract SET role = 'Second', race_number = 8 "
+                   "WHERE team_entry_id = 3 AND driver_id = 2")
+        db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, team_name) "
+                   "VALUES (6, 2, 3, 2, 'Beta Racing')")
+        db.execute("INSERT INTO driver (id, full_name) VALUES (3, 'Cy')")
+        db.execute("INSERT INTO contract (driver_id, team_entry_id, priority_order, role) "
+                   "VALUES (3, 6, 1, 'Lead')")
+        db.commit()
+        ifma_app.invalidate_standings()
+        self.cid = {r["driver_id"]: r["id"] for r in db.execute(
+            "SELECT c.id, c.driver_id FROM contract c JOIN team_entry te ON te.id = c.team_entry_id "
+            "WHERE te.season_id = 3")}
+
+    URL = "/formula-x/season6/carry"
+
+    def _form(self, **over):
+        """What the form posts if nothing on it is touched."""
+        data = MultiDict([("enter", "1"), ("enter", "2"),
+                          ("name_1", "Alpha"), ("manufacturer_1", "1"), ("budget_1", "5000000.0"),
+                          ("name_2", "Beta Racing"), ("manufacturer_2", "2"), ("budget_2", "0.0")]
+                         + [("sign", str(c)) for c in self.cid.values()])
+        for k, v in over.items():
+            data.poplist(k)
+            for item in (v if isinstance(v, (list, tuple)) else [v]):
+                data.add(k, item)
+        return data
+
+    def _new(self, fid):
+        return self.db.execute("SELECT * FROM team_entry WHERE season_id = 5 AND franchise_id = ?",
+                               (fid,)).fetchone()
+
+    def _signed(self):
+        return {r["driver_id"]: r for r in self.db.execute(
+            "SELECT c.* FROM contract c JOIN team_entry te ON te.id = c.team_entry_id "
+            "WHERE te.season_id = 5")}
+
+    # -- the form -------------------------------------------------------
+
+    def test_the_form_opens_on_last_seasons_grid(self):
+        import re
+        html = self._html(self.URL)
+        self.assertIn('name="name_1" value="Alpha"', html)
+        self.assertIn('name="name_2" value="Beta Racing"', html)
+        self.assertRegex(html, r'name="budget_1"\s+value="5000000"')
+        self.assertIn("Season 5 is still running", html, "said, because the figures are not final")
+        self.assertIn("1 strike carried", html)
+        self.assertIn('placeholder="Last: A5"', html)
+        self.assertRegex(html, r'name="manufacturer_2".*?<option value="2" selected>Thrust</option>'.replace(".*?", r"[\s\S]*?"))
+        ticked = re.findall(r'<input type="checkbox" name="sign" value="(\d+)" checked\s*>', html)
+        self.assertEqual(sorted(map(int, ticked)), sorted(self.cid.values()))
+        self.assertEqual(len(re.findall(r'name="enter" value="\d+" checked', html)), 2)
+
+    def test_untouched_it_carries_every_constructor_and_driver(self):
+        r = self.client.post("/seasons/5/carry", data=self._form())
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/formula-x/season6"), r.headers["Location"])
+        self.assertIsNotNone(self._new(1))
+        self.assertIsNotNone(self._new(2))
+        self.assertEqual(sorted(self._signed()), [1, 2, 3])
+        html = self._html("/formula-x/season6")
+        self.assertIn("Grid carried into Formula X season 6: 2 constructors entered, 3 drivers signed.", html)
+
+    def test_what_runs_on_is_carried_and_what_is_new_is_not(self):
+        self.client.post("/seasons/5/carry", data=self._form(car_1="A6", engine_1=""))
+        e = self._new(1)
+        # Runs on from season to season: the team entry, the money, the
+        # strikes, the livery.
+        self.assertEqual((e["entry_name"], e["current_budget"], e["strikes"], e["color_primary"]),
+                         ("Alpha Works", 5000000, 1, "#aa0000"))
+        # Named afresh each season - never last year's by default.
+        self.assertEqual((e["car_model"], e["engine_model"]), ("A6", None))
+        # A season's own logo is a file; it is not shared between two rows.
+        self.assertIsNone(e["logo_image"])
+        self.assertIsNone(e["wcc_position"])
+
+    def test_a_contract_is_carried_as_the_same_deal(self):
+        self.client.post("/seasons/5/carry", data=self._form())
+        ada = self._signed()[1]
+        self.assertEqual((ada["role"], ada["priority_order"], ada["race_number"],
+                          ada["salary"], ada["duration_years"]), ("Lead", 1, 7, 1000, 3))
+        self.assertEqual(ada["team_entry_id"], self._new(1)["id"])
+        self.assertEqual(self._signed()[3]["team_entry_id"], self._new(2)["id"])
+
+    def test_an_unticked_constructor_stays_out_with_its_line_up(self):
+        self.client.post("/seasons/5/carry", data=self._form(enter="1"))
+        self.assertIsNotNone(self._new(1))
+        self.assertIsNone(self._new(2))
+        self.assertEqual(sorted(self._signed()), [1, 2], "Cy is ticked, but his constructor is not")
+
+    def test_an_unticked_driver_is_not_signed(self):
+        self.client.post("/seasons/5/carry", data=self._form(sign=[str(self.cid[1]), str(self.cid[3])]))
+        self.assertEqual(sorted(self._signed()), [1, 3])
+
+    def test_a_new_name_starts_a_new_team_entry(self):
+        self.client.post("/seasons/5/carry", data=self._form(name_1="Alpha Reborn"))
+        e = self._new(1)
+        self.assertEqual((e["team_name"], e["entry_name"]), ("Alpha Reborn", None))
+
+    def test_the_budget_can_be_changed_on_the_way(self):
+        self.client.post("/seasons/5/carry", data=self._form(budget_1="750", budget_2=""))
+        self.assertEqual((self._new(1)["current_budget"], self._new(2)["current_budget"]), (750, 0))
+
+    # -- who is ticked to begin with ------------------------------------
+
+    def test_a_retired_driver_starts_unticked_and_says_why(self):
+        self.db.execute("UPDATE driver SET status = 'retired' WHERE id = 2")
+        self.db.commit()
+        html = self._html(self.URL)
+        self.assertRegex(html, r'name="sign" value="%d"\s+>' % self.cid[2])
+        self.assertIn('<span class="pill pill-amber">retired</span>', html)
+        # It is a default, not a rule: ticked again, he is signed.
+        self.client.post("/seasons/5/carry", data=self._form())
+        self.assertIn(2, self._signed())
+
+    def test_a_banned_driver_starts_unticked_and_says_why(self):
+        set_rule(self.db, 3, "penalty_points", "Yes")
+        set_rule(self.db, 3, "penalty_threshold", "5")
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, finish_position, "
+                        "status, penalty_pts) VALUES (3, 1, 3, 1, 'classified', 6)")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        html = self._html(self.URL)
+        self.assertRegex(html, r'name="sign" value="%d"\s+>' % self.cid[1])
+        self.assertIn("banned from this season", html)
+        self.assertRegex(html, r'name="sign" value="%d" checked' % self.cid[2])
+
+    def test_a_driver_already_signed_this_season_is_not_signed_twice(self):
+        # Beta is entered by hand first, and takes Ada with it.
+        self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, team_name) "
+                        "VALUES (7, 2, 5, 2, 'Beta Racing')")
+        self.db.execute("INSERT INTO contract (driver_id, team_entry_id, priority_order) VALUES (1, 7, 1)")
+        self.db.commit()
+        html = self._html(self.URL)
+        self.assertIn("already signed for Beta Racing", html)
+        self.assertRegex(html, r'name="sign" value="%d"\s+disabled' % self.cid[1])
+        self.assertNotIn('name="name_2"', html, "Beta is in the season already, so it is not offered")
+        self.assertIn("so not offered again: Beta", html)
+        # Sent anyway, he still holds one contract.
+        self.client.post("/seasons/5/carry", data=self._form())
+        n = self.db.execute("SELECT COUNT(*) FROM contract c JOIN team_entry te ON te.id = c.team_entry_id "
+                            "WHERE te.season_id = 5 AND c.driver_id = 1").fetchone()[0]
+        self.assertEqual(n, 1)
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM team_entry WHERE season_id = 5 AND franchise_id = 2").fetchone()[0], 1)
+
+    # -- refusals -------------------------------------------------------
+
+    def test_nothing_ticked_carries_nothing(self):
+        r = self.client.post("/seasons/5/carry", data=self._form(enter=[]))
+        self.assertTrue(r.headers["Location"].endswith(self.URL))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM team_entry WHERE season_id = 5").fetchone()[0], 0)
+
+    def test_a_missing_name_carries_nothing_and_keeps_what_was_typed(self):
+        r = self.client.post("/seasons/5/carry", data=self._form(name_2="  ", car_1="A6", enter=["1", "2"],
+                                                               sign=[str(self.cid[1])]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM team_entry WHERE season_id = 5").fetchone()[0], 0,
+                         "all or nothing")
+        html = r.get_data(as_text=True)
+        self.assertIn("Beta still needs a name and a manufacturer", html)
+        self.assertIn('name="car_1" value="A6"', html)
+        self.assertRegex(html, r'name="sign" value="%d"\s+>' % self.cid[2], "an unticked driver stays unticked")
+
+    def test_one_bad_row_carries_nothing(self):
+        r = self.client.post("/seasons/5/carry", data=self._form(manufacturer_2="999"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM team_entry WHERE season_id = 5").fetchone()[0], 0)
+        self.assertEqual(self._signed(), {})
+
+    def test_only_last_seasons_constructors_can_be_carried(self):
+        # Dormant never raced; its id in the form is not a way in.
+        data = self._form(enter="3")
+        data.add("name_3", "Dormant"); data.add("manufacturer_3", "1")
+        self.client.post("/seasons/5/carry", data=data)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM team_entry WHERE season_id = 5").fetchone()[0], 0)
+
+    def test_carrying_twice_does_not_double_the_grid(self):
+        self.client.post("/seasons/5/carry", data=self._form())
+        self.client.post("/seasons/5/carry", data=self._form())
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM team_entry WHERE season_id = 5").fetchone()[0], 2)
+        self.assertEqual(len(self._signed()), 3)
+
+    def test_a_first_season_has_nothing_to_carry(self):
+        html = self._html("/formula-x/season1/carry")
+        self.assertIn("no grid before it to carry", html)
+        self.assertNotIn('name="enter"', html)
+        r = self.client.post("/seasons/1/carry", data=self._form())
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM team_entry WHERE season_id = 1").fetchone()[0], 2)
+
+    def test_an_address_with_no_season_is_not_found(self):
+        self.assertEqual(self.client.get("/formula-x/season99/carry").status_code, 404)
+
+    # -- the ways in ----------------------------------------------------
+
+    def test_an_empty_season_offers_the_whole_grid(self):
+        html = self._html("/formula-x/season6")
+        self.assertIn('href="/formula-x/season6/carry"', html)
+        self.assertIn("Carry the grid from season 5", html)
+        picker = self._html("/teams/new?season_id=5")
+        self.assertIn('href="/formula-x/season6/carry"', picker)
+        self.assertIn("Carry all 2 at once", picker)
+
+    def test_once_the_grid_is_in_the_offer_is_gone(self):
+        self.client.post("/seasons/5/carry", data=self._form())
+        self.assertNotIn("/formula-x/season6/carry", self._html("/formula-x/season6"))
+        self.assertIn("is already in season 6", self._html(self.URL))
+
+    def test_a_season_with_no_season_before_it_is_not_offered_one(self):
+        self.assertNotIn("/carry", self._html("/formula-x/season1"))
+
+    # -- the single form carries the same things ------------------------
+
+    def test_entering_one_constructor_carries_its_money_too(self):
+        html = self._html("/teams/new?franchise_id=1&season_id=5")
+        self.assertRegex(html, r'id="t-budget"[^>]*value="5000000.0"')
+        self.assertRegex(html, r'id="t-strikes"[^>]*value="1"')
+        self.assertIn("The budget and the strikes are carried from Formula X season 5", html)
+
+    def test_money_is_not_carried_across_series_or_backwards(self):
+        # Beta into Formula S: its only entries are in Formula X.
+        other = self._html("/teams/new?franchise_id=2&season_id=4")
+        self.assertRegex(other, r'id="t-budget"[^>]*value=""')
+        self.assertNotIn("are carried from", other)
+        # Beta into FX S2, a gap: nearest EARLIER is S1 - carried forwards.
+        self.db.execute("UPDATE team_entry SET current_budget = 42 WHERE id = 5")
+        self.db.commit()
+        self.assertRegex(self._html("/teams/new?franchise_id=2&season_id=2"), r'id="t-budget"[^>]*value="42.0"')
+        # Dormant has nothing before anything.
+        self.assertRegex(self._html("/teams/new?franchise_id=3&season_id=5"), r'id="t-budget"[^>]*value=""')
+
+
+
 if __name__ == "__main__":
     unittest.main()

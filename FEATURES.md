@@ -197,7 +197,23 @@ before first), on a form that opens on the name, team entry, engine supplier
 and real livery the lineage carried and never stores a colour nobody chose.
 Any season can be entered, finished ones included. Delete is on the edit
 page and says what is in the way. Still open: the page itself is not a
-widget grid yet; "carry the whole grid forward" in one step is not built.
+widget grid yet.
+
+**Carry the grid** — enter last season's constructors and line-ups into a
+new season from one form. — **Built** 2026-10-05. A season page offers it
+while any constructor from the season before is still not in it, and so does
+"Enter a constructor". One row per constructor, in the order they finished,
+its line-up beside it, everything ticked: untick who is not coming back,
+change what changed, save once. What runs on is carried — the team entry,
+the livery, the strikes, the closing budget, and each driver's seat, role,
+number, salary and contract length. What is new each season is asked for —
+the car and the engine. A season's own logo, sponsors and loans are not
+carried. A driver starts unticked, with the reason said, if retired, banned
+from the season by last season's penalties, or already signed for someone
+in it (the one case that cannot be ticked). It is all or nothing: a row that
+cannot be saved carries nothing and keeps what was typed. Registering one
+constructor carries the same budget and strikes, from the season before in
+the same series only.
 
 Each team carries:
 
@@ -540,7 +556,7 @@ reported on that basis. The runner moved to the end of the file on
 2026-09-12 and all 132 passed. Twelve more landed on 2026-09-13
 covering the gallery write routes and the year calendar — 144 now.
 
-**Most write routes still have no test.** The suite is 408 cases (the
+**Most write routes still have no test.** The suite is 431 cases (the
 season-entry routes - register, edit, delete, loan - gained theirs on
 2026-10-05) and
 covers the logic that decides what the app *says* — standings, crowns,

@@ -131,6 +131,23 @@ above: do not flatten it). What changed is where a row is found:
   (`_grant_voluntary_loan`): the entry's own Credit panel and the ledger's
   grant form.
 
+**Carrying the grid** (`/<championship>/season<n>/carry`) enters last
+season's constructors and line-ups into a season from one form.
+`carry_plan(db, season, prev)` is the list, and the save REBUILDS it rather
+than trusting the form, so only a constructor that raced the season before
+and is not in this one can be entered, and only its own drivers signed. What
+"carried" means was read off the history, not decided: a constructor's
+**budget and strikes run on** from season to season (every Formula X season
+20 budget is its season 19 one; Apollo GP holds one strike from S4 to S11),
+as do its team entry and livery, while the **car and engine are named afresh**
+and are asked for. A changed name drops the carried `entry_name`, because a
+new name starts a new team entry. A contract is carried as the same deal.
+A season's own logo is never copied: two rows sharing one file means deleting
+one row's logo deletes the other's. It is one transaction - all of it or
+none - and a refusal re-renders with what was typed. The single registration
+form carries the same budget and strikes, but only from an EARLIER season of
+the SAME championship.
+
 The season entry page is the one profile that is still not a widget grid.
 When it is converted, do not name its grid `teams`: stale `ifma-wgrid-teams`
 and `ifma-order-teams` keys from the deleted list are still in browsers.

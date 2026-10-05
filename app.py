@@ -4776,7 +4776,7 @@ def season_by_address(champ, n):
 
 
 # Every page under a season takes the same two segments.
-SEASON_ENDPOINTS = ("season_detail", "season_results")
+SEASON_ENDPOINTS = ("season_detail", "season_results", "carry_grid")
 
 
 @app.url_defaults
@@ -5785,6 +5785,16 @@ def season_detail(champ, n):
         "SELECT COUNT(DISTINCT manufacturer_id) AS n FROM team_entry "
         "WHERE season_id = ?", (sid,)).fetchone()["n"]
 
+    # How many of last season's constructors are not in this one yet -
+    # what "Carry the grid" would still bring.
+    neighbours = season_neighbours(sid, season["champ_id"])
+    carry_left = 0
+    if neighbours[0] is not None:
+        carry_left = db.execute(
+            "SELECT COUNT(*) FROM team_entry p WHERE p.season_id = ? "
+            "AND p.franchise_id NOT IN (SELECT franchise_id FROM team_entry "
+            "WHERE season_id = ?)", (neighbours[0]["id"], sid)).fetchone()[0]
+
     return render_template("season_detail.html", season=season, races=races,
                            season_images=gallery_for(season_id=sid),
                            results_by_race=results_by_race, standings=standings,
@@ -5796,7 +5806,7 @@ def season_detail(champ, n):
                                "SELECT id, name, gp_tag FROM circuit "
                                "ORDER BY name COLLATE NOCASE").fetchall(),
                            era_color=era_color, makes=makes,
-                           prev_next=season_neighbours(sid, season["champ_id"]))
+                           prev_next=neighbours, carry_left=carry_left)
 
 
 
@@ -7473,15 +7483,23 @@ def _entry_form_page(db, franchise, season, back, values=None):
     unset, and livery() derives one from the name until someone does.
     The car and the engine are named per season, so those start empty.
     """
-    carried = None
+    carried, continues = None, False
     if values is None:
         carried = _entry_to_carry(db, franchise["id"], season)
+        # Budget and strikes run on from one season to the next - but only
+        # along one series, and only forwards. An entry carried from
+        # another championship, or from a LATER season while a gap is being
+        # filled, lends its name and colours, not its money.
+        continues = bool(carried and season is not None
+                         and carried["champ_id"] == season["champ_id"]
+                         and carried["season_number"] < season["season_number"])
         values = {
             "team_name": carried["team_name"] if carried else franchise["original_name"],
             "entry_name": carried["entry_name"] if carried else None,
             "manufacturer_id": carried["manufacturer_id"] if carried else None,
-            "car_model": None, "engine_model": None, "current_budget": None,
-            "strikes": 0, "wcc_position": None,
+            "car_model": None, "engine_model": None,
+            "current_budget": carried["current_budget"] if continues else None,
+            "strikes": carried["strikes"] if continues else 0, "wcc_position": None,
             "color_primary": carried["color_primary"] if carried else None,
             "color_secondary": carried["color_secondary"] if carried else None,
             "color_accent": carried["color_accent"] if carried else None,
@@ -7491,7 +7509,7 @@ def _entry_form_page(db, franchise, season, back, values=None):
                   season_id=season["id"] if season else None)
     return render_template(
         "new_team.html", pick=False, franchise=franchise, season=season,
-        team=values, carried=carried, is_new=True, back=back,
+        team=values, carried=carried, continues=continues, is_new=True, back=back,
         seasons=_entry_season_choices(db, franchise["id"]),
         manufacturers=db.execute("SELECT * FROM manufacturer ORDER BY name").fetchall(),
         sibling_entries=[r["nm"] for r in db.execute(
@@ -7520,6 +7538,7 @@ def _entry_lineage_picker(db, season, back):
                 "SELECT franchise_id FROM team_entry WHERE season_id = ?", (prev["id"],))}
     return render_template(
         "new_team.html", pick=True, season=season, prev=prev, back=back,
+        carry_left=len([f for f in lineages if f["id"] in last_ids and f["id"] not in entered]),
         returning=[f for f in lineages if f["id"] in last_ids and f["id"] not in entered],
         others=[f for f in lineages if f["id"] not in last_ids and f["id"] not in entered],
         already=[f for f in lineages if f["id"] in entered])
@@ -7833,6 +7852,232 @@ def delete_team(tid):
     delete_upload(row["logo_image"])
     flash("Season entry '%s' deleted." % row["team_name"])
     return redirect(url_for("franchise_profile", fid=row["franchise_id"]))
+
+
+# ---------------------------------------------------------------------------
+# Carrying the grid
+#
+# A new season is mostly last season's constructors and drivers again.
+# Entering them one form at a time is eleven registrations and twenty-two
+# contracts that repeat what the season before already holds, so one form
+# offers the whole grid: untick who is not coming back, change what
+# changed, save once.
+#
+# What "carried" means is read off the history itself. A constructor's
+# budget and its strikes run on from one season to the next - every Formula
+# X season 20 budget is its season 19 one - so they are carried, as are the
+# team entry and the livery. The car and the engine are named afresh each
+# season, so they are asked for. A contract is carried as the same deal:
+# seat, role, number, salary and length.
+# ---------------------------------------------------------------------------
+
+def carry_plan(db, season, prev):
+    """What season `prev` would bring into `season`.
+
+    Returns (rows, already): a row per constructor that raced `prev` and is
+    not in `season` yet, in the order they finished, each with its line-up;
+    and the names of the ones already entered, which are not offered again
+    - a lineage enters a season once.
+
+    A driver starts ticked unless there is a reason not to, and the reason
+    is said: retired; banned from this season by last season's penalties
+    (reported, not enforced - the tick is there to be put back); or
+    already signed for somebody in this season, which is the one that
+    cannot be ticked, because a driver holds one contract a season.
+    """
+    entered = {r["franchise_id"] for r in db.execute(
+        "SELECT franchise_id FROM team_entry WHERE season_id = ?", (season["id"],))}
+    signed = {r["driver_id"]: r["team_name"] for r in db.execute("""
+        SELECT c.driver_id, te.team_name FROM contract c
+        JOIN team_entry te ON te.id = c.team_entry_id
+        WHERE te.season_id = ?""", (season["id"],))}
+    banned = {b["id"] for b in season_ban_list(season["id"], season["champ_id"])}
+    ranks, _order = constructor_ranks(prev["id"])
+
+    lineups = {}
+    for c in db.execute("""
+            SELECT c.*, d.full_name, d.nationality, d.preferred_number,
+                   d.status AS driver_status
+            FROM contract c
+            JOIN driver d ON d.id = c.driver_id
+            JOIN team_entry te ON te.id = c.team_entry_id
+            WHERE te.season_id = ?
+            ORDER BY (c.priority_order IS NULL), c.priority_order,
+                     d.full_name COLLATE NOCASE""", (prev["id"],)):
+        if c["driver_id"] in signed:
+            why, blocked = "already signed for %s" % signed[c["driver_id"]], True
+        elif c["driver_status"] == "retired":
+            why, blocked = "retired", False
+        elif c["driver_id"] in banned:
+            why, blocked = "banned from this season", False
+        else:
+            why, blocked = None, False
+        lineups.setdefault(c["team_entry_id"], []).append({
+            "contract": c["id"], "driver_id": c["driver_id"], "name": c["full_name"],
+            "nationality": c["nationality"], "role": c["role"],
+            "seat": c["priority_order"],
+            "number": c["race_number"] if c["race_number"] is not None
+            else c["preferred_number"],
+            "row": c, "why": why, "blocked": blocked, "on": why is None})
+
+    rows, already = [], []
+    for te in db.execute("""
+            SELECT te.*, f.original_name AS franchise_name
+            FROM team_entry te JOIN franchise f ON f.id = te.franchise_id
+            WHERE te.season_id = ?""", (prev["id"],)):
+        if te["franchise_id"] in entered:
+            already.append(te["franchise_name"])
+            continue
+        rows.append({"fid": te["franchise_id"], "name": te["franchise_name"],
+                     "src": te, "pos": ranks.get(te["id"]),
+                     "drivers": lineups.get(te["id"], [])})
+    rows.sort(key=lambda r: (r["pos"] is None, r["pos"] or 0, r["name"].lower()))
+    return rows, sorted(already, key=str.lower)
+
+
+def _carry_page(db, season, prev, posted=None):
+    """The carry form. With `posted` it comes back as it was sent, so a
+    refusal loses nothing that was typed or unticked."""
+    rows, already = carry_plan(db, season, prev) if prev is not None else ([], [])
+    # The season it is carried from, with whether it has finished: a grid
+    # carried out of a season still running is carried as it stands today.
+    prev = _season_brief(db, prev["id"]) if prev is not None else None
+    if posted is not None:
+        entering = set(posted.getlist("enter", type=int))
+        signing = set(posted.getlist("sign", type=int))
+    for r in rows:
+        f, src = r["fid"], r["src"]
+        if posted is None:
+            # 179000000, not 179000000.0: it is a number somebody reads.
+            budget = src["current_budget"]
+            if budget is not None and float(budget).is_integer():
+                budget = int(budget)
+            r["form"] = {"on": True, "name": src["team_name"],
+                         "manufacturer_id": src["manufacturer_id"],
+                         "car": "", "engine": "", "budget": budget}
+        else:
+            r["form"] = {"on": f in entering,
+                         "name": posted.get("name_%d" % f, ""),
+                         "manufacturer_id": posted.get("manufacturer_%d" % f, type=int),
+                         "car": posted.get("car_%d" % f, ""),
+                         "engine": posted.get("engine_%d" % f, ""),
+                         "budget": posted.get("budget_%d" % f, "")}
+            for d in r["drivers"]:
+                d["on"] = d["contract"] in signing and not d["blocked"]
+    return render_template(
+        "carry_grid.html", season=season, prev=prev, rows=rows, already=already,
+        manufacturers=db.execute("SELECT id, name FROM manufacturer ORDER BY name").fetchall())
+
+
+@app.route("/<champ>/season<int:n>/carry")
+def carry_grid(champ, n):
+    sid = season_by_address(champ, n)
+    if sid is None:
+        abort(404)
+    db = get_flask_db()
+    season = _season_brief(db, sid)
+    prev, _next = season_neighbours(sid, season["champ_id"])
+    return _carry_page(db, season, prev)
+
+
+@app.route("/seasons/<int:sid>/carry", methods=["POST"])
+def save_carried_grid(sid):
+    """Enter every ticked constructor and sign every ticked driver, as one
+    piece of work: either the whole grid is carried or none of it is."""
+    db = get_flask_db()
+    season = _season_brief(db, sid)
+    if season is None:
+        flash("Season not found.")
+        return redirect(url_for("list_championships"))
+    prev, _next = season_neighbours(sid, season["champ_id"])
+    if prev is None:
+        flash("There is no earlier season to carry a grid from.")
+        return redirect(url_for("season_detail", sid=sid))
+
+    # The plan is rebuilt here rather than trusted from the form: only a
+    # constructor that raced last season and is not in this one can be
+    # entered, and only a driver from its own line-up can be signed.
+    rows, _already = carry_plan(db, season, prev)
+    entering = set(request.form.getlist("enter", type=int))
+    signing = set(request.form.getlist("sign", type=int))
+    chosen = [r for r in rows if r["fid"] in entering]
+    if not chosen:
+        flash("Nothing was ticked, so nothing was carried.")
+        return redirect(url_for("carry_grid", sid=sid))
+
+    typed = {}
+    for r in chosen:
+        f = r["fid"]
+        typed[f] = {
+            "name": (request.form.get("name_%d" % f, "") or "").strip(),
+            "manufacturer_id": request.form.get("manufacturer_%d" % f, type=int),
+            "car": (request.form.get("car_%d" % f, "") or "").strip() or None,
+            "engine": (request.form.get("engine_%d" % f, "") or "").strip() or None,
+            "budget": request.form.get("budget_%d" % f, type=float) or 0,
+        }
+    short = [r["name"] for r in chosen
+             if not typed[r["fid"]]["name"] or not typed[r["fid"]]["manufacturer_id"]]
+    if short:
+        flash("Nothing was carried yet: %s still need%s a name and a manufacturer."
+              % (", ".join(short), "s" if len(short) == 1 else ""))
+        return _carry_page(db, season, prev, posted=request.form)
+
+    taken = {r["driver_id"] for r in db.execute("""
+        SELECT c.driver_id FROM contract c JOIN team_entry te ON te.id = c.team_entry_id
+        WHERE te.season_id = ?""", (sid,))}
+    entered = signed = 0
+    try:
+        for r in chosen:
+            src, t = r["src"], typed[r["fid"]]
+            # A name left as it was continues the same team entry. A new
+            # name starts a new one, which is what a rename means - so the
+            # old entry's override is not dragged along under it.
+            same_name = t["name"] == src["team_name"]
+            cur = db.execute(
+                "INSERT INTO team_entry (franchise_id, season_id, manufacturer_id, team_name, "
+                "entry_name, car_model, engine_model, current_budget, strikes, "
+                "color_primary, color_secondary, color_accent) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (r["fid"], sid, t["manufacturer_id"], t["name"],
+                 src["entry_name"] if same_name else None, t["car"], t["engine"],
+                 t["budget"], src["strikes"], src["color_primary"],
+                 src["color_secondary"], src["color_accent"]))
+            entered += 1
+            for d in r["drivers"]:
+                if d["contract"] not in signing or d["driver_id"] in taken:
+                    continue
+                c = d["row"]
+                db.execute(
+                    "INSERT INTO contract (driver_id, team_entry_id, role, priority_order, "
+                    "salary, duration_years, race_number) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (c["driver_id"], cur.lastrowid, c["role"], c["priority_order"],
+                     c["salary"], c["duration_years"], c["race_number"]))
+                taken.add(d["driver_id"])
+                signed += 1
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        flash("Nothing was carried: one of the rows could not be saved - check "
+              "its manufacturer. Everything you typed is still here.")
+        return _carry_page(db, season, prev, posted=request.form)
+
+    flash("Grid carried into %s season %d: %d constructor%s entered, %d driver%s signed." % (
+        season["champ_name"], season["season_number"],
+        entered, "" if entered == 1 else "s", signed, "" if signed == 1 else "s"))
+    clashes = [r["num"] for r in db.execute("""
+        SELECT COALESCE(c.race_number, d.preferred_number) AS num
+        FROM contract c
+        JOIN team_entry te ON te.id = c.team_entry_id
+        JOIN driver d ON d.id = c.driver_id
+        WHERE te.season_id = ? AND COALESCE(c.race_number, d.preferred_number) IS NOT NULL
+        GROUP BY num HAVING COUNT(DISTINCT c.driver_id) > 1 ORDER BY num""", (sid,))]
+    if clashes:
+        flash("[WARNING] Race number%s %s %s claimed by more than one driver in this "
+              "season - resolve the clash." % (
+                  "" if len(clashes) == 1 else "s",
+                  ", ".join("#%d" % n for n in clashes),
+                  "is" if len(clashes) == 1 else "are"))
+    return redirect(url_for("season_detail", sid=sid))
 
 
 # ===========================================================================

@@ -943,6 +943,29 @@ a.pill.is-off:hover { color: var(--text-2); border-color: var(--text-3); }
 .tbl.cl thead th:first-child, .tbl.cl tbody td:first-child { padding-left: 18px; }
 .tbl.cl .cl-raced { white-space: normal; min-width: 150px; line-height: 2.05; }
 .tbl.cl .cl-raced .pill { white-space: nowrap; }
+/* ── Carrying the grid: one row per constructor, its line-up beside it ── */
+.cg-ways { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap;
+           justify-content: flex-end; }
+.tbl.cg tbody td { vertical-align: top; padding-top: 12px; padding-bottom: 12px;
+                   padding-left: 10px; padding-right: 10px; }
+.tbl.cg thead th { padding-left: 10px; padding-right: 10px; }
+.tbl.cg thead th:first-child, .tbl.cg tbody td:first-child { padding-left: 18px; }
+.tbl.cg .row-input { width: 100%; }
+.tbl.cg .cg-name { min-width: 170px; }
+.tbl.cg .cg-make { min-width: 130px; }
+.tbl.cg .cg-model { min-width: 100px; }
+.tbl.cg .cg-budget { min-width: 118px; text-align: right; }
+.cg-tick, .cg-d input { width: 17px; height: 17px; accent-color: var(--accent);
+                        cursor: pointer; flex-shrink: 0; margin: 0; }
+.cg-tick { margin-top: 7px; }
+.cg-drv { white-space: normal; min-width: 230px; }
+.cg-d { display: flex; align-items: center; gap: 7px; padding: 3px 0;
+        font-size: 13px; color: var(--text-1); cursor: pointer; }
+.cg-d small { color: var(--text-3); font-size: 11.5px; white-space: nowrap; }
+.cg-d .pill { font-size: 10.5px; padding: 1px 8px; }
+.cg-d.is-off { cursor: default; color: var(--text-3); }
+.cg-d.is-off input { cursor: default; }
+select.row-input option { background-color: #141522; }
 /* The amount box of a one-line form. */
 .row-input { width: 120px; padding: 6px 10px; font: inherit; font-size: 12.5px;
              color: var(--text-1); background: rgba(0,0,0,.28);

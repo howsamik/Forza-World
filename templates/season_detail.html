@@ -255,8 +255,14 @@
       {#  A season's team is one season of a constructor, so it is added
           by entering a constructor into the season - here - or a season
           from the constructor's own page. There is no list to add it on.  #}
-      <a class="btn btn-ghost btn-sm" href="{{ url_for('new_team', season_id=season.id, back=request.path) }}"
-         title="Register a constructor's entry in this season"><svg><use href="#i-plus"/></svg>Enter a constructor</a>
+      <span class="cg-ways">
+        {% if carry_left %}
+        <a class="btn btn-primary btn-sm" href="{{ url_for('carry_grid', sid=season.id) }}"
+           title="Enter the {{ carry_left }} constructor{{ '' if carry_left == 1 else 's' }} from season {{ prev_next[0].season_number }} not in this one yet, with their line-ups, from one form">Carry the grid</a>
+        {% endif %}
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('new_team', season_id=season.id, back=request.path) }}"
+           title="Register a constructor's entry in this season"><svg><use href="#i-plus"/></svg>Enter a constructor</a>
+      </span>
     </div>
     {% if board.teams %}
     <div class="table-wrap wbody">
@@ -295,7 +301,10 @@
     </div>
     {% else %}
     <div class="empty">No constructor has entered this season yet.
-      <a href="{{ url_for('new_team', season_id=season.id, back=request.path) }}">Enter the first</a>.</div>
+      {% if carry_left %}<a href="{{ url_for('carry_grid', sid=season.id) }}">Carry the grid from season {{ prev_next[0].season_number }}</a>
+      — its {{ carry_left }} constructor{{ '' if carry_left == 1 else 's' }} and their drivers, from one form — or
+      <a href="{{ url_for('new_team', season_id=season.id, back=request.path) }}">enter one constructor</a>.
+      {% else %}<a href="{{ url_for('new_team', season_id=season.id, back=request.path) }}">Enter the first</a>.{% endif %}</div>
     {% endif %}
   </div>
 </div>
