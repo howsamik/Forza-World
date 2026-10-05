@@ -199,6 +199,24 @@ Any season can be entered, finished ones included. Delete is on the edit
 page and says what is in the way. Still open: the page itself is not a
 widget grid yet.
 
+**Penalty points that last a year** — an era's own switch, in its Rules.
+— **Built** 2026-10-05. Off, a season counts its own penalty points and
+everybody starts the next on nothing, as always. On, a point counts for a
+year from the round it was earned in: one earned in season 19's round 7 still
+counts through season 20's round 7 and is gone before round 8, and one earned
+in round 24 of a season followed by a 20-round season expires after that
+final round. It never outlives the season after its own. The ban threshold is
+met by what STANDS against a driver at a round, last season's unexpired
+points included, so a driver can reach it sooner. A ban is earned, not
+inherited: it falls at the first round where the driver is given points and
+the standing total reaches the threshold, so points carried in cannot ban
+anybody again by themselves. The season page prints what stands now (the P
+column, the Penalties panel with last season's as dashed chips) and a ban
+says how it was reached. Only where penalty points are counted; the season
+being tallied decides whether it inherits; a season that did not count them
+hands nothing on. A season cannot override it. Still to decide: whether
+reaching the threshold should wipe the driver's points, as it does in F1.
+
 **Carry the grid** — enter last season's constructors and line-ups into a
 new season from one form. — **Built** 2026-10-05. A season page offers it
 while any constructor from the season before is still not in it, and so does
@@ -556,7 +574,7 @@ reported on that basis. The runner moved to the end of the file on
 2026-09-12 and all 132 passed. Twelve more landed on 2026-09-13
 covering the gallery write routes and the year calendar — 144 now.
 
-**Most write routes still have no test.** The suite is 431 cases (the
+**Most write routes still have no test.** The suite is 455 cases (the
 season-entry routes - register, edit, delete, loan - gained theirs on
 2026-10-05) and
 covers the logic that decides what the app *says* — standings, crowns,

@@ -68,14 +68,22 @@
 
   {% call ui.section('Rules', 'The preset every season of the era plays by. Leave a rule unset if the era never settled it.' ~ ((' <b>' ~ departs | length ~ '</b> of these are changed by a season for itself; that season keeps its own setting.') if departs else ''), 1) %}
     {{ ui.rule_list(rules, 'era') }}
+    {#  One rule that is the era's alone. It is about how the era's seasons
+        follow one another - whether a season starts everybody on nothing -
+        so no single season can depart from it, and it is not in the list
+        above, which is the list a season can.  #}
+    <div class="rules" style="margin-top:14px">
+      {{ ui.era_switch('penalty_rolling', era.penalty_rolling, 'Penalty points last a year', "Instead of being wiped when the season ends, a penalty point counts for a year. One earned in round 7 still counts through round 7 of the next season and is gone before round 8; if that season is shorter, it expires after its final round. So a driver can reach the ban threshold sooner. Only matters while penalty points are counted.") }}
+    </div>
+    <div class="hint">That one is set here only: it joins the era's seasons together, so a season cannot change it for itself.</div>
   {% endcall %}
 
   {#  What the era records, as against the rules it races by. Era-only:
       a season does not override these.  #}
   {% call ui.section('Tracking', "What is recorded for the rounds of this era, beyond the results. Recording these is not built yet: switching one on marks the era, and once any era of a championship tracks a stat, that championship's stat tables will show it.", 1) %}
     <div class="rules">
-      {{ ui.track_switch('track_qualifying', era.track_qualifying, 'Qualifying', "Each driver's qualifying position for every round of the era.") }}
-      {{ ui.track_switch('track_poles', era.track_poles, 'Pole positions', 'Who started each round of the era from pole.') }}
+      {{ ui.era_switch('track_qualifying', era.track_qualifying, 'Qualifying', "Each driver's qualifying position for every round of the era.") }}
+      {{ ui.era_switch('track_poles', era.track_poles, 'Pole positions', 'Who started each round of the era from pole.') }}
     </div>
   {% endcall %}
 

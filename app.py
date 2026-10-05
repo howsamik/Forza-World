@@ -1590,6 +1590,7 @@ def invalidate_standings():
     g.pop("_scheme_cache", None)
     g.pop("_scoring_cache", None)
     g.pop("_threshold_cache", None)
+    g.pop("_ledger_cache", None)
     # Rules feed the scoring too: a season's rule values, and the catalogue
     # they are read through.
     g.pop("_rule_value_cache", None)
@@ -3609,6 +3610,14 @@ GLOSSARY = [
                   "capitalised Crown - \"their second Crown\". Shown as the "
                   "deeper gold cell in a season grid."),
         ("Super win", "A win taken with the fastest lap of the race."),
+        ("Penalty points", "A tally kept against a driver, apart from "
+            "championship points, which it never touches. Reach the "
+            "season's ban threshold and the driver misses the next season "
+            "of that championship. Ordinarily a season counts its own and "
+            "everybody starts the next on nothing; in an era whose points "
+            "last a year, each one counts for a year from the round it was "
+            "earned in - through that same round of the next season - so a "
+            "driver can reach the threshold sooner."),
         ("Podium", "A finish in the top three. The breakdown by gold, silver "
                    "and bronze is on hover wherever a podium count appears."),
         ("SLP", "Super Licence points, earned per result and accumulating "
@@ -4453,16 +4462,18 @@ def edit_era(eid):
                 spec.append(raw or None)
         db.execute(
             "UPDATE era SET name = ?, championship_id = ?, base_rules = ?, "
-            "points_scheme = ?, track_qualifying = ?, track_poles = ?, "
+            "points_scheme = ?, penalty_rolling = ?, track_qualifying = ?, track_poles = ?, "
             + ", ".join(f"{c} = ?" for c, *_ in SPEC_FIELDS)
             + " WHERE id = ?",
             [name, champ_id, request.form.get("base_rules", "").strip() or None,
              scheme,
+             1 if request.form.get("penalty_rolling") else 0,
              1 if request.form.get("track_qualifying") else 0,
              1 if request.form.get("track_poles") else 0] + spec + [eid])
         save_rule_values("era_rule_value", "era_id", eid, request.form)
         followed = prune_era_copies(eid)
         g.pop("_scheme_cache", None)
+        g.pop("_ledger_cache", None)
         db.commit()
         flash("Era saved." + (f" {followed} season setting%s now match the era "
                               "and follow it again." % ("" if followed == 1 else "s")
@@ -4926,12 +4937,133 @@ def season_penalty_tally(season_id):
     return out
 
 
+def penalties_last_a_year(season_id):
+    """Whether penalty points in this season's era last a year.
+
+    The era's own switch, and only while the season counts penalty points
+    at all - "if enabled". It is read off the season being tallied: that
+    season decides whether it inherits what the one before left standing.
+    """
+    row = get_flask_db().execute(
+        "SELECT era.penalty_rolling FROM season JOIN era ON era.id = season.era_id "
+        "WHERE season.id = ?", (season_id,)).fetchone()
+    return bool(row and row["penalty_rolling"] and season_scoring(season_id)[1])
+
+
+def penalty_ledger(season_id, championship_id=None):
+    """Penalty points as they stand against each driver through a season.
+
+    Ordinarily a season counts its own and starts everybody on nothing.
+    In an era whose points LAST A YEAR, a point lives for one season's
+    worth of rounds from the round it was earned in:
+
+        earned in season 19, round 7   counts through season 20's round 7
+                                       and is gone before round 8
+        earned in season 16, round 24  season 17 has only 20 rounds, so it
+                                       counts through round 20 and expires
+                                       after that final round
+
+    So it never outlives the season after its own, and a driver can reach
+    the ban threshold sooner: what is compared with the threshold is the
+    points standing against them at that round, last season's included.
+
+    A ban is earned, not inherited. It falls at the first round where the
+    driver is GIVEN points and the total standing reaches the threshold.
+    Points carried in cannot ban anybody by themselves - or the season
+    that banned a driver would ban them again from the one after, for the
+    same offences, without their turning a wheel.
+
+    Returns a dict:
+      rolling    this season's points last a year
+      prev       the season points are carried in from, or None
+      rounds     how many rounds the season has (0 with no calendar yet)
+      run        the last round that has a result
+      threshold  the ban threshold, or None
+      drivers    {driver_id: entry}; an entry is the season's own tally
+                 (points, count, kinds) plus:
+                   carried      what came in: [{round, pts, name, until,
+                                live}] - `until` is the last round of THIS
+                                season it counts in, `live` whether it
+                                still counts going into the next round
+                   carried_now  the sum of the live ones
+                   live         points + carried_now: what stands now
+                   reached      None, or {round, points, carried} at the
+                                round the threshold was reached
+    """
+    cache = g.setdefault("_ledger_cache", {})
+    if season_id in cache:
+        return cache[season_id]
+    db = get_flask_db()
+    if championship_id is None:
+        championship_id = _championship_of(season_id)
+    threshold = penalty_threshold(season_id)
+    rolling = penalties_last_a_year(season_id)
+    prev = None
+    if rolling and championship_id is not None:
+        prev, _nxt = season_neighbours(season_id, championship_id)
+        # A season that did not count penalty points has none to hand on.
+        if prev is not None and not season_scoring(prev["id"])[1]:
+            prev = None
+
+    span = db.execute("""
+        SELECT MAX(race.round_number) AS rounds,
+               MAX(CASE WHEN EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = race.id)
+                        THEN race.round_number END) AS run,
+               (SELECT is_completed FROM season WHERE id = ?) AS done
+        FROM race WHERE race.season_id = ?""", (season_id, season_id)).fetchone()
+    rounds, run = span["rounds"] or 0, span["run"] or 0
+    # What still counts going into the NEXT round. A finished season has
+    # no next round, so nothing carried is left standing in it.
+    upcoming = None if span["done"] else run + 1
+
+    drivers = {did: dict(e, carried=[], carried_now=0, reached=None)
+               for did, e in season_penalty_tally(season_id).items()}
+    if prev is not None:
+        for did, e in season_penalty_tally(prev["id"]).items():
+            for k in e["kinds"]:
+                if not k["pts"]:
+                    continue
+                # With no calendar yet there is nothing to cap it at.
+                until = min(k["round"], rounds) if rounds else k["round"]
+                d = drivers.setdefault(did, {
+                    "id": did, "name": e["name"], "points": 0, "count": 0,
+                    "kinds": [], "carried": [], "carried_now": 0, "reached": None})
+                d["carried"].append({
+                    "round": k["round"], "pts": k["pts"], "name": k["name"],
+                    "until": until,
+                    "live": upcoming is not None and until >= upcoming})
+
+    for d in drivers.values():
+        d["carried_now"] = sum(c["pts"] for c in d["carried"] if c["live"])
+        d["live"] = d["points"] + d["carried_now"]
+        if not threshold:
+            continue
+        own = 0
+        for k in d["kinds"]:                      # in round order
+            own += k["pts"]
+            if not k["pts"]:
+                continue
+            carried = sum(c["pts"] for c in d["carried"] if c["until"] >= k["round"])
+            if own + carried >= threshold:
+                d["reached"] = {"round": k["round"], "points": own + carried,
+                                "carried": carried}
+                break
+
+    out = {"rolling": rolling, "prev": dict(prev) if prev is not None else None,
+           "rounds": rounds, "run": run, "threshold": threshold, "drivers": drivers}
+    cache[season_id] = out
+    return out
+
+
 def season_bans(season_id, championship_id=None):
     """Who this season's penalties ban, and from which season.
 
     A driver who reaches the season's threshold misses the next season of
     that championship. A season with no threshold bans nobody, which is
-    every season until one is given a number.
+    every season until one is given a number. Where points last a year the
+    threshold is met by what stands against the driver at that round, so
+    `points` is that figure and `carried` how much of it came from the
+    season before; otherwise `points` is the season's own total.
     """
     threshold = penalty_threshold(season_id)
     if not threshold:
@@ -4941,9 +5073,17 @@ def season_bans(season_id, championship_id=None):
     if championship_id is None:
         return []
     _prev, nxt = season_neighbours(season_id, championship_id)
-    out = [dict(e, threshold=threshold, misses=dict(nxt) if nxt else None)
-           for e in season_penalty_tally(season_id).values()
-           if e["points"] >= threshold]
+    ledger = penalty_ledger(season_id, championship_id)
+    out = []
+    for e in ledger["drivers"].values():
+        hit = e["reached"]
+        if hit is None:
+            continue
+        out.append(dict(
+            e, threshold=threshold, misses=dict(nxt) if nxt else None,
+            points=hit["points"] if ledger["rolling"] else e["points"],
+            at_round=hit["round"], carried_in=hit["carried"],
+            carried_from=ledger["prev"]))
     out.sort(key=lambda e: (-e["points"], e["name"]))
     return out
 
@@ -5508,18 +5648,29 @@ def season_board(sid):
                  if any(r["id"] in d["cells"] for d in drivers))
 
     # -- penalties, and the bans that follow from them --
-    tally = season_penalty_tally(sid)
-    threshold = penalty_threshold(sid)
-    pen_rows = sorted(tally.values(),
-                      key=lambda e: (-e["points"], -e["count"], e["name"]))
+    # Read off the ledger, which is the season's own tally unless the
+    # era's points last a year - then it is what STANDS against each
+    # driver now, last season's unexpired points included. `live` is the
+    # figure the page prints; `over` is "banned", which is the round the
+    # threshold was reached, not where the total happens to sit today.
+    ledger = penalty_ledger(sid)
+    threshold = ledger["threshold"]
+    pen_rows = sorted((e for e in ledger["drivers"].values()
+                       if e["count"] or e["carried_now"]),
+                      key=lambda e: (-e["live"], -e["points"], -e["count"], e["name"]))
     for e in pen_rows:
-        e["over"] = bool(threshold and e["points"] >= threshold)
+        e["over"] = e["reached"] is not None
+    for d in drivers:
+        e = ledger["drivers"].get(d["id"])
+        d["pen_carried"] = e["carried_now"] if e else 0
+        d["pen_live"] = (d["pen_pts"] or 0) + d["pen_carried"]
 
     return {
         "rounds": rounds, "drivers": drivers, "teams": teams,
         "seat_max": seat_max, "splits": splits, "awards": awards,
         "fl_on": fl_on, "pen_on": pen_on, "scheme": scheme, "scored": scored,
         "penalties": pen_rows, "threshold": threshold,
+        "pen_rolling": ledger["rolling"], "pen_from": ledger["prev"],
         "bans": season_bans(sid), "serving": season_ban_list(sid),
         "banned_racing": banned_but_racing(sid),
     }

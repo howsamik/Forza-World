@@ -739,6 +739,25 @@ threshold typed last month is a worse afternoon than a line of text that
 can be read and overruled. A season with no threshold still tallies
 penalties, it just never bans.
 
+**In an era whose penalty points last a year, the tally is a ledger, not a
+season total.** `era.penalty_rolling` is the era's own switch - not a
+catalogue rule, because it joins the era's seasons together and so no single
+season can depart from it - and `penalty_ledger(season_id)` is the one place
+that knows what it means. A point earned in round q of the season before
+counts in this season through round `min(q, rounds)` and is gone after it
+(the user's examples: S19 R7 expires in S20 before round 8; S16 R24 with a
+20-round S17 expires after S17's final round), so it never outlives the
+season after its own. `live` is what stands going into the NEXT round, and
+nothing carried stands in a finished season. `season_bans()` reads
+`reached`: the first round where the driver is GIVEN points and the standing
+total meets the threshold. **A ban is earned, not inherited** - without that
+clause the season that banned a driver would ban them again from the one
+after, for the same offences. With the switch off the ledger is the season's
+own tally and every caller behaves as before. `season_penalty_tally()` stays
+"this season's own offences"; anything that asks "is he over the limit" or
+"what stands against him" reads the ledger. It is cached in `g` and dropped
+by `invalidate_standings()`.
+
 **An index on a migrated column belongs after `_migrate()`.**
 `init_db()` builds its index block before calling `_migrate()`, so
 `CREATE INDEX ... ON race_result(penalty_kind_id)` in that block is a

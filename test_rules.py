@@ -5021,5 +5021,301 @@ class TestCarryingTheGrid(SeasonEntryWorld):
 
 
 
+class TestPenaltyPointsLastAYear(IsolatedDBTestCase):
+    """An era can make penalty points last a year instead of a season.
+
+    The user's rule, 2026-10-05, in their own examples:
+      - earned in S19 round 7, it expires in S20 before round 8;
+      - earned in S16 round 24 when S17 has only 20 rounds, it expires
+        after S17's final round;
+      - so a driver can go past the threshold sooner.
+
+    Here: Formula X seasons 16 (24 rounds, done), 17 (20 rounds, done) and
+    18 (20 rounds, running), all in one era, banning at 5. Formula S season
+    1 (10 rounds) is the other series. Reckless and Clean drive for Alpha.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        db = self.db
+        db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
+        db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        db.execute("INSERT INTO championship (id, name, tier) VALUES (2, 'Formula S', 3)")
+        db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 4')")
+        db.execute("INSERT INTO era (id, championship_id, name) VALUES (2, 2, 'Junior')")
+        db.execute("INSERT INTO era (id, championship_id, name) VALUES (3, 1, 'GEN 5')")
+        for sid, era, num, done in ((1, 1, 16, 1), (2, 1, 17, 1), (3, 1, 18, 0), (4, 2, 1, 1)):
+            db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
+                       "VALUES (?, ?, 1, ?, ?)", (sid, era, num, done))
+            set_rule(db, sid, "penalty_points", "Yes")
+            set_rule(db, sid, "penalty_threshold", "5")
+        db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        db.execute("INSERT INTO circuit (id, name) VALUES (1, 'Track')")
+        self.race = {}
+        for sid, rounds in ((1, 24), (2, 20), (3, 20), (4, 10)):
+            for rnd in range(1, rounds + 1):
+                cur = db.execute("INSERT INTO race (season_id, circuit_id, round_number) "
+                                 "VALUES (?, 1, ?)", (sid, rnd))
+                self.race[(sid, rnd)] = cur.lastrowid
+        db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'Alpha')")
+        for sid in (1, 2, 3, 4):
+            db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                       "team_name) VALUES (?, 1, ?, 1, 'Alpha')", (sid, sid))
+        for did, nm in ((1, "Reckless"), (2, "Clean")):
+            db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (did, nm))
+            for sid in (1, 2, 3, 4):
+                db.execute("INSERT INTO contract (driver_id, team_entry_id, priority_order) "
+                           "VALUES (?, ?, ?)", (did, sid, did))
+        db.commit()
+        self.last_a_year(1)
+
+    # -- helpers ---------------------------------------------------------
+
+    def last_a_year(self, era_id, on=True):
+        self.db.execute("UPDATE era SET penalty_rolling = ? WHERE id = ?", (1 if on else 0, era_id))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+
+    def pen(self, sid, rnd, pts, driver=1):
+        """Reckless (or `driver`) is given `pts` in a round. pts=0 is a
+        clean finish, which is how a round comes to have been run."""
+        self.db.execute(
+            "INSERT INTO race_result (race_id, driver_id, team_entry_id, finish_position, "
+            "status, penalty_pts) VALUES (?, ?, ?, ?, 'classified', ?)",
+            (self.race[(sid, rnd)], driver, sid, driver, pts))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+
+    def entry(self, sid, driver=1):
+        ifma_app.invalidate_standings()
+        return ifma_app.penalty_ledger(sid)["drivers"].get(driver)
+
+    def banned(self, sid):
+        ifma_app.invalidate_standings()
+        return [b["id"] for b in ifma_app.season_bans(sid)]
+
+    def _html(self, url):
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200, url)
+        return r.get_data(as_text=True)
+
+    # -- off is how it always worked ------------------------------------
+
+    def test_an_era_without_it_wipes_them_each_season(self):
+        self.last_a_year(1, on=False)
+        self.pen(2, 7, 4)
+        self.pen(3, 7, 1)
+        ledger = ifma_app.penalty_ledger(3)
+        self.assertFalse(ledger["rolling"])
+        self.assertEqual(ledger["drivers"][1]["carried"], [])
+        self.assertEqual(ledger["drivers"][1]["live"], 1)
+        self.assertEqual(self.banned(3), [], "four last season and one this is not five")
+
+    def test_without_it_a_ban_is_still_the_seasons_own_total(self):
+        self.last_a_year(1, on=False)
+        self.pen(3, 2, 3)
+        self.pen(3, 9, 2)
+        bans = ifma_app.season_bans(3)
+        self.assertEqual([(b["id"], b["points"]) for b in bans], [(1, 5)])
+
+    # -- the user's two examples ----------------------------------------
+
+    def test_earned_in_round_7_it_still_counts_in_round_7_a_year_on(self):
+        self.pen(2, 7, 4)                      # season 17, round 7
+        self.pen(3, 7, 1)                      # season 18, round 7
+        e = self.entry(3)
+        self.assertEqual(e["carried"][0]["until"], 7)
+        self.assertEqual(e["reached"], {"round": 7, "points": 5, "carried": 4})
+        self.assertEqual(self.banned(3), [1], "past the threshold sooner than the season alone would put him")
+
+    def test_and_is_gone_before_round_8(self):
+        self.pen(2, 7, 4)
+        self.pen(3, 8, 1)
+        self.assertIsNone(self.entry(3)["reached"])
+        self.assertEqual(self.banned(3), [])
+
+    def test_a_shorter_next_season_holds_it_to_its_final_round(self):
+        self.pen(1, 24, 4)                     # season 16, round 24
+        e = self.entry(2)                      # season 17 has 20 rounds
+        self.assertEqual(e["carried"][0]["until"], 20, "it expires after the final round, which is 20")
+        self.pen(2, 20, 1)
+        self.assertEqual(self.banned(2), [1], "still standing in that final round")
+
+    def test_it_never_outlives_the_season_after_its_own(self):
+        self.pen(1, 24, 4)
+        self.assertIsNone(self.entry(3), "season 16's points are nothing to season 18")
+        self.pen(3, 1, 1)
+        self.assertEqual(self.entry(3)["carried"], [])
+        self.assertEqual(self.banned(3), [])
+
+    def test_a_longer_next_season_does_not_stretch_it(self):
+        self.pen(4, 10, 2)                     # Formula S is another series...
+        self.pen(2, 20, 4)                     # ...season 17's last round is 20
+        self.assertEqual(self.entry(3)["carried"][0]["until"], 20)
+
+    # -- what stands now ------------------------------------------------
+
+    def test_what_stands_follows_the_rounds_as_they_are_run(self):
+        self.pen(2, 7, 4)
+        self.assertEqual(self.entry(3)["live"], 4, "before a wheel has turned, all of it stands")
+        for rnd in range(1, 7):
+            self.pen(3, rnd, 0, driver=2)      # rounds 1-6 are run
+        e = self.entry(3)
+        self.assertTrue(e["carried"][0]["live"])
+        self.assertEqual((e["carried_now"], e["live"]), (4, 4), "going into round 7 it still counts")
+        self.pen(3, 7, 0, driver=2)            # round 7 is run
+        e = self.entry(3)
+        self.assertFalse(e["carried"][0]["live"])
+        self.assertEqual(e["live"], 0, "going into round 8 it is gone")
+
+    def test_nothing_carried_stands_in_a_finished_season(self):
+        self.pen(1, 24, 4)
+        e = self.entry(2)                      # season 17 is completed
+        self.assertEqual((e["carried_now"], e["live"]), (0, 0))
+
+    def test_a_season_with_no_calendar_yet_does_not_cut_them_short(self):
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
+                        "VALUES (5, 1, 1, 19, 0)")
+        set_rule(self.db, 5, "penalty_points", "Yes")
+        self.db.commit()
+        self.pen(3, 12, 3)
+        e = self.entry(5)
+        self.assertEqual((e["carried"][0]["until"], e["live"]), (12, 3))
+
+    # -- a ban is earned, not inherited ----------------------------------
+
+    def test_points_carried_in_ban_nobody_by_themselves(self):
+        self.pen(2, 3, 5)                      # banned by season 17...
+        self.assertEqual(self.banned(2), [1])
+        self.assertEqual(self.entry(3)["live"], 5, "...and still carrying them into season 18")
+        self.assertEqual(self.banned(3), [], "but season 18 does not ban him again for them")
+
+    def test_offending_again_while_they_stand_does(self):
+        self.pen(2, 3, 5)
+        self.pen(3, 2, 1)
+        self.assertEqual(self.entry(3)["reached"], {"round": 2, "points": 6, "carried": 5})
+        self.assertEqual(self.banned(3), [1])
+
+    def test_a_penalty_with_no_points_bans_nobody(self):
+        self.pen(2, 7, 5)
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, status, penalty) "
+                        "VALUES (?, 1, 3, 'classified', 'a warning')", (self.race[(3, 2)],))
+        self.db.commit()
+        self.assertEqual(self.banned(3), [])
+
+    def test_the_ban_reports_how_it_was_reached(self):
+        self.pen(2, 7, 4)
+        self.pen(3, 7, 1)
+        ifma_app.invalidate_standings()
+        ban = ifma_app.season_bans(3)[0]
+        self.assertEqual((ban["points"], ban["at_round"], ban["carried_in"]), (5, 7, 4))
+        self.assertEqual(ban["carried_from"]["season_number"], 17)
+
+    # -- what feeds a season --------------------------------------------
+
+    def test_another_championship_never_feeds_it(self):
+        self.last_a_year(2)
+        self.pen(4, 2, 4)                      # Formula S
+        self.assertIsNone(self.entry(3))
+
+    def test_a_season_that_did_not_count_them_hands_nothing_on(self):
+        self.pen(2, 7, 4)
+        set_rule(self.db, 2, "penalty_points", "No")
+        self.db.commit()
+        self.assertIsNone(self.entry(3))
+
+    def test_it_only_applies_while_penalty_points_are_counted(self):
+        self.pen(2, 7, 4)
+        set_rule(self.db, 3, "penalty_points", "No")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        self.assertFalse(ifma_app.penalty_ledger(3)["rolling"])
+        self.assertIsNone(self.entry(3))
+
+    def test_the_season_being_tallied_decides(self):
+        """Across an era boundary it is the inheriting season's era that
+        says whether last season's points still stand."""
+        self.pen(2, 7, 4)
+        self.db.execute("UPDATE season SET era_id = 3 WHERE id = 3")
+        self.db.commit()
+        self.assertIsNone(self.entry(3), "GEN 5 wipes them, whatever GEN 4 did")
+        self.last_a_year(1, on=False)
+        self.last_a_year(3)
+        self.assertEqual(self.entry(3)["live"], 4, "GEN 5 keeps them, whatever GEN 4 did")
+
+    # -- the era's switch ------------------------------------------------
+
+    def test_the_era_form_sets_and_clears_it(self):
+        self.last_a_year(1, on=False)
+        base = {"name": "GEN 4", "championship_id": "1"}
+        self.assertRegex(self._html("/eras/1/edit"),
+                         r'name="penalty_rolling" value="1"\s+aria-label="Penalty points last a year" >')
+        self.client.post("/eras/1/edit", data=dict(base, penalty_rolling="1"))
+        self.assertEqual(self.db.execute("SELECT penalty_rolling FROM era WHERE id = 1").fetchone()[0], 1)
+        self.assertRegex(self._html("/eras/1/edit"),
+                         r'name="penalty_rolling" value="1"\s+aria-label="Penalty points last a year" checked>')
+        self.client.post("/eras/1/edit", data=base)
+        self.assertEqual(self.db.execute("SELECT penalty_rolling FROM era WHERE id = 1").fetchone()[0], 0)
+
+    def test_it_is_the_eras_alone(self):
+        """Not in the rule catalogue, so no season can depart from it; the
+        season form says how its era stands and where to change it."""
+        self.assertIsNone(self.db.execute(
+            "SELECT 1 FROM season_rule WHERE name LIKE '%last a year%'").fetchone())
+        html = self._html("/seasons/3/edit")
+        self.assertIn("Penalty points last a year in this era", html)
+        self.assertIn('href="/eras/1/edit">Set it on the era</a>', html)
+        self.assertNotIn('name="penalty_rolling"', html)
+        self.last_a_year(1, on=False)
+        self.assertIn("Penalty points are wiped at the end of each season in this era",
+                      self._html("/seasons/3/edit"))
+
+    # -- the season page ------------------------------------------------
+
+    def test_the_season_page_shows_what_stands_and_where_it_came_from(self):
+        self.pen(2, 7, 4)
+        self.pen(3, 2, 1)
+        html = self._html("/formula-x/season18")
+        self.assertIn("Penalty points · last a year", html)
+        self.assertIn(">points last a year</a>", html)
+        self.assertIn("1 driver penalised this season", html)
+        # The P cell: what stands now, with the carried part said.
+        self.assertRegex(html, r'class="gt-tot sub carried"\s+title="1 this season \+ 4 still counting from Season 17">5</td>')
+        # The panel: 5 of 5, with last season's as its own dashed chip.
+        self.assertIn('<span class="pen-pts">5<i>/5</i></span>', html)
+        self.assertRegex(html, r'class="pen-chip carried" title="Earned in Season 17, round 7\. '
+                               r'Still counts through round 7 of this season\.">S17 R7 · Penalty · 4</span>')
+
+    def test_the_ban_on_the_page_says_how_it_was_reached(self):
+        self.pen(2, 7, 4)
+        self.pen(3, 7, 1)
+        html = self._html("/formula-x/season18")
+        self.assertIn("5 penalty points standing at round 7, 4 of them from Season 17, threshold 5", html)
+
+    def test_a_page_without_it_reads_as_it_always_did(self):
+        self.last_a_year(1, on=False)
+        self.pen(2, 7, 4)
+        self.pen(3, 2, 1)
+        html = self._html("/formula-x/season18")
+        self.assertNotIn("last a year", html.split("<body")[1].replace("Penalty points last a year in this era", ""))
+        self.assertIn('<span class="pen-pts">1<i>/5</i></span>', html)
+        self.assertNotIn("pen-chip carried", html.split("<body")[1])
+        self.assertIn("penalty points &rarr; misses the next season", html)
+
+    def test_the_next_seasons_carry_form_sees_the_ban(self):
+        """Carrying the grid reads the same ban list, so a driver banned
+        by points that lasted a year starts unticked there too."""
+        self.pen(2, 7, 4)
+        self.pen(3, 7, 1)
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
+                        "VALUES (5, 1, 1, 19, 0)")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        self.assertEqual([b["id"] for b in ifma_app.season_ban_list(5)], [1])
+        self.assertIn("banned from this season", self._html("/formula-x/season19/carry"))
+
+
+
 if __name__ == "__main__":
     unittest.main()

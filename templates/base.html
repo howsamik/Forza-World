@@ -2183,6 +2183,12 @@ tr.row-shine > td {
             border-radius: var(--r-pill); background: var(--surface-2);
             color: var(--text-3); }
 .pen-row.over .pen-chip { background: var(--err-soft); color: #ffa0a8; }
+/* A penalty carried in from last season, in an era whose points last a
+   year: dashed, so it is not read as one of this season's own. */
+.pen-chip.carried, .pen-row.over .pen-chip.carried {
+  background: transparent; border: 1px dashed var(--stroke-hi); color: var(--text-2); }
+.gt .gt-tot.carried { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.qsw-s a { color: var(--accent); }
 
 .ban-row { display: flex; align-items: center; gap: 10px; padding: 9px 4px;
            border-bottom: 1px solid var(--hairline); }

@@ -425,10 +425,11 @@
 </div>
 {% endmacro %}
 
-{#  An on/off a form posts as a checkbox: the same row and the same switch
-    as a rule, without the rule machinery (no not-set state, no era to
-    fall back to). No data-rule, so the rules script leaves it alone.  #}
-{% macro track_switch(name, on, label, tip) %}
+{#  An on/off that belongs to the era alone and posts as a checkbox: the
+    same row and the same switch as a rule, without the rule machinery (no
+    not-set state, no season to depart from it). No data-rule, so the
+    rules script leaves it alone.  #}
+{% macro era_switch(name, on, label, tip) %}
 <label class="rule">
   <span class="rule-l">
     <span class="rule-n">{{ label }}</span>

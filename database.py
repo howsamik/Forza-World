@@ -865,6 +865,11 @@ def _migrate(conn, cur):
         # Off by default - no imported history recorded either. Nothing
         # reads them yet beyond the era form; the recording itself is on
         # the build order in FEATURES.md.
+        # Penalty points that last a year instead of a season: one earned
+        # in round 7 still counts through round 7 of the next season. It is
+        # about how an era's seasons follow one another, so it is the era's
+        # and a season cannot change it. Off is how it always worked.
+        ("era",        "penalty_rolling",  "INTEGER NOT NULL DEFAULT 0"),
         ("era",        "track_qualifying", "INTEGER NOT NULL DEFAULT 0"),
         ("era",        "track_poles",      "INTEGER NOT NULL DEFAULT 0"),
         ("season",     "spec_induction",   "TEXT"),

@@ -100,6 +100,11 @@
 
   {% call ui.section('Rules', 'The era\'s preset, with anything this season does differently. Change a rule and it is highlighted; set it back to the era\'s and it is not.', 1) %}
     {{ ui.rule_list(rules, 'season') }}
+    {#  The one rule a season cannot depart from: shown, with where it is
+        set, rather than left out.  #}
+    <div class="fact">{% if era and era.penalty_rolling %}Penalty points last a year in this era{% else %}Penalty points are wiped at the end of each season in this era{% endif %}
+      <small>That is the era's alone, because it joins its seasons together.
+        {% if era %}<a href="{{ url_for('edit_era', eid=era.id) }}">Set it on the era</a>.{% endif %}</small></div>
     <div class="hint" style="margin-top:10px">The rules themselves — their names, options and descriptions — are edited in
       <a href="{{ url_for('settings') }}#rules" style="color:var(--a3)">Settings</a>.</div>
   {% endcall %}

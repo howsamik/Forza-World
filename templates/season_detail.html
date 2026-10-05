@@ -64,7 +64,7 @@
         {{ board.scheme | join('·') }}</span>
       {% if board.fl_on %}<span class="pill pill-pink" title="A fastest lap is worth one point this season">Fastest lap point</span>
       {% else %}<span class="pill is-off" title="A fastest lap is worth nothing extra this season">No fastest lap point</span>{% endif %}
-      {% if board.pen_on %}<span class="pill pill-amber" title="Penalty points are tallied this season">Penalty points</span>
+      {% if board.pen_on %}<span class="pill pill-amber" title="{{ 'Penalty points are tallied, and in this era each one counts for a year: last season\'s still stand here until they expire' if board.pen_rolling else 'Penalty points are tallied this season' }}">Penalty points{{ ' · last a year' if board.pen_rolling }}</span>
       {% else %}<span class="pill is-off" title="Penalty points are not tallied this season">No penalty points</span>{% endif %}
       {#  The note is the season's own regulations, typed out.  #}
       {% if season.extra_rules %}<span class="pill pill-grey" title="{{ season.extra_rules }}">Season notes</span>
@@ -190,7 +190,7 @@
             <th class="gt-tot{{ ' off' if not board.fl_on }}"
                 title="{{ 'Points from fastest laps' if board.fl_on else 'Fastest laps score nothing this season' }}">FL</th>
             <th class="gt-tot{{ ' off' if not board.pen_on }}"
-                title="{{ 'Penalty points' if board.pen_on else 'Penalty points are not tallied this season' }}">P</th>
+                title="{{ ('Penalty points standing against the driver now: this season\'s, plus last season\'s that have not expired' if board.pen_rolling else 'Penalty points') if board.pen_on else 'Penalty points are not tallied this season' }}">P</th>
             <th class="gt-fill" aria-hidden="true"></th>
           </tr>
         </thead>
@@ -229,7 +229,12 @@
             {% endfor %}
             <td class="gt-tot first">{{ d.pts }}</td>
             <td class="gt-tot sub{{ ' off' if not board.fl_on }}">{{ (d.fl_pts or '') if board.fl_on else '—' }}</td>
-            <td class="gt-tot sub{{ ' off' if not board.pen_on }}">{{ (d.pen_pts or '') if board.pen_on else '—' }}</td>
+            {#  Where points last a year this is what STANDS against the
+                driver now; the part carried in from last season is said
+                in the tooltip and marked, so the cell is not mistaken for
+                the sum of this row's own penalties.  #}
+            <td class="gt-tot sub{{ ' off' if not board.pen_on }}{{ ' carried' if board.pen_on and d.pen_carried }}"
+                {% if board.pen_on and d.pen_carried %}title="{{ d.pen_pts or 0 }} this season + {{ d.pen_carried }} still counting from Season {{ board.pen_from.season_number }}"{% endif %}>{{ (d.pen_live or '') if board.pen_on else '—' }}</td>
             <td class="gt-fill"></td>
           </tr>
           {% endfor %}
@@ -445,13 +450,14 @@
         <input type="checkbox" name="penalty_points" value="1"
                {{ 'checked' if pen_on }}>
         <span class="qsw-t">Penalty points are counted</span>
-        <span class="qsw-s">{{ board.penalties | length }} driver{{ '' if board.penalties | length == 1 else 's' }} penalised this season</span>
+        {% set own_pen = board.penalties | selectattr('count') | list | length %}
+        <span class="qsw-s">{{ own_pen }} driver{{ '' if own_pen == 1 else 's' }} penalised this season</span>
       </label>
       <div class="qsw-row">
         <label for="qsw-th">Ban at</label>
         <input id="qsw-th" type="number" name="penalty_threshold" min="0"
                value="{{ ban_at or '' }}" placeholder="no ban">
-        <span class="qsw-s">penalty points &rarr; misses the next season</span>
+        <span class="qsw-s">{{ 'points standing' if board.pen_rolling else 'penalty points' }} &rarr; misses the next season</span>
       </div>
       <button class="btn btn-primary btn-sm" type="submit" style="margin-top:10px">
         <svg><use href="#i-check"/></svg>Save scoring</button>
@@ -498,7 +504,9 @@
       <div class="card-title"><svg><use href="#i-shield"/></svg>Penalties</div>
       <span class="sort-note">
         {% if board.threshold %}Ban at {{ board.threshold }} points
-        {% else %}No threshold set{% endif %}</span>
+        {% else %}No threshold set{% endif %}{% if board.pen_rolling %} ·
+        <a class="plain" href="{{ url_for('edit_era', eid=season.era_id) }}"
+           title="Set on the era: a point counts for a year from the round it was earned in, so last season's still stand here until they expire">points last a year</a>{% endif %}</span>
     </div>
     {% if board.penalties %}
     <div class="card-pad wbody" style="padding-top:2px">
@@ -506,14 +514,19 @@
       <div class="pen-row {{ 'over' if p.over }}">
         <div class="pen-top">
           <a class="pen-name" href="{{ url_for('driver_profile', did=p.id) }}">{{ p.name }}</a>
-          <span class="pen-pts">{{ p.points }}{% if board.threshold %}<i>/{{ board.threshold }}</i>{% endif %}</span>
+          <span class="pen-pts">{{ p.live }}{% if board.threshold %}<i>/{{ board.threshold }}</i>{% endif %}</span>
         </div>
         {% if board.threshold %}
-        <div class="pen-bar"><i style="width:{{ [100, (p.points / board.threshold * 100) | round | int] | min }}%"></i></div>
+        <div class="pen-bar"><i style="width:{{ [100, (p.live / board.threshold * 100) | round | int] | min }}%"></i></div>
         {% endif %}
         <div class="pen-list">
           {% for k in p.kinds %}
           <span class="pen-chip" title="Round {{ k.round }}{{ ' — ' ~ k.note if k.note }}">{{ k.name }}{% if k.pts %} · {{ k.pts }}{% endif %}</span>
+          {% endfor %}
+          {#  What last season left standing. Dashed, so it is not read
+              as one of this season's own; it goes when it expires.  #}
+          {% for c in p.carried if c.live %}
+          <span class="pen-chip carried" title="Earned in Season {{ board.pen_from.season_number }}, round {{ c.round }}. Still counts through round {{ c.until }} of this season.">S{{ board.pen_from.season_number }} R{{ c.round }} · {{ c.name }} · {{ c.pts }}</span>
           {% endfor %}
         </div>
       </div>
@@ -521,7 +534,7 @@
     </div>
     {% else %}
     <div class="empty"><svg><use href="#i-shield"/></svg><br>
-      No penalties recorded this season.
+      No penalties recorded this season{{ ', and none still standing from the season before' if board.pen_rolling }}.
       {% if not board.threshold %}<br><span class="sort-note">Set a ban threshold on
         <a href="{{ url_for('edit_season', sid=season.id) }}" style="color:var(--a3)">the season</a>
         to have them count toward one.</span>{% endif %}</div>
@@ -541,7 +554,7 @@
         <span class="ban-tag">Banned</span>
         <div style="min-width:0">
           <a class="pen-name" href="{{ url_for('driver_profile', did=b.id) }}">{{ b.name }}</a>
-          <div class="sort-note">{{ b.points }} penalty points, threshold {{ b.threshold }} —
+          <div class="sort-note">{% if board.pen_rolling %}{{ b.points }} penalty points standing at round {{ b.at_round }}{% if b.carried_in %}, {{ b.carried_in }} of them from Season {{ b.carried_from.season_number }}{% endif %}, threshold {{ b.threshold }}{% else %}{{ b.points }} penalty points, threshold {{ b.threshold }}{% endif %} —
             {% if b.misses %}misses Season {{ b.misses.season_number }}
             {% else %}there is no later season to miss{% endif %}</div>
         </div>
