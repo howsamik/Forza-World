@@ -52,6 +52,18 @@ opens. It re-inserted the ten default news categories on each start and moved
 that table's id counter to 3,791 for eleven rows. Seed a default only when it
 is missing; `TestSmallRepairs` starts twice and compares every table.
 
+**A clean copy of a release has an empty database made by `init_db()`,
+never by launching the exe.** `release/IFMA-v<n>/` holds the built exe, the
+fonts, the README and an `ifma.db` created by pointing
+`database.DATABASE_PATH` at that path (asserted first) and calling
+`init_db()`: the schema, the default rules, news categories and settings,
+and no rows of the world. Launching the exe there would also leave a
+`backups/` and an `uploads/` folder behind. To try it, copy the folder to a
+scratch place and start that copy. `release/` is not tracked; the source at
+the release is `git archive` of its tag. 1.5 is tagged `release-1.5`,
+because `v1.5` was already the tag (and a branch) for the start of the 1.5
+work.
+
 **The tests never touch the real folders.** `IsolatedDBTestCase` rebinds
 `DATABASE_PATH` in both modules and `UPLOAD_DIR` to a temp folder, and asserts
 all three before each test. 261 of the 295 files in the real `uploads/` were
