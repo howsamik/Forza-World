@@ -66,7 +66,10 @@ and no rows of the world. Launching the exe there would also leave a
 scratch place and start that copy. `release/` is not tracked; the source at
 the release is `git archive` of its tag. 1.5 is tagged `release-1.5`,
 because `v1.5` was already the tag (and a branch) for the start of the 1.5
-work; 1.6 follows it as `release-1.6` (annotated, like 1.5). A version is
+work; 1.6 follows it as `release-1.6` (annotated, like 1.5). **1.6 is the
+version being built** (the user, 2026-11-16: "1.5 is out and boxed"): the
+tag and `release/IFMA-v1.6/` hold 1.6 as first cut, and move when 1.6 is
+called done. Work until then is not a version bump. A version is
 `APP_VERSION` in `app.py`, which the menu, Settings and the export read,
 and the README's title and "what's new". The source zip is
 `git archive --prefix=IFMA-v<n>-source/`, so it unpacks into one folder.

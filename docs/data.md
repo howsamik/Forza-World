@@ -51,6 +51,17 @@ every total. The invented season summaries stay. Without `--apply` the whole
 run happens on a temporary copy and only the report comes back; with it, a
 labelled snapshot is taken first. A second run changes nothing.
 
+**3D, the user's rulings on 2026-11-16, written the same day** behind the
+snapshot `backups/ifma-20261116-175857-before-3d-dan-stories-alfa.db`, each
+field with a `data_note` of kind `derived` naming its ruling: Samuel Dan's
+win in Formula X season 5 round 3 restored (the round had no winner; the
+teams' history, the roster and the codex's value table give him it); the 16
+GP-Sprint season 2 and 3 stories moved to their seasons' years; "Alpha
+Romeo" written as the real marque, Alfa Romeo, in its seven places. The
+rest of 3D is gone over instance by instance: `specs/rulings-3d-instances.md`.
+**Freeroam** is a weather condition: the weather was not preset (the user,
+2026-11-16; in the glossary).
+
 **Invented data is written down, not remembered.** Some fields were
 filled by a script so a feature had something to work on. Placeholder
 data looks exactly like real data six months later, so every such value

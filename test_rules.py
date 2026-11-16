@@ -7099,6 +7099,31 @@ class TestRecordedFigures(IsolatedDBTestCase):
         self.assertIn("1 for you to rule on", page)
         self.assertIn("Nothing contradicts itself", page, "a ruling is not a bug")
 
+    def test_a_typed_place_countback_agrees_with_is_no_contradiction(self):
+        """Level on points, the team with more wins is ahead: a typed place
+        that says so is right (Alpine over Lotus, Formula X S9). Typed the
+        other way round, it is a contradiction."""
+        # A seventh round that brings Qx Beta level with Qx Alpha on 230:
+        # Cy wins (25), Di third (15). Alpha keeps more wins, five to two.
+        self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) VALUES (8, 1, 1, 7)")
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, finish_position, status) "
+                        "VALUES (8, 3, 2, 1, 'classified'), (8, 4, 2, 3, 'classified')")
+        self.db.commit()
+        self._fresh()
+        _d, teams, _u, _n = ifma_app.compute_standings(1)
+        self.assertEqual({t["id"]: t["points"] for t in teams}, {1: 230, 2: 230})
+        self.assertEqual({t["id"]: t["rank"] for t in teams}, {1: 1, 2: 2})
+        self.db.execute("UPDATE team_entry SET wcc_position = id WHERE id IN (1, 2)")
+        self.db.commit()
+        self._fresh()
+        self.assertEqual(ifma_app.contradictions(), [], "typed as countback has it")
+        self.db.execute("UPDATE team_entry SET wcc_position = 3 - id WHERE id IN (1, 2)")
+        self.db.commit()
+        self._fresh()
+        found = ifma_app.contradictions()
+        self.assertEqual([(f["kind"], f["subject_id"]) for f in found], [("place", 2)])
+        self.assertIn("on the same points (230) and behind on countback", found[0]["text"])
+
     def test_the_licence_total_is_not_compared(self):
         """The user's ruling, 2026-11-16: the app's licence count stands.
         The roster's total was worked out on another ladder, so it stays

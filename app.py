@@ -3576,6 +3576,9 @@ GLOSSARY = [
                    "at a year and quarter."),
         ("Round", "One race in a season's calendar. A round with no result "
                   "has not been run yet."),
+        ("Freeroam", "A round's weather when it was not preset: the "
+                     "conditions were left to run free, as forecast in the "
+                     "world rather than chosen for the race."),
     ]),
     ("Who races", "i-shield", [
         ("Constructor lineage", "The permanent identity — the whole thing, "

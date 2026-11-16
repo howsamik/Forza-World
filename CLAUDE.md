@@ -35,7 +35,7 @@ data as that, not as test rows.
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
 - `templates/` — 58 Jinja2 templates. The pages extend `base.html`, which holds
   the entire stylesheet and all client-side JavaScript inline (5,500 lines).
-- `test_rules.py` — the unittest suite, 601 tests. Despite its name it covers
+- `test_rules.py` — the unittest suite, 602 tests. Despite its name it covers
   far more than the money rules: standings, titles, timelines, the season
   page, forms, and the three whole-app checks below.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
@@ -223,9 +223,9 @@ stops being true, correct it there the same day.
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
-**2026-11-16, the user, after round 2:** 1.6 is cut; Formula X season 7 round 14
-is a marked dead heat; licence points keep the app's count (the roster's are not
-compared); every version bump zips the previous version and renames the folder.
+**2026-11-16, the user, after round 2:** 1.5 is boxed; 1.6 is being built, no bump
+until it is called done. FX S7 R14 is a marked dead heat; licence points keep the
+app's count; every bump zips the previous version and renames the folder. 3D: `specs/`.
 
 **2026-11-16, the user, on round 2:** yes to all.
 

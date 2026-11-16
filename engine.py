@@ -1465,7 +1465,10 @@ def contradictions():
                     "over every season it covers." % (
                         _say(rec["value"]), word, span_name, _say(have[fig])))
 
-    # -- a recorded constructors' place with no more points than the next -
+    # -- a recorded constructors' place the standings put behind the next -
+    # By countback, the rule that orders every table: level on points, the
+    # team with more wins (then seconds, ...) is ahead, so a typed place it
+    # agrees with is no contradiction (Alpine over Lotus, Formula X S9).
     recorded_places = {}
     for r in db.execute("SELECT id, season_id, team_name, wcc_position FROM team_entry "
                         "WHERE wcc_position IS NOT NULL"):
@@ -1478,16 +1481,21 @@ def contradictions():
         if not total:
             continue
         pts = {t["id"]: t["points"] for t in teams}
+        rank = {t["id"]: t["rank"] for t in teams}
+        last = len(teams) + 1
         rows = sorted(rows, key=lambda r: r["wcc_position"])
         for a, b in zip(rows, rows[1:]):
             pa, pb = pts.get(a["id"], 0), pts.get(b["id"], 0)
-            if pa <= pb:
+            ra, rb = rank.get(a["id"], last), rank.get(b["id"], last)
+            if rb <= ra:
+                why = ("on fewer points: %g to %g" % (pa, pb) if pa < pb else
+                       "on the same points (%g) and behind on countback" % pa if rb < ra else
+                       "level on points and on countback (%g)" % pa)
                 add("place", "team_entry", a["id"], "place", pa, a["wcc_position"],
                     "Recorded %s in the constructors' championship, ahead of %s (%s), "
-                    "on %s points: %g to %g. The place shown is the recorded one." % (
+                    "%s. The place shown is the recorded one." % (
                         _ordinal(a["wcc_position"]), b["team_name"],
-                        _ordinal(b["wcc_position"]),
-                        "the same" if pa == pb else "fewer", pa, pb), sid)
+                        _ordinal(b["wcc_position"]), why), sid)
 
     # -- the codex against rounds that all record their lap -------------
     # There the rounds decide (fl_points_on_record); the codex is checked.

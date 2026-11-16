@@ -1,5 +1,13 @@
 # Your rulings for 3D, 2026-11-16
 
+**Answered the same day.** 1: restore (written). 2: name every one and go
+over them. 3: yes (written). 4: name every one and check. 5: Freeroam is a
+weather condition, the weather was not preset (in the glossary now); name
+every one. 6: the real marque, Alfa Romeo (written). 7: name every one and
+go over them. 8: write now; no version bump: 1.5 is out and boxed, 1.6 is
+the version being built. The instances are in `specs/rulings-3d-instances.md`.
+Written behind the snapshot `backups/ifma-20261116-175857-before-3d-dan-stories-alfa.db`.
+
 Plan package 3D: the questions on Data health that only you can answer. For
 each, what the database and your documents say, what I recommend, and what
 it would change. Everything here was looked up or tried on a copy of
@@ -25,7 +33,7 @@ Samuel Dan, Cyclone Fox's other driver that season, has no row in it at all.
 
 **Tried on a copy:** Dan's season goes from 82 to 106 points and from 13th
 to 6th; Derrxe, Yakushev, Csuz, Thomas, Elliot Higgins, Merimen and Stevens
-each drop one place. No title changes. Cyclone Fox goes from 180 to 205
+each drop one place. No title changes. Cyclone Fox goes from 180 to 204
 points, ahead of Raven Racing (203), which settles the typed 5th place in
 that season. Four disagreements close, one opens (Dan's podiums).
 
@@ -139,8 +147,8 @@ unless you meant the real marque.
 | 1 | Lacy Sixth's podiums, 25 on record and 15 here: the roster's line carries Joe Leech's figures (6 wins, 25 podiums) | keep the app's |
 | 2 | Vanwall's season 14, history 3 wins and 5 podiums, results 1 and 3: the history repeats its own season 13 line word for word | keep the app's |
 | 2 | Formula X seasons 3 and 4: more codex fastest-lap points than rounds (21 in 20, 24 in 21). Their final tables still match the codex | keep the codex's (it decides those seasons' points) |
-| 6 | Season 9 podiums (Lotus, Raven, Vanwall: one each) and Lotus's sixth win. Headline #646 says a commission reviewed old races and took podiums away; the results may still hold some | your sheets, or keep the app's |
-| 4 | Season 1 (Ferrari's points 194 to 192 and podiums, McLaren, AlphaTauri): the import placed an 18-point result by rank that the season's scale had no slot for | your sheets, or keep the app's |
+| 6 | Season 9 podiums (Lotus, Raven, Vanwall: one each) and Lotus's sixth win. No document explains them (headline #646 is about older races; see the next row) | your sheets, or keep the app's |
+| 4 | Season 1 (Ferrari's points 194 to 192 and podiums, McLaren, AlphaTauri): the import placed an 18-point result by rank that the season's scale had no slot for; and headline #646, published in year 9, says a commission reviewing old races denied AlphaTauri 2 podiums and Richard Kantorak his only win | your sheets, or keep the app's |
 | 2 | Season 13 Vanwall podiums (5 to 8), season 15 McLaren podiums (23 to 24) | your sheets, or keep the app's |
 | 43 | Drivers' careers: wins (Jodie Higgins 51/53, Macak 44/45, Stevens 30/31, Ivanicova 18/19), podiums, retirements and fastest laps that differ by 1 to 4. No document explains them | keep the app's |
 
