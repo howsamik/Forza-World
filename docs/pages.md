@@ -46,7 +46,7 @@ own groupings, so a search must hide them or it appears to match
 stories it did not.
 
 **Every list and profile page is a widget grid.** The `.wgrid` / `.widget`
-machinery in `base.html` is generic and keyed by `data-wgrid="<name>"`, with
+machinery in `static/ifma.js` is generic and keyed by `data-wgrid="<name>"`, with
 the layout kept per grid in `localStorage`. Use the `layout_bar`, `shelf`,
 and `stat_tile` macros in `_components.html`; a new page gets a grid by
 following any converted page, not by writing fresh markup. (The season
@@ -99,7 +99,7 @@ the structure must be the same".
 **Edit pages use sections.** `{% call ui.section(title, text, cols) %}` inside
 a `.card.fcard`, fields as `.field` (`.wide` for a full row, `.span-2`), and
 `ui.rule_list(rows, 'era'|'season')` for rules. Do not name a state class
-`.unset` — base.html already has a global `.unset::before { content: "— " }`,
+`.unset` — `static/ifma.css` already has a global `.unset::before { content: "— " }`,
 which is how every "not set" rule once grew a stray dash.
 
 **A list can send you back to the row you left.** Mark the widget

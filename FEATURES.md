@@ -723,7 +723,9 @@ Bulk entry exists for the first three; the rest need a form or a script.
 
 ### 4. Engineering debt
 
-- `templates/base.html` is 4,507 lines and holds every rule and all the
+- *Done 2026-11-16 (plan 4A):* the stylesheet and the script left
+  `base.html` for `static/ifma.css` and `static/ifma.js`. Before that,
+  `templates/base.html` was 4,507 lines and held every rule and all the
   script; `app.py` is 7,305 lines and 104 routes. Both were already
   noted as deliberately deferred and both grew again in v1.5 — the
   season page added most of this round, and deleting `/results` gave
@@ -735,7 +737,7 @@ Bulk entry exists for the first three; the rest need a form or a script.
   permission prompts.
 - The `v1.5` branch is merged into `main` and can be deleted.
 - The dead `.tl-*` quarter-grid and `.ctl-*` dashboard-strip rules are
-  still in `base.html`; the `.tlx` component replaced both. Read the
+  still in `static/ifma.css`; the `.tlx` component replaced both. Read the
   removal warning in CLAUDE.md first — cutting between comment banners
   took 600 lines of unrelated rules with it once.
 - The timeline page leans on hover to drive its wallpaper. Focus does

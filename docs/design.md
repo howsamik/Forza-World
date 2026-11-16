@@ -1,6 +1,6 @@
 # The look, as it is built today
 
-Open this before touching the stylesheet, a colour, a material, type, flags or fonts. It describes the look of versions up to 1.6. A DESIGN.md replaces it in Stage 4; until then it stands.
+Open this before touching the stylesheet, a colour, a material, type, flags or fonts. It describes the look of versions up to 1.6. `DESIGN.md`, in the project's root, is the new look of Stage 4: it replaces this file page by page as the new look arrives; until a page has moved, this stands for it. The stylesheet is `static/ifma.css` and the script `static/ifma.js` since 2026-11-16 (plan 4A); only the two `@font-face` rules stay inline in `base.html`, because they name the font route.
 
 Moved here from `CLAUDE.md` on 2026-11-16, word for word unless a line says otherwise. The reasons are the point: each rule below was written after the thing it forbids had happened.
 
@@ -108,7 +108,7 @@ lifting card. Hover is a tone step plus `--glow-soft`, nothing else.
 
 Circles and capsules are excluded from `corner-shape` and stay `round` — a
 dot with a squircle corner stops being a dot. The exclusion list sits
-directly under the universal rule in `base.html`. The rule is also scoped
+directly under the universal rule in `static/ifma.css`. The rule is also scoped
 `:not(svg):not(svg *)`: applied to the `<rect>`s inside the flags, Chrome
 dropped bands.
 

@@ -37,8 +37,11 @@ import time
 import datetime
 
 if getattr(sys, 'frozen', False):
+    # Both are bundled into the exe by IFMA.spec; uploads and fonts are not,
+    # they sit beside it.
     template_folder = os.path.join(sys._MEIPASS, 'templates')
-    app = Flask(__name__, template_folder=template_folder)
+    app = Flask(__name__, template_folder=template_folder,
+                static_folder=os.path.join(sys._MEIPASS, 'static'))
 else:
     app = Flask(__name__)
 

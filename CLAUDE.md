@@ -33,8 +33,8 @@ data as that, not as test rows.
   here, not in `app.py`. Its last section, "Recorded figures", reads the
   user's own records (`docs/standings.md`).
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
-- `templates/` — 58 Jinja2 templates. The pages extend `base.html`, which holds
-  the entire stylesheet and all client-side JavaScript inline (5,500 lines).
+- `templates/` — 58 Jinja2 templates; the pages extend `base.html`. The stylesheet
+  is `static/ifma.css` and the script `static/ifma.js`, served files since 4A.
 - `test_rules.py` — the unittest suite, 602 tests. Despite its name it covers
   far more than the money rules: standings, titles, timelines, the season
   page, forms, and the three whole-app checks below.
@@ -207,7 +207,8 @@ machine are out of scope unless the user has said yes to that thing.
 | `docs/penalties.md` | penalty points, the offence catalogue, thresholds, bans |
 | `docs/rules.md` | the rule catalogue, an era's preset, a season's departures, tracking switches |
 | `docs/pages.md` | a page, a list, a panel grid, an edit form, a URL, a filter, search |
-| `docs/design.md` | the stylesheet, a colour, a material, type, flags, fonts |
+| `DESIGN.md` | the new look (Stage 4, 2.0): direction, tokens, rules, components |
+| `docs/design.md` | the stylesheet as built to 1.6, a colour, a material, type, flags, fonts |
 | `docs/timeline.md` | `.tlx`, the timeline page, mini timelines, spells timelines |
 | `docs/data.md` | correcting stored data, importing, inventing a value, the newsroom's stories |
 | `docs/build.md` | rebuilding the exe, what happens at launch, snapshots, adding a column or an index |
@@ -287,13 +288,11 @@ Neither overrides this file on *how* to write the code.
 
 ## Known problems — do not "fix" these unasked
 
-- `templates/base.html` holds the whole stylesheet and all the JavaScript.
-  Moving them into served files is in the plan (Stage 4A) and waits for it.
 - All routes live in `app.py`. Splitting it into blueprints is not wanted.
   The scoring code is in `engine.py` (the user's yes, 2026-11-16); nothing
   else is to be split off unasked.
 - The `.tl-*` quarter-grid rules and the `.ctl-*` dashboard strip in
-  `base.html` are dead, but still in the file. Remove them by matching each
+  `static/ifma.css` are dead, but still in the file. Remove them by matching each
   **rule** by its selector, never by cutting between comment banners: a range
   cut once took Tabs, sliders, Search, Glossary and the stacked-table rules
   with it.

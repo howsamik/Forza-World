@@ -97,6 +97,18 @@ class IsolatedDBTestCase(unittest.TestCase):
         self.app_context.pop()
 
 
+def _front_end():
+    """base.html with the stylesheet and the script it links, as one text.
+    Since plan 4A they are served files (static/), and a test that holds a
+    rule in place should not care which of the three it sits in."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    parts = []
+    for rel in (("templates", "base.html"), ("static", "ifma.css"), ("static", "ifma.js")):
+        with open(os.path.join(here, *rel), encoding="utf-8") as f:
+            parts.append(f.read())
+    return "\n".join(parts)
+
+
 def set_rule(db, season_id, key, value, table="season_rule_value", owner="season_id"):
     """Set one rule on one season by its key - or clear it, with None.
     Writes the table directly, the way the old tests wrote the columns."""
@@ -3881,9 +3893,7 @@ class TestStickyHeaders(unittest.TestCase):
 
     def test_the_pinned_table_header_sits_above_its_rows(self):
         import re
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                               "templates", "base.html"), encoding="utf-8") as f:
-            css = f.read()
+        css = _front_end()
         block = re.search(r"\n\.tbl thead th \{(.*?)\}", css, re.S).group(1)
         self.assertIn("position: sticky", block)
         z = re.search(r"z-index:\s*(\d+)", block)
@@ -4452,9 +4462,7 @@ class TestLineageProfileListsItsSeasons(SeasonEntryWorld):
     def test_a_new_panel_lands_beside_its_template_neighbour(self):
         """base.html, statically: a panel missing from a saved layout used
         to be left first on the page, above the stat tiles."""
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                               "templates", "base.html"), encoding="utf-8") as f:
-            js = f.read()
+        js = _front_end()
         self.assertIn("if (known[w.getAttribute('data-id')]) return;", js)
         self.assertIn("else tmpl[i - 1].after(w);", js)
 
@@ -5658,6 +5666,31 @@ class TestAnEmptyWorldWorks(IsolatedDBTestCase):
         self.assertGreater(len(pages), 20)
 
 
+class TestTheServedFiles(IsolatedDBTestCase):
+    """The stylesheet and the script are files since plan 4A. The page walk
+    follows links, not <link> and <script> tags, so a file that went missing
+    would leave every page unstyled and nothing failing."""
+
+    def test_the_stylesheet_and_the_script_answer(self):
+        client = ifma_app.app.test_client()
+        html = client.get("/glossary").get_data(as_text=True)
+        for url, kind in (("/static/ifma.css", "text/css"), ("/static/ifma.js", "javascript")):
+            self.assertIn(url, html)
+            r = client.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertIn(kind, r.headers["Content-Type"], url)
+            self.assertGreater(len(r.data), 10000, url)
+            r.close()
+
+    def test_base_html_keeps_only_the_font_faces_inline(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "templates", "base.html"), encoding="utf-8") as f:
+            base = f.read()
+        self.assertNotIn(":root {", base)
+        self.assertEqual(base.count("<style>"), 1)
+        self.assertEqual(base.count("@font-face {"), 2)
+
+
 class TestUntouchedFormsChangeNothing(FullWorld):
 
     def test_a_form_saved_as_it_opened_changes_nothing(self):
@@ -5872,9 +5905,7 @@ class TestSmallRepairs(SeasonEntryWorld):
     """The visible slips of the 2026-11-15 review, each held where it was put."""
 
     def _base_css(self):
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                               "templates", "base.html"), encoding="utf-8") as f:
-            return f.read()
+        return _front_end()
 
     # -- messages carry their kind (B19) ---------------------------------
 
@@ -6502,9 +6533,7 @@ class TestTheResultsScreen(SeasonEntryWorld):
 
     def test_leaving_with_typed_work_asks_first(self):
         self.assertIn('<form method="post" id="rr-form" data-guard', self._html(self.URL))
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                               "templates", "base.html"), encoding="utf-8") as f:
-            js = f.read()
+        js = _front_end()
         self.assertIn('form[data-guard], .fcard form[method="post"]', js)
         self.assertIn("window.addEventListener('beforeunload'", js)
         for name in ("bulk_circuits", "bulk_fastestlaps", "bulk_laps", "bulk_liveries"):

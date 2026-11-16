@@ -11,8 +11,9 @@ saving Settings crashed on an undefined name for two months beside 468
 passing tests, because no test opened the page and pressed Save.
 
 - Packaged to `IFMA.exe` with `python -m PyInstaller IFMA.spec --noconfirm`.
-  **The spec bundles `templates` into the binary**, so a running exe shows
-  the templates as they were at build time. Edit-and-refresh work belongs
+  **The spec bundles `templates` and `static` (the stylesheet and the
+  script) into the binary**, so a running exe shows them as they were at
+  build time. Edit-and-refresh work belongs
   in `python app.py`; rebuild only to refresh the portable copy.
   **A build is not finished until `dist\IFMA.exe` is copied over
   `IFMA.exe` in the project root.** PyInstaller only writes to `dist\`,

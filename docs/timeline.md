@@ -6,7 +6,7 @@ Moved here from `CLAUDE.md` on 2026-11-16, word for word unless a line says othe
 
 ---
 
-**The timeline is one component at two scales.** `.tlx` in `base.html`
+**The timeline is one component at two scales.** `.tlx` in `static/ifma.css`
 serves the `/timeline` page, the dashboard widget and the championship
 hub; `timeline_model()` in `app.py` builds the data for all three, and
 `mini_timeline()` in `_components.html` is the shrunk variant. Compact
