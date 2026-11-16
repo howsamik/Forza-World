@@ -53,9 +53,10 @@ def tables_of(ifma):
                 s["champ"], s["season_number"],
                 "finished" if s["is_completed"] else "running", used, total))
             lines.append("drivers")
-            for i, d in enumerate(drivers, 1):
-                lines.append("  %2d  %-28s %6s pts  %2d wins  %2d podiums" % (
-                    i, d["name"], ("%g" % d["points"]), d["wins"], d["podiums"]))
+            for d in drivers:
+                lines.append("  %2d%s %-28s %6s pts  %2d wins  %2d podiums" % (
+                    d["rank"], "=" if d.get("level") else " ", d["name"],
+                    ("%g" % d["points"]), d["wins"], d["podiums"]))
             ranks, order = ifma.constructor_ranks(s["id"])
             by_id = {t["id"]: t for t in teams}
             names = {r["id"]: r["team_name"] for r in db.execute(

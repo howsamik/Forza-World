@@ -1612,13 +1612,19 @@ def compute_standings(season_id, fraction=1.0, upto=None):
             else max(1, math.ceil(total * fraction)))
     race_ids = [r["id"] for r in races[:used]]
     marks = ",".join("?" * len(race_ids))
+    # In round order. The team printed beside a driver is the one they
+    # LAST raced for; with no order it was whichever result the database
+    # happened to return first, which nothing had tested because nobody
+    # has changed seat mid-season yet.
     results = db.execute(f"""
         SELECT rr.*, driver.full_name AS driver_name,
                te.team_name, te.color_primary, te.id AS te_id
         FROM race_result rr
+        JOIN race ra ON ra.id = rr.race_id
         JOIN driver ON rr.driver_id = driver.id
         JOIN team_entry te ON rr.team_entry_id = te.id
         WHERE rr.race_id IN ({marks})
+        ORDER BY ra.round_number, rr.id
     """, race_ids).fetchall()
     scheme = points_scheme(season_id)
     fl_on, _pen_on = season_scoring(season_id)
@@ -1633,11 +1639,14 @@ def compute_standings(season_id, fraction=1.0, upto=None):
             pts += 1
         d = drivers.setdefault(r["driver_id"], {
             "id": r["driver_id"], "name": r["driver_name"],
-            "team": r["team_name"], "color": r["color_primary"],
-            "points": 0, "wins": 0, "podiums": 0, "races": 0,
+            "points": 0, "wins": 0, "podiums": 0, "races": 0, "places": {},
         })
+        d["team"], d["color"] = r["team_name"], r["color_primary"]
         d["points"] += pts
         d["races"] += 1
+        if r["status"] == "classified" and r["finish_position"]:
+            p = r["finish_position"]
+            d["places"][p] = d["places"].get(p, 0) + 1
         if r["finish_position"] == 1 and r["status"] == "classified":
             d["wins"] += 1
         if r["finish_position"] is not None and r["finish_position"] <= 3 \
@@ -1647,20 +1656,57 @@ def compute_standings(season_id, fraction=1.0, upto=None):
         t = teams.setdefault(r["te_id"], {
             "id": r["te_id"], "name": r["team_name"],
             "color": r["color_primary"],
-            "points": 0, "wins": 0, "podiums": 0,
+            "points": 0, "wins": 0, "podiums": 0, "places": {},
         })
         t["points"] += pts
+        if r["status"] == "classified" and r["finish_position"]:
+            p = r["finish_position"]
+            t["places"][p] = t["places"].get(p, 0) + 1
         if r["finish_position"] == 1 and r["status"] == "classified":
             t["wins"] += 1
         if r["finish_position"] is not None and r["finish_position"] <= 3 \
                 and r["status"] == "classified":
             t["podiums"] += 1
 
-    key = lambda x: (-x["points"], -x["wins"], -x["podiums"], x["name"])
-    out = (sorted(drivers.values(), key=key), sorted(teams.values(), key=key), used, total)
+    out = (rank_by_countback(drivers.values()),
+           rank_by_countback(teams.values()), used, total)
     if cache is not None:
         cache[season_id] = out
     return out
+
+
+def rank_by_countback(rows):
+    """Rows in finishing order, each given its `rank`.
+
+    Points decide. Level on points, a COUNTBACK of finishing places
+    decides: most wins, then most second places, then most thirds, and so
+    on down the field - the user's rule, recorded 2026-11-15. Until then
+    the order was points, wins, podiums and then the driver's NAME, and
+    fifteen final places in the history rested on the alphabet; in three
+    of them it handed two drivers with the same points, wins and podiums
+    different licence points.
+
+    Rows level on every place SHARE the place: both carry the same
+    `rank`, `level` is True on each, and the next row's rank skips (1, 2,
+    2, 4). They are listed by name, which decides the order on the page
+    and nothing else. Each row needs `points`, `places` ({position:
+    count}, classified finishes only) and `name`.
+    """
+    rows = list(rows)
+    deepest = max([p for r in rows for p in r["places"]] or [0])
+
+    def standing(r):
+        return (-r["points"],) + tuple(-r["places"].get(p, 0)
+                                       for p in range(1, deepest + 1))
+
+    rows.sort(key=lambda r: (standing(r), r["name"]))
+    for i, r in enumerate(rows):
+        same = i > 0 and standing(rows[i - 1]) == standing(r)
+        r["rank"] = rows[i - 1]["rank"] if same else i + 1
+        r["level"] = same
+        if same:
+            rows[i - 1]["level"] = True
+    return rows
 
 
 # ---------------------------------------------------------------------------
@@ -1921,8 +1967,10 @@ def process_season_end(season_id):
     # twice, an edited result is never subtracted, and an import that
     # writes the totals directly is overwritten by the next increment.
     # Sixty-six of eighty-three drivers had disagreed with their own race
-    # results this way. SLP still accumulates, because slp_gained is not
-    # populated on historical rows and recomputing it would zero them.
+    # results this way. The licence total is not touched here at all: it
+    # is rebuilt from nothing by recompute_slp() further down. (This used
+    # to add the season's points first, under a comment saying the total
+    # had to accumulate; the rebuild then threw the sum away.)
     for row in results:
         db.execute("""
             UPDATE driver SET
@@ -1935,10 +1983,9 @@ def process_season_end(season_id):
                                 WHERE driver_id = driver.id AND finish_position <= 3
                                   AND status = 'classified'),
                 stat_dnf     = (SELECT COUNT(*) FROM race_result
-                                WHERE driver_id = driver.id AND status = 'DNF'),
-                total_slp    = total_slp + ?
+                                WHERE driver_id = driver.id AND status = 'DNF')
             WHERE id = ?
-        """, (int(row["slp"] or 0), row["driver_id"]))
+        """, (row["driver_id"],))
 
     # -- 3. Update aggregate team / franchise / manufacturer stats ---------
     team_results = db.execute("""
@@ -3183,7 +3230,7 @@ def season_titles():
             "done": bool(s["is_completed"]),
             "wdc": d[0]["id"] if d and s["is_completed"] else None,
             "wcc": wcc if s["is_completed"] else None,
-            "drank": {r["id"]: i + 1 for i, r in enumerate(d)},
+            "drank": {r["id"]: r["rank"] for r in d},
             "trank": trank,
         }
     g.season_titles = out
@@ -3978,7 +4025,7 @@ def championship_hub(cid):
         trank, torder = constructor_ranks(s["id"], t)
         champion = torder[0] if torder else None
         st[s["id"]] = {
-            "drank": {r["id"]: i + 1 for i, r in enumerate(d)},
+            "drank": {r["id"]: r["rank"] for r in d},
             "dpts":  {r["id"]: r["points"] for r in d},
             "trank": trank,
             "tpts":  {r["id"]: r["points"] for r in t},
@@ -5502,7 +5549,7 @@ def recompute_slp(driver_ids=None):
     """
     db = get_flask_db()
     seasons = db.execute("""
-        SELECT s.id, c.id AS cid, c.tier, c.slp_rules_preset
+        SELECT s.id, s.is_completed, c.id AS cid, c.tier, c.slp_rules_preset
         FROM season s JOIN era e ON e.id = s.era_id
         JOIN championship c ON c.id = e.championship_id
         ORDER BY s.id
@@ -5522,10 +5569,16 @@ def recompute_slp(driver_ids=None):
             race_total[r["driver_id"]] = race_total.get(r["driver_id"], 0) + got
 
         # -- the championship half, once per driver per season --
+        # For a season that has FINISHED. A final place does not exist
+        # until then: with a season cut to three rounds and left open, its
+        # leader already held the champion's 32 points. Drivers who share
+        # a place are paid for the place they share.
+        if not s["is_completed"]:
+            continue
         drivers, _teams, _u, _n = compute_standings(s["id"])
         field = len(drivers)
-        for i, d in enumerate(drivers):
-            got = slp_for_championship(cls, i + 1, field)
+        for d in drivers:
+            got = slp_for_championship(cls, d["rank"], field)
             if got:
                 champ_total[d["id"]] = champ_total.get(d["id"], 0) + got
 
@@ -5548,7 +5601,8 @@ def driver_slp_rows(driver_id):
     db = get_flask_db()
     out = []
     for s in db.execute("""
-        SELECT DISTINCT s.id, s.season_number, c.name AS champ, c.id AS cid,
+        SELECT DISTINCT s.id, s.season_number, s.is_completed,
+               c.name AS champ, c.id AS cid,
                c.tier, c.slp_rules_preset, y.year_number, s.start_quarter
         FROM season s JOIN era e ON e.id = s.era_id
         JOIN championship c ON c.id = e.championship_id
@@ -5568,10 +5622,12 @@ def driver_slp_rows(driver_id):
             WHERE ra.season_id = ? AND rr.driver_id = ?""",
             (s["id"], driver_id)).fetchone()[0]
         drivers, _t, _u, _n = compute_standings(s["id"])
-        rank = next((i + 1 for i, d in enumerate(drivers) if d["id"] == driver_id), None)
-        champ = slp_for_championship(cls, rank, len(drivers))
+        rank = next((d["rank"] for d in drivers if d["id"] == driver_id), None)
+        # Nothing for a place the season has not finished deciding.
+        champ = slp_for_championship(cls, rank, len(drivers)) if s["is_completed"] else 0
         out.append({"season_id": s["id"], "n": s["season_number"],
                     "champ": s["champ"], "cls": cls, "rank": rank,
+                    "done": bool(s["is_completed"]),
                     "field": len(drivers), "race": race, "bonus": champ,
                     "total": race + champ})
     return out
@@ -5739,8 +5795,11 @@ def season_board(sid):
                for d in order if d["id"] in entries]
     drivers += [dict(e, **(tally.get(did) or blank()))
                 for did, e in entries.items() if did not in placed]
+    # The place compute_standings gave, which two drivers can share; a
+    # driver with no result yet follows on, in the order of the grid.
+    place = {d["id"]: (d["rank"], d["level"]) for d in order}
     for i, row in enumerate(drivers):
-        row["rank"] = i + 1
+        row["rank"], row["level"] = place.get(row["id"], (i + 1, False))
 
     # -- constructors --
     # constructor_ranks is the app's single answer to "who finished
@@ -5790,15 +5849,19 @@ def season_board(sid):
             cells = tally.get(row["id"], {}).get("cells", {})
             wins = sum(1 for rid, c in cells.items() if rid in ids and c["win"])
             pods = sum(1 for rid, c in cells.items() if rid in ids and c["podium"])
+            places = {}
+            for rid, c in cells.items():
+                if rid in ids and c["status"] == "classified" and c["pos"]:
+                    places[c["pos"]] = places.get(c["pos"], 0) + 1
             rows_out.append({"id": row["id"], "name": row["name"],
                              "team": row["team"], "color": row["color"],
                              "number": row["number"], "pts": got,
+                             "points": got, "places": places,
                              "_w": wins, "_p": pods})
-        # The same key compute_standings uses, so the leaderboard at the
+        # The same rule compute_standings uses, so the leaderboard at the
         # full distance IS the full standings and not a near miss.
-        rows_out.sort(key=lambda r: (-r["pts"], -r["_w"], -r["_p"], r["name"]))
-        for i, r in enumerate(rows_out):
-            r["rank"] = i + 1
+        rows_out = rank_by_countback(rows_out)
+        for r in rows_out:
             r["gained"] = r["pts"] - prev_pts.get(r["id"], 0)
             was = prev_rank.get(r["id"])
             if si == 0 or was is None:

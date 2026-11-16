@@ -728,7 +728,7 @@
           <tbody>
             {% for d in st.drivers %}
             <tr>
-              <td><span class="pos {{ 'pos-' ~ loop.index if loop.index <= 3 }}">{{ loop.index }}</span></td>
+              <td><span class="pos {{ 'pos-' ~ d.rank if d.rank <= 3 }}"{% if d.level %} title="Level on points and on every finishing place: the place is shared"{% endif %}>{{ d.rank }}{{ '=' if d.level }}</span></td>
               <td class="t-strong"><a href="{{ url_for('driver_profile', did=d.id) }}" style="color:inherit; text-decoration:none">{{ d.name }}</a></td>
               <td><span class="swatch-row"><span class="swatch" style="background:{{ d.color or '#5d6378' }}"></span>{{ d.team }}</span></td>
               <td class="t-right t-num t-strong">{{ d.points }}</td>

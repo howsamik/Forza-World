@@ -3531,6 +3531,8 @@ class TestSuperLicence(IsolatedDBTestCase):
 
     def test_the_recompute_writes_both_halves(self):
         self._season()
+        self.db.execute("UPDATE season SET is_completed = 1")
+        self.db.commit()
         with ifma_app.app.test_request_context():
             totals = ifma_app.recompute_slp()
             ifma_app.get_flask_db().commit()
@@ -3540,6 +3542,24 @@ class TestSuperLicence(IsolatedDBTestCase):
         self.assertEqual(totals[2], 3 + 20)
         self.assertEqual(totals[3], 2 + 0)
         self.assertEqual(totals[4], 0)
+
+    def test_a_season_still_running_pays_no_final_place(self):
+        """A final place does not exist until the season is over. With one
+        cut to three rounds and left open, its leader already held the
+        champion's 32 points (review of 2026-11-15, E03)."""
+        self._season()
+        with ifma_app.app.test_request_context():
+            totals = ifma_app.recompute_slp()
+            rows = ifma_app.driver_slp_rows(1)
+            ifma_app.get_flask_db().commit()
+        self.assertEqual(totals[1], 8)                      # the race half only
+        self.assertEqual((rows[0]["bonus"], rows[0]["done"]), (0, False))
+        self.db.execute("UPDATE season SET is_completed = 1")
+        self.db.commit()
+        with ifma_app.app.test_request_context():
+            ifma_app.invalidate_standings()
+            self.assertEqual(ifma_app.recompute_slp()[1], 8 + 32)
+            self.assertEqual(ifma_app.driver_slp_rows(1)[0]["bonus"], 32)
 
     def test_the_race_half_is_stored_on_the_result(self):
         self._season()
@@ -6000,6 +6020,115 @@ class TestSmallRepairs(SeasonEntryWorld):
         bg = str(ifma_app.flag_svg("bg", 30))
         for colour in ("#ffffff", "#00966e", "#d62612"):
             self.assertIn('fill="%s"' % colour, bg)
+
+
+class TestPlacesLevelOnPoints(IsolatedDBTestCase):
+    """The user's rule, recorded 2026-11-15: level on points, a countback
+    of finishing places decides - most wins, then most seconds, and so on -
+    never the driver's name. Level on everything, the place is shared."""
+
+    SCHEME = "25,18,15,12,10,8,6,4,2,1"
+
+    def setUp(self):
+        super().setUp()
+        db = self.db
+        db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 0', 1)")
+        db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        db.execute("INSERT INTO era (id, championship_id, name, points_scheme) "
+                   "VALUES (1, 1, 'E', ?)", (self.SCHEME,))
+        db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
+                   "VALUES (1, 1, 1, 1, 1)")
+        db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'M')")
+        db.execute("INSERT INTO circuit (id, name) VALUES (1, 'C')")
+        db.execute("INSERT INTO franchise (id, original_name) VALUES (1, 'T1'), (2, 'T2')")
+        db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                   "team_name) VALUES (1, 1, 1, 1, 'T1'), (2, 2, 1, 1, 'T2')")
+        for n in (1, 2, 3):
+            db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                       "VALUES (?, 1, 1, ?)", (n, n))
+        db.commit()
+
+    def _drive(self, did, name, *finishes, te=1):
+        """`finishes` is one place per round, None for a round not started."""
+        if not self.db.execute("SELECT 1 FROM driver WHERE id = ?", (did,)).fetchone():
+            self.db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (did, name))
+        for rnd, pos in enumerate(finishes, 1):
+            if pos is not None:
+                self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                                "finish_position, status) VALUES (?, ?, ?, ?, 'classified')",
+                                (rnd, did, te, pos))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+
+    def _order(self):
+        drivers, _t, _u, _n = ifma_app.compute_standings(1)
+        return [(d["name"], d["rank"]) for d in drivers]
+
+    def test_more_second_places_beats_more_podiums(self):
+        # Both on 55 with one win. Zed has a second; Abe has two thirds -
+        # one podium more, which used to put him ahead.
+        self._drive(1, "Abe", 1, 3, 3)          # 25 + 15 + 15
+        self._drive(2, "Zed", 1, 2, 4)          # 25 + 18 + 12
+        self.assertEqual(self._order(), [("Zed", 1), ("Abe", 2)])
+
+    def test_the_name_decides_nothing(self):
+        # 24 points each and no win. Zed has a second place, so the
+        # countback gives it to him; the alphabet used to give it to Abe.
+        self._drive(1, "Abe", 4, 4, None)       # 12 + 12
+        self._drive(2, "Zed", 2, 7, None)       # 18 + 6
+        self.assertEqual(self._order(), [("Zed", 1), ("Abe", 2)])
+
+    def test_level_on_everything_shares_the_place(self):
+        self._drive(1, "Abe", 1, 2, None)
+        self._drive(2, "Zed", 2, 1, None)
+        self._drive(3, "Cy", 3, 3, None)
+        self.assertEqual(self._order(), [("Abe", 1), ("Zed", 1), ("Cy", 3)])
+        drivers, _t, _u, _n = ifma_app.compute_standings(1)
+        self.assertEqual([d["level"] for d in drivers], [True, True, False])
+
+    def test_a_shared_place_is_paid_as_the_place_it_is(self):
+        self._drive(1, "Abe", 1, 2, None)
+        self._drive(2, "Zed", 2, 1, None)
+        self._drive(3, "Cy", 3, 3, None)
+        self._drive(4, "Di", 4, 4, None)
+        with ifma_app.app.test_request_context():
+            rows = {d: ifma_app.driver_slp_rows(d)[0] for d in (1, 2, 3)}
+        self.assertEqual(rows[1]["rank"], rows[2]["rank"])
+        self.assertEqual(rows[1]["bonus"], rows[2]["bonus"])
+        self.assertGreater(rows[1]["bonus"], 0)
+        self.assertEqual(rows[3]["rank"], 3)
+
+    def test_the_season_page_prints_the_shared_place_once_for_each(self):
+        for did, name, te in ((1, "Abe", 1), (2, "Zed", 2)):
+            self.db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (did, name))
+            self.db.execute("INSERT INTO contract (driver_id, team_entry_id, priority_order) "
+                            "VALUES (?, ?, 1)", (did, te))
+        self._drive(1, "Abe", 1, 2, None, te=1)
+        self._drive(2, "Zed", 2, 1, None, te=2)
+        board = ifma_app.season_board(1)
+        self.assertEqual([(d["name"], d["rank"], d["level"]) for d in board["drivers"]],
+                         [("Abe", 1, True), ("Zed", 1, True)])
+        # And the last leaderboard IS the standings.
+        last = board["splits"][-1]["rows"] if board["splits"] else []
+        self.assertEqual([(r["name"], r["rank"]) for r in last], [("Abe", 1), ("Zed", 1)])
+
+    def test_a_drivers_team_is_the_one_they_last_raced_for(self):
+        self._drive(1, "Abe", 1, None, None, te=1)
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (3, 1, 2, 2, 'classified')")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        drivers, _t, _u, _n = ifma_app.compute_standings(1)
+        self.assertEqual(drivers[0]["team"], "T2")
+        self.assertEqual(drivers[0]["points"], 25 + 18)
+
+    def test_constructors_level_on_points_go_by_countback_too(self):
+        self._drive(1, "Abe", 1, 3, 3, te=1)    # T1: 55, one win, no second
+        self._drive(2, "Zed", 1, 2, 4, te=2)    # T2: 55, one win, one second
+        _d, teams, _u, _n = ifma_app.compute_standings(1)
+        self.assertEqual([t["name"] for t in teams], ["T2", "T1"])
+        ranks, order = ifma_app.constructor_ranks(1)
+        self.assertEqual(order, [2, 1])
 
 
 class TestTemplatesCompile(unittest.TestCase):

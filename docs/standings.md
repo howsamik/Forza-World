@@ -6,6 +6,38 @@ Moved here from `CLAUDE.md` on 2026-11-16, word for word unless a line says othe
 
 ---
 
+**Places level on points go by countback, and never by name.** The user's
+rule, recorded 2026-11-15. `rank_by_countback(rows)` is the one place that
+orders a table: points first; level on points, most wins, then most second
+places, then most thirds, and so on down the field. `compute_standings` uses
+it for drivers and for teams, and the season page's progressive leaderboards
+use it too, so the last of them IS the standings.
+
+Until 2026-11-16 the order was points, wins, podiums, then the driver's name.
+Fifteen final places in the history rested on the alphabet. Countback is also
+not "wins, then podiums": a second place outranks two thirds. When it went in
+it moved nine pairs of neighbours (seven that the name had decided, two that
+the podium count had) and six licence totals by two to four points; no title
+and no podium place changed. `backups/tables/` holds the before and after.
+
+**Drivers level on everything share the place.** Both carry the same `rank`,
+`level` is true on each, and the next rank skips: 1, 2, 2, 4. They are listed
+by name, which decides the order on the page and nothing else. So **a place
+is `row["rank"]`, never a position in the list**: `enumerate()` over standings
+to get a place is the bug. Licence points, titles, the hub and the season
+board all read `rank`. Constructors keep a single order, because
+`constructor_ranks()` assigns unique slots around the recorded positions;
+countback decides between level teams before the name does.
+
+**The final-place licence bonus is for a finished season.** A final place does
+not exist until then. `recompute_slp()` and `driver_slp_rows()` both skip a
+season that is still running; with one cut to three rounds and left open, its
+leader already held the champion's 32 points.
+
+**A driver's team in a table is the one they last raced for.** The results are
+read in round order and the latest entry wins. It was whichever row the
+database returned first.
+
 **The championship hub computes standings once and everything reads
 from that.** `championship_hub()` in `app.py` calls `compute_standings()`
 for every season of the series a single time and keeps the driver and
