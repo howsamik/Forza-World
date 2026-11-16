@@ -161,7 +161,7 @@ SPONSOR_TIERS = ["Title", "Main", "Driver", "Minor"]
 # free text so any nationality can still be entered.
 # The application's version. Everything that shows a version reads
 # this, so a bump is one edit here plus the folder name.
-APP_VERSION = "1.5"
+APP_VERSION = "1.6"
 
 
 COUNTRIES = {

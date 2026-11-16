@@ -64,13 +64,16 @@ fonts, the README and an `ifma.db` created by pointing
 and no rows of the world. Launching the exe there would also leave a
 `backups/` and an `uploads/` folder behind. To try it, copy the folder to a
 scratch place and start that copy. `release/` is not tracked; the source at
-the release is `git archive` of its tag. The root `IFMA.exe` may be newer
-than the last release: it was rebuilt at `d17b41c` (2026-11-16), after the
-import of the user's records changed `ifma.db`, because the 1.5 exe cannot
-read them. `APP_VERSION` still says 1.5 until a release is cut.
-1.5 is tagged `release-1.5`,
+the release is `git archive` of its tag. 1.5 is tagged `release-1.5`,
 because `v1.5` was already the tag (and a branch) for the start of the 1.5
-work.
+work; 1.6 follows it as `release-1.6`. A version is `APP_VERSION` in
+`app.py`, the last line of the menu in `base.html` and the README's title
+and "what's new"; the project folder keeps its name, `IFMA v1.5`. **When a
+change to the data needs the new code to read it** (as the import of the
+user's records did: the 1.5 exe scores Formula X seasons 2 to 18 with no
+fastest-lap points), the root exe is rebuilt and copied FIRST, then the
+data is written: the new exe reads the old data, the old exe cannot read
+the new.
 
 **The tests never touch the real folders.** `IsolatedDBTestCase` rebinds
 `DATABASE_PATH` in both modules and `UPLOAD_DIR` to a temp folder, and asserts

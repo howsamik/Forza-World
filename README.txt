@@ -1,4 +1,4 @@
-IFMA v1.5 - Motorsport Management Application (Portable Version)
+IFMA v1.6 - Motorsport Management Application (Portable Version)
 ================================================================
 
 TO RUN THE APPLICATION
@@ -13,6 +13,38 @@ The database is upgraded automatically on first launch of each version
 Uploaded images (track layouts, team logos) are stored in an "uploads"
 folder created next to IFMA.exe — keep it with the app and the database.
 The "fonts" folder must sit beside IFMA.exe too.
+
+WHAT'S NEW IN 1.6
+-----------------
+Your own records
+- The fastest laps the app once invented, so that super wins and the
+  fastest-lap point had something to count, are gone.
+- Where the codex records each driver's fastest-lap points for a Formula X
+  season, those are the season's fastest-lap points. Which rounds they came
+  from is not known, so the season's earlier leaderboards leave them out
+  and its final table has them.
+- Up to Formula X season 19 a driver's super wins come from the drivers'
+  history, because those races no longer say who set the fastest lap. A
+  team's super wins in such a season read "-" (not known), and a total
+  that leaves such seasons out carries a grey "?" that says how many.
+- Where your codex, drivers' history or teams' history disagrees with what
+  the app counts from the results, the app's figure is shown with an amber
+  "!" beside it. Hover over it for both figures. Data health, "Records
+  that disagree", lists every one.
+
+Data health
+- A new section, "For you to rule on": places shared in a round (a round
+  confirmed as a dead heat aside), rounds with results and no winner,
+  stories dated before their season, posts that overlap, and the records
+  that disagree. Real faults stay under "Contradictions", which should
+  read zero.
+- Stored title counts are checked against the standings; "Rebuild totals"
+  corrects them.
+- "Rounds with no fastest lap recorded" leaves out the seasons known only
+  by their totals: there is no round to fill in.
+
+Also
+- Licence points per round print as whole numbers on a season entry's page.
 
 WHAT'S NEW IN 1.5
 -----------------

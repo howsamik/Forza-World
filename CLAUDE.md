@@ -245,7 +245,7 @@ no GitHub copy yet"):**
   it while parked. *Penalties and bans* stay on. *Licence points* stay, shown
   as a count, gating nothing. *Sponsorships* stay reachable, under the money
   switch. The academy waits.
-- **1.5 was cut after Stage 2.** The 2026-10-06 constructor page opens 2.0.
+- **1.5 was cut after Stage 2, 1.6 after 3B.** The 2026-10-06 constructor page opens 2.0.
 - **Starting position and pole.** Typed on the results screen as one more line
   of car numbers. Stored as one column on a result. A pole is start position 1;
   in an era that tracks poles only, the screen asks for the pole sitter alone.
@@ -261,7 +261,7 @@ no GitHub copy yet"):**
   then most seconds, and so on), never by name. Drivers level on everything
   share the place. Built (2E).
 - **Formula X season 7 round 14 is a true dead heat** and stays: two winners,
-  no second place. It is the one shared place the database keeps on purpose.
+  no second place, marked `dead_heat` (2026-11-16). The one kept on purpose.
   The other 17 shared places are slips for the user to rule on. A version for
   other people must not accept a shared place.
 - **A super win is a win with the fastest lap** by default. Built as the
