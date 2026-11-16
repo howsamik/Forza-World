@@ -44,8 +44,9 @@ Your own records
 - Where your drivers' history or teams' history disagrees with what the
   app counts from the results, an amber "!" sits beside the figure; hover
   over it for both. The figure shown is the app's own count. Also marked:
-  a constructors' place you typed in that is held on no more points than
-  the place below it (the place shown is the one you typed), and codex
+  a constructors' place you typed in that the standings put behind the
+  place below it, ties broken by countback (the place shown is the one
+  you typed), and codex
   fastest-lap points that cannot be right for their season, more than it
   had rounds (the codex's figure is shown, as it decides that season's
   points). Data health, "Records that disagree", lists every one. Not
@@ -71,6 +72,7 @@ Data health
 Also
 - Licence points print as whole numbers on a season entry's page and on
   the races list.
+- The glossary explains Freeroam: a round's weather that was not preset.
 
 WHAT'S NEW IN 1.5
 -----------------

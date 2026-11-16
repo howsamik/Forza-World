@@ -223,9 +223,9 @@ stops being true, correct it there the same day.
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
-**2026-11-16, the user, evening:** the content is there to see the systems work; its truth is not a
-priority. **No corrections to it now: build and polish the app.** Earlier that day: 1.6 is being built (no
-bump until called done); FX S7 R14 is a dead heat; licence points keep the app's count; a bump zips the old version, renames the folder.
+**2026-11-16, the user, evening:** the content is there to see the systems work; its truth is not a priority.
+**No corrections to it now: build and polish the app.** 1.6 called done; round 3 answered "go" (the plan's recommendations). Earlier
+that day: FX S7 R14 is a dead heat; licence points keep the app's count; a bump zips the old version, renames the folder.
 
 **2026-11-16, the user, on round 2:** yes to all.
 
