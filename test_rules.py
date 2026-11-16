@@ -5691,6 +5691,36 @@ class TestTheServedFiles(IsolatedDBTestCase):
         self.assertEqual(base.count("@font-face {"), 2)
 
 
+class TestDesignTokens(unittest.TestCase):
+    """DESIGN.md's token block is read by a program (the sheet now, the
+    stylesheet check in 4C), so an edit that breaks it has to fail here,
+    not on the day the new look is built from it."""
+
+    def test_the_block_reads_and_holds_what_the_rules_name(self):
+        from checks import design_sheet
+        g = design_sheet.read_tokens()
+        for group in ("color", "ink", "control", "result", "signal", "type",
+                      "space", "radius", "elevation", "glass", "motion", "layout"):
+            self.assertIn(group, g)
+        for name in ("ground", "surface-1", "ink-1", "ink-3", "sand", "gold", "warn"):
+            self.assertTrue(any(name in v for v in g.values()), name)
+        import re
+        for group in ("color", "ink", "control", "result", "signal"):
+            for k, (v, _c) in g[group].items():
+                self.assertRegex(v, r"^(#[0-9a-f]{6}|rgba\(\d+, \d+, \d+, 0\.\d+\))$", k)
+        for k, (v, _c) in g["space"].items():
+            self.assertEqual(int(v[:-2]) % 4, 0, k + " is off the 4 px grid")
+        sizes = [int(re.match(r"(\d+)px", v).group(1)) for v, _c in g["type"].values()
+                 if re.match(r"\d+px/", v)]
+        self.assertGreaterEqual(min(sizes), 12, "nothing read below 12 px")
+
+    def test_the_sheet_builds(self):
+        from checks import design_sheet
+        groups, body = design_sheet.build()
+        self.assertIn("The four warm hues", body)
+        self.assertIn("--sand:", design_sheet.css_variables(groups))
+
+
 class TestUntouchedFormsChangeNothing(FullWorld):
 
     def test_a_form_saved_as_it_opened_changes_nothing(self):
