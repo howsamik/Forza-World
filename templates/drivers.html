@@ -87,7 +87,7 @@
     {% else %}<span class="pill pill-grey">{{ d.status }}</span>{% endif %}
   </td>
   <td class="t-right"><span class="money {{ 'neg-val' if d.base_value < 0 else ('pos-val' if d.base_value > 1500000) }}">{{ d.base_value | money }}</span></td>
-  <td class="t-right t-num">{{ ui.disputed('driver', d.id, 'licence') }}{{ d.total_slp }}</td>
+  <td class="t-right t-num">{{ d.total_slp }}</td>
   <td class="t-right t-num">{{ d.stat_races }}</td>
   <td class="t-right t-num t-strong">{{ ui.disputed('driver', d.id, 'wins') }}{{ d.stat_wins }}</td>
   <td class="t-right t-num">{{ ui.disputed('driver', d.id, 'podiums') }}{{ d.stat_podiums }}</td>

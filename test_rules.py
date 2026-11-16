@@ -7099,6 +7099,38 @@ class TestRecordedFigures(IsolatedDBTestCase):
         self.assertIn("1 for you to rule on", page)
         self.assertIn("Nothing contradicts itself", page, "a ruling is not a bug")
 
+    def test_the_licence_total_is_not_compared(self):
+        """The user's ruling, 2026-11-16: the app's licence count stands.
+        The roster's total was worked out on another ladder, so it stays
+        stored and is never a contradiction, and no page marks it."""
+        self._record("driver", 1, "licence", 1, "drivers", through=1)
+        self.assertEqual(ifma_app.contradictions(), [])
+        self.assertNotIn(self.MARK, self._html("/drivers/1"))
+
+    def test_impossible_codex_totals_say_which_figure_is_shown(self):
+        self._record("driver", 1, "fl_points", 4, "codex", season_id=1)
+        self._record("driver", 2, "fl_points", 3, "codex", season_id=1)
+        text = ifma_app.contradictions()[0]["text"]
+        self.assertIn("The figure shown is the codex's, which decides this season's points.", text)
+
+    def test_years_order_by_their_number_not_their_id(self):
+        """A year added later for an earlier season (GP-Sprint's year 0)
+        has the higher id; the name history and the eras follow its number."""
+        db = self.db
+        db.execute("INSERT INTO year (id, name, year_number) VALUES (9, 'Year 0', 0)")
+        db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
+                   "VALUES (3, 1, 9, 0, 1)")
+        db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                   "team_name) VALUES (9, 1, 3, 1, 'Qx Alpha Prima')")
+        db.execute("UPDATE era SET start_year_id = 1 WHERE id = 1")
+        db.execute("INSERT INTO era (id, championship_id, name, start_year_id) "
+                   "VALUES (2, 1, 'GEN 0', 9)")
+        db.commit()
+        names = [s["name"] for s in ifma_app.franchise_name_history(1)]
+        self.assertEqual(names, ["Qx Alpha Prima", "Qx Alpha"])
+        hub = self._html("/championships/1")
+        self.assertLess(hub.find("GEN 0"), hub.find("GEN 1"))
+
     def test_the_records_page_answers_on_an_empty_record(self):
         self.assertIn("Nothing is on record yet", self._html("/health/records"))
 

@@ -160,8 +160,8 @@ SPONSOR_TIERS = ["Title", "Main", "Driver", "Minor"]
 # but broad set covering common motorsport nations; the picker also accepts
 # free text so any nationality can still be entered.
 # The application's version. The menu, Settings and the export read it;
-# the README's title and "what's new" are written by hand. The project
-# folder keeps its name, "IFMA v1.5" (docs/build.md).
+# the README's title and "what's new" are written by hand, and the project
+# folder is renamed "IFMA v<version>" at every bump (docs/build.md).
 APP_VERSION = "1.6"
 
 
@@ -2874,6 +2874,11 @@ def health_checks():
          "One person appointed twice to one team for quarters that overlap."),
     ]))
 
+    # Seasons whose fastest-lap points the codex's totals decide: their
+    # rounds have nothing to fill in. Not season 19, whose rounds decide.
+    by_totals = ",".join(str(int(r["id"])) for r in db.execute("SELECT id FROM season")
+                         if fl_points_on_record(r["id"])) or "-1"  # not NULL: NOT IN (NULL) is never true
+
     # ── Gaps: fields that exist and are empty ───────────────────────
     groups.append(("Gaps to fill", "i-grip",
         "Fields the app shows and the data does not have yet. Bulk entry is the fast way in.", [
@@ -2897,12 +2902,11 @@ def health_checks():
         # no round to fill in: which round each came from is not known.
         ("Rounds with no fastest lap recorded",
          q("SELECT COUNT(DISTINCT race.id) FROM race WHERE race.is_cancelled = 0 "
-           "AND race.season_id NOT IN (SELECT season_id FROM recorded_figure "
-           "WHERE figure = 'fl_points' AND season_id IS NOT NULL) AND NOT EXISTS "
-           "(SELECT 1 FROM race_result rr WHERE rr.race_id = race.id AND rr.fastest_lap = 1)"),
-         q("SELECT COUNT(*) FROM race WHERE is_cancelled = 0 AND season_id NOT IN "
-           "(SELECT season_id FROM recorded_figure WHERE figure = 'fl_points' "
-           "AND season_id IS NOT NULL)"), url_for("bulk_fastest_laps"),
+           "AND race.season_id NOT IN (%s) AND NOT EXISTS "
+           "(SELECT 1 FROM race_result rr WHERE rr.race_id = race.id AND rr.fastest_lap = 1)"
+           % by_totals),
+         q("SELECT COUNT(*) FROM race WHERE is_cancelled = 0 AND season_id NOT IN (%s)"
+           % by_totals), url_for("bulk_fastest_laps"),
          "Super wins cannot be counted for a race with no fastest lap. Seasons "
          "whose fastest laps are on record only as season totals are left out."),
         ("Championship rulebooks",
@@ -2950,7 +2954,8 @@ def health_checks():
          "Placeholder values entered to make a feature testable, each one "
          "recorded in data_note with the table, row and column it sits in. "
          "They are fiction and should be replaced or removed; "
-         "scratchpad/clear_arbitrary.py removes every one of them."),
+         "clear_arbitrary.py, in the project folder, removes every one of them. "
+         "The list is specs/arbitrary-data.md."),
         ("Backup out of date", backup_stale, None,
          url_for("export_index"), backup_note),
         ("Mastheads with nothing filed",
@@ -3810,7 +3815,10 @@ def championship_hub(cid):
         ORDER BY season.season_number, season.id
     """, (cid,)).fetchall()
     eras = db.execute(
-        "SELECT * FROM era WHERE championship_id = ? ORDER BY start_year_id, id",
+        # By the year's number, never its id: a year added later for an
+        # earlier season (GP-Sprint's year 0) has the higher id.
+        "SELECT era.* FROM era LEFT JOIN year ON year.id = era.start_year_id "
+        "WHERE era.championship_id = ? ORDER BY year.year_number, era.id",
         (cid,)).fetchall()
     era_color = {e["id"]: ERA_PALETTE[i % len(ERA_PALETTE)] for i, e in enumerate(eras)}
     snum = {s["id"]: s["season_number"] for s in seasons}
@@ -6396,7 +6404,7 @@ def _appointment_rows(staff_id):
         LEFT JOIN year sc ON a.start_year_id = sc.id
         LEFT JOIN year ec ON a.end_year_id = ec.id
         WHERE a.staff_id = ?
-        ORDER BY a.start_year_id, a.start_quarter
+        ORDER BY sc.year_number, a.start_quarter
     """, (staff_id,)).fetchall()
 
 
@@ -6421,7 +6429,7 @@ def franchise_appointments(franchise_ids, open_only=False):
         LEFT JOIN year sc ON a.start_year_id = sc.id
         LEFT JOIN year ec ON a.end_year_id = ec.id
         WHERE a.franchise_id IN ({marks}) {clause}
-        ORDER BY (a.end_year_id IS NOT NULL), a.start_year_id DESC,
+        ORDER BY (a.end_year_id IS NOT NULL), sc.year_number DESC,
                  a.start_quarter DESC
     """, ids).fetchall()
 
@@ -6747,14 +6755,14 @@ def franchise_name_history(fid):
     db = get_flask_db()
     rows = db.execute("""
         SELECT te.team_name, season.season_number, championship.name AS champ_name,
-               championship.id AS champ_id, year.id AS year_order
+               championship.id AS champ_id, year.year_number AS year_order
         FROM team_entry te
         JOIN season ON te.season_id = season.id
         JOIN year ON season.year_id = year.id
         JOIN era ON season.era_id = era.id
         JOIN championship ON era.championship_id = championship.id
         WHERE te.franchise_id = ?
-        ORDER BY championship.id, year.id, season.season_number
+        ORDER BY championship.id, year.year_number, season.season_number
     """, (fid,)).fetchall()
 
     spans = []
@@ -6805,8 +6813,9 @@ def list_staff():
             SELECT f.original_name AS franchise_name, f.id AS franchise_id, a.role
             FROM appointment a
             JOIN franchise f ON a.franchise_id = f.id
+            LEFT JOIN year sc ON a.start_year_id = sc.id
             WHERE a.staff_id = ? AND a.end_year_id IS NULL
-            ORDER BY a.start_year_id DESC, a.start_quarter DESC
+            ORDER BY sc.year_number DESC, a.start_quarter DESC
         """, (s["id"],)).fetchone()
         meta[s["id"]] = {
             "tier": label, "color": color, "overridden": overridden,

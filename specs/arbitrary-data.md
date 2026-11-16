@@ -7,8 +7,8 @@ ways so it cannot quietly become history:
 
 1. **In the data.** Every such value has a row in `data_note` naming the
    table, the row, the column, why, and the date.
-2. **In the app.** `/health` → *Contradictions* → **"Invented values still
-   in the database"** counts them, and links here.
+2. **In the app.** `/health` → *Loose ends* → **"Invented values still
+   in the database"** counts them, and names this file.
 3. **In one command.** `python clear_arbitrary.py --apply` puts every
    arbitrary value back and forgets it. Run it without `--apply` first;
    it lists what it would undo.
@@ -58,9 +58,9 @@ the revival that had to let established drivers in because there were not
 enough rookies. All three eras now carry that history in their own rules
 text.
 
-**Still open: GP-Sprint season 1 belongs in year 0**, and sits in year 1.
-See the note in the session record — the calendar is numbered from 1 and
-fifteen queries order years by `id`, so a year 0 needs a decision first.
+~~**Still open: GP-Sprint season 1 belongs in year 0**~~ — settled: years
+are stored from 1 and shown from 0 (`docs/model.md`), and nothing orders
+years by `id` (the last two queries that did were fixed on 2026-11-16).
 
 ### Arbitrary — 566 values (31 left since 2026-11-16)
 

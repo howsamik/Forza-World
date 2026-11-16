@@ -54,8 +54,9 @@ constructor points records (new signings start at 0); and the rulebook. —
 **Built**, rulebook text still to be written. What a super win is follows
 each season's Super win rule (below); by default it depends on the
 fastest lap. Up to Formula X season 19 a driver's super wins come from the
-roster (the races of those seasons do not say who set the fastest lap), and
-a fastest lap's points from the codex's season totals.
+roster, which counts them to that season; seasons 1 to 18 no longer say who
+set the fastest lap, and their fastest-lap points come from the codex's
+season totals. Season 19's rounds record every lap and decide its points.
 
 **The super-win rule** — **Built** 2026-11-16. A season rule with three
 settings, set on the era and departed from by a season: a win with the
@@ -632,7 +633,7 @@ reported on that basis. The runner moved to the end of the file on
 covering the gallery write routes and the year calendar — 144 now.
 
 **Every save form is now tested from the outside** — 2026-11-16. The suite
-was 511 cases then, and is 598 at 1.6. `python check.py` runs them with the linter and a compile of
+was 511 cases then, and is 601 at 1.6. `python check.py` runs them with the linter and a compile of
 every template, and three of them look at the whole app rather than one
 feature: every page answers on a small world, every page answers on an empty
 world, and every edit form posted back untouched leaves the database exactly
@@ -674,8 +675,9 @@ Bulk entry exists for the first three; the rest need a form or a script.
   2026-09-15. `import_recorded.py` takes them out (2026-11-16) and puts in
   the codex's fastest-lap points per driver per season instead, which is
   how the user's records hold them: no round says who set the lap. Formula
-  X seasons 2 to 19 are known that way; the rounds of a running season are
-  entered as they are raced.
+  X seasons 2 to 18 are known that way; season 19 records every round's lap
+  (real ones, kept); Formula X season 1 and Formula S have none, and the
+  rounds of a running season are entered as they are raced.
 - **penalties** — none recorded, and the offence catalogue is empty
   until the first one is written in Settings
 - ~~**staff nationality** — 38 of 79 unset~~ — all 79 have been set since
@@ -769,13 +771,9 @@ does not exist yet.
   hub's drivers and constructors tables, and the profiles' per-championship
   tables. Across every season of that championship, per the same-structure
   rule: a season whose era did not track it shows the column dimmed with a
-  dash, not a missing column. Still to decide before building:
-  1. Where it is entered — a qualifying column on the season results grid
-     for rounds of a tracking era is the obvious place.
-  2. Storage — a qualifying position per `race_result`, or a separate
-     table, given that a driver can qualify and then not start.
-  3. Whether a pole is derived from qualifying P1 when an era tracks both,
-     and stored on its own when it tracks poles only (the reason they are
-     two switches).
-  4. Which stats: poles, front rows, average grid, best grid, positions
-     gained?
+  dash, not a missing column. Decided (plan question 24, 2026-11-16):
+  1. Entered on the results screen, as one more line of car numbers.
+  2. Stored as one column on a result, `race_result.start_position`.
+  3. A pole is start position 1; in an era that tracks poles only, the
+     screen asks for the pole sitter alone.
+  4. Shown: poles, front rows, places gained (plan package 5E, not built).

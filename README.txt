@@ -31,7 +31,9 @@ Your own records
   all of them, finishing places in most. No title changed hands. Four
   constructors' stored title counts were out of date and are corrected
   (CycloneFox Motorsport, Nihon Design Yamaha, Renault Sport, Raven
-  Racing), which raises their prestige. Twenty licence totals moved.
+  Racing), which raises their prestige. Twenty licence totals moved: the
+  licence now pays the super wins your drivers' history counts up to season
+  19, and no longer the invented ones.
 - A driver's super wins up to Formula X season 19 come from the drivers'
   history, which counts them to that season. A season whose races do not
   all record the fastest lap has super wins nobody can count: Formula X
@@ -41,12 +43,15 @@ Your own records
   of a season makes its super wins countable again.
 - Where your drivers' history or teams' history disagrees with what the
   app counts from the results, an amber "!" sits beside the figure; hover
-  over it for both. The figure shown is the app's own count, except a
-  constructors' place you typed in, which stands as typed. Also marked: a
-  typed place held on no more points than the place below it, and codex
-  fastest-lap points that cannot be right for their season. Data health,
-  "Records that disagree", lists every one. The codex's season points
-  totals are not compared there.
+  over it for both. The figure shown is the app's own count. Also marked:
+  a constructors' place you typed in that is held on no more points than
+  the place below it (the place shown is the one you typed), and codex
+  fastest-lap points that cannot be right for their season, more than it
+  had rounds (the codex's figure is shown, as it decides that season's
+  points). Data health, "Records that disagree", lists every one. Not
+  compared: the codex's season points totals, and the drivers' history's
+  licence totals, which were worked out on another scale. The app's
+  licence count stands.
 - The records are loaded from your documents by import_recorded.py, which
   runs from the source (done on your database on 16 November 2026). A
   database that has not had it run keeps its old laps.

@@ -44,7 +44,8 @@ for every season of the series a single time and keeps the driver and
 team ranks, points and champions in `st[season_id]`; the constructors
 grid, the drivers grid, the crowns, the points records and the timeline
 all derive from that one pass, so a position can never disagree between
-two tables on the same page. A *crown* is both titles in one season
+two tables on the same page. A *Crown Championship* (the user's
+histories shorten it to a capitalised Crown) is both titles in one season
 (the WDC winner's most-started entry also topped the team standings),
 shown as the deeper gold cell; a *super win* is decided by the season's
 Super win rule (see `docs/rules.md`) - by default a win with the fastest
@@ -59,7 +60,8 @@ nothing finer exists:
 - *Fastest-lap points as season totals.* The codex gives them per driver per
   Formula X season (`fl_codex_totals`); the laps the app once held for
   seasons 1 to 18 were invented and came out. **One source per season:**
-  where every raced round records its lap (`fl_known_by_round`; season 19)
+  where every raced round records its lap (`fl_known_by_round`, which
+  also counts a running season as known; season 19)
   the rounds decide, as the app's own record, and the codex is checked
   against them (a contradiction where a driver's figures differ); where
   they do not all, the totals decide. `fl_points_on_record(season_id)`
@@ -67,7 +69,7 @@ nothing finer exists:
   source of fastest-lap points, its totals:
   `compute_standings`, `season_board`, the hub and Compare all skip the
   per-round point there, and a lap ticked on one of its rounds scores
-  nothing (it still marks a super win). The totals cannot be split by round,
+  nothing until every round has one. The totals cannot be split by round,
   so only the full distance carries them: `compute_standings(upto=...)`
   short of the end leaves them out, and of the season page's progressive
   leaderboards only the last has them, so the last is still the standings.
@@ -91,8 +93,8 @@ nothing finer exists:
 
 Everything else on record is checked, never used: `contradictions()` lists
 each place a record and the results disagree (a team's wins, podiums or
-points; a driver's career wins, podiums, retirements, fastest laps or licence
-points; a recorded constructors' place held on no more points than the place
+points; a driver's career wins, podiums, retirements or fastest laps; a
+recorded constructors' place held on no more points than the place
 below it; more fastest-lap points on record than a season had rounds; the
 codex against a season whose rounds all record their lap). **The app's
 figure is the one shown** (the user's ruling), except a typed constructors'
@@ -100,8 +102,11 @@ place, which `constructor_ranks` lets stand: each contradiction's text ends
 by saying which figure the page shows. `record_flag(subject, id, *figures)`
 gives the hover text, the `ui.disputed` macro draws the amber "!" beside the
 figure, and `/health/records` lists them all with both numbers. A page that
-prints one of these figures asks `ui.disputed` for it. The codex's season
-points totals are not stored, so not compared.
+prints one of these figures asks `ui.disputed` for it. Not compared: the
+codex's season points totals (not stored), and the roster's licence totals
+(stored): **the user ruled on 2026-11-16 that the app's licence count
+stands.** The roster's was worked out on another ladder and differed for 41
+of its 48 drivers, nearly all lower; marking them all said nothing.
 
 When it went in, the app's standings came to equal the codex's season totals
 in 26 of 30 seasons (10 before); no title changed hands. The four left are

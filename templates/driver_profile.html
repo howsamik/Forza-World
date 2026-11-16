@@ -21,7 +21,7 @@
       </div>
     </div>
     <div style="display:flex; gap:22px; flex-wrap:wrap">
-      {% for label, val, fig in [('Value', driver.base_value | compact, ''), ('SLP', driver.total_slp, 'licence'),
+      {% for label, val, fig in [('Value', driver.base_value | compact, ''), ('SLP', driver.total_slp, ''),
                             ('Races', driver.stat_races, ''), ('Wins', driver.stat_wins, 'wins'),
                             ('Podiums', driver.stat_podiums, 'podiums'), ('DNF', driver.stat_dnf, 'retirements')] %}
       <div style="text-align:center">
@@ -54,8 +54,7 @@
                 sub=(driver.stat_dnf or 0) ~ ' DNF',
                 mark=ui.disputed('driver', driver.id, ['podiums', 'retirements'])) }}
 {{ ui.stat_tile('stat-slp', 'SuperLicence points', driver.total_slp or 0, 'i-bolt',
-                sub=driver.slp_tier or 'no tier',
-                mark=ui.disputed('driver', driver.id, 'licence')) }}
+                sub=driver.slp_tier or 'no tier') }}
 
 <div class="widget" data-id="career" style="--w:4; --h:6">
   <div class="card reveal" style="height:100%">

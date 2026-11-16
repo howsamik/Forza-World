@@ -11,10 +11,11 @@ holds the four classes (A, S1, S2, X) with, for each, the points needed
 to enter, the race table and the championship table. **The class IS the league level** — `SLP_BY_LEAGUE` maps 1-5 onto X, S2,
 S1, A, A, and the requirement descends with the league. There is no
 second axis to keep in step. `championship.slp_rules_preset` survives as
-an override for a series that genuinely races to another class's rules,
-and is set on exactly one: Formula S sits at league level 3 while racing
-to S2 rules, which is what the user's own ruleset says ("S2 Class Racing
-/ Pro League").
+an override for a series that genuinely races to another class's rules.
+It is needed on one: Formula S sits at league level 3 while racing to S2
+rules, which is what the user's own ruleset says ("S2 Class Racing / Pro
+League"). Formula X also carries it, set to `X`, which its level gives
+anyway; it changes nothing until Formula X moves league.
 
 There is now exactly ONE source of Super Licence points. `process_season_end`
 used to award `tier{n}_champion_points` — 100, 80, 60, 40, 20 — and ADD it
@@ -44,6 +45,11 @@ counts a driver's super wins (Formula X up to season 19,
 a win once per recorded super win (`super_win_bonus`, `_span_bonus`). So a
 super win is never paid twice, and none is lost because its race no longer
 says who set the fastest lap (`docs/standings.md`, "Recorded figures").
+
+**The app's licence count stands** (the user's ruling, 2026-11-16). The
+roster in the drivers' history gives a licence total per driver, worked out
+on another ladder; it is stored with the other recorded figures and never
+compared, so no page marks it.
 
 Three things about the Formula X table, all deliberate. **Nothing is
 deducted** - the ruleset as first written took points off below 17th and

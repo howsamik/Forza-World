@@ -68,9 +68,15 @@ the release is `git archive` of its tag. 1.5 is tagged `release-1.5`,
 because `v1.5` was already the tag (and a branch) for the start of the 1.5
 work; 1.6 follows it as `release-1.6` (annotated, like 1.5). A version is
 `APP_VERSION` in `app.py`, which the menu, Settings and the export read,
-and the README's title and "what's new"; the project folder keeps its
-name, `IFMA v1.5`. The source zip is `git archive --prefix=IFMA-v<n>-source/`,
-so it unpacks into one folder. **When a
+and the README's title and "what's new". The source zip is
+`git archive --prefix=IFMA-v<n>-source/`, so it unpacks into one folder.
+**At every version bump, together** (the user's rule, 2026-11-16): the
+PREVIOUS version goes to the user as one zip for their own archive,
+`release/IFMA-v<prev>-archive.zip`, holding `IFMA-v<prev>/` (the portable
+app as cut) and `IFMA-v<prev>-source/` (the source at its tag), read back
+and checked file by file after writing; and the project folder is renamed
+`IFMA v<new>`, last, when nothing runs from it (no exe, no server, no agent).
+It was `IFMA v1.5` until 1.6. **When a
 change to the data needs the new code to read it** (as the import of the
 user's records did: the 1.5 exe scores Formula X seasons 2 to 18 with no
 fastest-lap points), the root exe is rebuilt and copied FIRST, then the

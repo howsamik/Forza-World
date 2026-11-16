@@ -79,8 +79,8 @@ duration or shadow instead of reading one is the bug.
 one.** Team tables tint the cells behind the identity and the stats in
 `--cp`, with a `fade` cell carrying the gradient out and `.pc` cells left
 clear so a gold, silver or bronze finishing position reads against the
-panel rather than against a colour. Exactly one of the 321 imported team
-entries has a real `color_primary`, so `livery(color, name)` falls back
+panel rather than against a colour. Only two of the 321 imported team
+entries have a real `color_primary`, so `livery(color, name)` falls back
 to the same stable per-name hue that draws the team's generated badge —
 without it every tinted row would be the one fallback shade and the
 colour would distinguish nothing. A real livery entered later overrides

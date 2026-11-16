@@ -35,7 +35,7 @@ data as that, not as test rows.
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
 - `templates/` — 58 Jinja2 templates. The pages extend `base.html`, which holds
   the entire stylesheet and all client-side JavaScript inline (5,500 lines).
-- `test_rules.py` — the unittest suite, 598 tests. Despite its name it covers
+- `test_rules.py` — the unittest suite, 601 tests. Despite its name it covers
   far more than the money rules: standings, titles, timelines, the season
   page, forms, and the three whole-app checks below.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
@@ -223,8 +223,9 @@ stops being true, correct it there the same day.
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
-**2026-11-16, the user, after round 2:** 1.6 is cut (`release-1.6`), and
-Formula X season 7 round 14 is marked a dead heat in the data.
+**2026-11-16, the user, after round 2:** 1.6 is cut; Formula X season 7 round 14
+is a marked dead heat; licence points keep the app's count (the roster's are not
+compared); every version bump zips the previous version and renames the folder.
 
 **2026-11-16, the user, on round 2:** yes to all.
 
@@ -240,8 +241,7 @@ Formula X season 7 round 14 is marked a dead heat in the data.
 **2026-11-16, the user, on `specs/plan-2026-11-16.md` round 1 ("yes to all,
 no GitHub copy yet"):**
 
-- **Order.** Protect, guard rails, the season cycle (done); then the true
-  record, with the design decision beside it; the story last.
+- **Order.** Protect, guard rails, season cycle (done); true record and design; story last.
 - **The game layer is split.** *Money* (salaries, budgets, loans, prizes,
   driver value) is parked behind one switch in Settings, and season end skips
   it while parked. *Penalties and bans* stay on. *Licence points* stay, shown

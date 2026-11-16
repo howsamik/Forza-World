@@ -1129,8 +1129,9 @@ def recompute_slp(driver_ids=None):
             if got:
                 champ_total[d["id"]] = champ_total.get(d["id"], 0) + got
 
-    # Super wins on record: the roster counts them for Formula X up to
-    # season 19, whose races no longer say who set the fastest lap. Each
+    # Super wins on record: the roster counts them for Formula X up to and
+    # including season 19; seasons 1 to 18 no longer say who set the
+    # fastest lap. Inside that span each
     # pays its class's bonus above a win, as one counted race by race
     # would have.
     record_total = {}
@@ -1227,9 +1228,9 @@ def recompute_totals():
 #             team per Formula X season.
 #
 #  Two uses. Where a figure exists in no finer form, the record IS the
-#  app's figure: fastest-lap points in a season known only by its totals,
-#  and career super wins before season 19, whose races no longer say who
-#  set the fastest lap. Everywhere else the app's own count wins, and a
+#  app's figure: fastest-lap points in a season whose rounds do not all
+#  record the lap (Formula X 2 to 18), and career super wins up to season
+#  19, as the roster counts them. Everywhere else the app's own count wins, and a
 #  record that disagrees with it is a CONTRADICTION: listed on Data health
 #  and marked where the figure is shown, with both numbers on hover.
 # ===========================================================================
@@ -1269,8 +1270,8 @@ def fl_points_on_record(season_id):
     fastest lap (Formula X season 19), the rounds are the app's own record
     and decide; the codex's totals for that season are only checked against
     them (contradictions()). Where the rounds do not all say, the codex's
-    totals decide, and a lap ticked on one of the rounds scores nothing; it
-    still marks a super win where the season is known."""
+    totals decide, and a lap ticked on one of the rounds scores nothing
+    until every round has one."""
     totals = fl_codex_totals(season_id)
     if not totals or fl_known_by_round(season_id):
         return {}
@@ -1446,11 +1447,13 @@ def contradictions():
                     "WHERE ra.season_id = ? AND rr.driver_id = ? AND rr.fastest_lap = 1",
                     (s, did)).fetchone()[0]
         have["fastest_laps"] = laps
-        if "licence" in figs:
-            have["licence"] = licence_through(did, through)
         span_name = "in Formula X up to season %d" % last[1] if last[0] else "up to its last season"
+        # Not the licence total: the user ruled on 2026-11-16 that the app's
+        # licence count stands. The roster's was worked out on another
+        # ladder, so the two differ for nearly every driver by design; the
+        # figure stays stored, and is not compared.
         words = {"wins": "wins", "podiums": "podiums", "retirements": "retirements",
-                 "fastest_laps": "fastest laps", "licence": "Super Licence points"}
+                 "fastest_laps": "fastest laps"}
         for fig, word in words.items():
             rec = figs.get(fig)
             if rec is None or fig not in have:
@@ -1520,7 +1523,11 @@ def contradictions():
         if total > rounds:
             add("season", "season", sid, "fl_points", total, rounds,
                 "The codex records %g fastest-lap points in a season of %d rounds: "
-                "one round can only have one fastest lap." % (total, rounds), sid)
+                "one round can only have one fastest lap. %s" % (
+                    total, rounds,
+                    "The figure shown is the codex's, which decides this season's points."
+                    if fl_points_on_record(sid) else
+                    "The figure shown is its rounds' count, which decides the points."), sid)
 
     g._contradictions = found
     return found
@@ -1543,24 +1550,6 @@ def record_flag(subject, subject_id, *figures):
             flags.setdefault(c["key"], []).append(c["text"])
         g._flag_index = flags
     return " ".join(t for f in figures for t in flags.get((subject, subject_id, f), []))
-
-
-def licence_through(driver_id, through_season_id):
-    """A driver's licence points from seasons that started no later than
-    the given one: what the roster's licence total can be compared with."""
-    facts = season_facts()
-    last = facts.get(through_season_id)
-    if last is None:
-        return 0
-    total = 0
-    for row in driver_slp_rows(driver_id):
-        f = facts.get(row["season_id"])
-        if f and (f[2], f[3]) <= (last[2], last[3]):
-            total += row["race"] + row["bonus"]
-    rec = career_record(driver_id, "super_wins")
-    if rec is not None and rec["through_season_id"] == through_season_id:
-        total += rec["value"] * _span_bonus(rec["through_season_id"])
-    return total
 
 
 def _span_bonus(through_season_id):

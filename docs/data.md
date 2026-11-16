@@ -58,7 +58,7 @@ gets a row in `data_note` — table, row, column, why, date — in one of two
 kinds. `derived` was read off something the user already wrote (a
 season's own rule sheet) and copied into the field the app reads;
 `arbitrary` is fiction. `/health` counts the arbitrary ones under
-"Invented values still in the database" and links to
+"Invented values still in the database", in Loose ends, and names
 `specs/arbitrary-data.md`; `clear_arbitrary.py --apply` puts every one
 back. Anything that invents a value must log it the same way, or the
 count lies. See `specs/arbitrary-data.md` for what is in there now.
@@ -67,7 +67,7 @@ count lies. See `specs/arbitrary-data.md` for what is in there now.
 stop.** The 2026-09-10 pass fixed six marque spellings (`Maseratti`,
 `VolksWagen`, `Alpha Romeo`, `Infinity`, `KIA`, `Citroen`) and 31 rows of
 prose across `news_log`, `franchise.history` and `championship`. Two
-lessons. Every replacement is anchored with ``: the reported typo
+lessons. Every replacement is anchored with `\b`: the reported typo
 "alot" matched only inside **Salot** — Leon Jean-Pierre Salot — and a
 loose replace would have renamed a person. And check before believing a
 report: "Vermilion" is spelled correctly, "tragical" is a real word, and
