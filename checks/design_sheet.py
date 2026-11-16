@@ -109,7 +109,7 @@ def build():
     add('<div class="surf glassy"><div class="band"></div><div class="glass"><h4>glass</h4>')
     for ink in ("ink-1", "ink-2", "sand-ink", "warn"):
         add('<p style="color:var(--%s)">%s on glass</p>' % (ink, ink))
-    add('<p class="small" style="color:var(--ink-2)">ink-3 and error are not used on glass</p></div></div>')
+    add('<p class="small" style="color:var(--ink-2)">over a picture, ink-3 and error are not used</p></div></div>')
     add("</div></section>")
 
     add('<section><h2>The four warm hues, side by side</h2><div class="row">'

@@ -13,7 +13,7 @@ The design document for Stage 4, the look that becomes 2.0. It says what IFMA sh
 - **Quieter chrome, richer content.** The frame of every page (bar, panels, buttons, labels) goes calm and neutral. Colour and shine are spent on the record itself: results tables, the finishing grid, the timeline card, the trophy display, and the team and championship colours.
 - **Charcoal and sand.** A charcoal ground with pale, slightly warm ink. One warm neutral, *sand* (your near-beige orange), marks everything you can press or have selected. The violet accent and the per-section colours (blue World, green Paddock, pink Newsroom) go.
 - **Gold means first.** Gold, silver and bronze appear only for first, second and third, for titles, and for a Crown Championship. Nothing decorative is gold.
-- **Glass where it matters.** Frosted glass stays on what floats (the bar, menus, tooltips, the save bar, messages) and on four important cards: the season table, the hub's finishing grid, the timeline's season card and the trophy display. Every other panel is flat. Brushed steel and grain retire.
+- **Glass where it matters.** Frosted glass stays on what floats (the bar, menus, tooltips, the save bar, messages) and on four important cards: the season table, the hub's finishing grid, the timeline's season card and the trophy display. Every other panel is flat. Brushed steel and grain would retire too (my proposal; section 11).
 - **Easier to read.** No text below 12 px. Grey text is lifted until every pairing measures at least 4.5 to 1 (section 5 lists them). Buttons take dark ink on light fills.
 - **Less on top of every page.** The pill above each title goes. The grey sentence under it stays only on the few pages that need explaining (Eras, Bulk entry, Data health). Rows of stat tiles become one line of counts.
 - **Calmer motion.** One short entrance, 140 ms, the whole page at once, the same everywhere. Numbers no longer count up. Nothing loops.
@@ -75,7 +75,7 @@ Each colour, material and effect has a short list of places it may appear, and n
 12. Sentence case everywhere. The only uppercase is the league tier badge (X, S2).
 13. No em dash as punctuation in visible text. The dash "—" means one thing: *not known* or *not set*, in a cell or a value.
 14. Every number that lines up with others uses tabular figures.
-15. `ink-3` never on glass and never on a livery tint above 15%.
+15. `ink-3` and error text sit on glass only where the glass is over the ground or a flat panel (5.1 and more), never on glass over a picture (the bar over the dashboard's band, the timeline's card over its wallpaper). Cells under a livery tint carry `ink-1` or `ink-2` only.
 
 **Layout and behaviour**
 16. One primary button per view.
@@ -185,7 +185,7 @@ layout:
   stack-below:   "720px"     # tables become cards below this width
 ```
 
-**Measured contrast** (WCAG ratio; 4.5 is the floor for small text, 3 for text of 24 px, or 19 px at 600 and above). "Glass" is the glass fill over the ground; "glass, light" is over a light picture (`#5a5a5e`), the worst case behind the bar.
+**Measured contrast** (WCAG ratio; 4.5 is the floor for small text, 3 for text of 24 px, or 19 px at 600 and above). "Glass" is the glass fill over the ground, where the season table, the finishing grid and the trophy display sit (over surface-1 it is a shade lighter: ink-3 5.1); "glass, light" is over a light picture (`#5a5a5e`), the worst case behind the bar and the timeline's card.
 
 | Text | ground | surface-1 | surface-2 | surface-3 | glass | glass, light |
 |---|---|---|---|---|---|---|
@@ -200,7 +200,7 @@ layout:
 
 On a fill: `ink-dark` on sand 9.6, on gold 11.1, on silver 11.6, on bronze 5.7, on amber 8.6. The selected chip's label (`sand-ink` on `sand-soft` over surface-1) 8.0. The focus ring against the ground 9.7.
 
-**Liveries, measured over all 321 team entries** (only two have a real colour; the rest use the fallback hue). Mixed at 15% over surface-1, the worst case (Everest Motorsport's yellow-green) still gives ink-1 10.6, ink-2 6.6, ink-3 4.5. At 20%: ink-1 9.3, ink-2 5.8, ink-3 3.9. As a full fill, the better of light and dark ink reaches only **4.0** in the worst case (Stellaris), so **a full livery fill never carries small text**: it carries no text, or a name at 20 px 600 and above (the 3 to 1 floor for large text), in whichever ink reads better. Small text sits on the livery mixed at no more than `tint-max` over a surface.
+**Liveries, measured over all 321 team entries** (only two have a real colour; the rest use the fallback hue). Mixed at 15% over surface-1, the worst case (Everest Motorsport's yellow-green) still gives ink-1 10.6, ink-2 6.6, ink-3 4.5. At 20%: ink-1 9.3, ink-2 5.8, ink-3 3.9. Over glass on the ground, where a season table's rows sit, it is darker: at 15% ink-1 8.9, ink-2 5.5, ink-3 3.8; at 20% ink-2 4.9. Hence rule 15: under a livery tint, ink-1 and ink-2 only. As a full fill, the better of light and dark ink reaches only **4.0** in the worst case (Stellaris), so **a full livery fill never carries small text**: it carries no text, or a name at 20 px 600 and above (the 3 to 1 floor for large text), in whichever ink reads better. Small text sits on the livery mixed at no more than `tint-max` over a surface.
 
 The four warm hues, apart (CIE76 colour difference; above 10 is easy to tell): sand and gold 37.5, sand and bronze 30.7, sand and amber 43.3, gold and bronze 36.5, gold and amber 20.8, bronze and amber 26.1.
 
@@ -254,7 +254,7 @@ A filled red button exists only inside the confirm sheet. *Busy* (saving): not d
 
 **Tables.** The record's main form.
 - *head*: caption 12 px 500, ink-3, on surface-2, sticky with `z-index: 3`, opaque.
-- *row*: 32 px on the desk, 40 in the gallery; figures right-aligned, tabular. *hover*: surface-2. *current* (the round being entered, the season running): a 3 px sand bar at the left. *dimmed* (retired, benched): ink-3 text, never opacity. *livery*: the team's colour at tint-row behind the identity cells, fading out across the row.
+- *row*: 32 px on the desk, 40 in the gallery; figures right-aligned, tabular. *hover*: surface-2. *current* (the round being entered, the season running): a 3 px sand bar at the left. *dimmed* (retired, benched): ink-3 text, never opacity. *livery*: the team's colour at tint-row behind the identity cells, fading out across the row; those cells carry ink-1 or ink-2 only, and a dimmed row takes no tint.
 - *sticky first column*: opaque, the same surface as its row.
 - *not known*: "—" in ink-3. A gap is never a zero.
 - *position*: P1, P2 and P3 as a filled disc (gold, silver, bronze, ink-dark); other places in ink-2; DNF and DSQ as words in ink-3.
@@ -293,7 +293,8 @@ How often a move is seen decides how long it may be.
 - **Responses** (hover, colour, a chip selected): dur-fast, ease-out. **Press**: scale 0.97 in dur-press.
 - **Arrivals** (menu, popover, tooltip): dur-base from 0.96 at the trigger. **Sheets**: dur-slow. **Exits**: 80% of the entrance.
 - **Moves** of something on screen to a new place: ease-in-out.
-- **Never**: counting numbers, staggered lists, loops, a bounce in everyday use. Only transform, opacity and colour are animated, never width, height or position.
+- **Never**: counting numbers, staggered lists, loops. Only transform, opacity and colour are animated, never width, height or position.
+- **No bounce in everyday use**, as the motion checklist advises; One UI itself is springier, so this is my proposal (section 11).
 - **Rare and long, kept**: the timeline's lens and its card's tether, seen a few times a session.
 - Everything respects the system's *reduce motion* setting: the entrance and arrivals become instant.
 
@@ -336,7 +337,8 @@ For Sam to judge, mostly on the pilot page in use.
 7. **The dashboard's picture**: the art is a placeholder today (review F10); the band is 240 px whatever fills it.
 8. **Charts.** None is designed; the races page's bar chart goes (review D10).
 9. **Light theme, print, phone layouts beyond the stacked table.** Not planned.
-10. **The values themselves.** Every number in section 5 is a first proposal, measured but not yet seen by you in use.
+10. **Two calls of mine that no answer of yours covers:** brushed steel and grain retire from the controls (they are part of the 1.6 look's identity, and the review counts them in the generated kit); and no bounce in everyday motion (the 1.6 spring overshoots on arrival).
+11. **The values themselves.** Every number in section 5 is a first proposal, measured but not yet seen by you in use.
 
 ---
 
