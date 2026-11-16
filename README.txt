@@ -12,6 +12,58 @@ The database is upgraded automatically on first launch of each version
 (new columns/tables are added; your existing data is preserved).
 Uploaded images (track layouts, team logos) are stored in an "uploads"
 folder created next to IFMA.exe — keep it with the app and the database.
+The "fonts" folder must sit beside IFMA.exe too.
+
+WHAT'S NEW IN 1.5
+-----------------
+Running a season
+- "Manage season" on every season page holds the tools that change it: its
+  calendar, ending it, re-opening it, deleting it.
+- Ending a season first shows what is missing and every value it will
+  change, takes a named snapshot of the database, and keeps a record, so
+  "Re-open season" can put back exactly what it changed. Nothing is written
+  into the newsroom.
+- The calendar is one form, one row per round, and it stays. A round that
+  was scheduled and never run can be marked cancelled.
+- Money (salaries, budgets, loans, prize money, driver value) is parked
+  behind one switch in Settings, off: ending a season then touches none of
+  it. Penalty points, bans and licence points always count.
+
+Entering results
+- Each season has its own address and page: /formula-x/season12.
+- Results are entered one round at a time on the season's own screen.
+  Type the car numbers in the order they finished, the retirements and the
+  fastest lap, and the grid fills itself.
+- A place shared by two drivers, a round with no winner or a gap is pointed
+  out while you type. A real dead heat can be confirmed per round.
+- Career totals, titles and licence points are rebuilt the moment a round
+  is saved. Licence points are worked out, never typed.
+- Leaving a form with unsaved typing asks first.
+
+The record
+- Places level on points go by countback (most wins, then most seconds,
+  and so on), never by name. Drivers level on everything share the place.
+- What makes a super win is a rule per era and season: a win with the
+  fastest lap (the default), a win from pole, or both.
+- An era is a preset: its car spec, points scheme and a list of rules that
+  every season follows unless it says otherwise. The rules are yours to
+  write in Settings.
+- Penalty points from a catalogue of offences, a ban threshold, and an era
+  option to make points last a year. Reaching the threshold more than once
+  bans for that many seasons.
+- A season's team is one season of a constructor's lineage. Constructors is
+  the one list of teams; "Carry the grid" enters last season's teams and
+  line-ups into a new season from one form.
+- Data health lists what is missing and what contradicts itself, and
+  "Rebuild totals" refreshes every derived figure.
+
+Also
+- The timeline, picture galleries, newsroom mastheads, bulk entry, Compare,
+  export, a glossary of the app's terms, and a country filter on every list.
+- A snapshot of the database is taken at every start. The app keeps its
+  twenty newest and never deletes one you have named yourself.
+- Values that were invented to try a feature out are logged, and counted
+  on Data health.
 
 WHAT'S NEW IN 1.4
 -----------------
@@ -121,8 +173,10 @@ Settings
 
 RUNNING FROM SOURCE (optional)
 ------------------------------
-Requires Python 3 with Flask installed (pip install flask):
+Requires Python 3 and the packages in requirements.txt:
+    pip install -r requirements.txt
     python app.py
+Before changing the code, read CLAUDE.md, and run "python check.py".
 
 DATABASE
 --------

@@ -45,6 +45,10 @@ ifma_import.db
 # PyInstaller's console output, written fresh by every build.
 build.log
 
+# A release made from this folder: the built exe, an empty database and
+# the source, ready to copy elsewhere. Rebuilt from git whenever needed.
+release/
+
 # Automatic snapshots, written on every launch and pruned to the newest
 # twenty. Same reasoning as ifma.db itself: this is data, not code, and
 # a snapshot per launch would make every commit a diff of a binary.
