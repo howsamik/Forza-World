@@ -37,7 +37,7 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SOURCES = ["app.py", "database.py", "codex.py", "showcars.py", "check.py",
+SOURCES = ["app.py", "engine.py", "database.py", "codex.py", "showcars.py", "check.py",
            "test_rules.py", "checks"]
 
 

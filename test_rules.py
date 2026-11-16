@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import database
 import app as ifma_app
+import engine
 from database import init_db
 
 
@@ -3450,21 +3451,21 @@ class TestSuperLicence(IsolatedDBTestCase):
     # -- race points ---------------------------------------------------
 
     def test_a_super_win_beats_a_win(self):
-        self.assertEqual(ifma_app.slp_for_result("X", 1, "classified", 1), 8)
-        self.assertEqual(ifma_app.slp_for_result("X", 1, "classified", 0), 5)
+        self.assertEqual(engine.slp_for_result("X", 1, "classified", 1), 8)
+        self.assertEqual(engine.slp_for_result("X", 1, "classified", 0), 5)
 
     def test_formula_s_pays_a_flat_podium(self):
-        self.assertEqual(ifma_app.slp_for_result("S2", 1, "classified", 0), 2)
-        self.assertEqual(ifma_app.slp_for_result("S2", 2, "classified", 0), 1)
-        self.assertEqual(ifma_app.slp_for_result("S2", 3, "classified", 0), 1)
-        self.assertEqual(ifma_app.slp_for_result("S2", 4, "classified", 0), 0)
+        self.assertEqual(engine.slp_for_result("S2", 1, "classified", 0), 2)
+        self.assertEqual(engine.slp_for_result("S2", 2, "classified", 0), 1)
+        self.assertEqual(engine.slp_for_result("S2", 3, "classified", 0), 1)
+        self.assertEqual(engine.slp_for_result("S2", 4, "classified", 0), 0)
 
     def test_a_non_finisher_scores_nothing(self):
-        self.assertEqual(ifma_app.slp_for_result("X", 1, "DNF", 1), 0)
-        self.assertEqual(ifma_app.slp_for_result("X", None, "classified", 0), 0)
+        self.assertEqual(engine.slp_for_result("X", 1, "DNF", 1), 0)
+        self.assertEqual(engine.slp_for_result("X", None, "classified", 0), 0)
 
     def test_a_fastest_lap_outside_a_win_is_worth_nothing_extra(self):
-        self.assertEqual(ifma_app.slp_for_result("X", 2, "classified", 1), 3)
+        self.assertEqual(engine.slp_for_result("X", 2, "classified", 1), 3)
 
     # -- the class of a championship -----------------------------------
 
@@ -3473,7 +3474,7 @@ class TestSuperLicence(IsolatedDBTestCase):
                         "VALUES (1, 'A', 3, 'X')")
         self.db.commit()
         row = self.db.execute("SELECT * FROM championship WHERE id = 1").fetchone()
-        self.assertEqual(ifma_app.slp_class_of(row), "X")
+        self.assertEqual(engine.slp_class_of(row), "X")
 
     def test_the_class_is_the_league_level(self):
         """No separate axis: the level a championship races at decides it."""
@@ -3485,7 +3486,7 @@ class TestSuperLicence(IsolatedDBTestCase):
         for tier, cls in want.items():
             row = self.db.execute("SELECT * FROM championship WHERE id = ?",
                                   (100 + tier,)).fetchone()
-            self.assertEqual(ifma_app.slp_class_of(row), cls, "league %d" % tier)
+            self.assertEqual(engine.slp_class_of(row), cls, "league %d" % tier)
 
     def test_the_requirement_descends_with_the_league(self):
         needs = [ifma_app.SLP_CLASSES[ifma_app.SLP_BY_LEAGUE[t]][1] for t in (1, 2, 3, 4, 5)]
@@ -3499,14 +3500,14 @@ class TestSuperLicence(IsolatedDBTestCase):
                         "VALUES (3, 'C', 3, 'S2')")
         self.db.commit()
         row = self.db.execute("SELECT * FROM championship WHERE id = 3").fetchone()
-        self.assertEqual(ifma_app.slp_class_of(row), "S2")
+        self.assertEqual(engine.slp_class_of(row), "S2")
 
     def test_an_unknown_preset_is_ignored_rather_than_trusted(self):
         self.db.execute("INSERT INTO championship (id, name, tier, slp_rules_preset) "
                         "VALUES (4, 'D', 1, 'nonsense')")
         self.db.commit()
         row = self.db.execute("SELECT * FROM championship WHERE id = 4").fetchone()
-        self.assertEqual(ifma_app.slp_class_of(row), "X")
+        self.assertEqual(engine.slp_class_of(row), "X")
 
     # -- the recompute -------------------------------------------------
 
@@ -3553,7 +3554,7 @@ class TestSuperLicence(IsolatedDBTestCase):
         self._season()
         with ifma_app.app.test_request_context():
             totals = ifma_app.recompute_slp()
-            rows = ifma_app.driver_slp_rows(1)
+            rows = engine.driver_slp_rows(1)
             ifma_app.get_flask_db().commit()
         self.assertEqual(totals[1], 8)                      # the race half only
         self.assertEqual((rows[0]["bonus"], rows[0]["done"]), (0, False))
@@ -3562,7 +3563,7 @@ class TestSuperLicence(IsolatedDBTestCase):
         with ifma_app.app.test_request_context():
             ifma_app.invalidate_standings()
             self.assertEqual(ifma_app.recompute_slp()[1], 8 + 32)
-            self.assertEqual(ifma_app.driver_slp_rows(1)[0]["bonus"], 32)
+            self.assertEqual(engine.driver_slp_rows(1)[0]["bonus"], 32)
 
     def test_the_race_half_is_stored_on_the_result(self):
         self._season()
@@ -3617,7 +3618,7 @@ class TestSuperLicence(IsolatedDBTestCase):
         self.db.commit()
         ifma_app.invalidate_standings()
         with ifma_app.app.test_request_context():
-            rows = ifma_app.driver_slp_rows(1)
+            rows = engine.driver_slp_rows(1)
         self.assertEqual([r["champ"] for r in rows], ["Formula S", "Formula X"])
 
 
@@ -6104,7 +6105,7 @@ class TestPlacesLevelOnPoints(IsolatedDBTestCase):
         self._drive(3, "Cy", 3, 3, None)
         self._drive(4, "Di", 4, 4, None)
         with ifma_app.app.test_request_context():
-            rows = {d: ifma_app.driver_slp_rows(d)[0] for d in (1, 2, 3)}
+            rows = {d: engine.driver_slp_rows(d)[0] for d in (1, 2, 3)}
         self.assertEqual(rows[1]["rank"], rows[2]["rank"])
         self.assertEqual(rows[1]["bonus"], rows[2]["bonus"])
         self.assertGreater(rows[1]["bonus"], 0)

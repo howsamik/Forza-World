@@ -23,7 +23,14 @@ data as that, not as test rows.
   thing the app needs to run (`requirements.txt`). Developer tools are in
   `requirements-dev.txt` and are not dependencies of the app.
 - **SQLite**, one file: `ifma.db`, next to the app. Not in git.
-- `app.py` — every route and all business logic (about 9,850 lines, 115 routes).
+- `app.py` — every route, and the logic of the pages (about 9,400 lines, 118 routes).
+- `engine.py` — the scoring code: rules lookup, points schemes, standings with
+  countback, constructor ranks, titles, the super-win rule, licence points,
+  the penalty ledger and bans, and the rebuilds of every total derived from
+  results. Moved out of `app.py` unchanged on 2026-11-16. `app.py` imports
+  its names and hands it the database connection with `engine.bind()`; a
+  script or test that wants it imports `app` first. New scoring code goes
+  here, not in `app.py`.
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
 - `templates/` — 55 Jinja2 templates. All extend `base.html`, which also holds
   the entire stylesheet and all client-side JavaScript inline (5,400 lines).
@@ -258,9 +265,19 @@ no GitHub copy yet"):**
   win, or pole and win and fastest lap, set per era and season.
 - The codex and both history documents live in `docs_data/source/`.
 
-**Still open** (plan, rounds 2 and 3): which record is canon where two differ;
-the invented fastest laps; whether the scoring code moves to its own file;
-everything about the new look.
+**2026-11-16, the user, on round 2:** yes to all.
+
+- **The invented fastest laps come out** of the points, super wins, licences
+  and the award. The codex's fastest-lap figures per driver per season go in,
+  and the roster's career figures.
+- **Where two records disagree, the app's own record wins, and every
+  contradiction is flagged** with a warning mark that explains the conflict
+  on hover.
+- **The scoring code moves to `engine.py`.** Done.
+- **The roster's career totals run to the latest finished season**, Formula X
+  season 19, as its own heading says ("until Season 19").
+
+**Still open** (plan, round 3): everything about the new look.
 
 **2026-10-05 and earlier:** recorded in the topic files, with their dates.
 
@@ -283,8 +300,8 @@ Neither overrides this file on *how* to write the code.
 - `templates/base.html` holds the whole stylesheet and all the JavaScript.
   Moving them into served files is in the plan (Stage 4A) and waits for it.
 - All routes live in `app.py`. Splitting it into blueprints is not wanted.
-  Whether the scoring code moves to its own file is an open question to the
-  user (plan, question 25).
+  The scoring code is in `engine.py` (the user's yes, 2026-11-16); nothing
+  else is to be split off unasked.
 - The `.tl-*` quarter-grid rules and the `.ctl-*` dashboard strip in
   `base.html` are dead, but still in the file. Remove them by matching each
   **rule** by its selector, never by cutting between comment banners: a range
