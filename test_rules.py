@@ -5832,6 +5832,176 @@ class TestSavesWriteOnlyWhatWasChanged(FullWorld):
         self.assertEqual(self._entry(5)["color_primary"], "#112233")
 
 
+class TestSmallRepairs(SeasonEntryWorld):
+    """The visible slips of the 2026-11-15 review, each held where it was put."""
+
+    def _base_css(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "templates", "base.html"), encoding="utf-8") as f:
+            return f.read()
+
+    # -- messages carry their kind (B19) ---------------------------------
+
+    def test_every_message_says_what_kind_it_is(self):
+        """flash(text) with no kind is how a refusal came out dressed as a
+        success: the page guessed from the words. Nothing new may rely on
+        a guess."""
+        import ast
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.py"),
+                  encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        bare = [n.lineno for n in ast.walk(tree)
+                if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "flash"
+                and len(n.args) + len(n.keywords) < 2
+                and not any(isinstance(a, ast.Starred) for a in n.args)]
+        self.assertEqual(bare, [], "flash() without a kind on these lines of app.py")
+
+    def test_a_refusal_arrives_as_a_refusal(self):
+        r = self.client.post("/settings/remove-test-data", data={"confirm": "no"},
+                             follow_redirects=True)
+        html = r.get_data(as_text=True)
+        self.assertIn("Nothing was deleted", html)
+        self.assertRegex(html, r'<div class="toast warn"\s+role="alert">\s*Type REMOVE')
+        self.assertNotIn('class="toast ok"', html)
+
+    def test_a_success_arrives_as_a_success(self):
+        r = self.client.post("/drivers/add", data={"full_name": "Cy"}, follow_redirects=True)
+        self.assertRegex(r.get_data(as_text=True),
+                         r'<div class="toast ok"\s+role="status">\s*Driver &#39;Cy&#39; added')
+
+    # -- a start writes nothing (B23) ------------------------------------
+
+    def test_a_second_start_leaves_the_file_as_it_was(self):
+        def state():
+            con = sqlite3.connect(self.db_path)
+            try:
+                return {t: con.execute('SELECT * FROM "%s"' % t).fetchall()
+                        for (t,) in con.execute(
+                            "SELECT name FROM sqlite_master WHERE type = 'table'")}
+            finally:
+                con.close()
+        init_db()          # the fixture names its year by hand; a start derives it
+        before = state()
+        init_db()
+        after = state()
+        self.assertEqual([t for t in before if before[t] != after.get(t)], [],
+                         "a start changed these tables, the id counters included")
+
+    def test_a_missing_default_category_comes_back_and_only_that(self):
+        self.db.execute("DELETE FROM news_category WHERE name = 'tech'")
+        self.db.commit()
+        n = self.db.execute("SELECT COUNT(*) FROM news_category").fetchone()[0]
+        init_db()
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM news_category").fetchone()[0], n + 1)
+
+    # -- places before a result (B16) ------------------------------------
+
+    def test_no_medals_before_a_round_is_scored(self):
+        html = self._html("/formula-x/season5")             # running, no results
+        self.assertNotRegex(html, r'class="pos pos-sm pos-[123]"')
+        self.assertNotRegex(html, r'class="t-strong medal-[123]"')
+        html = self._html("/formula-x/season1")             # finished, a result
+        self.assertRegex(html, r'class="pos pos-sm pos-1"')
+
+    # -- carrying a grid is for a season that has not raced (B18) --------
+
+    def test_carry_is_offered_until_the_first_result_and_not_after(self):
+        db = self.db
+        db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
+                   "VALUES (6, 1, 1, 6, 0)")
+        db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) VALUES (60, 6, 1, 1)")
+        db.commit()
+        self.assertFalse(ifma_app.season_has_raced(6))
+        self.assertIn(">Carry the grid</a>", self._html("/formula-x/season6"))
+        # One constructor entered by hand, one result: it is a record now.
+        db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                   "team_name) VALUES (60, 2, 6, 2, 'Beta Racing')")
+        db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                   "finish_position, status) VALUES (60, 1, 60, 1, 'classified')")
+        db.commit()
+        ifma_app.invalidate_standings()
+        self.assertTrue(ifma_app.season_has_raced(6))
+        self.assertNotIn(">Carry the grid</a>", self._html("/formula-x/season6"))
+
+    def test_a_finished_season_never_offers_it(self):
+        # FX S2 is finished; S1 had Beta, which is not in S2.
+        self.assertTrue(ifma_app.season_has_raced(2))
+        self.assertNotIn(">Carry the grid</a>", self._html("/formula-x/season2"))
+        self.assertNotIn("Carry it at once", self._html("/teams/new?season_id=2"))
+
+    # -- a wrong address (U05) -------------------------------------------
+
+    def test_a_wrong_address_answers_in_the_apps_own_frame(self):
+        r = self.client.get("/formula-x/season99")
+        self.assertEqual(r.status_code, 404)
+        html = r.get_data(as_text=True)
+        self.assertIn("That page is not here", html)
+        self.assertIn('href="/"', html)
+        self.assertIn('id="toasts"', html, "the app's frame, not a bare page")
+
+    def test_a_form_address_opened_as_a_page_says_so(self):
+        r = self.client.get("/seasons/1/end")
+        self.assertEqual(r.status_code, 405)
+        self.assertIn("only takes a form", r.get_data(as_text=True))
+
+    # -- a form from another website (F04) -------------------------------
+
+    def test_a_post_from_another_site_is_refused_and_changes_nothing(self):
+        before = self._count("driver")
+        for origin in ("http://evil.example", "null", "http://localhost.evil.example",
+                       "http://127.0.0.1:9999"):
+            r = self.client.post("/drivers/1/delete", headers={"Origin": origin})
+            self.assertEqual(r.status_code, 403, origin)
+            self.assertIn("did not come from this app", r.get_data(as_text=True))
+            r = self.client.post("/drivers/add", data={"full_name": "Mallory"},
+                                 headers={"Origin": origin})
+            self.assertEqual(r.status_code, 403, origin)
+        self.assertEqual(self._count("driver"), before)
+
+    def test_the_apps_own_forms_still_post(self):
+        before = self._count("driver")
+        # A browser on this app names the app; the test client and a local
+        # script name nothing.
+        r = self.client.post("/drivers/add", data={"full_name": "Own"},
+                             headers={"Origin": "http://localhost"})
+        self.assertEqual(r.status_code, 302)
+        r = self.client.post("/drivers/add", data={"full_name": "Plain"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self._count("driver"), before + 2)
+
+    def test_reading_is_never_refused(self):
+        r = self.client.get("/drivers", headers={"Origin": "http://evil.example"})
+        self.assertEqual(r.status_code, 200)
+
+    # -- the stylesheet's part -------------------------------------------
+
+    def test_a_linked_tile_and_a_tab_are_not_dressed_as_links(self):
+        css = self._base_css()
+        self.assertIn("a.card.st, a.card.st:visited { color: inherit; text-decoration: none; }", css)
+        self.assertIn("a.tab-btn { text-decoration: none; }", css)
+
+    def test_the_flag_list_can_leave_its_panel_and_is_opaque(self):
+        css = self._base_css()
+        self.assertIn(".card:has(.flag-pop.open) { overflow: visible; z-index: 30; }", css)
+        self.assertRegex(css, r"\.flag-pop \{ max-height: 320px; overflow-y: auto; "
+                              r"background: rgb\(28, 31, 44\);")
+
+    def test_the_page_carries_its_own_tab_icon(self):
+        self.assertIn('<link rel="icon" href="data:image/svg+xml,', self._html("/"))
+
+    # -- flags -----------------------------------------------------------
+
+    def test_canada_has_its_leaf_and_bulgaria_its_three_bands(self):
+        ca = str(ifma_app.flag_svg("ca", 30))
+        self.assertIn('<path d="M15.00 4.90', ca)                 # the leaf's tip
+        self.assertIn('<rect width="7.5" height="21" fill="#d52b1e"/>', ca)
+        self.assertIn('<rect x="22.5" width="7.5" height="21" fill="#d52b1e"/>', ca)
+        bg = str(ifma_app.flag_svg("bg", 30))
+        for colour in ("#ffffff", "#00966e", "#d62612"):
+            self.assertIn('fill="%s"' % colour, bg)
+
+
 class TestTemplatesCompile(unittest.TestCase):
 
     def test_every_template_compiles(self):

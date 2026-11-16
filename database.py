@@ -1017,9 +1017,17 @@ def _seed_defaults(cur):
         ("driver_ban",     "#ff4d5e", 5),
         ("emergency_loan", "#ffb454", 4),
     ]
+    # Only a category that is not there is inserted. INSERT OR IGNORE on
+    # all ten did nothing visible - and moved the table's id counter by ten
+    # on every start, to 3,791 for eleven rows, so the database file
+    # changed each time the app opened and "has my data changed" could not
+    # be read off the file.
+    have = {r[0] for r in cur.execute("SELECT name FROM news_category")}
     for name, color, weight in categories:
+        if name in have:
+            continue
         cur.execute(
-            "INSERT OR IGNORE INTO news_category (name, color, weight) VALUES (?, ?, ?)",
+            "INSERT INTO news_category (name, color, weight) VALUES (?, ?, ?)",
             (name, color, weight),
         )
 

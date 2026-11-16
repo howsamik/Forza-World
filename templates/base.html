@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{% block title %}IFMA{% endblock %} · IFMA Motorsport</title>
+{#  The tab's icon, in the page itself: no file, no request, and no
+    "404 /favicon.ico" in the log for every page opened.  #}
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2314171f'/%3E%3Cpath d='M7 20V5.4c2.4-1.6 4.7 1.6 7.1 0s3.9 0 3.9 0v7.9c-2.4 1.6-4.7-1.6-7.1 0s-3.9 0-3.9 0' fill='none' stroke='%23ffd166' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 {#  The upright face is fetched with the document rather than after the
     stylesheet is parsed. It is 875KB, and discovering it late is what
     made the hero wordmark and every link in the bar visibly re-lay
@@ -1162,6 +1165,7 @@ tr.row-shine > td {
            font-weight: 700; letter-spacing: .02em; cursor: pointer; border: 0;
            background: transparent; color: var(--text-2); font-family: var(--font);
            transition: all var(--dur-base) var(--ease-oneui); }
+a.tab-btn { text-decoration: none; }
 .tab-btn:hover { color: var(--text-1); background: var(--surface-1); }
 .tab-btn.active { background: rgba(255,255,255,.15); color: #fff;
                   box-shadow: 0 2px 10px -2px rgba(0,0,0,.6), inset 0 1px 0 var(--edge-light),
@@ -1803,6 +1807,10 @@ tr.row-shine > td {
    instead of compacting them. */
 .widget.stat { container-type: inline-size; container-name: tile; }
 .widget.stat > .card.st { height: 100%; overflow: hidden; }
+/* A tile that links somewhere is an <a>, and nothing told it so: the
+   number and its line came out in the browser's link blue, underlined,
+   and purple once visited. */
+a.card.st, a.card.st:visited { color: inherit; text-decoration: none; }
 
 .st-in {
   height: 100%; padding: 14px 16px; display: flex; align-items: center;
@@ -3455,6 +3463,16 @@ body.nav-top .topbar { display: flex; }
             box-shadow: var(--shadow-3), inset 0 1px 0 var(--edge-light);
             padding: 12px; max-height: 300px; overflow: auto; }
 .flag-pop.open { display: block; }
+/* A card clips what leaves it, and the list is taller than the "New
+   driver" panel it opens in: 8 of 63 flags showed, with the list's own
+   scrollbar in the part cut off. While the list is open its card lets
+   it out, and sits above the cards after it. */
+.card:has(.flag-pop.open) { overflow: visible; z-index: 30; }
+/* And opaque. Its card is glass, so the list's own blur only ever saw the
+   inside of that card: where the list hangs below it, the page behind
+   showed through at full sharpness, numbers and all. */
+.flag-pop { max-height: 320px; overflow-y: auto; background: rgb(28, 31, 44);
+            backdrop-filter: none; -webkit-backdrop-filter: none; }
 .flag-search { width: 100%; margin-bottom: 10px; padding: 9px 12px; background: rgba(0,0,0,.3);
                border: 1px solid var(--stroke); border-radius: var(--r-sm); color: var(--text-1);
                font-family: var(--font); outline: none; }
@@ -4091,14 +4109,15 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
 
 {# ══ Flash messages as toasts ═════════════════════════════════════ #}
 <div class="toasts" id="toasts">
-  {% with messages = get_flashed_messages() %}
-    {% for m in messages %}
-      {% set lower = m.lower() %}
-      <div class="toast
-        {%- if '[warning]' in lower or 'cannot' in lower or 'required' in lower or 'conflict' in lower or 'already' in lower %} warn
-        {%- elif '[alert]' in lower or 'error' in lower or 'not found' in lower or 'not available' in lower %} alert
-        {%- elif '[ok]' in lower or 'created' in lower or 'updated' in lower or 'added' in lower or 'signed' in lower or 'recorded' in lower or 'granted' in lower or 'registered' in lower or 'deleted' in lower or 'repaid' in lower %} ok
-        {%- endif %}">
+  {#  A message says what kind it is: flash(text, "ok" | "warn" | "alert"
+      | "info"). The kind used to be guessed here from the words, which is
+      how "Type REMOVE to confirm. Nothing was deleted." arrived dressed
+      as a success - it contains "deleted". A message with no kind is
+      shown plain, and test_rules holds every flash() in app.py to one.  #}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for kind, m in messages %}
+      <div class="toast{{ ' ' ~ kind if kind in ('ok', 'warn', 'alert') }}"
+           role="{{ 'alert' if kind in ('warn', 'alert') else 'status' }}">
         {{ m.replace('[WARNING]', '⚠').replace('[ALERT]', '⛔').replace('[OK]', '✓') }}
         <button class="toast-x" aria-label="Dismiss">✕</button>
       </div>

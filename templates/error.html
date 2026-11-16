@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page %}
+
+{#  A wrong address, an address that only takes a form, or a crash - shown
+    in the app's own frame, so the bar is still there and there is a way
+    back. Says what happened and what to do next; nothing else.  #}
+<div class="page-head reveal">
+  <div>
+    <h1 class="page-title">{{ title }}</h1>
+    <p class="page-sub">{{ text }}</p>
+  </div>
+</div>
+
+<div class="card reveal" style="max-width:640px">
+  <div class="card-pad" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+    <a class="btn btn-primary" href="{{ url_for('index') }}"><svg><use href="#i-dash"/></svg>Dashboard</a>
+    <a class="btn btn-ghost" href="{{ url_for('list_championships') }}"><svg><use href="#i-trophy"/></svg>Championships</a>
+    <a class="btn btn-ghost" href="{{ url_for('timeline') }}"><svg><use href="#i-season"/></svg>Timeline</a>
+    <button class="btn btn-ghost" type="button" onclick="history.back()"><svg><use href="#i-back"/></svg>Back</button>
+    <span class="sort-note" style="margin-left:auto">{{ code }}</span>
+  </div>
+</div>
+
+{% endblock %}

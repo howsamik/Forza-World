@@ -36,10 +36,14 @@
           <a class="flag-tag" href="{{ url_for('new_team', franchise_id=f.id, season_id=season.id, back=back) }}">{{ flag_svg(f.country, 16) }} {{ f.original_name }}</a>
           {% endfor %}
         </div>
-        {#  All of them at once, drivers included, instead of one by one.  #}
+        {#  All of them at once, drivers included, instead of one by one -
+            while the season has not raced. After that it is a record, and
+            a constructor is still entered into it one at a time, above.  #}
+        {% if carry_left %}
         <div class="hint" style="margin-top:12px">
           <a class="btn btn-primary btn-sm" href="{{ url_for('carry_grid', sid=season.id) }}">Carry {{ 'all ' ~ carry_left if carry_left > 1 else 'it' }} at once</a>
           &nbsp;Enters {{ 'them all' if carry_left > 1 else 'it' }} with last season's line-up{{ 's' if carry_left > 1 }}, from one form.</div>
+        {% endif %}
         {% else %}
         <div class="fact">Nobody left to carry over<small>{% if prev %}Every constructor from season {{ prev.season_number }} is already entered, or none raced it.{% else %}There is no earlier season to carry from.{% endif %}</small></div>
         {% endif %}

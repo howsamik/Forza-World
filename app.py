@@ -328,6 +328,13 @@ def _cross_small(cx, cy, fill="#ff0000"):
 # the 30x21 field; flag_svg checks this before FLAG_ART, so a code here
 # overrides a simpler entry there.
 FLAG_DRAWN = {
+    # Canada. The banded table drew it as three equal red-white-red
+    # stripes, which is nobody's flag: the pales are a quarter each and
+    # the leaf is the flag.
+    "ca": ('<rect width="30" height="21" fill="#ffffff"/>'
+           '<rect width="7.5" height="21" fill="#d52b1e"/>'
+           '<rect x="22.5" width="7.5" height="21" fill="#d52b1e"/>'
+           '<path d="M15.00 4.90 L16.20 7.20 L17.70 6.50 L17.10 9.30 L19.70 8.00 L19.10 9.70 L20.40 10.30 L17.40 12.60 L18.00 13.70 L15.45 13.20 L15.45 16.10 L14.55 16.10 L14.55 13.20 L12.00 13.70 L12.60 12.60 L9.60 10.30 L10.90 9.70 L10.30 8.00 L12.90 9.30 L12.30 6.50 L13.80 7.20 Z" fill="#d52b1e"/>'),
     # ── Europe ──────────────────────────────────────────────────────
     "cz": ('<rect width="30" height="21" fill="#ffffff"/>'
            '<rect y="10.5" width="30" height="10.5" fill="#d7141a"/>'
@@ -810,10 +817,72 @@ MAX_UPLOAD_BYTES = 6 * 1024 * 1024  # 6 MB
 app.config["MAX_CONTENT_LENGTH"] = 8 * MAX_UPLOAD_BYTES
 
 
+def _error_page(code, title, text):
+    """A wrong turn, shown inside the app with the way back - not the
+    browser's bare "Not Found" on white, with no bar and nowhere to go."""
+    try:
+        return render_template("error.html", code=code, title=title, text=text), code
+    except Exception:                             # noqa: BLE001 - last resort
+        # The page frame itself needs the database. If that is what broke,
+        # say so plainly rather than fail a second time.
+        return ("<!doctype html><title>%s</title><body style='font:16px sans-serif;"
+                "background:#14171f;color:#e8ebf2;padding:48px'><h1>%s</h1><p>%s</p>"
+                "<p><a style='color:#ffd166' href='/'>Back to the dashboard</a></p>"
+                % (title, title, text)), code
+
+
+@app.before_request
+def _own_forms_only():
+    """Refuse a form post that came from another website.
+
+    The app has no login because it answers to one person on one machine.
+    But a browser will send a form to 127.0.0.1 from ANY page that is open
+    in it, and the app could not tell the difference: on 2026-11-15 a
+    delete posted with another site's address in its Origin header went
+    through. A browser states where a post comes from; if it names
+    somewhere that is not this app, the post is refused before any route
+    sees it. No Origin at all is the test client or a script on this
+    machine, which is not what this guards against.
+    """
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    origin = request.headers.get("Origin")
+    if origin is None:
+        return None
+    if urlsplit(origin).netloc == request.host:
+        return None
+    return _error_page(403, "That did not come from this app",
+                       "A form was sent here from another page, so it was "
+                       "refused and nothing was changed. Use the app's own "
+                       "pages to make changes.")
+
+
+@app.errorhandler(404)
+def _not_found(_e):
+    return _error_page(404, "That page is not here",
+                       "The address may be mistyped, or what it named has been "
+                       "deleted since the link was made.")
+
+
+@app.errorhandler(405)
+def _not_allowed(_e):
+    return _error_page(405, "That address only takes a form",
+                       "It is where a form is sent, not a page to open. "
+                       "Go back and use the button on the page it belongs to.")
+
+
+@app.errorhandler(500)
+def _crashed(_e):
+    return _error_page(500, "Something went wrong on this page",
+                       "Nothing was saved by this request. The window that "
+                       "runs IFMA shows what happened; the rest of the app "
+                       "still works.")
+
+
 @app.errorhandler(413)
 def _too_large(_e):
     flash("That upload is too large - %d MB is the limit per file."
-          % (MAX_UPLOAD_BYTES // (1024 * 1024)))
+          % (MAX_UPLOAD_BYTES // (1024 * 1024)), "warn")
     return redirect(request.referrer or url_for("index")), 302
 
 
@@ -841,7 +910,7 @@ def posted_colour(key, keep=None):
     if COLOUR.match(raw):
         return raw
     flash("'%s' is not a colour the app can use - write it as #rgb or "
-          "#rrggbb. The colour was left as it was." % raw[:40])
+          "#rrggbb. The colour was left as it was." % raw[:40], "warn")
     return keep
 
 
@@ -2037,9 +2106,9 @@ def _safe_delete(table, pk_col, pk_val, redirect_target, **values):
     try:
         db.execute(f"DELETE FROM {table} WHERE {pk_col} = ?", (pk_val,))
         db.commit()
-        flash(f"Record deleted from {table}.")
+        flash(f"Record deleted from {table}.", "ok")
     except sqlite3.IntegrityError:
-        flash("Cannot delete: this record has dependent data. Remove child records first.")
+        flash("Cannot delete: this record has dependent data. Remove child records first.", "warn")
     return redirect(url_for(redirect_target, **values))
 
 
@@ -2755,7 +2824,8 @@ def add_champ_image(cid):
                             request.form.getlist("caption"),
                             championship_id=cid)
     flash(f"{n} picture{'' if n == 1 else 's'} added." if n
-          else "Nothing was added - pick a PNG, JPG, GIF or WEBP.")
+          else "Nothing was added - pick a PNG, JPG, GIF or WEBP.",
+          "ok" if n else "warn")
     return redirect(url_for("championship_hub", cid=cid) + "#gallery")
 
 
@@ -2765,7 +2835,8 @@ def add_season_image(sid):
                             request.form.getlist("caption"),
                             season_id=sid)
     flash(f"{n} picture{'' if n == 1 else 's'} added." if n
-          else "Nothing was added - pick a PNG, JPG, GIF or WEBP.")
+          else "Nothing was added - pick a PNG, JPG, GIF or WEBP.",
+          "ok" if n else "warn")
     return redirect(url_for("season_detail", sid=sid) + "#gallery")
 
 
@@ -2774,12 +2845,12 @@ def delete_gallery_image(gid):
     db = get_flask_db()
     row = db.execute("SELECT * FROM gallery_image WHERE id = ?", (gid,)).fetchone()
     if row is None:
-        flash("That picture is already gone.")
+        flash("That picture is already gone.", "alert")
         return redirect(request.referrer or url_for("index"))
     db.execute("DELETE FROM gallery_image WHERE id = ?", (gid,))
     db.commit()
     delete_upload(row["image"])       # only after the row is certainly gone
-    flash("Picture removed.")
+    flash("Picture removed.", "ok")
     if row["season_id"]:
         return redirect(url_for("season_detail", sid=row["season_id"]) + "#gallery")
     return redirect(url_for("championship_hub", cid=row["championship_id"]) + "#gallery")
@@ -3415,7 +3486,7 @@ def bulk_fastest_laps():
                 "(SELECT id FROM race_result WHERE race_id = ?)", (race["id"],))
         invalidate_standings()
         db.commit()
-        flash("Fastest laps saved - %d set, %d cleared." % (set_n, cleared_n))
+        flash("Fastest laps saved - %d set, %d cleared." % (set_n, cleared_n), "ok")
         return redirect(url_for("bulk_fastest_laps", season_id=season_id))
 
     season_id = request.args.get("season_id", type=int)
@@ -3518,10 +3589,11 @@ def bulk_liveries():
         db.commit()
         if refused:
             flash("Not saved, because %s not a colour (#rgb or #rrggbb): %s." % (
-                "it is" if len(refused) == 1 else "they are", ", ".join(refused[:6])))
+                "it is" if len(refused) == 1 else "they are", ", ".join(refused[:6])), "warn")
         flash("Liveries saved - %d season entr%s updated." % (
             touched, "y" if touched == 1 else "ies") if touched
-              else "Nothing changed - no colour was edited.")
+              else "Nothing changed - no colour was edited.",
+              "ok" if touched else "info")
         return redirect(url_for("bulk_liveries"))
 
     rows = []
@@ -3569,7 +3641,7 @@ def bulk_circuits():
                 rating = COALESCE(?, rating) WHERE id = ?""", vals + (i,))
             n += 1
         db.commit()
-        flash("Circuit specs saved — %d circuits updated." % n)
+        flash("Circuit specs saved — %d circuits updated." % n, "ok")
         return redirect(url_for("bulk_circuits"))
     circuits = db.execute("SELECT * FROM circuit ORDER BY name").fetchall()
     return render_template("bulk_circuits.html", circuits=circuits)
@@ -3590,7 +3662,7 @@ def bulk_laps():
             db.execute("UPDATE race SET laps_count = ? WHERE id = ?", (v, key[5:]))
             n += 1
         db.commit()
-        flash("Lap counts saved — %d rounds updated." % n)
+        flash("Lap counts saved — %d rounds updated." % n, "ok")
         return redirect(url_for("bulk_laps", season_id=request.form.get("season_id", type=int)))
 
     season_id = request.args.get("season_id", type=int)
@@ -3861,7 +3933,7 @@ def championship_hub(cid):
     db = get_flask_db()
     ch = db.execute(CHAMP_SQL + " WHERE championship.id = ?", (cid,)).fetchone()
     if ch is None:
-        flash("Championship not found.")
+        flash("Championship not found.", "alert")
         return redirect(url_for("list_championships"))
     lg = LEAGUES.get(ch["tier"], LEAGUES[3])
 
@@ -4292,7 +4364,7 @@ def add_champ_showcar(cid):
     key = request.form.get("showcar", "").strip() or None
     image = save_upload(request.files.get("image"), "showcar")
     if not key and not image:
-        flash("Pick a blueprint or upload a photo of the car.")
+        flash("Pick a blueprint or upload a photo of the car.", "warn")
         return redirect(url_for("championship_hub", cid=cid) + "#showcar")
     db.execute(
         "INSERT INTO champ_showcar (championship_id, era_id, season_id, label, showcar, image) "
@@ -4301,7 +4373,7 @@ def add_champ_showcar(cid):
          request.form.get("season_id", type=int) or None,
          request.form.get("label", "").strip() or None, key, image))
     db.commit()
-    flash("Showcar saved.")
+    flash("Showcar saved.", "ok")
     return redirect(url_for("championship_hub", cid=cid) + "#showcar")
 
 
@@ -4314,7 +4386,7 @@ def delete_champ_showcar(cid, sid):
         delete_upload(row["image"])
         db.execute("DELETE FROM champ_showcar WHERE id = ?", (sid,))
         db.commit()
-        flash("Showcar removed.")
+        flash("Showcar removed.", "ok")
     return redirect(url_for("championship_hub", cid=cid) + "#showcar")
 
 
@@ -4324,7 +4396,7 @@ def add_championship():
     tier = request.form.get("tier", 1, type=int)
     slp = request.form.get("slp_rules_preset", "").strip() or None
     if not name:
-        flash("Championship name is required.")
+        flash("Championship name is required.", "warn")
         return redirect(url_for("list_championships"))
     db = get_flask_db()
     cur = db.execute(
@@ -4338,7 +4410,7 @@ def add_championship():
                (cur.lastrowid,))
     db.commit()
     flash(f"Championship '{name}' created, with a first era, 'Era 1' - "
-          "set its spec and rules on the Eras page.")
+          "set its spec and rules on the Eras page.", "ok")
     return redirect(url_for("list_championships"))
 
 
@@ -4350,7 +4422,7 @@ def edit_championship(cid):
         tier = request.form.get("tier", 1, type=int)
         slp = request.form.get("slp_rules_preset", "").strip() or None
         if not name:
-            flash("Championship name is required.")
+            flash("Championship name is required.", "warn")
             return redirect(url_for("edit_championship", cid=cid))
         existing = db.execute(
             "SELECT logo_image, showcar_image, accent_color FROM championship WHERE id = ?",
@@ -4382,11 +4454,11 @@ def edit_championship(cid):
              car_img, cid),
         )
         db.commit()
-        flash("Championship updated.")
+        flash("Championship updated.", "ok")
         return redirect(url_for("list_championships"))
     row = db.execute("SELECT * FROM championship WHERE id = ?", (cid,)).fetchone()
     if row is None:
-        flash("Championship not found.")
+        flash("Championship not found.", "alert")
         return redirect(url_for("list_championships"))
     eras = get_flask_db().execute("""
         SELECT e.id, e.name, (SELECT COUNT(*) FROM season s WHERE s.era_id = e.id) AS n
@@ -4497,13 +4569,13 @@ def add_era():
     name = request.form.get("name", "").strip()
     champ_id = request.form.get("championship_id", type=int)
     if not name or not champ_id:
-        flash("An era needs a name and a championship.")
+        flash("An era needs a name and a championship.", "warn")
         return redirect(url_for("list_eras"))
     db = get_flask_db()
     cur = db.execute("INSERT INTO era (championship_id, name) VALUES (?, ?)",
                      (champ_id, name))
     db.commit()
-    flash(f"Era '{name}' created - now set what it brings.")
+    flash(f"Era '{name}' created - now set what it brings.", "ok")
     return redirect(url_for("edit_era", eid=cur.lastrowid))
 
 
@@ -4512,17 +4584,17 @@ def edit_era(eid):
     db = get_flask_db()
     era = db.execute("SELECT * FROM era WHERE id = ?", (eid,)).fetchone()
     if era is None:
-        flash("Era not found.")
+        flash("Era not found.", "alert")
         return redirect(url_for("list_eras"))
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         champ_id = request.form.get("championship_id", type=int)
         if not name or not champ_id:
-            flash("An era needs a name and a championship.")
+            flash("An era needs a name and a championship.", "warn")
             return redirect(url_for("edit_era", eid=eid))
         scheme = request.form.get("points_scheme", "").strip() or None
         if scheme and _parse_scheme(scheme) is None:
-            flash("Points scoring must be whole numbers separated by commas.")
+            flash("Points scoring must be whole numbers separated by commas.", "warn")
             return redirect(url_for("edit_era", eid=eid))
         if scheme:
             scheme = ",".join(str(p) for p in _parse_scheme(scheme))
@@ -4550,7 +4622,7 @@ def edit_era(eid):
         db.commit()
         flash("Era saved." + (f" {followed} season setting%s now match the era "
                               "and follow it again." % ("" if followed == 1 else "s")
-                              if followed else ""))
+                              if followed else ""), "ok")
         return redirect(url_for("edit_era", eid=eid))
 
     championships = db.execute(
@@ -4581,11 +4653,11 @@ def delete_era(eid):
         db.execute("DELETE FROM era_rule_value WHERE era_id = ?", (eid,))
         db.execute("DELETE FROM era WHERE id = ?", (eid,))
         db.commit()
-        flash("Era deleted.")
+        flash("Era deleted.", "ok")
     except sqlite3.IntegrityError:
         db.rollback()
         flash("Cannot delete this era: seasons still use it. Move them to "
-              "another era first.")
+              "another era first.", "warn")
     return redirect(url_for("list_eras"))
 
 
@@ -5252,7 +5324,7 @@ def banned_but_racing(season_id, championship_id=None):
 def add_penalty_kind():
     name = request.form.get("name", "").strip()
     if not name:
-        flash("A penalty needs a name.")
+        flash("A penalty needs a name.", "warn")
         return redirect(url_for("settings"))
     pts = max(0, request.form.get("points", type=int) or 0)
     db = get_flask_db()
@@ -5261,7 +5333,7 @@ def add_penalty_kind():
         (name, pts, request.form.get("description", "").strip() or None))
     db.commit()
     flash("Penalty '%s' added, worth %d point%s."
-          % (name, pts, "" if pts == 1 else "s"))
+          % (name, pts, "" if pts == 1 else "s"), "ok")
     return redirect(url_for("settings"))
 
 
@@ -5274,7 +5346,7 @@ def edit_penalty_kind(pid):
     """
     name = request.form.get("name", "").strip()
     if not name:
-        flash("A penalty needs a name.")
+        flash("A penalty needs a name.", "warn")
         return redirect(url_for("settings"))
     db = get_flask_db()
     db.execute(
@@ -5283,7 +5355,7 @@ def edit_penalty_kind(pid):
          request.form.get("description", "").strip() or None, pid))
     db.commit()
     flash("Penalty updated. Results already recorded keep the points they "
-          "were given.")
+          "were given.", "ok")
     return redirect(url_for("settings"))
 
 
@@ -5293,12 +5365,12 @@ def archive_penalty_kind(pid):
     db = get_flask_db()
     row = db.execute("SELECT * FROM penalty_kind WHERE id = ?", (pid,)).fetchone()
     if row is None:
-        flash("Penalty not found.")
+        flash("Penalty not found.", "alert")
         return redirect(url_for("settings"))
     now = 0 if row["is_archived"] else 1
     db.execute("UPDATE penalty_kind SET is_archived = ? WHERE id = ?", (now, pid))
     db.commit()
-    flash("Penalty '%s' %s." % (row["name"], "archived" if now else "restored"))
+    flash("Penalty '%s' %s." % (row["name"], "archived" if now else "restored"), "ok")
     return redirect(url_for("settings"))
 
 
@@ -5311,11 +5383,11 @@ def delete_penalty_kind(pid):
         (pid,)).fetchone()["c"]
     if used:
         flash("That penalty is on %d result%s - archive it instead, so the "
-              "history stays intact." % (used, "" if used == 1 else "s"))
+              "history stays intact." % (used, "" if used == 1 else "s"), "warn")
         return redirect(url_for("settings"))
     db.execute("DELETE FROM penalty_kind WHERE id = ?", (pid,))
     db.commit()
-    flash("Penalty deleted.")
+    flash("Penalty deleted.", "ok")
     return redirect(url_for("settings"))
 
 
@@ -5804,6 +5876,18 @@ def season_board(sid):
         "banned_racing": banned_but_racing(sid),
     }
 
+def season_has_raced(season_id):
+    """True once a season is over or holds a result. From then on it is a
+    record, and nothing offers to carry a grid into it."""
+    db = get_flask_db()
+    row = db.execute("SELECT is_completed FROM season WHERE id = ?", (season_id,)).fetchone()
+    if row is None or row["is_completed"]:
+        return True
+    return db.execute(
+        "SELECT 1 FROM race_result rr JOIN race ra ON ra.id = rr.race_id "
+        "WHERE ra.season_id = ? LIMIT 1", (season_id,)).fetchone() is not None
+
+
 @app.route("/seasons")
 def list_seasons():
     """The list page is gone; the timeline is the index of seasons.
@@ -5823,7 +5907,7 @@ def season_by_id(sid):
     link printed until now."""
     slug, n = season_address(sid)
     if slug is None:
-        flash("Season not found.")
+        flash("Season not found.", "alert")
         return redirect(url_for("timeline"))
     return redirect(url_for("season_detail", champ=slug, n=n))
 
@@ -5842,7 +5926,7 @@ def add_season():
     end_year_id = posted_year_id("end_year_number", "end_year_id")
     back = request.form.get("back") or url_for("list_championships")
     if not era_id or not year_id or season_number is None:
-        flash("Era, year, and season number are required.")
+        flash("Era, year, and season number are required.", "warn")
         return redirect(back)
     db = get_flask_db()
     db.execute(
@@ -5856,7 +5940,7 @@ def add_season():
     # Nothing to copy: a new season plays by its era's spec, scoring and
     # rules until its edit page says otherwise.
     db.commit()
-    flash(f"Season #{season_number} created.")
+    flash(f"Season #{season_number} created.", "ok")
     return redirect(url_for("season_detail", sid=new_id))
 
 
@@ -5875,11 +5959,11 @@ def edit_season(sid):
         year_id = posted_year_id("year_number", "year_id")
         season_number = request.form.get("season_number", type=int)
         if not era_id or not year_id or season_number is None:
-            flash("A season needs an era, a starting year and a number.")
+            flash("A season needs an era, a starting year and a number.", "warn")
             return redirect(url_for("edit_season", sid=sid))
         scheme = request.form.get("points_scheme", "").strip() or None
         if scheme and _parse_scheme(scheme) is None:
-            flash("Points scoring must be whole numbers separated by commas.")
+            flash("Points scoring must be whole numbers separated by commas.", "warn")
             return redirect(url_for("edit_season", sid=sid))
         if scheme:
             scheme = ",".join(str(p) for p in _parse_scheme(scheme))
@@ -5915,7 +5999,7 @@ def edit_season(sid):
         # redirect below is built from what was just written, not from what
         # was read at the top of the request.
         g.pop("_season_addr", None)
-        flash("Season updated.")
+        flash("Season updated.", "ok")
         return redirect(url_for("season_detail", sid=sid))
 
     era = db.execute("SELECT * FROM era WHERE id = ?", (row["era_id"],)).fetchone()
@@ -5948,11 +6032,11 @@ def delete_season(sid):
         db.execute("DELETE FROM season_rule_state WHERE season_id = ?", (sid,))
         db.execute("DELETE FROM season WHERE id = ?", (sid,))
         db.commit()
-        flash("Season deleted.")
+        flash("Season deleted.", "ok")
     except sqlite3.IntegrityError:
         db.rollback()
         flash("Cannot delete this season: it still has races, entries or "
-              "results. Remove those first.")
+              "results. Remove those first.", "warn")
     return redirect(url_for("championship_hub", cid=row["cid"]))
 
 
@@ -6067,21 +6151,30 @@ def season_detail(champ, n):
 
     # How many of last season's constructors are not in this one yet -
     # what "Carry the grid" would still bring.
+    #
+    # Offered only while this season has not raced. "A constructor from
+    # the season before is not in this one" is true for ever once a team
+    # has left, so the loudest button on twenty finished seasons proposed
+    # to change history.
     neighbours = season_neighbours(sid, season["champ_id"])
     carry_left = 0
-    if neighbours[0] is not None:
+    if neighbours[0] is not None and not season_has_raced(sid):
         carry_left = db.execute(
             "SELECT COUNT(*) FROM team_entry p WHERE p.season_id = ? "
             "AND p.franchise_id NOT IN (SELECT franchise_id FROM team_entry "
             "WHERE season_id = ?)", (neighbours[0]["id"], sid)).fetchone()[0]
 
+    board = season_board(sid)
     return render_template("season_detail.html", season=season, races=races,
+                           # Places mean something once a round is scored,
+                           # or the season is over and its order recorded.
+                           placed=bool(board["scored"] or season["is_completed"]),
                            season_images=gallery_for(season_id=sid),
                            results_by_race=results_by_race, standings=standings,
                            teams=teams, staff_in_post=staff_in_post,
                            rules_in_force=rules_in_force, spec_in_force=spec_in_force,
                            fl_on=fl_on, pen_on=pen_on,
-                           ban_at=penalty_threshold(sid), board=season_board(sid),
+                           ban_at=penalty_threshold(sid), board=board,
                            all_circuits=db.execute(
                                "SELECT id, name, gp_tag FROM circuit "
                                "ORDER BY name COLLATE NOCASE").fetchall(),
@@ -6109,13 +6202,13 @@ def build_season_calendar(sid):
     ids = request.form.getlist("circuit_ids", type=int)
     ids = [c for c in ids if c]
     if not ids:
-        flash("Pick at least one circuit.")
+        flash("Pick at least one circuit.", "warn")
         return redirect(url_for("season_detail", sid=sid))
 
     known = {r["id"] for r in db.execute("SELECT id FROM circuit")}
     unknown = [c for c in ids if c not in known]
     if unknown:
-        flash("Ignored %d circuit(s) that do not exist." % len(unknown))
+        flash("Ignored %d circuit(s) that do not exist." % len(unknown), "warn")
         ids = [c for c in ids if c in known]
 
     start = (db.execute("SELECT COALESCE(MAX(round_number), 0) AS n FROM race "
@@ -6134,7 +6227,7 @@ def build_season_calendar(sid):
     db.commit()
     flash("Calendar extended - %d round%s added, numbered %d to %d."
           % (made, "" if made == 1 else "s", start, start + made - 1)
-          if made else "No rounds added.")
+          if made else "No rounds added.", "ok" if made else "warn")
     return redirect(url_for("season_detail", sid=sid))
 
 
@@ -6177,7 +6270,7 @@ def save_season_scoring(sid):
     bits.append("penalty points %s" % ("counted" if pen else "not counted"))
     if pen and threshold:
         bits.append("ban at %d" % threshold)
-    flash("Scoring updated - " + ", ".join(bits) + ".")
+    flash("Scoring updated - " + ", ".join(bits) + ".", "ok")
     return redirect(url_for("season_detail", sid=sid))
 
 
@@ -6186,10 +6279,10 @@ def end_season(sid):
     """Trigger end-of-season processing."""
     result = process_season_end(sid)
     if "error" in result:
-        flash(f"Error: {result['error']}")
+        flash(f"Error: {result['error']}", "alert")
     else:
         for evt in result["events"]:
-            flash(evt)
+            flash(evt, "ok")
     return redirect(url_for("season_detail", sid=sid))
 
 
@@ -6222,12 +6315,12 @@ def add_circuit():
     name = request.form.get("name", "").strip()
     gp_tag = request.form.get("gp_tag", "").strip()
     if not name:
-        flash("Circuit name is required.")
+        flash("Circuit name is required.", "warn")
         return redirect(url_for("list_circuits"))
     if not gp_tag:
         # A results table has one column per round; without the short
         # name that column has nothing readable to put in its head.
-        flash("A GP tag is required - the short name results tables use.")
+        flash("A GP tag is required - the short name results tables use.", "warn")
         return redirect(url_for("list_circuits"))
     db = get_flask_db()
     layout = save_upload(request.files.get("layout_image"), "circuit")
@@ -6252,7 +6345,7 @@ def add_circuit():
         ),
     )
     db.commit()
-    flash(f"Circuit '{name}' created.")
+    flash(f"Circuit '{name}' created.", "ok")
     return redirect(url_for("list_circuits"))
 
 
@@ -6292,11 +6385,11 @@ def edit_circuit(cid):
             ),
         )
         db.commit()
-        flash("Circuit updated.")
+        flash("Circuit updated.", "ok")
         return redirect(url_for("list_circuits"))
     row = db.execute("SELECT * FROM circuit WHERE id = ?", (cid,)).fetchone()
     if row is None:
-        flash("Circuit not found.")
+        flash("Circuit not found.", "alert")
         return redirect(url_for("list_circuits"))
     drivers = db.execute("SELECT id, full_name FROM driver ORDER BY full_name").fetchall()
     return render_template(
@@ -6476,7 +6569,7 @@ def list_drivers():
 def add_driver():
     name = request.form.get("full_name", "").strip()
     if not name:
-        flash("Driver name is required.")
+        flash("Driver name is required.", "warn")
         return redirect(url_for("list_drivers"))
     db = get_flask_db()
     db.execute(
@@ -6491,7 +6584,7 @@ def add_driver():
         ),
     )
     db.commit()
-    flash(f"Driver '{name}' added.")
+    flash(f"Driver '{name}' added.", "ok")
     return redirect(url_for("list_drivers"))
 
 
@@ -6503,7 +6596,7 @@ def driver_profile(did):
     back = local_path(request.args.get("back"))
     driver = db.execute("SELECT * FROM driver WHERE id = ?", (did,)).fetchone()
     if driver is None:
-        flash("Driver not found.")
+        flash("Driver not found.", "alert")
         return redirect(url_for("list_drivers"))
 
     career = db.execute("""
@@ -6585,7 +6678,7 @@ def edit_driver(did):
             ),
         )
         db.commit()
-        flash("Driver updated.")
+        flash("Driver updated.", "ok")
         # Back to the list exactly as it was left - sort, filter, search -
         # with the saved row put back where it was on screen and lit for
         # a moment. With no return address, the list still opens on its
@@ -6594,7 +6687,7 @@ def edit_driver(did):
         return redirect(with_query(back, row=did, shine=1))
     row = db.execute("SELECT * FROM driver WHERE id = ?", (did,)).fetchone()
     if row is None:
-        flash("Driver not found.")
+        flash("Driver not found.", "alert")
         return redirect(url_for("list_drivers"))
     return render_template("edit_driver.html", driver=row,
                            back=local_path(request.args.get("back")))
@@ -7098,7 +7191,7 @@ def list_staff():
 def add_staff():
     name = request.form.get("full_name", "").strip()
     if not name:
-        flash("Staff name is required.")
+        flash("Staff name is required.", "warn")
         return redirect(url_for("list_staff"))
     db = get_flask_db()
     db.execute(
@@ -7115,7 +7208,7 @@ def add_staff():
         ),
     )
     db.commit()
-    flash(f"Staff member '{name}' added.")
+    flash(f"Staff member '{name}' added.", "ok")
     return redirect(url_for("list_staff"))
 
 
@@ -7130,7 +7223,7 @@ def _staff_profile_page(sid, appt_form=None, status=200):
     db = get_flask_db()
     person = db.execute("SELECT * FROM staff WHERE id = ?", (sid,)).fetchone()
     if person is None:
-        flash("Staff member not found.")
+        flash("Staff member not found.", "alert")
         return redirect(url_for("list_staff"))
 
     label, color, overridden = staff_tier(person)
@@ -7200,12 +7293,12 @@ def edit_staff(sid):
             ),
         )
         db.commit()
-        flash("Staff member updated.")
+        flash("Staff member updated.", "ok")
         return redirect(url_for("staff_profile", sid=sid))
 
     row = db.execute("SELECT * FROM staff WHERE id = ?", (sid,)).fetchone()
     if row is None:
-        flash("Staff member not found.")
+        flash("Staff member not found.", "alert")
         return redirect(url_for("list_staff"))
     return render_template(
         "edit_staff.html", person=row,
@@ -7230,7 +7323,7 @@ def add_appointment(sid):
     values = _appointment_form_values(request.form)
     error = _validate_appointment(values)
     if error:
-        flash(error)
+        flash(error, "warn")
         # Hand the input back with the panel open, rather than dropping it.
         return _staff_profile_page(sid, appt_form=values, status=400)
     db.execute(
@@ -7246,7 +7339,7 @@ def add_appointment(sid):
         ),
     )
     db.commit()
-    flash("Appointment added.")
+    flash("Appointment added.", "ok")
     return redirect(url_for("staff_profile", sid=sid))
 
 
@@ -7255,14 +7348,14 @@ def edit_appointment(aid):
     db = get_flask_db()
     appt = db.execute("SELECT * FROM appointment WHERE id = ?", (aid,)).fetchone()
     if appt is None:
-        flash("Appointment not found.")
+        flash("Appointment not found.", "alert")
         return redirect(url_for("list_staff"))
 
     if request.method == "POST":
         values = _appointment_form_values(request.form)
         error = _validate_appointment(values)
         if error:
-            flash(error)
+            flash(error, "warn")
             # Re-render with what was typed, not with what is stored.
             kept = dict(appt)
             kept.update({k: values[k] for k in
@@ -7291,7 +7384,7 @@ def edit_appointment(aid):
             ),
         )
         db.commit()
-        flash("Appointment updated.")
+        flash("Appointment updated.", "ok")
         return redirect(url_for("staff_profile", sid=appt["staff_id"]))
 
     return render_template(
@@ -7310,27 +7403,27 @@ def end_appointment(aid):
     db = get_flask_db()
     appt = db.execute("SELECT * FROM appointment WHERE id = ?", (aid,)).fetchone()
     if appt is None:
-        flash("Appointment not found.")
+        flash("Appointment not found.", "alert")
         return redirect(url_for("list_staff"))
     end_year = request.form.get("end_year_id", type=int)
     if not end_year:
-        flash("Pick the year the post ended in.")
+        flash("Pick the year the post ended in.", "warn")
         return redirect(url_for("staff_profile", sid=appt["staff_id"]))
     end_quarter = request.form.get("end_quarter", 4, type=int)
     if end_quarter not in QUARTERS:
-        flash("End quarter must be Q1-Q4.")
+        flash("End quarter must be Q1-Q4.", "warn")
         return redirect(url_for("staff_profile", sid=appt["staff_id"]))
     if appt["start_year_id"] and ((end_year, end_quarter)
                                    < (appt["start_year_id"],
                                       appt["start_quarter"] or 1)):
-        flash("The appointment cannot end before it starts.")
+        flash("The appointment cannot end before it starts.", "warn")
         return redirect(url_for("staff_profile", sid=appt["staff_id"]))
     db.execute(
         "UPDATE appointment SET end_year_id = ?, end_quarter = ? WHERE id = ?",
         (end_year, end_quarter, aid),
     )
     db.commit()
-    flash("Appointment ended.")
+    flash("Appointment ended.", "ok")
     return redirect(url_for("staff_profile", sid=appt["staff_id"]))
 
 
@@ -7341,7 +7434,7 @@ def delete_appointment(aid):
     target = appt["staff_id"] if appt else None
     db.execute("DELETE FROM appointment WHERE id = ?", (aid,))
     db.commit()
-    flash("Appointment removed.")
+    flash("Appointment removed.", "ok")
     if target:
         return redirect(url_for("staff_profile", sid=target))
     return redirect(url_for("list_staff"))
@@ -7440,7 +7533,7 @@ def list_franchises():
 def add_franchise():
     name = request.form.get("original_name", "").strip()
     if not name:
-        flash("A lineage name is required.")
+        flash("A lineage name is required.", "warn")
         return redirect(url_for("list_franchises"))
     parent_id = request.form.get("parent_franchise_id", type=int) or None
     db = get_flask_db()
@@ -7451,7 +7544,7 @@ def add_franchise():
          request.form.get("country", "").strip() or None),
     )
     db.commit()
-    flash(f"Constructors lineage '{name}' created.")
+    flash(f"Constructors lineage '{name}' created.", "ok")
     return redirect(url_for("list_franchises"))
 
 
@@ -7465,7 +7558,7 @@ def franchise_profile(fid):
         WHERE f.id = ?
     """, (fid,)).fetchone()
     if franchise is None:
-        flash("Constructors lineage not found.")
+        flash("Constructors lineage not found.", "alert")
         return redirect(url_for("list_franchises"))
 
     timeline = lineage_seasons(fid)
@@ -7517,11 +7610,11 @@ def edit_franchise(fid):
             ),
         )
         db.commit()
-        flash("Constructors lineage updated.")
+        flash("Constructors lineage updated.", "ok")
         return redirect(url_for("list_franchises"))
     row = db.execute("SELECT * FROM franchise WHERE id = ?", (fid,)).fetchone()
     if row is None:
-        flash("Constructors lineage not found.")
+        flash("Constructors lineage not found.", "alert")
         return redirect(url_for("list_franchises"))
     all_franchises = db.execute(
         "SELECT id, original_name FROM franchise WHERE id != ? ORDER BY original_name",
@@ -7558,7 +7651,7 @@ def list_manufacturers():
 def add_manufacturer():
     name = request.form.get("name", "").strip()
     if not name:
-        flash("Manufacturer name is required.")
+        flash("Manufacturer name is required.", "warn")
         return redirect(url_for("list_manufacturers"))
     db = get_flask_db()
     db.execute(
@@ -7572,7 +7665,7 @@ def add_manufacturer():
         ),
     )
     db.commit()
-    flash(f"Manufacturer '{name}' added.")
+    flash(f"Manufacturer '{name}' added.", "ok")
     return redirect(url_for("list_manufacturers"))
 
 
@@ -7583,7 +7676,7 @@ def manufacturer_profile(mid):
         "SELECT * FROM manufacturer WHERE id = ?", (mid,)
     ).fetchone()
     if manufacturer is None:
-        flash("Manufacturer not found.")
+        flash("Manufacturer not found.", "alert")
         return redirect(url_for("list_manufacturers"))
 
     timeline = db.execute("""
@@ -7631,11 +7724,11 @@ def edit_manufacturer(mid):
             ),
         )
         db.commit()
-        flash("Manufacturer updated.")
+        flash("Manufacturer updated.", "ok")
         return redirect(url_for("list_manufacturers"))
     row = db.execute("SELECT * FROM manufacturer WHERE id = ?", (mid,)).fetchone()
     if row is None:
-        flash("Manufacturer not found.")
+        flash("Manufacturer not found.", "alert")
         return redirect(url_for("list_manufacturers"))
     return render_template("edit_manufacturer.html", manufacturer=row)
 
@@ -7835,7 +7928,8 @@ def _entry_lineage_picker(db, season, back):
                 "SELECT franchise_id FROM team_entry WHERE season_id = ?", (prev["id"],))}
     return render_template(
         "new_team.html", pick=True, season=season, prev=prev, back=back,
-        carry_left=len([f for f in lineages if f["id"] in last_ids and f["id"] not in entered]),
+        carry_left=(0 if season is not None and season_has_raced(season["id"]) else
+                    len([f for f in lineages if f["id"] in last_ids and f["id"] not in entered])),
         returning=[f for f in lineages if f["id"] in last_ids and f["id"] not in entered],
         others=[f for f in lineages if f["id"] not in last_ids and f["id"] not in entered],
         already=[f for f in lineages if f["id"] in entered])
@@ -7862,7 +7956,7 @@ def new_team():
             (fid, season["id"])).fetchone()
         if dup:
             flash("%s already has an entry in %s season %d." % (
-                franchise["original_name"], season["champ_name"], season["season_number"]))
+                franchise["original_name"], season["champ_name"], season["season_number"]), "warn")
             return redirect(url_for("team_profile", tid=dup["id"]))
     return _entry_form_page(db, franchise, season, back)
 
@@ -7875,7 +7969,7 @@ def add_team():
     franchise = db.execute("SELECT * FROM franchise WHERE id = ?", (fid,)).fetchone() if fid else None
     season = _season_brief(db, request.form.get("season_id", type=int))
     if franchise is None:
-        flash("Choose the constructor this season belongs to first.")
+        flash("Choose the constructor this season belongs to first.", "warn")
         return redirect(url_for("new_team", season_id=season["id"] if season else None,
                                 back=back))
     v = _entry_form_values(request.form)
@@ -7894,7 +7988,7 @@ def add_team():
     elif v["bad_colour"]:
         problem = NOT_A_COLOUR % v["bad_colour"][:40]
     if problem:
-        flash(problem)
+        flash(problem, "warn")
         return _entry_form_page(db, franchise, season, back, values=v)
 
     logo = save_upload(request.files.get("logo_image"), "team")
@@ -7913,10 +8007,10 @@ def add_team():
         db.rollback()
         delete_upload(logo)
         flash("That season entry could not be registered - check the season "
-              "and the manufacturer.")
+              "and the manufacturer.", "alert")
         return _entry_form_page(db, franchise, season, back, values=v)
     flash("Season entry '%s' registered for %s season %d." % (
-        v["team_name"], season["champ_name"], season["season_number"]))
+        v["team_name"], season["champ_name"], season["season_number"]), "ok")
     if request.form.get("again"):
         # Building a grid: straight back to "which constructor?" for the
         # same season, with the way home kept.
@@ -7951,7 +8045,7 @@ def team_profile(tid):
         WHERE te.id = ?
     """, (tid,)).fetchone()
     if team is None:
-        flash("Season entry not found.")
+        flash("Season entry not found.", "alert")
         return redirect(url_for("list_franchises"))
 
     roster = db.execute("""
@@ -8039,16 +8133,16 @@ def edit_team(tid):
             "SELECT franchise_id, season_id, manufacturer_id, logo_image "
             "FROM team_entry WHERE id = ?", (tid,)).fetchone()
         if existing is None:
-            flash("Season entry not found.")
+            flash("Season entry not found.", "alert")
             return redirect(url_for("list_franchises"))
         back = local_path(request.form.get("back"))
         v = _entry_form_values(request.form)
         new_fid = request.form.get("franchise_id", type=int) or existing["franchise_id"]
         if not v["team_name"] or not v["manufacturer_id"]:
-            flash("A season entry needs a name and a manufacturer.")
+            flash("A season entry needs a name and a manufacturer.", "warn")
             return redirect(url_for("edit_team", tid=tid, back=back))
         if v["bad_colour"]:
-            flash(NOT_A_COLOUR % v["bad_colour"][:40])
+            flash(NOT_A_COLOUR % v["bad_colour"][:40], "ok")
             return redirect(url_for("edit_team", tid=tid, back=back))
         old_logo = existing["logo_image"]
         new_logo = save_upload(request.files.get("logo_image"), "team")
@@ -8078,7 +8172,7 @@ def edit_team(tid):
             flash("That lineage already has an entry in this season - a lineage "
                   "enters a season once. Nothing was changed." if taken else
                   "That could not be saved - check the lineage and the "
-                  "manufacturer. Nothing was changed.")
+                  "manufacturer. Nothing was changed.", "warn")
             return redirect(url_for("edit_team", tid=tid, back=back))
         # Only once the row is safely written does the old file go.
         if logo != old_logo:
@@ -8094,7 +8188,7 @@ def edit_team(tid):
                 manufacturer_ids=(existing["manufacturer_id"], v["manufacturer_id"])
                 if reengined else ())
             db.commit()
-        flash("Season entry updated.")
+        flash("Season entry updated.", "ok")
         return redirect(back or url_for("team_profile", tid=tid))
 
     row = db.execute("""
@@ -8109,7 +8203,7 @@ def edit_team(tid):
         JOIN championship ON era.championship_id = championship.id
         WHERE te.id = ?""", (tid,)).fetchone()
     if row is None:
-        flash("Season entry not found.")
+        flash("Season entry not found.", "alert")
         return redirect(url_for("list_franchises"))
     franchises = db.execute("SELECT * FROM franchise ORDER BY original_name").fetchall()
     manufacturers = db.execute("SELECT * FROM manufacturer ORDER BY name").fetchall()
@@ -8137,22 +8231,22 @@ def delete_team(tid):
         "SELECT franchise_id, team_name, logo_image FROM team_entry WHERE id = ?",
         (tid,)).fetchone()
     if row is None:
-        flash("Season entry not found.")
+        flash("Season entry not found.", "alert")
         return redirect(url_for("list_franchises"))
     blockers = _entry_blockers(db, tid)
     if blockers:
         flash("Cannot delete this season entry while it still has %s."
-              % ", ".join(blockers))
+              % ", ".join(blockers), "warn")
         return redirect(url_for("edit_team", tid=tid))
     try:
         db.execute("DELETE FROM team_entry WHERE id = ?", (tid,))
         db.commit()
     except sqlite3.IntegrityError:
         db.rollback()
-        flash("Cannot delete this season entry: other records still point at it.")
+        flash("Cannot delete this season entry: other records still point at it.", "warn")
         return redirect(url_for("edit_team", tid=tid))
     delete_upload(row["logo_image"])
-    flash("Season entry '%s' deleted." % row["team_name"])
+    flash("Season entry '%s' deleted." % row["team_name"], "ok")
     return redirect(url_for("franchise_profile", fid=row["franchise_id"]))
 
 
@@ -8289,11 +8383,11 @@ def save_carried_grid(sid):
     db = get_flask_db()
     season = _season_brief(db, sid)
     if season is None:
-        flash("Season not found.")
+        flash("Season not found.", "alert")
         return redirect(url_for("list_championships"))
     prev, _next = season_neighbours(sid, season["champ_id"])
     if prev is None:
-        flash("There is no earlier season to carry a grid from.")
+        flash("There is no earlier season to carry a grid from.", "warn")
         return redirect(url_for("season_detail", sid=sid))
 
     # The plan is rebuilt here rather than trusted from the form: only a
@@ -8304,7 +8398,7 @@ def save_carried_grid(sid):
     signing = set(request.form.getlist("sign", type=int))
     chosen = [r for r in rows if r["fid"] in entering]
     if not chosen:
-        flash("Nothing was ticked, so nothing was carried.")
+        flash("Nothing was ticked, so nothing was carried.", "warn")
         return redirect(url_for("carry_grid", sid=sid))
 
     typed = {}
@@ -8321,7 +8415,7 @@ def save_carried_grid(sid):
              if not typed[r["fid"]]["name"] or not typed[r["fid"]]["manufacturer_id"]]
     if short:
         flash("Nothing was carried yet: %s still need%s a name and a manufacturer."
-              % (", ".join(short), "s" if len(short) == 1 else ""))
+              % (", ".join(short), "s" if len(short) == 1 else ""), "warn")
         return _carry_page(db, season, prev, posted=request.form)
 
     taken = {r["driver_id"] for r in db.execute("""
@@ -8360,12 +8454,12 @@ def save_carried_grid(sid):
     except sqlite3.IntegrityError:
         db.rollback()
         flash("Nothing was carried: one of the rows could not be saved - check "
-              "its manufacturer. Everything you typed is still here.")
+              "its manufacturer. Everything you typed is still here.", "alert")
         return _carry_page(db, season, prev, posted=request.form)
 
     flash("Grid carried into %s season %d: %d constructor%s entered, %d driver%s signed." % (
         season["champ_name"], season["season_number"],
-        entered, "" if entered == 1 else "s", signed, "" if signed == 1 else "s"))
+        entered, "" if entered == 1 else "s", signed, "" if signed == 1 else "s"), "ok")
     clashes = [r["num"] for r in db.execute("""
         SELECT COALESCE(c.race_number, d.preferred_number) AS num
         FROM contract c
@@ -8378,7 +8472,7 @@ def save_carried_grid(sid):
               "season - resolve the clash." % (
                   "" if len(clashes) == 1 else "s",
                   ", ".join("#%d" % n for n in clashes),
-                  "is" if len(clashes) == 1 else "are"))
+                  "is" if len(clashes) == 1 else "are"), "warn")
     return redirect(url_for("season_detail", sid=sid))
 
 
@@ -8392,7 +8486,7 @@ def add_sponsor(tid):
     name = request.form.get("name", "").strip()
     tier = request.form.get("tier", "Main").strip()
     if not name:
-        flash("Sponsor name is required.")
+        flash("Sponsor name is required.", "warn")
         return redirect(url_for("team_profile", tid=tid))
     db.execute(
         "INSERT INTO sponsor (team_entry_id, name, tier, amount_per_season, "
@@ -8405,7 +8499,7 @@ def add_sponsor(tid):
          request.form.get("driver_id", type=int) or None),
     )
     db.commit()
-    flash(f"Sponsor '{name}' signed.")
+    flash(f"Sponsor '{name}' signed.", "ok")
     return redirect(url_for("team_profile", tid=tid))
 
 
@@ -8414,11 +8508,11 @@ def terminate_sponsor(sid):
     db = get_flask_db()
     sp = db.execute("SELECT * FROM sponsor WHERE id = ?", (sid,)).fetchone()
     if sp is None:
-        flash("Sponsor not found.")
+        flash("Sponsor not found.", "alert")
         return redirect(url_for("list_franchises"))
     db.execute("UPDATE sponsor SET status = 'terminated' WHERE id = ?", (sid,))
     db.commit()
-    flash(f"Sponsorship with '{sp['name']}' terminated.")
+    flash(f"Sponsorship with '{sp['name']}' terminated.", "ok")
     return redirect(url_for("team_profile", tid=sp["team_entry_id"]))
 
 
@@ -8427,12 +8521,18 @@ def delete_sponsor(sid):
     db = get_flask_db()
     sp = db.execute("SELECT * FROM sponsor WHERE id = ?", (sid,)).fetchone()
     if sp is None:
-        flash("Sponsor not found.")
+        flash("Sponsor not found.", "alert")
         return redirect(url_for("list_franchises"))
     db.execute("DELETE FROM sponsor WHERE id = ?", (sid,))
     db.commit()
-    flash("Sponsor removed.")
+    flash("Sponsor removed.", "ok")
     return redirect(url_for("team_profile", tid=sp["team_entry_id"]))
+
+
+def _loan_answer(message):
+    """(message, kind) for what take_voluntary_loan said. It answers in a
+    sentence either way; only a granted loan begins with these words."""
+    return message, "ok" if message.startswith("Voluntary loan of") else "warn"
 
 
 def _grant_voluntary_loan(tid, amount):
@@ -8458,7 +8558,8 @@ def _grant_voluntary_loan(tid, amount):
 @app.route("/teams/<int:tid>/loan", methods=["POST"])
 def team_loan(tid):
     """A voluntary loan, asked for on the season entry's own page."""
-    flash(_grant_voluntary_loan(tid, request.form.get("amount", 0, type=float)))
+    flash(*_loan_answer(_grant_voluntary_loan(
+        tid, request.form.get("amount", 0, type=float))))
     if get_flask_db().execute("SELECT 1 FROM team_entry WHERE id = ?", (tid,)).fetchone() is None:
         return redirect(url_for("list_franchises"))
     return redirect(url_for("team_profile", tid=tid))
@@ -8540,10 +8641,10 @@ def add_contract():
     done = local_path(request.form.get("back")) or url_for("list_contracts")
 
     if not driver_id or not team_entry_id:
-        flash("A contract needs a driver and a season entry.")
+        flash("A contract needs a driver and a season entry.", "warn")
         return redirect(done)
     if not is_reserve and priority_order not in (1, 2):
-        flash("Seat priority (1 or 2) is required for non-reserve roles.")
+        flash("Seat priority (1 or 2) is required for non-reserve roles.", "warn")
         return redirect(done)
 
     db = get_flask_db()
@@ -8559,7 +8660,7 @@ def add_contract():
             (driver_id, team_entry_id, role, priority_order, salary, duration, race_number),
         )
         db.commit()
-        flash("Contract signed.")
+        flash("Contract signed.", "ok")
         if race_number is not None:
             clash = db.execute("""
                 SELECT COUNT(DISTINCT c.driver_id) AS n
@@ -8571,9 +8672,9 @@ def add_contract():
             """, (team_entry_id, race_number)).fetchone()
             if clash and clash["n"] > 1:
                 flash(f"[WARNING] Number #{race_number} is claimed by multiple drivers "
-                      f"in this season — resolve the clash.")
+                      f"in this season — resolve the clash.", "warn")
     except sqlite3.IntegrityError:
-        flash(f"Priority #{priority_order} is already assigned for this season entry.")
+        flash(f"Priority #{priority_order} is already assigned for this season entry.", "warn")
     return redirect(done)
 
 
@@ -8583,7 +8684,7 @@ def edit_contract(cid):
     if request.method == "POST":
         role, is_reserve, priority_order, race_number = _contract_form_fields()
         if not is_reserve and priority_order not in (1, 2):
-            flash("Seat priority (1 or 2) is required for non-reserve roles.")
+            flash("Seat priority (1 or 2) is required for non-reserve roles.", "warn")
             return redirect(url_for("edit_contract", cid=cid))
         try:
             db.execute(
@@ -8599,9 +8700,9 @@ def edit_contract(cid):
                 ),
             )
             db.commit()
-            flash("Contract updated.")
+            flash("Contract updated.", "ok")
         except sqlite3.IntegrityError:
-            flash("Priority conflict: that priority is already assigned for this season entry.")
+            flash("Priority conflict: that priority is already assigned for this season entry.", "warn")
         return redirect(url_for("list_contracts"))
     row = db.execute("""
         SELECT contract.*, driver.full_name AS driver_name, te.team_name
@@ -8611,7 +8712,7 @@ def edit_contract(cid):
         WHERE contract.id = ?
     """, (cid,)).fetchone()
     if row is None:
-        flash("Contract not found.")
+        flash("Contract not found.", "alert")
         return redirect(url_for("list_contracts"))
     return render_template("edit_contract.html", contract=row)
 
@@ -8680,7 +8781,7 @@ def add_race():
     circuit_id = request.form.get("circuit_id", type=int)
     round_number = request.form.get("round_number", type=int)
     if not season_id or not circuit_id or round_number is None:
-        flash("Season, circuit, and round number are required.")
+        flash("Season, circuit, and round number are required.", "warn")
         return redirect(url_for("list_races", season_id=season_id))
     db = get_flask_db()
     try:
@@ -8695,9 +8796,9 @@ def add_race():
             ),
         )
         db.commit()
-        flash(f"Race round {round_number} added.")
+        flash(f"Race round {round_number} added.", "ok")
     except sqlite3.IntegrityError:
-        flash(f"Round {round_number} already exists in this season.")
+        flash(f"Round {round_number} already exists in this season.", "warn")
     # The scope is the filter the customer arrived with; dropping it
     # reloads every round ever run and makes them pick the season again.
     return redirect(url_for("list_races", season_id=season_id))
@@ -8725,13 +8826,13 @@ def edit_race(rid):
                 ),
             )
             db.commit()
-            flash("Race updated.")
+            flash("Race updated.", "ok")
         except sqlite3.IntegrityError:
-            flash("Round number conflict in this season.")
+            flash("Round number conflict in this season.", "warn")
         return redirect(url_for("list_races", season_id=scope))
     row = db.execute("SELECT * FROM race WHERE id = ?", (rid,)).fetchone()
     if row is None:
-        flash("Race not found.")
+        flash("Race not found.", "alert")
         return redirect(url_for("list_races"))
     circuits = db.execute("SELECT id, name FROM circuit ORDER BY name").fetchall()
     return render_template("edit_race.html", race=row, circuits=circuits)
@@ -8909,7 +9010,7 @@ def save_season_results(sid):
     db.commit()
     flash("Round %d saved - %d entries recorded%s."
           % (race["round_number"], saved,
-             ", %d cleared" % cleared if cleared else ""))
+             ", %d cleared" % cleared if cleared else ""), "ok")
 
     slug, n = season_address(sid)
     go = request.form.get("go", type=int)
@@ -8956,9 +9057,10 @@ def grant_loan():
     in the form rather than named by the address."""
     tid = request.form.get("team_entry_id", type=int)
     if not tid:
-        flash("Choose who is borrowing.")
+        flash("Choose who is borrowing.", "warn")
     else:
-        flash(_grant_voluntary_loan(tid, request.form.get("amount", 0, type=float)))
+        flash(*_loan_answer(_grant_voluntary_loan(
+            tid, request.form.get("amount", 0, type=float))))
     return redirect(url_for("list_loans"))
 
 
@@ -8972,7 +9074,7 @@ def edit_loan(lid):
     db = get_flask_db()
     loan = db.execute("SELECT * FROM loan WHERE id = ?", (lid,)).fetchone()
     if loan is None:
-        flash("Loan not found.")
+        flash("Loan not found.", "alert")
         return redirect(url_for("list_loans"))
 
     if request.method == "POST":
@@ -8986,7 +9088,7 @@ def edit_loan(lid):
              lid),
         )
         db.commit()
-        flash("Loan updated.")
+        flash("Loan updated.", "ok")
         return redirect(url_for("list_loans"))
 
     return render_template(
@@ -9004,10 +9106,10 @@ def terminate_loan(lid):
     db = get_flask_db()
     loan = db.execute("SELECT * FROM loan WHERE id = ?", (lid,)).fetchone()
     if loan is None:
-        flash("Loan not found.")
+        flash("Loan not found.", "alert")
         return redirect(url_for("list_loans"))
     if loan["is_paid"]:
-        flash("This loan is already repaid.")
+        flash("This loan is already repaid.", "warn")
         return redirect(url_for("list_loans"))
     repayment = loan["principal_amount"] * (1 + loan["interest_rate"])
     db.execute(
@@ -9021,7 +9123,7 @@ def terminate_loan(lid):
         (loan["team_entry_id"],),
     ).fetchone()
     flash(f"Loan #{lid} terminated — {repayment:,.0f} deducted from "
-          f"'{te['team_name']}' (new budget {te['current_budget']:,.0f}).")
+          f"'{te['team_name']}' (new budget {te['current_budget']:,.0f}).", "ok")
     return redirect(url_for("list_loans"))
 
 
@@ -9150,7 +9252,7 @@ def list_channels():
 def add_channel():
     name = request.form.get("name", "").strip()
     if not name:
-        flash("A masthead needs a name.")
+        flash("A masthead needs a name.", "warn")
         return redirect(url_for("list_channels"))
     db = get_flask_db()
     nxt = db.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM news_channel"
@@ -9161,7 +9263,7 @@ def add_channel():
                 request.form.get("remit", "").strip() or None,
                 posted_colour("color") or "#9ba1b6", nxt))
     db.commit()
-    flash(f"Masthead '{name}' created.")
+    flash(f"Masthead '{name}' created.", "ok")
     return redirect(url_for("list_channels"))
 
 
@@ -9171,7 +9273,7 @@ def edit_channel(chid):
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         if not name:
-            flash("A masthead needs a name.")
+            flash("A masthead needs a name.", "warn")
             return redirect(url_for("edit_channel", chid=chid))
         existing = db.execute("SELECT artwork, color FROM news_channel WHERE id = ?",
                               (chid,)).fetchone()
@@ -9194,11 +9296,11 @@ def edit_channel(chid):
              request.form.get("sort_order", 0, type=int),
              chid))
         db.commit()
-        flash("Masthead updated.")
+        flash("Masthead updated.", "ok")
         return redirect(url_for("list_channels"))
     row = db.execute("SELECT * FROM news_channel WHERE id = ?", (chid,)).fetchone()
     if row is None:
-        flash("Masthead not found.")
+        flash("Masthead not found.", "alert")
         return redirect(url_for("list_channels"))
     return render_template("edit_channel.html", channel=row)
 
@@ -9210,7 +9312,7 @@ def delete_channel(chid):
     db.execute("UPDATE news_log SET channel_id = NULL WHERE channel_id = ?", (chid,))
     db.execute("DELETE FROM news_channel WHERE id = ?", (chid,))
     db.commit()
-    flash("Masthead deleted; its stories are now unfiled.")
+    flash("Masthead deleted; its stories are now unfiled.", "ok")
     return redirect(url_for("list_channels"))
 
 
@@ -9248,7 +9350,7 @@ def add_news():
     season_id = request.form.get("season_id", type=int) or None
     tag = request.form.get("category_tag", "").strip() or None
     if not desc or not year_id:
-        flash("Description and year are required.")
+        flash("Description and year are required.", "warn")
         return redirect(url_for("list_news"))
     db = get_flask_db()
     db.execute(
@@ -9257,7 +9359,7 @@ def add_news():
         (year_id, champ_id, season_id, desc, tag),
     )
     db.commit()
-    flash("News story published.")
+    flash("News story published.", "ok")
     return redirect(url_for("list_news"))
 
 
@@ -9271,7 +9373,7 @@ def edit_news(nid):
         season_id = request.form.get("season_id", type=int) or None
         tag = request.form.get("category_tag", "").strip() or None
         if not desc or not year_id:
-            flash("Description and year are required.")
+            flash("Description and year are required.", "warn")
             return redirect(url_for("edit_news", nid=nid))
         db.execute(
             "UPDATE news_log SET year_id=?, championship_id=?, season_id=?, "
@@ -9279,11 +9381,11 @@ def edit_news(nid):
             (year_id, champ_id, season_id, desc, tag, nid),
         )
         db.commit()
-        flash("News story updated.")
+        flash("News story updated.", "ok")
         return redirect(url_for("list_news"))
     row = db.execute("SELECT * FROM news_log WHERE id = ?", (nid,)).fetchone()
     if row is None:
-        flash("News story not found.")
+        flash("News story not found.", "alert")
         return redirect(url_for("list_news"))
     years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
@@ -9312,7 +9414,7 @@ def add_news_category():
     name = request.form.get("name", "").strip().lower()
     color = posted_colour("color") or "#9ba1b6"
     if not name:
-        flash("Category name is required.")
+        flash("Category name is required.", "warn")
         return redirect(url_for("list_news"))
     db = get_flask_db()
     try:
@@ -9321,9 +9423,9 @@ def add_news_category():
             (name, color),
         )
         db.commit()
-        flash(f"Category '{name}' created.")
+        flash(f"Category '{name}' created.", "ok")
     except sqlite3.IntegrityError:
-        flash(f"Category '{name}' already exists.")
+        flash(f"Category '{name}' already exists.", "warn")
     return redirect(url_for("list_news"))
 
 
@@ -9393,10 +9495,10 @@ def add_season_rule():
     options = parse_rule_options(request.form.get("options"))
     kind = rule_kind_for(options, request.form.get("show_as"))
     if not name:
-        flash("A rule needs a name.")
+        flash("A rule needs a name.", "warn")
         return redirect(url_for("settings") + "#rules")
     if kind is None:
-        flash("A rule needs two options or more - or none at all, to be a number.")
+        flash("A rule needs two options or more - or none at all, to be a number.", "warn")
         return redirect(url_for("settings") + "#rules")
     db = get_flask_db()
     last = db.execute("SELECT COALESCE(MAX(sort_order), 0) AS m FROM season_rule").fetchone()["m"]
@@ -9407,7 +9509,7 @@ def add_season_rule():
          "|".join(options) or None, last + 10))
     invalidate_standings()
     db.commit()
-    flash(f"Rule '{name}' added - every era and season can now set it.")
+    flash(f"Rule '{name}' added - every era and season can now set it.", "ok")
     return redirect(url_for("settings") + "#rules")
 
 
@@ -9416,24 +9518,24 @@ def edit_season_rule(rid):
     db = get_flask_db()
     rule = db.execute("SELECT * FROM season_rule WHERE id = ?", (rid,)).fetchone()
     if rule is None:
-        flash("Rule not found.")
+        flash("Rule not found.", "alert")
         return redirect(url_for("settings") + "#rules")
     name = request.form.get("name", "").strip()
     if not name:
-        flash("A rule needs a name.")
+        flash("A rule needs a name.", "warn")
         return redirect(url_for("settings") + "#rules")
     old = rule_options(rule)
     new = parse_rule_options(request.form.get("options"))
     kind = rule_kind_for(new, request.form.get("show_as"))
     if kind is None:
-        flash("A rule needs two options or more - or none at all, to be a number.")
+        flash("A rule needs two options or more - or none at all, to be a number.", "warn")
         return redirect(url_for("settings") + "#rules")
     # The app reads the system rules to score seasons, so they keep their
     # shape: a switch stays a switch of two, the threshold stays a number.
     # Their names, descriptions and option labels are still yours.
     if rule["is_system"] and kind != rule["kind"]:
         flash(f"'{rule['name']}' is used to score seasons, so it has to stay "
-              + ("a number." if rule["kind"] == "number" else "a switch of two options."))
+              + ("a number." if rule["kind"] == "number" else "a switch of two options."), "warn")
         return redirect(url_for("settings") + "#rules")
     cleared = _remap_rule_values(rid, old, new) if new != old else 0
     db.execute("UPDATE season_rule SET name = ?, description = ?, kind = ?, options = ? "
@@ -9444,7 +9546,7 @@ def edit_season_rule(rid):
     db.commit()
     flash(f"Rule '{name}' saved."
           + (f" {cleared} setting{'s' if cleared != 1 else ''} no longer matched an "
-             "option and were cleared." if cleared else ""))
+             "option and were cleared." if cleared else ""), "ok")
     return redirect(url_for("settings") + "#rules")
 
 
@@ -9455,10 +9557,10 @@ def delete_season_rule(rid):
     db = get_flask_db()
     rule = db.execute("SELECT * FROM season_rule WHERE id = ?", (rid,)).fetchone()
     if rule is None:
-        flash("Rule not found.")
+        flash("Rule not found.", "alert")
         return redirect(url_for("settings") + "#rules")
     if rule["is_system"]:
-        flash(f"'{rule['name']}' is used to score seasons and cannot be removed.")
+        flash(f"'{rule['name']}' is used to score seasons and cannot be removed.", "warn")
         return redirect(url_for("settings") + "#rules")
     gone = db.execute("DELETE FROM era_rule_value WHERE rule_id = ?", (rid,)).rowcount
     gone += db.execute("DELETE FROM season_rule_value WHERE rule_id = ?", (rid,)).rowcount
@@ -9467,7 +9569,7 @@ def delete_season_rule(rid):
     invalidate_standings()
     db.commit()
     flash(f"Rule '{rule['name']}' removed"
-          + (f", with {gone} era and season setting{'s' if gone != 1 else ''}." if gone else "."))
+          + (f", with {gone} era and season setting{'s' if gone != 1 else ''}." if gone else "."), "ok")
     return redirect(url_for("settings") + "#rules")
 
 
@@ -9476,7 +9578,7 @@ def remove_test_data():
     """Delete every row the test fill created. Unrecoverable, so it needs the
     word REMOVE typed in."""
     if request.form.get("confirm", "").strip() != "REMOVE":
-        flash("Type REMOVE to confirm. Nothing was deleted.")
+        flash("Type REMOVE to confirm. Nothing was deleted.", "warn")
         return redirect(url_for("settings"))
 
     db = get_flask_db()
@@ -9514,13 +9616,13 @@ def remove_test_data():
     except sqlite3.IntegrityError:
         db.rollback()
         flash("Could not remove the test data: real rows still point at it. "
-              "Nothing was deleted.")
+              "Nothing was deleted.", "alert")
         return redirect(url_for("settings"))
 
     if total:
-        flash(f"Removed {total} test rows — " + ", ".join(removed) + ".")
+        flash(f"Removed {total} test rows — " + ", ".join(removed) + ".", "ok")
     else:
-        flash("No test data found. Nothing was deleted.")
+        flash("No test data found. Nothing was deleted.", "warn")
     return redirect(url_for("settings"))
 
 
@@ -9557,7 +9659,7 @@ def settings():
         set_setting("news_wallpaper",
                     nw if any(w["file"] == nw for w in wallpapers()) else "")
         db.commit()
-        flash("Settings saved.")
+        flash("Settings saved.", "ok")
         return redirect(url_for("settings"))
     seed_rows = 0
     for table in SEEDABLE_TABLES:
