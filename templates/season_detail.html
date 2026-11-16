@@ -235,7 +235,8 @@
             {% endif %}
             {% endfor %}
             <td class="gt-tot first">{{ d.pts }}</td>
-            <td class="gt-tot sub{{ ' off' if not board.fl_on }}">{{ (d.fl_pts or '') if board.fl_on else '—' }}</td>
+            <td class="gt-tot sub{{ ' off' if not board.fl_on }}{{ ' carried' if board.fl_on and board.fl_source == 'totals' and d.fl_pts }}"
+                {% if board.fl_on and board.fl_source == 'totals' and d.fl_pts %}title="On record as a season total in the codex, which decides the points.{{ '' if board.fl_rounds_too else ' Which rounds they came from is not recorded.' }}"{% endif %}>{{ (d.fl_pts or '') if board.fl_on else '—' }}</td>
             {#  Where points last a year this is what STANDS against the
                 driver now; the part carried in from last season is said
                 in the tooltip and marked, so the cell is not mistaken for
@@ -305,7 +306,7 @@
               {% else %}<span class="fade">—</span>{% endif %}
             </td>
             {% endfor %}
-            <td class="t-right t-num t-strong fade">{{ t.pts }}</td>
+            <td class="t-right t-num t-strong fade">{{ ui.disputed('team_entry', t.id, ['points', 'place', 'wins', 'podiums']) }}{{ t.pts }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -362,7 +363,7 @@
         <div class="awd-i"><svg><use href="#i-clock"/></svg></div>
         <div style="min-width:0">
           <a class="awd-n" href="{{ url_for('driver_profile', did=aw.fastest_lapper.id) }}">{{ aw.fastest_lapper.name }}</a>
-          <div class="awd-s">Fastest Lapper — {{ aw.fastest_lapper.fl }} of {{ aw.fl_total }} fastest lap{{ '' if aw.fl_total == 1 else 's' }}{{ ', tied' if aw.fl_shared }}</div>
+          <div class="awd-s">Fastest Lapper — {{ aw.fastest_lapper.fl }} of {{ aw.fl_total }} fastest lap{{ '' if aw.fl_total == 1 else 's' }}{{ ', tied' if aw.fl_shared }}{{ ', season totals from the codex' if board.fl_source == 'totals' }}</div>
         </div>
       </div>
       {% else %}
@@ -451,7 +452,7 @@
         <input type="checkbox" name="fl_points" value="1"
                {{ 'checked' if fl_on }}>
         <span class="qsw-t">Fastest lap scores a point</span>
-        <span class="qsw-s">{{ board.awards.fl_total }} fastest lap{{ '' if board.awards.fl_total == 1 else 's' }} recorded this season</span>
+        <span class="qsw-s">{% if board.fl_source == 'totals' %}{{ board.awards.fl_total }} fastest-lap point{{ '' if board.awards.fl_total == 1 else 's' }} on record as season totals (the codex){% if board.fl_rounds_too %}, which decide the points; the laps marked on the rounds still decide super wins{% else %}; the rounds they came from are not recorded{% endif %}{% elif board.fl_source == 'none' %}No fastest laps recorded this season{% else %}{{ board.awards.fl_total }} fastest lap{{ '' if board.awards.fl_total == 1 else 's' }} recorded this season{% endif %}{{ ui.disputed('season', season.id, 'fl_points') }}</span>
       </label>
       <label class="qsw">
         <input type="checkbox" name="penalty_points" value="1"

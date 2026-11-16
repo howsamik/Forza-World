@@ -78,6 +78,12 @@ def team_entry_stats(te_id, season_id=None):
         if len(top) >= 2:
             double_podium += 1
 
+    # A season whose races do not say who set the fastest lap has super
+    # wins nobody can count, where its rule needs the lap: None, which the
+    # page shows as not known. A pole-and-win season is counted as ever.
+    entry = db.execute("SELECT season_id FROM team_entry WHERE id = ?", (te_id,)).fetchone()
+    if entry is not None and not super_wins_known(entry["season_id"]):
+        super_wins = None
     stats = {
         "wins": p1, "p1": p1, "p2": p2, "p3": p3,
         "podiums": p1 + p2 + p3, "super_wins": super_wins,
@@ -410,6 +416,9 @@ def compute_standings(season_id, fraction=1.0, upto=None):
     """, race_ids).fetchall()
     scheme = points_scheme(season_id)
     fl_on, _pen_on = season_scoring(season_id)
+    # One source of fastest-lap points per season. Where the codex records
+    # them as season totals, those decide; the rounds decide otherwise.
+    on_record = fl_points_on_record(season_id) if fl_on else {}
 
     drivers, teams = {}, {}
     for r in results:
@@ -417,13 +426,14 @@ def compute_standings(season_id, fraction=1.0, upto=None):
             if r["status"] == "classified" else 0
         # A fastest lap is worth a point where the season says so. The
         # bonus is only ever awarded to a classified finisher.
-        if fl_on and r["status"] == "classified" and r["fastest_lap"]:
+        if fl_on and not on_record and r["status"] == "classified" and r["fastest_lap"]:
             pts += 1
         d = drivers.setdefault(r["driver_id"], {
             "id": r["driver_id"], "name": r["driver_name"],
             "points": 0, "wins": 0, "podiums": 0, "races": 0, "places": {},
+            "fl_recorded": 0,
         })
-        d["team"], d["color"] = r["team_name"], r["color_primary"]
+        d["team"], d["color"], d["te"] = r["team_name"], r["color_primary"], r["te_id"]
         d["points"] += pts
         d["races"] += 1
         if r["status"] == "classified" and r["finish_position"]:
@@ -449,6 +459,20 @@ def compute_standings(season_id, fraction=1.0, upto=None):
         if r["finish_position"] is not None and r["finish_position"] <= 3 \
                 and r["status"] == "classified":
             t["podiums"] += 1
+
+    # Totals on record are season totals: they cannot be split by round,
+    # so only the full-distance table carries them. A driver's go to the
+    # team they last raced for, as their points do.
+    if on_record and used == total:
+        for did, extra in on_record.items():
+            d = drivers.get(did)
+            if d is None:
+                continue
+            d["points"] += extra
+            d["fl_recorded"] = extra
+            t = teams.get(d["te"])
+            if t is not None:
+                t["points"] += extra
 
     out = (rank_by_countback(drivers.values()),
            rank_by_countback(teams.values()), used, total)
@@ -505,6 +529,9 @@ def invalidate_standings():
     g.pop("_threshold_cache", None)
     g.pop("_ledger_cache", None)
     g.pop("_super_cache", None)
+    for key in ("_recorded", "_fl_record", "_season_facts", "_fl_known", "_careers",
+                "_contradictions", "_flag_index"):
+        g.pop(key, None)
     # Rules feed the scoring too: a season's rule values, and the catalogue
     # they are read through.
     g.pop("_rule_value_cache", None)
@@ -1077,9 +1104,13 @@ def recompute_slp(driver_ids=None):
                    rr.start_position
             FROM race_result rr JOIN race ra ON ra.id = rr.race_id
             WHERE ra.season_id = ?""", (s["id"],)).fetchall():
-            got = slp_for_result(cls, r["finish_position"], r["status"],
-                                 is_super_win(rule, r["finish_position"], r["status"],
-                                              r["fastest_lap"], r["start_position"]))
+            sup = is_super_win(rule, r["finish_position"], r["status"],
+                               r["fastest_lap"], r["start_position"])
+            # Counted in the driver's career record instead, where one
+            # covers this season: paid below, once, not twice.
+            if sup and super_wins_on_record(r["driver_id"], s["id"]):
+                sup = False
+            got = slp_for_result(cls, r["finish_position"], r["status"], sup)
             db.execute("UPDATE race_result SET slp_gained = ? WHERE id = ?",
                        (got, r["id"]))
             race_total[r["driver_id"]] = race_total.get(r["driver_id"], 0) + got
@@ -1098,12 +1129,23 @@ def recompute_slp(driver_ids=None):
             if got:
                 champ_total[d["id"]] = champ_total.get(d["id"], 0) + got
 
-    everyone = set(race_total) | set(champ_total)
+    # Super wins on record: the roster counts them for Formula X up to
+    # season 19, whose races no longer say who set the fastest lap. Each
+    # pays its class's bonus above a win, as one counted race by race
+    # would have.
+    record_total = {}
+    for r in recorded_rows():
+        if r["subject"] == "driver" and r["season_id"] is None and r["figure"] == "super_wins":
+            record_total[r["subject_id"]] = int(round(
+                r["value"] * _span_bonus(r["through_season_id"])))
+
+    everyone = set(race_total) | set(champ_total) | set(record_total)
     if driver_ids is not None:
         everyone &= set(driver_ids)
     totals = {}
     for did in everyone:
-        totals[did] = race_total.get(did, 0) + champ_total.get(did, 0)
+        totals[did] = (race_total.get(did, 0) + champ_total.get(did, 0)
+                       + record_total.get(did, 0))
         db.execute("UPDATE driver SET total_slp = ? WHERE id = ?", (totals[did], did))
     # A driver with no results at all holds no licence.
     db.execute("UPDATE driver SET total_slp = 0 WHERE id NOT IN (%s)"
@@ -1166,3 +1208,322 @@ def recompute_totals():
         [r["id"] for r in db.execute("SELECT id FROM franchise")],
         [r["id"] for r in db.execute("SELECT id FROM manufacturer")])
     recompute_slp()
+
+
+# ===========================================================================
+#  Recorded figures
+#
+#  What the user's own records say, stored beside what the app rebuilds from
+#  results (the user's rulings of 2026-11-16). Three sources, imported by
+#  import_recorded.py:
+#
+#    codex    fastest-lap points per driver per Formula X season. They are
+#             the record of those seasons' fastest laps: the laps the app
+#             once held for them were invented.
+#    drivers  the roster in the drivers' history: Formula X career figures
+#             up to season 19 (wins, podiums, super wins, fastest laps,
+#             retirements, licence points).
+#    teams    the teams' history: wins, podiums and some points totals per
+#             team per Formula X season.
+#
+#  Two uses. Where a figure exists in no finer form, the record IS the
+#  app's figure: fastest-lap points in a season known only by its totals,
+#  and career super wins before season 19, whose races no longer say who
+#  set the fastest lap. Everywhere else the app's own count wins, and a
+#  record that disagrees with it is a CONTRADICTION: listed on Data health
+#  and marked where the figure is shown, with both numbers on hover.
+# ===========================================================================
+SOURCE_NAMES = {"codex": "the codex", "drivers": "the drivers' history",
+                "teams": "the teams' history"}
+
+
+def recorded_rows():
+    """Every recorded figure, read once per request."""
+    rows = g.get("_recorded")
+    if rows is None:
+        rows = get_flask_db().execute(
+            "SELECT * FROM recorded_figure ORDER BY id").fetchall()
+        g._recorded = rows
+    return rows
+
+
+def fl_points_on_record(season_id):
+    """{driver_id: fastest-lap points} on record for one season, or {}.
+
+    A season with these has ONE source of fastest-lap points: its totals.
+    Round-by-round laps, where any are entered for it, decide nothing
+    about its points; they still mark its super wins."""
+    by_season = g.get("_fl_record")
+    if by_season is None:
+        by_season = {}
+        for r in recorded_rows():
+            if r["figure"] == "fl_points" and r["subject"] == "driver" and r["season_id"]:
+                # Whole points: a REAL column would print 12 as "12.0".
+                by_season.setdefault(r["season_id"], {})[r["subject_id"]] = int(round(r["value"]))
+        g._fl_record = by_season
+    return by_season.get(season_id, {})
+
+
+def season_facts():
+    """{season_id: (championship_id, season_number, year_number,
+    start_quarter, is_completed)}, read once per request."""
+    facts = g.get("_season_facts")
+    if facts is None:
+        facts = {r["id"]: (r["cid"], r["n"], r["y"], r["q"], r["done"])
+                 for r in get_flask_db().execute("""
+                     SELECT s.id, e.championship_id AS cid, s.season_number AS n,
+                            COALESCE(y.year_number, s.year_id) AS y,
+                            s.start_quarter AS q, s.is_completed AS done
+                     FROM season s JOIN era e ON e.id = s.era_id
+                     LEFT JOIN year y ON y.id = s.year_id""")}
+        g._season_facts = facts
+    return facts
+
+
+def fl_known_by_round(season_id):
+    """Whether the races of a season say who set the fastest lap.
+
+    A season still running is: its rounds are entered from now on. A
+    finished one is if any of its results carries a fastest lap. Formula X
+    seasons 1 to 18 and all of Formula S do not, since the invented laps
+    came out - their super wins cannot be counted race by race."""
+    known = g.setdefault("_fl_known", {})
+    if season_id not in known:
+        f = season_facts().get(season_id)
+        if f is not None and not f[4]:
+            known[season_id] = True
+        else:
+            known[season_id] = get_flask_db().execute(
+                "SELECT 1 FROM race_result rr JOIN race ra ON ra.id = rr.race_id "
+                "WHERE ra.season_id = ? AND rr.fastest_lap = 1 LIMIT 1",
+                (season_id,)).fetchone() is not None
+    return known[season_id]
+
+
+def super_wins_known(season_id):
+    """Whether a season's super wins can be counted race by race. Not where
+    its rule needs the fastest lap and its races record none: then a count
+    of them is a claim nobody can make, and 0 would be one."""
+    return not (super_win_rule(season_id)[0] and not fl_known_by_round(season_id))
+
+
+def career_record(driver_id, figure):
+    """The career figure on record for a driver, or None: a row with
+    `value`, `through_season_id` and `source`."""
+    careers = g.get("_careers")
+    if careers is None:
+        careers = {}
+        for r in recorded_rows():
+            if r["subject"] == "driver" and r["season_id"] is None:
+                careers[(r["subject_id"], r["figure"])] = r
+        g._careers = careers
+    return careers.get((driver_id, figure))
+
+
+def in_record_span(season_id, through_season_id):
+    """True when a season lies inside a career record's span: the same
+    championship, up to and including the season it was counted to."""
+    facts = season_facts()
+    here, last = facts.get(season_id), facts.get(through_season_id)
+    return bool(here and last and here[0] == last[0] and here[1] <= last[1])
+
+
+def super_wins_on_record(driver_id, season_id):
+    """True when a driver's super wins in this season are counted in a
+    career record, and so must not be counted again race by race."""
+    rec = career_record(driver_id, "super_wins")
+    return rec is not None and in_record_span(season_id, rec["through_season_id"])
+
+
+def super_win_bonus(cls):
+    """What a super win pays above a win in a licence class."""
+    table = SLP_CLASSES[cls][2]
+    return table.get("super", table.get("win", 0)) - table.get("win", 0)
+
+
+def _say(n):
+    return ("%g" % n) if n is not None else "none"
+
+
+def contradictions():
+    """Every place where a record and the app's own figure disagree, and
+    the app's own figures that disagree with each other: a list of dicts.
+
+    Each has `key` - (subject, subject_id, figure), which is what a page
+    looks a mark up by - `text` for the hover, `app` and `record`, and
+    `kind`, `season_id`, `subject_id` for Data health to link from. The
+    app's figure is the one shown; the record is the one in the text.
+    """
+    found = g.get("_contradictions")
+    if found is not None:
+        return found
+    db = get_flask_db()
+    found = []
+    facts = season_facts()
+
+    def add(kind, subject, sid, figure, app, rec, text, season_id=None):
+        found.append({"kind": kind, "key": (subject, sid, figure), "subject": subject,
+                      "subject_id": sid, "figure": figure, "app": app,
+                      "record": rec, "text": text, "season_id": season_id})
+
+    # -- a team's season, against the teams' history --------------------
+    team_rows = [r for r in recorded_rows()
+                 if r["subject"] == "team_entry" and r["source"] == "teams"]
+    if team_rows:
+        counts = {r["te"]: r for r in db.execute("""
+            SELECT rr.team_entry_id AS te,
+                   SUM(rr.status = 'classified' AND rr.finish_position = 1) AS wins,
+                   SUM(rr.status = 'classified' AND rr.finish_position <= 3) AS podiums
+            FROM race_result rr GROUP BY rr.team_entry_id""")}
+        for r in team_rows:
+            te, fig = r["subject_id"], r["figure"]
+            if fig == "points":
+                _d, teams, _u, total = compute_standings(r["season_id"])
+                if not total:
+                    continue
+                have = next((t["points"] for t in teams if t["id"] == te), 0)
+            else:
+                c = counts.get(te)
+                have = (c[fig] or 0) if c else 0
+            if abs(have - r["value"]) > 0.01:
+                word = {"wins": "wins", "podiums": "podiums", "points": "points"}[fig]
+                add("team", "team_entry", te, fig, have, r["value"],
+                    "The teams' history gives %s %s for this season; the results here "
+                    "give %s." % (_say(r["value"]), word, _say(have)), r["season_id"])
+
+    # -- a driver's Formula X career, against the roster -----------------
+    career = {}
+    for r in recorded_rows():
+        if r["subject"] == "driver" and r["season_id"] is None and r["source"] == "drivers":
+            career.setdefault(r["subject_id"], {})[r["figure"]] = r
+    for did, figs in sorted(career.items()):
+        through = next(iter(figs.values()))["through_season_id"]
+        last = facts.get(through)
+        if last is None:
+            continue
+        span = [s for s in facts if in_record_span(s, through)]
+        if not span:
+            continue
+        marks = ",".join("?" * len(span))
+        c = db.execute(f"""
+            SELECT SUM(rr.status = 'classified' AND rr.finish_position = 1) AS wins,
+                   SUM(rr.status = 'classified' AND rr.finish_position <= 3) AS podiums,
+                   SUM(rr.status = 'DNF') AS retirements
+            FROM race_result rr JOIN race ra ON ra.id = rr.race_id
+            WHERE rr.driver_id = ? AND ra.season_id IN ({marks})""",
+            [did] + span).fetchone()
+        have = {"wins": c["wins"] or 0, "podiums": c["podiums"] or 0,
+                "retirements": c["retirements"] or 0}
+        laps = 0
+        for s in span:
+            on_record = fl_points_on_record(s)
+            if on_record:
+                laps += on_record.get(did, 0)
+            else:
+                laps += db.execute(
+                    "SELECT COUNT(*) FROM race_result rr JOIN race ra ON ra.id = rr.race_id "
+                    "WHERE ra.season_id = ? AND rr.driver_id = ? AND rr.fastest_lap = 1",
+                    (s, did)).fetchone()[0]
+        have["fastest_laps"] = laps
+        if "licence" in figs:
+            have["licence"] = licence_through(did, through)
+        span_name = "in Formula X up to season %d" % last[1] if last[0] else "up to its last season"
+        words = {"wins": "wins", "podiums": "podiums", "retirements": "retirements",
+                 "fastest_laps": "fastest laps", "licence": "Super Licence points"}
+        for fig, word in words.items():
+            rec = figs.get(fig)
+            if rec is None or fig not in have:
+                continue
+            if abs(have[fig] - rec["value"]) > 0.01:
+                add("driver", "driver", did, fig, have[fig], rec["value"],
+                    "The drivers' history gives %s %s %s; the app's results for "
+                    "those seasons give %s." % (
+                        _say(rec["value"]), word, span_name, _say(have[fig])))
+
+    # -- a recorded constructors' place with no more points than the next -
+    recorded_places = {}
+    for r in db.execute("SELECT id, season_id, team_name, wcc_position FROM team_entry "
+                        "WHERE wcc_position IS NOT NULL"):
+        recorded_places.setdefault(r["season_id"], []).append(r)
+    for sid, rows in recorded_places.items():
+        f = facts.get(sid)
+        if not f or not f[4]:
+            continue
+        _d, teams, _u, total = compute_standings(sid)
+        if not total:
+            continue
+        pts = {t["id"]: t["points"] for t in teams}
+        rows = sorted(rows, key=lambda r: r["wcc_position"])
+        for a, b in zip(rows, rows[1:]):
+            pa, pb = pts.get(a["id"], 0), pts.get(b["id"], 0)
+            if pa <= pb:
+                add("place", "team_entry", a["id"], "place", pa, a["wcc_position"],
+                    "Recorded %s in the constructors' championship, ahead of %s (%s), "
+                    "on %s points: %g to %g." % (
+                        _ordinal(a["wcc_position"]), b["team_name"],
+                        _ordinal(b["wcc_position"]),
+                        "the same" if pa == pb else "fewer", pa, pb), sid)
+
+    # -- more fastest-lap points on record than the season had rounds ----
+    for sid in facts:
+        on_record = fl_points_on_record(sid)
+        if not on_record:
+            continue
+        rounds = db.execute("SELECT COUNT(*) FROM race WHERE season_id = ? AND is_cancelled = 0",
+                            (sid,)).fetchone()[0]
+        total = sum(on_record.values())
+        if total > rounds:
+            add("season", "season", sid, "fl_points", total, rounds,
+                "The codex records %g fastest-lap points in a season of %d rounds: "
+                "one round can only have one fastest lap." % (total, rounds), sid)
+
+    g._contradictions = found
+    return found
+
+
+def _ordinal(n):
+    n = int(n)
+    return "%d%s" % (n, "th" if 10 <= n % 100 <= 20 else
+                     {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th"))
+
+
+def record_flag(subject, subject_id, *figures):
+    """The hover text for the contradictions of one or more figures of one
+    subject, or ''. What a page asks before it prints a figure the records
+    may disagree about."""
+    flags = g.get("_flag_index")
+    if flags is None:
+        flags = {}
+        for c in contradictions():
+            flags.setdefault(c["key"], []).append(c["text"])
+        g._flag_index = flags
+    return " ".join(t for f in figures for t in flags.get((subject, subject_id, f), []))
+
+
+def licence_through(driver_id, through_season_id):
+    """A driver's licence points from seasons that started no later than
+    the given one: what the roster's licence total can be compared with."""
+    facts = season_facts()
+    last = facts.get(through_season_id)
+    if last is None:
+        return 0
+    total = 0
+    for row in driver_slp_rows(driver_id):
+        f = facts.get(row["season_id"])
+        if f and (f[2], f[3]) <= (last[2], last[3]):
+            total += row["race"] + row["bonus"]
+    rec = career_record(driver_id, "super_wins")
+    if rec is not None and rec["through_season_id"] == through_season_id:
+        total += rec["value"] * _span_bonus(rec["through_season_id"])
+    return total
+
+
+def _span_bonus(through_season_id):
+    """The super-win bonus of the championship a career record covers."""
+    facts = season_facts()
+    f = facts.get(through_season_id)
+    if f is None:
+        return 0
+    row = get_flask_db().execute("SELECT * FROM championship WHERE id = ?",
+                                 (f[0],)).fetchone()
+    return super_win_bonus(slp_class_of(row)) if row else 0

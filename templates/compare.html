@@ -71,7 +71,7 @@
             {% if v is none %}{{ '' | unset('—') }}
             {% elif key in ('win_rate', 'pod_rate') %}{{ v }}%
             {% elif key == 'best_pos' %}<span class="pos pos-{{ v if v <= 3 else 'x' }} pos-sm">{{ v }}</span>
-            {% else %}{{ v }}{% endif %}
+            {% else %}{{ v }}{% if key == 'supers' %}{{ ui.not_counted(e.supers_unknown) }}{% endif %}{% endif %}
           </td>
           {% endfor %}
         </tr>

@@ -16,6 +16,9 @@
     {% else %}
     <span class="state s-live"><i></i>Nothing contradicts itself</span>
     {% endif %}
+    {% if rulings %}
+    <span class="state s-soon"><i></i>{{ rulings }} for you to rule on</span>
+    {% endif %}
     {#  Career totals, title counts and licences are rebuilt whenever
         results are saved. This rebuilds them on request, for totals that
         went stale another way.  #}

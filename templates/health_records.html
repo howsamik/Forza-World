@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}Records that disagree · Data health{% endblock %}
+{% block page %}
+
+<a class="back-link reveal" href="{{ url_for('data_health') }}"><svg><use href="#i-back"/></svg>Back to Data health</a>
+
+<div class="page-head reveal">
+  <div>
+    <div class="eyebrow"><i class="tone-dot"></i> Data health</div>
+    <h1 class="page-title">Records that disagree</h1>
+    <p class="page-sub">Your own records against what the app counts from the results.
+      The app's figure is the one every page shows, with an amber mark beside it;
+      each line here gives both, for you to rule on.</p>
+  </div>
+  <div class="head-actions">
+    {% if total %}
+    <span class="state s-soon"><i></i>{{ total }} disagreement{{ '' if total == 1 else 's' }}</span>
+    {% else %}
+    <span class="state s-live"><i></i>The records agree with the results</span>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card reveal" style="margin-bottom:18px">
+  <div class="card-head">
+    <div class="card-title"><svg><use href="#i-shield"/></svg>What is on record</div>
+    <span class="sort-note">Loaded by import_recorded.py from the documents in docs_data/source.</span>
+  </div>
+  <div class="card-pad">
+    {% if sources %}
+    <div class="spec-row">
+      {% for s in sources %}
+      <span class="spec"><span class="k">{{ source_names.get(s.source, s.source) | capitalize }}</span><span class="v">{{ s.n }} figure{{ '' if s.n == 1 else 's' }}</span></span>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">Nothing is on record yet: every figure is the app's own count.</div>
+    {% endif %}
+  </div>
+</div>
+
+{% for kind, title, blurb, rows in kinds %}
+<div class="card reveal" style="margin-bottom:18px">
+  <div class="card-head">
+    <div class="card-title"><svg><use href="#i-result"/></svg>{{ title }}</div>
+    <span class="sort-note">{{ blurb }}</span>
+  </div>
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Where</th><th>Figure</th><th class="t-right">The app</th>
+        <th class="t-right">On record</th><th>What disagrees</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td class="t-strong"><a class="plain" href="{{ r.href }}">{{ r.name }}</a></td>
+          <td>{{ r.figure | replace('_', ' ') }}</td>
+          <td class="t-right t-num t-strong">{{ '%g' % r.app }}</td>
+          <td class="t-right t-num">{{ '%g' % r.record }}</td>
+          <td class="sort-note" style="white-space:normal; max-width:60ch">{{ r.text }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">Nothing of this kind disagrees.</div>
+  {% endif %}
+</div>
+{% endfor %}
+
+{% endblock %}

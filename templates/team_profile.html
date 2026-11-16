@@ -50,7 +50,7 @@
       </div>
       <div class="spec-row" style="margin-top:11px">
         {% if pos %}
-        <span class="spec"><span class="k">{{ 'WCC' if team.is_completed else 'WCC so far' }}</span><span class="wcc p{{ pos if pos <= 3 else 'x' }}">{{ pos }}</span></span>
+        <span class="spec"><span class="k">{{ 'WCC' if team.is_completed else 'WCC so far' }}</span><span class="wcc p{{ pos if pos <= 3 else 'x' }}">{{ pos }}</span>{{ ui.disputed('team_entry', team.id, ['place', 'points']) }}</span>
         {% else %}<span class="pill is-off">No finish yet</span>{% endif %}
         {% if crown %}<span class="pill pill-amber" title="Both titles this season: the drivers' and the constructors'">Crown Championship</span>{% endif %}
         {% if team.car_model %}<span class="spec"><span class="k">Car</span><span class="v">{{ team.car_model }}</span></span>
@@ -90,18 +90,20 @@
     <div class="stat-label hover-reveal">Crown Championships<span class="rv">WCC + WDC in one season</span></div>
   </div></div>
   <div class="card"><div class="card-pad" style="text-align:center">
-    <div class="stat-num" style="font-size:26px">⚡ {{ stats.super_wins }}</div>
-    <div class="stat-label hover-reveal">Super wins<span class="rv">This season's rule: {{ super_win_label(team.season_id) | lower }}</span></div>
+    {#  None when the season's races do not say who set the fastest lap:
+        then nobody can count its super wins, and 0 would be a claim.  #}
+    <div class="stat-num" style="font-size:26px">⚡ {{ '—' if stats.super_wins is none else stats.super_wins }}</div>
+    <div class="stat-label hover-reveal">Super wins<span class="rv">{% if stats.super_wins is none %}Not known: this season's races do not record who set the fastest lap{% else %}This season's rule: {{ super_win_label(team.season_id) | lower }}{% endif %}</span></div>
   </div></div>
   <div class="card"><div class="card-pad" style="text-align:center">
-    <div class="stat-num" style="font-size:26px">{{ stats.wins }}</div><div class="stat-label">Wins</div>
+    <div class="stat-num" style="font-size:26px">{{ stats.wins }}</div><div class="stat-label">Wins{{ ui.disputed('team_entry', team.id, 'wins') }}</div>
   </div></div>
   <div class="card"><div class="card-pad" style="text-align:center">
     <div class="stat-num hover-reveal" style="font-size:26px">{{ stats.podiums }}
       <span class="rv"><span class="medal-pop">
         <span class="m">🥇 {{ stats.p1 }}</span><span class="m">🥈 {{ stats.p2 }}</span><span class="m">🥉 {{ stats.p3 }}</span>
       </span></span></div>
-    <div class="stat-label">Podiums</div>
+    <div class="stat-label">Podiums{{ ui.disputed('team_entry', team.id, 'podiums') }}</div>
   </div></div>
   <div class="card"><div class="card-pad" style="text-align:center">
     <div class="stat-num" style="font-size:26px">{{ stats.one_two }}</div><div class="stat-label">1–2 finishes</div>
@@ -149,7 +151,7 @@
             <td class="t-strong">{{ r.driver_name }}</td>
             <td>{% if r.finish_position %}<span class="pos {{ 'pos-' ~ r.finish_position if r.finish_position <= 3 }}" style="width:26px;height:26px;font-size:11px">{{ r.finish_position }}</span>{% else %}–{% endif %}{{ ' ⏱' if r.fastest_lap }}</td>
             <td>{% if r.status == 'classified' %}<span class="pill pill-green">CL</span>{% else %}<span class="pill pill-red">{{ r.status }}</span>{% endif %}</td>
-            <td class="t-right t-num">{{ r.slp_gained }}</td>
+            <td class="t-right t-num">{{ '%g' % r.slp_gained if r.slp_gained is not none else '·' }}</td>
           </tr>
           {% endfor %}
         </tbody>

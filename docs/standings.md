@@ -50,6 +50,51 @@ shown as the deeper gold cell; a *super win* is decided by the season's
 Super win rule (see `docs/rules.md`) - by default a win with the fastest
 lap.
 
+**Recorded figures: one source for each figure** (the user's rulings,
+2026-11-16; `engine.py`, section "Recorded figures"). The table
+`recorded_figure` holds what the user's own documents say, beside what the
+app rebuilds from results. Two of its figures ARE the app's figure, because
+nothing finer exists:
+
+- *Fastest-lap points as season totals.* The codex gives them per driver per
+  Formula X season; the laps the app once held for those seasons were
+  invented and came out. `fl_points_on_record(season_id)` returns them. A
+  season with them has ONE source of fastest-lap points, its totals:
+  `compute_standings`, `season_board`, the hub and Compare all skip the
+  per-round point there, and a lap ticked on one of its rounds scores
+  nothing (it still marks a super win). The totals cannot be split by round,
+  so only the full distance carries them: `compute_standings(upto=...)`
+  short of the end leaves them out, and of the season page's progressive
+  leaderboards only the last has them, so the last is still the standings.
+  A driver's go to the team they last raced for, as their points do.
+- *Career super wins.* The roster gives each driver's Formula X super wins up
+  to season 19 (`career_record`, `in_record_span`). Inside that span a
+  driver's super wins are NOT counted race by race (`super_wins_on_record`):
+  the recorded count replaces them in the hub and Compare, and
+  `recompute_slp` pays the class's super-win bonus above a win once per
+  recorded super win. A constructor has no such record, so the hub still
+  counts a team's.
+- *Not known is not nought.* A finished season whose races record no fastest
+  lap at all, under a super-win rule that needs the lap, has super wins
+  nobody can count: `team_entry_stats` gives None and the season entry shows
+  "—" with the reason. A pole-and-win season is counted as ever.
+
+Everything else on record is checked, never used: `contradictions()` lists
+each place a record and the results disagree (a team's wins, podiums or
+points; a driver's career wins, podiums, retirements, fastest laps or licence
+points; a recorded constructors' place held on no more points than the place
+below it; more fastest-lap points on record than a season had rounds). **The
+app's figure is the one shown** (the user's ruling); `record_flag(subject,
+id, *figures)` gives the hover text, the `ui.disputed` macro draws the amber
+"!" beside the figure, and `/health/records` lists them all with both
+numbers. A page that prints one of these figures asks `ui.disputed` for it.
+
+When it went in, the app's standings came to equal the codex's season totals
+in 26 of 30 seasons (10 before); no title changed hands. The four left are
+results, not laps: Formula S seasons 9 and 10 have half points in the codex,
+Formula X season 1 (Natalie Cruz) and season 5 (Samuel Derrxe) are a point
+or two apart. `backups/tables/` holds the before and after.
+
 **One function answers "who finished where" — `constructor_ranks()`.**
 Four places merged a recorded `wcc_position` with the reconstruction,
 each in its own way, and `team_entry_titles` did not merge at all —

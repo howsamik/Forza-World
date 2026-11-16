@@ -45,7 +45,7 @@
 {% endmacro %}
 
 {# A stat tile. `count` animates the number up from zero on reveal. #}
-{% macro stat_tile(wid, label, value, icon, href='', sub='', w=2, h=1, accent='') %}
+{% macro stat_tile(wid, label, value, icon, href='', sub='', w=2, h=1, accent='', mark='') %}
 {#  h defaults to 1 - half the old height. The contents are laid out by
     container query on the tile itself rather than by w/h, because a
     dragged size and a saved layout both override whatever is emitted
@@ -58,12 +58,37 @@
       <div class="stat-icon"{% if accent %} style="color:{{ accent }}"{% endif %}><svg><use href="#{{ icon }}"/></svg></div>
       <div class="st-txt">
         <div class="stat-num" data-count="{{ value }}">0</div>
-        <div class="stat-label">{{ label }}</div>
+        {#  The mark first: a long label ends in an ellipsis, which would
+            otherwise cut the mark off with it.  #}
+        <div class="stat-label">{% if mark %}{{ mark }} {% endif %}{{ label }}</div>
         {% if sub %}<div class="st-sub">{{ sub }}</div>{% endif %}
       </div>
     </div>
   </{{ 'a' if href else 'div' }}>
 </div>
+{% endmacro %}
+
+{# The mark beside a figure that one of the user's records disagrees
+   with: the app's figure is the one shown, and the hover says what the
+   record gives instead (the ruling of 2026-11-16). Nothing when they agree.
+   `figures` are the names contradictions() files them under: wins,
+   podiums, retirements, fastest_laps, licence, points, place, fl_points. #}
+{% macro disputed(subject, sid, figures) %}
+{%- set text = record_flag(subject, sid, *figures) if figures is not string else record_flag(subject, sid, figures) -%}
+{%- if text -%}
+{%- set shown = "The figure shown is the app's own count" ~ (", over every season it covers." if subject == 'driver' else ".") -%}
+<span class="qtip rec-flag" tabindex="0" role="img" aria-label="The records disagree: {{ text }}" data-tip="{{ text }} {{ shown }}">!</span>
+{%- endif -%}
+{% endmacro %}
+
+{# Beside a count of super wins that leaves seasons out: a season whose
+   rule needs the fastest lap and whose races record none cannot be
+   counted, and a total over it is a part, not the whole. #}
+{% macro not_counted(n) %}
+{%- if n -%}
+{%- set text = "Not counted in %d season%s: %s races do not record who set the fastest lap, which the super-win rule needs." % (n, '' if n == 1 else 's', 'its' if n == 1 else 'their') -%}
+<span class="qtip rec-flag rec-unknown" tabindex="0" role="img" aria-label="{{ text }}" data-tip="{{ text }}">?</span>
+{%- endif -%}
 {% endmacro %}
 
 {# Flag + label. A missing code still renders — as a plate carrying "??" —

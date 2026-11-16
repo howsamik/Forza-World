@@ -12,6 +12,9 @@ import tempfile
 import base64
 import unittest
 import sqlite3
+import contextlib
+import io
+import json
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -6681,8 +6684,16 @@ class TestTheSuperWinRule(SeasonEntryWorld):
     Each test sets the lap and the start it needs."""
 
     def _win(self, fastest, start):
+        # A lap Ada does not set goes to Bo, second. A finished season
+        # with no lap recorded at all has super wins nobody can count -
+        # TestRecordedFigures holds that case.
+        self.db.execute("DELETE FROM race_result WHERE race_id = 1 AND id <> 1")
         self.db.execute("UPDATE race_result SET fastest_lap = ?, start_position = ? "
                         "WHERE id = 1", (fastest, start))
+        if not fastest:
+            self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                            "finish_position, status, fastest_lap) "
+                            "VALUES (1, 2, 1, 2, 'classified', 1)")
         self.db.commit()
         ifma_app.invalidate_standings()
 
@@ -6804,6 +6815,381 @@ class TestTheSuperWinRule(SeasonEntryWorld):
         init_db()
         row = self.db.execute("SELECT * FROM season_rule WHERE rule_key = 'super_win'").fetchone()
         self.assertEqual((row["sort_order"], row["is_system"]), (15, 1))
+
+
+class TestRecordedFigures(IsolatedDBTestCase):
+    """The user's own records beside the results (the rulings of 2026-11-16).
+
+    Fastest-lap points on record as season totals ARE the season's
+    fastest-lap points; career super wins on record replace the race-by-race
+    count in their span; everywhere else the app's figure wins, and a record
+    that disagrees is listed on Data health and marked where it is shown.
+
+    The world: Formula X season 1 (finished, six rounds) and season 2
+    (running, one round), both scoring a point for the fastest lap. Alpha
+    (Ann, Ben) and Beta (Cy, Di). Ann wins rounds 1 to 5, Cy round 6. No
+    fastest lap is recorded anywhere until a test records one.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.client = ifma_app.app.test_client()
+        db = self.db
+        db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
+        db.execute("INSERT INTO year (id, name, year_number) VALUES (2, 'Year 2', 2)")
+        db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula X', 1)")
+        db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'GEN 1')")
+        db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
+                   "VALUES (1, 1, 1, 1, 1)")
+        db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
+                   "VALUES (2, 1, 2, 2, 0)")
+        db.execute("INSERT INTO manufacturer (id, name) VALUES (1, 'Power')")
+        db.execute("INSERT INTO circuit (id, name, gp_tag) VALUES (1, 'Track', 'TRK')")
+        for rid in range(1, 7):
+            db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                       "VALUES (?, 1, 1, ?)", (rid, rid))
+        db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) VALUES (7, 2, 1, 1)")
+        # Names no team in the user's histories starts with, so the import
+        # test finds nothing to place here.
+        for fid, nm in ((1, "Qx Alpha"), (2, "Qx Beta")):
+            db.execute("INSERT INTO franchise (id, original_name) VALUES (?, ?)", (fid, nm))
+        for teid, fid, sid, nm in ((1, 1, 1, "Qx Alpha"), (2, 2, 1, "Qx Beta"),
+                                   (3, 1, 2, "Qx Alpha"), (4, 2, 2, "Qx Beta")):
+            db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                       "team_name) VALUES (?, ?, ?, 1, ?)", (teid, fid, sid, nm))
+        for did, nm, fid in ((1, "Ann", 1), (2, "Ben", 1), (3, "Cy", 2), (4, "Di", 2)):
+            db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (did, nm))
+            for teid in ((1, 3) if fid == 1 else (2, 4)):
+                db.execute("INSERT INTO contract (driver_id, team_entry_id, priority_order) "
+                           "VALUES (?, ?, ?)", (did, teid, 1 if did % 2 else 2))
+        te = {1: 1, 2: 1, 3: 2, 4: 2}
+        for rid in range(1, 7):
+            order = (1, 3, 2, 4) if rid < 6 else (3, 1, 4, 2)
+            for pos, did in enumerate(order, 1):
+                db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                           "finish_position, status) VALUES (?, ?, ?, ?, 'classified')",
+                           (rid, did, te[did], pos))
+        db.commit()
+        set_rule(db, 1, "fl_points", "Yes")
+        set_rule(db, 2, "fl_points", "Yes")
+
+    # -- helpers ---------------------------------------------------------
+
+    def _record(self, subject, subject_id, figure, value, source,
+                season_id=None, through=None):
+        self.db.execute(
+            "INSERT INTO recorded_figure (subject, subject_id, season_id, through_season_id, "
+            "figure, value, source) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (subject, subject_id, season_id, through, figure, value, source))
+        self.db.commit()
+        self._fresh()
+
+    def _fresh(self):
+        ifma_app.invalidate_standings()
+        for key in ("season_titles", "_scoring_cache"):
+            ifma_app.g.pop(key, None)
+
+    def _lap(self, race, driver):
+        self.db.execute("UPDATE race_result SET fastest_lap = 1 WHERE race_id = ? "
+                        "AND driver_id = ?", (race, driver))
+        self.db.commit()
+        self._fresh()
+
+    def _points(self, sid=1, **kw):
+        d, t, _u, _n = ifma_app.compute_standings(sid, **kw)
+        return {r["id"]: r["points"] for r in d}, {r["id"]: r["points"] for r in t}
+
+    def _html(self, url):
+        r = self.client.get(url, follow_redirects=True)
+        self.assertEqual(r.status_code, 200, url)
+        return r.get_data(as_text=True)
+
+    # The mark itself: "rec-flag" alone is also in the stylesheet.
+    MARK = 'class="qtip rec-flag"'
+
+    def _health(self):
+        """Every check by its label, whichever group it sits in."""
+        return dict((c[0], c[1]) for g in ifma_app.health_checks() for c in g[3])
+
+    # -- fastest-lap points: one source per season -------------------------
+
+    def test_season_totals_replace_the_rounds(self):
+        self._lap(1, 4)                                   # Di's lap in round 1
+        drivers, _t = self._points()
+        self.assertEqual(drivers[4], 75 + 1, "a lap on a round scores while nothing is on record")
+        self._record("driver", 2, "fl_points", 3, "codex", season_id=1)
+        drivers, teams = self._points()
+        self.assertEqual(drivers[2], 87 + 3, "Ben's totals on record are his points")
+        self.assertEqual(drivers[4], 75, "the round's lap scores nothing beside totals")
+        self.assertEqual(teams[1], 143 + 87 + 3, "and they go to his team")
+        self.assertEqual(ifma_app.fl_points_on_record(1), {2: 3})
+        self.assertIsInstance(ifma_app.fl_points_on_record(1)[2], int, "printed as 3, not 3.0")
+
+    def test_season_totals_belong_to_the_full_distance_only(self):
+        self._record("driver", 2, "fl_points", 3, "codex", season_id=1)
+        half, _t = self._points(upto=3)
+        self.assertEqual(half[2], 15 * 3)
+        board = ifma_app.season_board(1)
+        self.assertEqual(board["fl_source"], "totals")
+        ben = next(d for d in board["drivers"] if d["id"] == 2)
+        self.assertEqual((ben["fl_pts"], ben["pts"]), (3, 90))
+        first, last = board["splits"][0], board["splits"][-1]
+        self.assertEqual(next(r for r in first["rows"] if r["id"] == 2)["pts"], 45)
+        self.assertEqual(next(r for r in last["rows"] if r["id"] == 2)["pts"], 90,
+                         "the last leaderboard is the standings")
+        self.assertIn("on record as season totals", self._html("/seasons/1"))
+
+    def test_a_season_with_no_laps_says_so(self):
+        self.assertEqual(ifma_app.season_board(1)["fl_source"], "none")
+        self._lap(2, 1)
+        self.assertEqual(ifma_app.season_board(1)["fl_source"], "rounds")
+
+    # -- super wins -------------------------------------------------------
+
+    def test_a_total_over_seasons_nobody_can_count_says_so(self):
+        """The hub, Compare and the lineage page add super wins up over
+        seasons; where one cannot be counted, the total carries a "?"."""
+        self.assertFalse(ifma_app.super_wins_known(1))
+        self.assertTrue(ifma_app.super_wins_known(2), "a running season is counted")
+        hub = self._html("/championships/1")
+        self.assertIn("Not counted in 1 season", hub)
+        self.assertEqual(ifma_app._compare_drivers([1])[0]["supers_unknown"], 1)
+        self.assertIn("Not counted in 1 season", self._html("/franchises/1"))
+        self._record("driver", 1, "super_wins", 4, "drivers", through=1)
+        self.assertEqual(ifma_app._compare_drivers([1])[0]["supers_unknown"], 0,
+                         "a season the roster covers is counted, in the roster")
+        self._lap(3, 4)
+        self.assertTrue(ifma_app.super_wins_known(1))
+        self.assertEqual(ifma_app._compare_drivers([2])[0]["supers_unknown"], 0)
+
+    def test_super_wins_are_not_known_where_no_lap_is_recorded(self):
+        self.assertIsNone(ifma_app.team_entry_stats(1)["super_wins"])
+        self.assertIn("Not known", self._html("/teams/1"))
+        self.assertEqual(ifma_app.team_entry_stats(3)["super_wins"], 0,
+                         "a running season's rounds are entered from now on")
+        set_rule(self.db, 1, "super_win", "Pole and win")
+        self.assertEqual(ifma_app.team_entry_stats(1)["super_wins"], 0,
+                         "a pole-and-win season does not need the lap")
+        set_rule(self.db, 1, "super_win", None)
+        self._lap(1, 1)
+        self.assertEqual(ifma_app.team_entry_stats(1)["super_wins"], 1)
+
+    def test_career_super_wins_on_record_replace_the_count_in_their_span(self):
+        self._lap(1, 1)                                   # a super win, round 1
+        before = ifma_app.recompute_slp()[1]
+        self.assertEqual(ifma_app._compare_drivers([1])[0]["supers"], 1)
+        self._record("driver", 1, "super_wins", 4, "drivers", through=1)
+        self.assertTrue(ifma_app.super_wins_on_record(1, 1))
+        self.assertFalse(ifma_app.super_wins_on_record(1, 2), "season 2 is past the span")
+        bonus = engine.super_win_bonus("X")
+        self.assertGreater(bonus, 0)
+        after = ifma_app.recompute_slp()[1]
+        self.assertEqual(after, before - bonus + 4 * bonus,
+                         "the recorded four are paid, the counted one is not paid twice")
+        self.assertEqual(ifma_app._compare_drivers([1])[0]["supers"], 4)
+
+    # -- disagreements: listed, marked, explained ------------------------
+
+    def test_a_team_record_that_disagrees_is_listed_and_marked(self):
+        self._record("team_entry", 1, "wins", 9, "teams", season_id=1)
+        found = ifma_app.contradictions()
+        self.assertEqual([(f["key"], f["app"], f["record"]) for f in found],
+                         [(("team_entry", 1, "wins"), 5, 9)])
+        text = ifma_app.record_flag("team_entry", 1, "wins")
+        self.assertIn("9 wins", text)
+        self.assertIn("give 5", text)
+        page = self._html("/teams/1")
+        self.assertIn(self.MARK, page)
+        self.assertIn("The teams&#39; history gives 9 wins", page)
+        self.assertIn("Qx Alpha", self._html("/health/records"))
+        self.assertEqual(self._health()["Records that disagree with the results"], 1)
+        # Agreeing, it is no longer a contradiction, and the mark goes.
+        self.db.execute("UPDATE recorded_figure SET value = 5")
+        self.db.commit()
+        self._fresh()
+        self.assertEqual(ifma_app.contradictions(), [])
+        self.assertNotIn(self.MARK, self._html("/teams/1"))
+
+    def test_a_driver_record_that_disagrees_is_marked_on_the_profile_and_list(self):
+        self._record("driver", 1, "wins", 2, "drivers", through=1)
+        text = ifma_app.record_flag("driver", 1, "wins")
+        self.assertIn("Formula X up to season 1", text)
+        self.assertIn("the app's results for those seasons give 5", text)
+        self.assertIn(self.MARK, self._html("/drivers/1"))
+        self.assertIn(self.MARK, self._html("/drivers"))
+        self.assertNotIn(self.MARK, self._html("/drivers/2"))
+
+    def test_more_fastest_lap_points_than_rounds_is_a_contradiction(self):
+        self._record("driver", 1, "fl_points", 4, "codex", season_id=1)
+        self.assertEqual(ifma_app.contradictions(), [])
+        self._record("driver", 2, "fl_points", 3, "codex", season_id=1)
+        kinds = [f["kind"] for f in ifma_app.contradictions()]
+        self.assertEqual(kinds, ["season"])
+        self.assertIn(self.MARK, self._html("/seasons/1"))
+
+    def test_rulings_are_counted_apart_from_bugs(self):
+        groups = ifma_app.health_checks()
+        self.assertEqual(groups[0][0], "Contradictions")
+        self.assertEqual(groups[1][0], "For you to rule on")
+        self.assertIn("Records that disagree with the results", [c[0] for c in groups[1][3]])
+        self.assertIn("Title counts vs the standings", [c[0] for c in groups[0][3]])
+        ifma_app.recompute_totals()          # the stored totals agree with the results
+        self.db.commit()
+        self._record("team_entry", 1, "wins", 9, "teams", season_id=1)
+        page = self._html("/health")
+        self.assertIn("1 for you to rule on", page)
+        self.assertIn("Nothing contradicts itself", page, "a ruling is not a bug")
+
+    def test_the_records_page_answers_on_an_empty_record(self):
+        self.assertIn("Nothing is on record yet", self._html("/health/records"))
+
+    # -- Data health: the five checks it could not see --------------------
+
+    def test_health_sees_a_shared_place_unless_it_is_a_dead_heat(self):
+        self.assertEqual(self._health()["Places shared in one round"], 0)
+        self.db.execute("UPDATE race_result SET finish_position = 2 WHERE race_id = 1 "
+                        "AND driver_id = 2")
+        self.db.commit()
+        self.assertEqual(self._health()["Places shared in one round"], 1)
+        self.db.execute("UPDATE race SET dead_heat = 1 WHERE id = 1")
+        self.db.commit()
+        self.assertEqual(self._health()["Places shared in one round"], 0)
+
+    def test_health_sees_a_round_with_no_winner(self):
+        self.assertEqual(self._health()["Rounds with results and no winner"], 0)
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (7, 1, 3, 2, 'classified')")
+        self.db.commit()
+        self.assertEqual(self._health()["Rounds with results and no winner"], 1)
+
+    def test_health_sees_a_title_count_that_the_rebuild_corrects(self):
+        ifma_app.recompute_totals()
+        self.db.commit()
+        self._fresh()
+        self.assertEqual(self._health()["Title counts vs the standings"], 0)
+        self.db.execute("UPDATE franchise SET stat_championships = 7 WHERE id = 1")
+        self.db.commit()
+        self.assertEqual(self._health()["Title counts vs the standings"], 1)
+        ifma_app.recompute_totals()
+        self.db.commit()
+        self.assertEqual(self._health()["Title counts vs the standings"], 0)
+
+    def test_health_sees_a_story_dated_before_its_season(self):
+        self.db.execute("INSERT INTO news_log (year_id, description, season_id) "
+                        "VALUES (2, 'In season', 2)")
+        self.db.commit()
+        self.assertEqual(self._health()["Stories dated before their season"], 0)
+        self.db.execute("INSERT INTO news_log (year_id, description, season_id) "
+                        "VALUES (1, 'Too early', 2)")
+        self.db.commit()
+        self.assertEqual(self._health()["Stories dated before their season"], 1)
+
+    def test_health_sees_overlapping_posts(self):
+        self.db.execute("INSERT INTO staff (id, full_name) VALUES (1, 'Charles')")
+        self.db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, "
+                        "start_quarter, end_year_id, end_quarter) VALUES (1, 1, 'CEO', 1, 1, 1, 2)")
+        self.db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, "
+                        "start_quarter) VALUES (1, 1, 'CEO', 1, 3)")
+        self.db.commit()
+        self.assertEqual(self._health()["Overlapping posts"], 0, "one after the other")
+        self.db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, "
+                        "start_quarter, end_year_id, end_quarter) VALUES (1, 1, 'CEO', 1, 2, 2, 1)")
+        self.db.commit()
+        self.assertEqual(self._health()["Overlapping posts"], 2,
+                         "the third overlaps both: one line per pair")
+
+    def test_the_fastest_lap_gap_leaves_out_seasons_known_by_their_totals(self):
+        self.assertEqual(self._health()["Rounds with no fastest lap recorded"], 7)
+        self._record("driver", 2, "fl_points", 3, "codex", season_id=1)
+        self.assertEqual(self._health()["Rounds with no fastest lap recorded"], 1)
+
+    # -- the import -------------------------------------------------------
+
+    def test_the_importer_reads_the_roster_as_written(self):
+        import import_recorded as ir
+        self.assertEqual(ir.wins_of("1st x44"), 44)
+        self.assertEqual(ir.wins_of("1st"), 1)
+        self.assertEqual(ir.wins_of("3rd x 3"), 0)
+        self.assertEqual(ir.wins_of("none"), 0)
+        self.assertIsNone(ir.wins_of(""))
+        self.assertEqual(ir.num("none"), 0)
+        self.assertEqual(ir.num("72"), 72)
+        self.assertIsNone(ir.num("0 -15"), "a broken row is reported, not guessed")
+
+    def test_the_corrected_roster_has_its_keys_the_right_way_round(self):
+        """R15: checked against the retirement story - John Macak, 12 super
+        wins, 44 wins, 99 podiums, 32 fastest laps."""
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "docs_data", "drivers.json")
+        with open(path, encoding="utf-8") as f:
+            roster = {r["name"]: r for r in json.load(f)["roster"]}
+        mac = roster["John Macak"]
+        self.assertEqual((mac["superwins"], mac["best_race"], mac["podiums"],
+                          mac["fastest_laps"], mac["slp_total"]),
+                         ("12", "1st x44", "99", "32", "571"))
+        self.assertEqual((roster["Samuel Dan"]["superwins"], roster["Samuel Dan"]["fastest_laps"]),
+                         ("15", "72"))
+        self.assertEqual(roster["Eric Villenueve"]["dnf"], "0")
+
+    def test_the_import_takes_out_the_invented_laps_and_only_them(self):
+        import codex
+        import verify_codex
+        import import_recorded as ir
+        self._lap(1, 1)
+        self._lap(2, 3)
+        rr = self.db.execute("SELECT id FROM race_result WHERE race_id = 1 AND driver_id = 1"
+                             ).fetchone()[0]
+        self.db.execute("INSERT INTO data_note (table_name, row_id, column_name, kind, stamped) "
+                        "VALUES ('race_result', ?, 'fastest_lap', 'arbitrary', 'x')", (rr,))
+        self.db.execute("INSERT INTO data_note (table_name, row_id, column_name, kind, stamped) "
+                        "VALUES ('season', 1, 'summary', 'arbitrary', 'x')")
+        self.db.commit()
+        with contextlib.redirect_stdout(io.StringIO()):
+            report = ir.run(self.db_path, ifma_app, database, codex, verify_codex)
+        self.assertEqual(os.path.abspath(ifma_app.DATABASE_PATH), os.path.abspath(self.db_path))
+        self.assertIn("invented fastest laps taken out: 1", report)
+        laps = self.db.execute("SELECT race_id, driver_id FROM race_result "
+                               "WHERE fastest_lap = 1").fetchall()
+        self.assertEqual([tuple(r) for r in laps], [(2, 3)], "the lap typed by hand stays")
+        notes = self.db.execute("SELECT column_name FROM data_note").fetchall()
+        self.assertEqual([r[0] for r in notes], ["summary"], "the invented summaries stay")
+        # Nothing in this world matches the documents: reported, not guessed.
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM recorded_figure").fetchone()[0], 0)
+        self.assertTrue(any("could not be placed" in ln for ln in report))
+        with contextlib.redirect_stdout(io.StringIO()):
+            again = ir.run(self.db_path, ifma_app, database, codex, verify_codex)
+        self.assertIn("invented fastest laps taken out: 0", again)
+        self.assertIn("seasons whose tables changed: 0", again)
+
+    def test_a_dry_run_leaves_the_database_file_as_it_was(self):
+        """Without --apply the import runs on a temporary copy. The guard,
+        seen working: the file it was pointed at is byte for byte the same,
+        and the invented lap it would take out is still there."""
+        import hashlib
+        import import_recorded as ir
+        self._lap(1, 1)
+        rr = self.db.execute("SELECT id FROM race_result WHERE race_id = 1 AND driver_id = 1"
+                             ).fetchone()[0]
+        self.db.execute("INSERT INTO data_note (table_name, row_id, column_name, kind, stamped) "
+                        "VALUES ('race_result', ?, 'fastest_lap', 'arbitrary', 'x')", (rr,))
+        self.db.commit()
+        target = os.path.join(self._tmpdir, "dry-run-target.db")
+        shutil.copy2(self.db_path, target)
+        with open(target, "rb") as f:
+            before = hashlib.sha256(f.read()).hexdigest()
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                ir.main(["--db", target])
+        finally:
+            database.DATABASE_PATH = self.db_path
+            ifma_app.DATABASE_PATH = self.db_path
+        self.assertIn("DRY RUN", out.getvalue())
+        self.assertIn("invented fastest laps taken out: 1", out.getvalue())
+        with open(target, "rb") as f:
+            self.assertEqual(hashlib.sha256(f.read()).hexdigest(), before)
+        self.assertFalse(os.path.exists(os.path.join(self._tmpdir, "backups")),
+                         "a dry run takes no snapshot either")
 
 
 class TestTemplatesCompile(unittest.TestCase):

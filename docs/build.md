@@ -6,6 +6,10 @@ Moved here from `CLAUDE.md` on 2026-11-16, word for word unless a line says othe
 
 ---
 
+**Why `check.py` and its whole-app tests exist** (moved from `CLAUDE.md`):
+saving Settings crashed on an undefined name for two months beside 468
+passing tests, because no test opened the page and pressed Save.
+
 - Packaged to `IFMA.exe` with `python -m PyInstaller IFMA.spec --noconfirm`.
   **The spec bundles `templates` into the binary**, so a running exe shows
   the templates as they were at build time. Edit-and-refresh work belongs

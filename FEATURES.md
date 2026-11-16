@@ -53,7 +53,9 @@ the current showcar with a saved list tied to eras and seasons; driver and
 constructor points records (new signings start at 0); and the rulebook. —
 **Built**, rulebook text still to be written. What a super win is follows
 each season's Super win rule (below); by default it depends on the
-fastest-lap flag, which the document import rarely carried.
+fastest lap. Up to Formula X season 19 a driver's super wins come from the
+roster (the races of those seasons do not say who set the fastest lap), and
+a fastest lap's points from the codex's season totals.
 
 **The super-win rule** — **Built** 2026-11-16. A season rule with three
 settings, set on the era and departed from by a season: a win with the
@@ -564,7 +566,15 @@ side on one set of definitions, with the strongest value in each row marked, a
 per-championship split, and a season-by-season position strip. — **Built**
 
 **Data health** (`/health`) — gaps, contradictions and loose ends on one page,
-each with the link that fixes it. Contradictions should read zero. — **Built**
+each with the link that fixes it. Contradictions should read zero. — **Built**.
+Since 2026-11-16 it also sees places shared in a round (a dead heat aside),
+rounds with results and no winner, stored title counts against the
+standings, stories dated before their season and overlapping posts.
+
+**Records against results** (`/health/records`) — every place where the
+user's codex, drivers' history or teams' history disagrees with what the app
+counts, with both figures and a link. The app's figure is the one shown,
+with an amber "!" beside it that explains on hover. — **Built** 2026-11-16.
 
 **Export** (`/export`) — a consistent database snapshot taken through SQLite's
 backup API, and a CSV bundle with a README explaining how the ids join.
@@ -658,12 +668,12 @@ Bulk entry exists for the first three; the rest need a form or a script.
   budget that spends one, is fiction. Deferred on purpose 2026-09-11 and
   now tracked on `/health`; there is no bulk grid for it yet, and adding
   one is the obvious next entry-tooling job.
-- ~~**fastest laps** — 536 of 560 rounds have none recorded~~ — 535 of
-  them were filled with INVENTED laps on 2026-09-15 so that super wins,
-  the Fastest Lapper award and the fastest-lap point had something to
-  work on. They are fiction, counted on `/health` and removable with
-  `clear_arbitrary.py`; see `specs/arbitrary-data.md`. Real ones still
-  need entering.
+- **fastest laps** — 535 rounds were filled with INVENTED laps on
+  2026-09-15. `import_recorded.py` takes them out (2026-11-16) and puts in
+  the codex's fastest-lap points per driver per season instead, which is
+  how the user's records hold them: no round says who set the lap. Formula
+  X seasons 2 to 19 are known that way; the rounds of a running season are
+  entered as they are raced.
 - **penalties** — none recorded, and the offence catalogue is empty
   until the first one is written in Settings
 - **staff nationality** — 38 of 79, all invented characters; deliberately

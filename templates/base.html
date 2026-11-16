@@ -830,6 +830,28 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   white-space: normal; text-align: left; pointer-events: none;
   opacity: 0; transition: opacity .15s ease, transform .15s ease; }
 .qtip:hover::after, .qtip:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+/* The same mark, in amber, where one of the user's records disagrees with
+   the figure beside it. The hover says what the record gives. */
+.qtip.rec-flag { width: 15px; height: 15px; font-size: 10px; font-weight: 900;
+  vertical-align: 1px; margin-left: 4px; color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 60%, transparent);
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  text-transform: none; letter-spacing: 0; }
+.qtip.rec-flag:hover, .qtip.rec-flag:focus-visible { color: #fff;
+  border-color: var(--amber); }
+/* Its explanation is not the ::after of a "?": the marks sit in tiles and
+   scrolling tables that clip what overflows them, so the script below
+   draws it on <body> at a fixed position instead. */
+.qtip.rec-flag::after { display: none; }
+/* The grey "?" beside a total that leaves seasons out. */
+.qtip.rec-flag.rec-unknown { color: var(--text-3); border-color: var(--stroke-hi);
+  background: rgba(255,255,255,.03); }
+.qtip.rec-flag.rec-unknown:hover, .qtip.rec-flag.rec-unknown:focus-visible {
+  color: var(--text-1); border-color: var(--accent); }
+.rec-tip { position: fixed; z-index: 400; max-width: 320px; padding: 9px 11px;
+  border-radius: 9px; background: #151822; border: 1px solid var(--amber);
+  box-shadow: var(--shadow-1); color: var(--text-2); font-size: 12px;
+  font-weight: 500; line-height: 1.5; pointer-events: none; }
 
 /* ── Rules ─────────────────────────────────────────────────────────
    One row per rule: its name, a "?" with what it means, and a control
@@ -5461,6 +5483,37 @@ document.querySelectorAll('[data-wgrid]').forEach(function (grid) {
       was = now;
     });
   });
+})();
+
+/* The amber mark beside a figure one of the user's records disagrees
+   with: its explanation, above it (below when there is no room), drawn on
+   <body> so that a tile or a scrolling table cannot clip it. Hover or
+   keyboard focus opens it; leaving, blurring or scrolling closes it. */
+(function () {
+  var tip = null, owner = null;
+  function hide() { if (tip) { tip.remove(); } tip = null; owner = null; }
+  function show(el) {
+    if (owner === el) return;
+    hide();
+    tip = document.createElement('div');
+    tip.className = 'rec-tip';
+    tip.textContent = el.getAttribute('data-tip');
+    document.body.appendChild(tip);
+    owner = el;
+    var r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+    var x = Math.min(Math.max(8, r.left + r.width / 2 - t.width / 2),
+                     window.innerWidth - t.width - 8);
+    var y = r.top - t.height - 9;
+    if (y < 8) y = r.bottom + 9;
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  }
+  function mark(e) { return e.target.closest ? e.target.closest('.rec-flag') : null; }
+  document.addEventListener('mouseover', function (e) { var m = mark(e); if (m) show(m); });
+  document.addEventListener('mouseout', function (e) { if (mark(e)) hide(); });
+  document.addEventListener('focusin', function (e) { var m = mark(e); if (m) show(m); });
+  document.addEventListener('focusout', function (e) { if (mark(e)) hide(); });
+  window.addEventListener('scroll', hide, true);
 })();
 </script>
 </body>

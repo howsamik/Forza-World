@@ -26,6 +26,31 @@ as stories. They were deleted on 2026-09-09 (copies in
 `../IFMA-backups/2026-09-09-news/`), and `is_headline()` stays on the
 newsstand as the guard, because otherwise a masthead leads with "374".
 
+**The user's own records go in through `import_recorded.py`** (2026-11-16).
+Three sources, each replaced whole on every run, in one transaction:
+
+- `codex`: fastest-lap points per driver per *finished* Formula X season,
+  read by `verify_codex.fx_fastest_lap_points`. A season still running is
+  left to its rounds.
+- `drivers`: the roster in `docs_data/drivers.json`, Formula X careers up to
+  season 19. The roster's header names its columns in an order its rows do
+  not follow; the rows carry, after podiums, licence points from Formula S,
+  the licence total, fastest laps, retirements (checked against the
+  retirement stories; review finding R15). `parse_drivers.py` follows the
+  rows, and repairs the two rows that lost a space beside a separator
+  (Samuel Dan's "15- 1st x32", Eric Villenueve's "0 -15"). "Nikolas Karkels"
+  in the roster is Nicolas Karkels.
+- `teams`: `docs_data/seasons.json`, wins, podiums and points per team per
+  finished Formula X season. A name written differently from the season
+  entry's is placed by the start of the name and listed in the report to be
+  checked; a name that fits no entry, or two, is reported and left out.
+
+The same run takes out every fastest lap logged as invented (`data_note`,
+kind `arbitrary`, `race_result.fastest_lap`) and its note, then rebuilds
+every total. The invented season summaries stay. Without `--apply` the whole
+run happens on a temporary copy and only the report comes back; with it, a
+labelled snapshot is taken first. A second run changes nothing.
+
 **Invented data is written down, not remembered.** Some fields were
 filled by a script so a feature had something to work on. Placeholder
 data looks exactly like real data six months later, so every such value

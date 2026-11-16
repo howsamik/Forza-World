@@ -97,7 +97,7 @@
               <div class="ent-stats">
                 <span><b>{{ e.wins }}</b> wins</span>
                 <span><b>{{ e.podiums }}</b> podiums</span>
-                {% if e.supers %}<span><b>{{ e.supers }}</b> super</span>{% endif %}
+                {% if e.supers or e.supers_unknown %}<span><b>{{ e.supers }}</b> super{{ ui.not_counted(e.supers_unknown) }}</span>{% endif %}
                 <span class="sort-note">{{ e.seasons }} season{{ '' if e.seasons == 1 else 's' }} · {{ e.races }} starts</span>
               </div>
               {% if e.names %}
@@ -184,9 +184,9 @@
               <td>{{ t.manufacturer_name }}{% if t.engine_model %} <span class="sort-note">{{ t.engine_model }}</span>{% endif %}</td>
               <td>{% if t.car_model %}{{ t.car_model }}{% else %}<span class="fade">—</span>{% endif %}</td>
               <td class="t-center pc">{% if t.pos %}<span class="pos pos-sm {{ ('pos-' ~ t.pos) if t.pos <= 3 and t.is_completed else 'pos-x' }}"
-                    title="{{ 'Finished' if t.is_completed else 'Running' }} P{{ t.pos }}">{{ t.pos }}</span>{% else %}<span class="fade" title="No results and no recorded position">—</span>{% endif %}</td>
-              <td class="t-right t-num t-strong">{{ t.wins }}</td>
-              <td class="t-right t-num">{{ t.podiums }}</td>
+                    title="{{ 'Finished' if t.is_completed else 'Running' }} P{{ t.pos }}">{{ t.pos }}</span>{{ ui.disputed('team_entry', t.id, ['place', 'points']) }}{% else %}<span class="fade" title="No results and no recorded position">—</span>{% endif %}</td>
+              <td class="t-right t-num t-strong">{{ ui.disputed('team_entry', t.id, 'wins') }}{{ t.wins }}</td>
+              <td class="t-right t-num">{{ ui.disputed('team_entry', t.id, 'podiums') }}{{ t.podiums }}</td>
               <td class="se-drv">{% if t.drivers %}{{ t.drivers }}{% else %}<span class="fade">Nobody signed</span>{% endif %}</td>
               <td class="t-right"><span class="money {{ 'neg-val' if t.current_budget < 0 else 'pos-val' }}">{{ t.current_budget | money }}</span></td>
               <td><span class="swatch-row" title="{{ 'Livery this season' if t.color_primary else 'No livery set - the row colour is drawn from the name' }}">

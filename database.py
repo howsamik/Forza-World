@@ -506,6 +506,38 @@ def init_db():
         )
     """)
 
+    # -- RECORDED FIGURES --------------------------------------------------
+    # What the user's own records say, beside what the app rebuilds from
+    # results: the codex's fastest-lap points per driver per season, the
+    # roster's career figures, the teams' history per team per season.
+    # Filled by import_recorded.py, which replaces one source's rows whole.
+    #
+    #   subject            'driver' | 'team_entry'
+    #   season_id          the season a figure belongs to; NULL for a
+    #                      career figure
+    #   through_season_id  a career figure: counted up to and including
+    #                      this season, in its championship
+    #   figure             fl_points, wins, podiums, points, super_wins,
+    #                      fastest_laps, retirements, licence
+    #   source             codex | drivers | teams
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS recorded_figure (
+            id                INTEGER PRIMARY KEY AUTOINCREMENT,
+            subject           TEXT NOT NULL,
+            subject_id        INTEGER NOT NULL,
+            season_id         INTEGER,
+            through_season_id INTEGER,
+            figure            TEXT NOT NULL,
+            value             REAL NOT NULL,
+            source            TEXT NOT NULL,
+            note              TEXT,
+            FOREIGN KEY (season_id) REFERENCES season(id),
+            FOREIGN KEY (through_season_id) REFERENCES season(id)
+        )
+    """)
+    cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_recorded_one ON recorded_figure"
+                "(subject, subject_id, COALESCE(season_id, 0), figure, source)")
+
     # -- SEASON CLOSE ------------------------------------------------------
     # One row each time a season is ended from the app: when, whether the
     # money rules ran, and `record` - a JSON list of every stored value

@@ -2,6 +2,9 @@
 a change to the scoring.
 
     python checks/tables.py dump [label]     write a dump, print where
+    python checks/tables.py dump --db PATH [label]
+                                             the same, from a copy of another
+                                             database (a probe's, say)
     python checks/tables.py diff [A] [B]     what moved between two dumps
                                              (the newest two when omitted)
 
@@ -79,10 +82,10 @@ def tables_of(ifma):
     return lines
 
 
-def dump(label=""):
-    source = os.path.join(HERE, "ifma.db")
+def dump(label="", source=None):
+    source = os.path.abspath(source or os.path.join(HERE, "ifma.db"))
     if not os.path.exists(source):
-        sys.exit("There is no ifma.db in %s." % HERE)
+        sys.exit("There is no database at %s." % source)
     sys.path.insert(0, HERE)
     with contextlib.redirect_stdout(io.StringIO()):
         import database
@@ -144,7 +147,10 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     args = sys.argv[1:]
     if args[:1] == ["dump"]:
-        dump(" ".join(args[1:]))
+        rest, source = args[1:], None
+        if rest[:1] == ["--db"] and len(rest) > 1:
+            source, rest = rest[1], rest[2:]
+        dump(" ".join(rest), source)
     elif args[:1] == ["diff"]:
         diff(*args[1:3])
     else:

@@ -13,6 +13,9 @@ from database import init_db, DATABASE_PATH, SEEDABLE_TABLES
 from showcars import showcar_choices, showcar_svg
 import engine
 from engine import (  # noqa: E402 - the scoring code; see engine.py
+    fl_points_on_record, fl_known_by_round, career_record, in_record_span,
+    super_wins_on_record, record_flag, contradictions, SOURCE_NAMES,
+    super_wins_known,
     _championship_of, _parse_scheme, banned_but_racing, compute_standings,
     constructor_ranks, era_rule_values, invalidate_standings, is_super_win,
     penalty_kinds, penalty_ledger, penalty_threshold, points_for_position,
@@ -1319,6 +1322,8 @@ def set_setting(key, value):
 
 
 app.jinja_env.globals["super_win_label"] = super_win_label
+# What a page asks before it prints a figure a record may disagree with.
+app.jinja_env.globals["record_flag"] = record_flag
 
 
 # ---------------------------------------------------------------------------
@@ -2755,6 +2760,59 @@ def health_checks():
     # No page lists season entries any more, so the link goes to the
     # first one at fault - on its form, where the position is typed.
     orphan_first = db.execute("SELECT te.id" + orphan_sql + " LIMIT 1").fetchone()
+
+    # Two classified drivers given one place in one round. A round marked a
+    # dead heat shares its place on purpose and is left out.
+    shared_sql = """
+        FROM race_result rr JOIN race ra ON ra.id = rr.race_id
+        WHERE rr.status = 'classified' AND rr.finish_position IS NOT NULL
+          AND ra.dead_heat = 0
+        GROUP BY rr.race_id, rr.finish_position HAVING COUNT(*) > 1"""
+    shared = q("SELECT COUNT(*) FROM (SELECT rr.race_id" + shared_sql + ")")
+    shared_first = db.execute("SELECT ra.season_id" + shared_sql
+                              + " ORDER BY ra.season_id LIMIT 1").fetchone()
+    # A round with results and nobody classified first.
+    winless_sql = """
+        FROM race ra WHERE ra.is_cancelled = 0
+          AND EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = ra.id)
+          AND NOT EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = ra.id
+                          AND rr.status = 'classified' AND rr.finish_position = 1)"""
+    winless = q("SELECT COUNT(*)" + winless_sql)
+    winless_first = db.execute("SELECT ra.season_id" + winless_sql
+                               + " ORDER BY ra.season_id LIMIT 1").fetchone()
+    # A lineage's stored title count against the seasons it finished top of
+    # the merged constructors' order. "Rebuild totals" clears it.
+    won = {}
+    lineage_of = {r["id"]: r["franchise_id"]
+                  for r in db.execute("SELECT id, franchise_id FROM team_entry")}
+    for t in season_titles().values():
+        if t["wcc"] is not None:
+            f = lineage_of.get(t["wcc"])
+            won[f] = won.get(f, 0) + 1
+    bad_titles = sum(1 for f in db.execute("SELECT id, stat_championships FROM franchise")
+                     if (f["stat_championships"] or 0) != won.get(f["id"], 0))
+    # A story filed under a season but dated a year before it started.
+    early_sql = """
+        FROM news_log n JOIN season s ON s.id = n.season_id
+        JOIN year ny ON ny.id = n.year_id JOIN year sy ON sy.id = s.year_id
+        WHERE ny.year_number < sy.year_number"""
+    early = q("SELECT COUNT(*)" + early_sql)
+    # One person posted twice to one team over the same quarters.
+    overlap = q("""
+        SELECT COUNT(*) FROM appointment a JOIN appointment b
+          ON b.staff_id = a.staff_id AND b.franchise_id = a.franchise_id AND b.id > a.id
+        LEFT JOIN year as_ ON as_.id = a.start_year_id
+        LEFT JOIN year ae  ON ae.id  = a.end_year_id
+        LEFT JOIN year bs  ON bs.id  = b.start_year_id
+        LEFT JOIN year be  ON be.id  = b.end_year_id
+        WHERE as_.year_number IS NOT NULL AND bs.year_number IS NOT NULL
+          AND (as_.year_number * 4 + a.start_quarter)
+              <= COALESCE(be.year_number * 4 + COALESCE(b.end_quarter, 4), 1000000)
+          AND (bs.year_number * 4 + b.start_quarter)
+              <= COALESCE(ae.year_number * 4 + COALESCE(a.end_quarter, 4), 1000000)""")
+    # The user's own records against the results (the ruling of
+    # 2026-11-16: the app's figure wins, and each one is listed).
+    disagree = len(contradictions())
     groups.append(("Contradictions", "i-shield",
         "A number that disagrees with what it is derived from. These are bugs, not backlog.", [
         ("Driver stats vs their results", bad_drivers, q("SELECT COUNT(*) FROM driver"),
@@ -2782,6 +2840,37 @@ def health_checks():
          "Some entries have a recorded finishing position and others do not. "
          "The rest are placed on points behind the ones that are recorded, "
          "so the order is a mixture - finish the record or clear it."),
+        ("Title counts vs the standings", bad_titles, q("SELECT COUNT(*) FROM franchise"),
+         url_for("list_franchises"),
+         "A lineage's stored count of constructors' titles against the seasons "
+         "it finished top of. Rebuild totals corrects it."),
+    ]))
+
+    # ── For you to rule on: the data disagrees with itself or with a record,
+    # and only the user knows which side is right ──
+    groups.append(("For you to rule on", "i-result",
+        "Where the data disagrees with itself or with your records. Not bugs: only you know which side is right.", [
+        ("Records that disagree with the results", disagree, None,
+         url_for("health_records"),
+         "Your codex, drivers' history and teams' history against what the "
+         "app counts. The app's figure is the one shown, with a mark beside "
+         "it; each line here gives both."),
+        ("Places shared in one round", shared, None,
+         url_for("season_detail", sid=shared_first["season_id"]) if shared_first
+         else url_for("bulk_index"),
+         "Two classified drivers given the same finishing place, both given "
+         "its points. A round marked as a dead heat is left out."),
+        ("Rounds with results and no winner", winless, None,
+         url_for("season_results", sid=winless_first["season_id"]) if winless_first
+         else url_for("bulk_index"),
+         "Somebody is classified, nobody is classified first."),
+        ("Stories dated before their season", early, None,
+         url_for("list_news"),
+         "A story filed under a season but dated in a year before that "
+         "season started."),
+        ("Overlapping posts", overlap, None,
+         url_for("list_staff"),
+         "One person appointed twice to one team for quarters that overlap."),
     ]))
 
     # ── Gaps: fields that exist and are empty ───────────────────────
@@ -2803,11 +2892,18 @@ def health_checks():
          q("SELECT COUNT(*) FROM staff WHERE nationality IS NULL OR nationality = ''"),
          q("SELECT COUNT(*) FROM staff"), url_for("list_staff"),
          "Invented characters are deliberately unset; this is not all backlog."),
-        ("Fastest laps recorded",
-         q("SELECT COUNT(DISTINCT race.id) FROM race WHERE race.is_cancelled = 0 AND NOT EXISTS "
+        # A season whose fastest laps are on record as season totals has
+        # no round to fill in: which round each came from is not known.
+        ("Rounds with no fastest lap recorded",
+         q("SELECT COUNT(DISTINCT race.id) FROM race WHERE race.is_cancelled = 0 "
+           "AND race.season_id NOT IN (SELECT season_id FROM recorded_figure "
+           "WHERE figure = 'fl_points' AND season_id IS NOT NULL) AND NOT EXISTS "
            "(SELECT 1 FROM race_result rr WHERE rr.race_id = race.id AND rr.fastest_lap = 1)"),
-         q("SELECT COUNT(*) FROM race WHERE is_cancelled = 0"), url_for("bulk_fastest_laps"),
-         "Super wins cannot be counted for a race with no fastest lap."),
+         q("SELECT COUNT(*) FROM race WHERE is_cancelled = 0 AND season_id NOT IN "
+           "(SELECT season_id FROM recorded_figure WHERE figure = 'fl_points' "
+           "AND season_id IS NOT NULL)"), url_for("bulk_fastest_laps"),
+         "Super wins cannot be counted for a race with no fastest lap. Seasons "
+         "whose fastest laps are on record only as season totals are left out."),
         ("Championship rulebooks",
          q("SELECT COUNT(*) FROM championship WHERE rules_text IS NULL OR rules_text = ''"),
          q("SELECT COUNT(*) FROM championship"), url_for("list_championships"), ""),
@@ -2871,9 +2967,63 @@ def health_checks():
 def data_health():
     """What is missing, what contradicts itself, and where to fix it."""
     groups = health_checks()
-    contradictions = sum(c[1] for c in groups[0][3])
     return render_template("health.html", groups=groups,
-                           contradictions=contradictions)
+                           contradictions=sum(c[1] for c in groups[0][3]),
+                           rulings=sum(c[1] for c in groups[1][3]))
+
+
+# What each kind of disagreement is about, in the order the page lists them.
+RECORD_KINDS = [
+    ("driver", "Drivers' careers", "The roster in the drivers' history, "
+     "Formula X up to season 19, against the results here."),
+    ("team", "Teams' seasons", "The teams' history, season by season, "
+     "against the results here."),
+    ("place", "Recorded constructors' places", "A place typed on a season "
+     "entry, held by a team with no more points than the one recorded below it."),
+    ("season", "Seasons", "Figures on record that cannot be right for the "
+     "season they are filed under."),
+]
+
+
+@app.route("/health/records")
+def health_records():
+    """Every place where one of the user's records and the app disagree.
+
+    The app's own figure is the one every page shows (the ruling of
+    2026-11-16); this lists both, with a link to where each is shown."""
+    db = get_flask_db()
+    found = contradictions()
+    names = {}
+    for subject, sql in (
+            ("driver", "SELECT id, full_name AS name FROM driver"),
+            ("team_entry", """SELECT te.id, te.team_name || ' · ' || c.name || ' S'
+                              || s.season_number AS name
+                              FROM team_entry te JOIN season s ON s.id = te.season_id
+                              JOIN era e ON e.id = s.era_id
+                              JOIN championship c ON c.id = e.championship_id"""),
+            ("season", """SELECT s.id, c.name || ' S' || s.season_number AS name
+                          FROM season s JOIN era e ON e.id = s.era_id
+                          JOIN championship c ON c.id = e.championship_id""")):
+        ids = {f["subject_id"] for f in found if f["subject"] == subject}
+        if ids:
+            names.update({(subject, r["id"]): r["name"] for r in db.execute(sql)
+                          if r["id"] in ids})
+    links = {"driver": lambda i: url_for("driver_profile", did=i),
+             "team_entry": lambda i: url_for("team_profile", tid=i),
+             "season": lambda i: url_for("season_detail", sid=i)}
+    rows = []
+    for f in found:
+        rows.append(dict(f, name=names.get((f["subject"], f["subject_id"]),
+                                           "#%s" % f["subject_id"]),
+                         href=links[f["subject"]](f["subject_id"])))
+    rows.sort(key=lambda r: (r["name"], r["figure"]))
+    sources = db.execute("SELECT source, COUNT(*) AS n FROM recorded_figure "
+                         "GROUP BY source ORDER BY source").fetchall()
+    return render_template(
+        "health_records.html",
+        kinds=[(k, title, blurb, [r for r in rows if r["kind"] == k])
+               for k, title, blurb in RECORD_KINDS],
+        total=len(rows), sources=sources, source_names=SOURCE_NAMES)
 
 
 # ===========================================================================
@@ -2916,7 +3066,7 @@ def _compare_drivers(ids):
             continue
         rows = db.execute("""
             SELECT rr.finish_position, rr.status, rr.fastest_lap, rr.start_position,
-                   race.season_id, championship.id AS champ_id,
+                   rr.driver_id, race.season_id, championship.id AS champ_id,
                    championship.name AS champ_name, season.season_number
             FROM race_result rr
             JOIN race ON race.id = rr.race_id
@@ -2932,6 +3082,16 @@ def _compare_drivers(ids):
                       ("SLP", d["total_slp"]), ("Value", fmt_compact(d["base_value"]))]
         for r in rows:
             _tally(e, r, r["fastest_lap"])
+        # Fastest laps on record as season totals; super wins on record as
+        # a career total, where one covers some of these seasons.
+        for sid in e["_seasons"]:
+            e["fl"] += fl_points_on_record(sid).get(did, 0)
+        rec = career_record(did, "super_wins")
+        if rec is not None and any(in_record_span(s, rec["through_season_id"])
+                                   for s in e["_seasons"]):
+            e["supers"] += int(rec["value"])
+        e["supers_unknown"] = sum(1 for s in e["_seasons"] if not super_wins_known(s)
+                                  and not super_wins_on_record(did, s))
         for sid in e["_seasons"]:
             t = titles.get(sid)
             if t and t["wdc"] == did:
@@ -2982,6 +3142,7 @@ def _compare_constructors(ids):
             if len([p for p in positions if p <= 3]) >= 2:
                 e["dbl"] += 1
         own = {r["te_id"] for r in rows}
+        e["supers_unknown"] = sum(1 for s in e["_seasons"] if not super_wins_known(s))
         for sid in e["_seasons"]:
             t = titles.get(sid)
             if not t:
@@ -3016,6 +3177,7 @@ def _wdc_team(season_id, driver_id):
 def _blank_entity(name, href):
     return {"name": name, "href": href, "sub": "", "flag": None, "colour": None,
             "extra": [], "titles": 0, "crowns": 0, "wins": 0, "supers": 0,
+            "supers_unknown": 0,
             "podiums": 0, "one_two": 0, "dbl": 0, "fl": 0, "races": 0, "dnf": 0,
             "seasons": 0, "best_pos": None, "win_rate": 0, "pod_rate": 0,
             "pos": {}, "champs": {}, "_seasons": set()}
@@ -3032,14 +3194,16 @@ def _tally(e, r, fastest):
     c["seasons"].add(r["season_id"])
     if r["status"] == "DNF":
         e["dnf"] += 1
-    if fastest:
+    if fastest and not fl_points_on_record(r["season_id"]):
         e["fl"] += 1
     if cls and pos:
         if pos == 1:
             e["wins"] += 1
             c["wins"] += 1
             if is_super_win(super_win_rule(r["season_id"]), pos, r["status"],
-                            fastest, r["start_position"]):
+                            fastest, r["start_position"]) and not (
+                    "driver_id" in r.keys()
+                    and super_wins_on_record(r["driver_id"], r["season_id"])):
                 e["supers"] += 1
         if pos <= 3:
             e["podiums"] += 1
@@ -3779,8 +3943,12 @@ def championship_hub(cid):
         d["seasons"].add(r["season_id"])
         if r["status"] == "DNF":
             d["dnf"] += 1
-        if r["fastest_lap"]:
+        # A season whose fastest laps are on record as totals counts those
+        # (added below), not its races.
+        if r["fastest_lap"] and not fl_points_on_record(r["season_id"]):
             d["fl"] += 1
+        if c:
+            c.setdefault("_sids", set()).add(r["season_id"])
         if cls and pos:
             if pos <= 3:
                 d[f"p{pos}"] += 1
@@ -3788,7 +3956,10 @@ def championship_hub(cid):
                     c[f"p{pos}"] += 1
             if is_super_win(super_win_rule(r["season_id"]), pos, r["status"],
                             r["fastest_lap"], r["start_position"]):
-                d["super"] += 1
+                # A driver's are counted in the roster where it covers the
+                # season; a constructor has no such record.
+                if not super_wins_on_record(r["driver_id"], r["season_id"]):
+                    d["super"] += 1
                 if c:
                     c["super"] += 1
             if d["best"] is None or pos < d["best"]:
@@ -3797,7 +3968,25 @@ def championship_hub(cid):
                 d["best_n"] += 1
             if c:
                 c["by_race"].setdefault(r["race_id"], []).append(pos)
+    # Fastest laps on record as season totals, and super wins on record
+    # as career totals, for this championship's seasons.
+    for s in seasons:
+        for did, n in fl_points_on_record(s["id"]).items():
+            if did in drv:
+                drv[did]["fl"] += n
+    for did, d in drv.items():
+        rec = career_record(did, "super_wins")
+        # The roster covers some of this championship's seasons: its
+        # figures are compared with the ones this page shows.
+        d["in_roster"] = rec is not None and any(
+            in_record_span(s["id"], rec["through_season_id"]) for s in seasons)
+        if d["in_roster"]:
+            d["super"] += int(rec["value"])
+        # Seasons whose super wins nobody can count, and no record covers.
+        d["super_unknown"] = sum(1 for s in d["seasons"] if not super_wins_known(s)
+                                 and not super_wins_on_record(did, s))
     for c in cons.values():
+        c["super_unknown"] = sum(1 for s in c.pop("_sids", ()) if not super_wins_known(s))
         c["cp"] = livery(c["cp"], c["name"])
         c["cs"] = c["cs"] or "#5d6378"
         c["ca"] = c["ca"] or "#00d4ff"
@@ -4839,6 +5028,11 @@ def season_board(sid):
         return {"pts": 0, "fl": 0, "fl_pts": 0, "pen": 0, "pen_pts": 0,
                 "wins": 0, "podiums": 0, "starts": 0, "dnf": 0, "cells": {}}
 
+    # One source of fastest laps per season, as in compute_standings:
+    # where the codex records them as season totals, those decide, and a
+    # lap ticked on a round in that season counts for nothing.
+    on_record = fl_points_on_record(sid) if fl_on else {}
+
     tally, by_round = {}, {}
     for r in results:
         did = r["driver_id"]
@@ -4853,7 +5047,8 @@ def season_board(sid):
         classified = r["status"] == "classified"
         pos = r["finish_position"] if classified else None
         base = points_for_position(pos, scheme) if classified else 0
-        flp = 1 if (fl_on and classified and r["fastest_lap"]) else 0
+        flp = 1 if (fl_on and not on_record and classified
+                    and r["fastest_lap"]) else 0
         penp = r["penalty_pts"] or 0
         key, label, tip = read_status(r["status"])
         row["cells"][r["race_id"]] = {
@@ -4871,7 +5066,7 @@ def season_board(sid):
         }
         row["pts"] += base + flp
         row["fl_pts"] += flp
-        row["fl"] += 1 if r["fastest_lap"] else 0
+        row["fl"] += 1 if (r["fastest_lap"] and not on_record) else 0
         row["pen_pts"] += penp
         row["pen"] += 1 if (r["penalty"] or penp) else 0
         row["starts"] += 1
@@ -4882,6 +5077,14 @@ def season_board(sid):
         if key == "DNF":
             row["dnf"] += 1
         by_round.setdefault(did, {})[r["race_id"]] = base + flp
+
+    # The totals on record join the full-distance figures.
+    for did, n in on_record.items():
+        row = tally.get(did)
+        if row is not None:
+            row["fl_pts"] += n
+            row["fl"] += n
+            row["pts"] += n
 
     # The full-distance order is the one every other page already prints.
     order, team_rows, _u, _t = compute_standings(sid)
@@ -4944,6 +5147,9 @@ def season_board(sid):
         for row in drivers:
             got = sum(p for rid, p in by_round.get(row["id"], {}).items()
                       if rid in ids)
+            # Season totals belong to the full distance only.
+            if upto == len(run):
+                got += on_record.get(row["id"], 0)
             cells = tally.get(row["id"], {}).get("cells", {})
             wins = sum(1 for rid, c in cells.items() if rid in ids and c["win"])
             pods = sum(1 for rid, c in cells.items() if rid in ids and c["podium"])
@@ -5031,6 +5237,13 @@ def season_board(sid):
         "rounds": rounds, "drivers": drivers, "teams": teams,
         "seat_max": seat_max, "splits": splits, "awards": awards,
         "fl_on": fl_on, "pen_on": pen_on, "scheme": scheme, "scored": scored,
+        # Where this season's fastest laps are known from: "totals" (on
+        # record per driver, rounds unknown), "rounds", or "none".
+        "fl_source": "totals" if on_record else (
+            "rounds" if fl_known_by_round(sid) else "none"),
+        # Totals on record AND laps marked on its rounds (Formula X season
+        # 19): the totals decide the points, the laps still mark super wins.
+        "fl_rounds_too": bool(on_record) and any(r["fastest_lap"] for r in results),
         "penalties": pen_rows, "threshold": threshold,
         "pen_rolling": ledger["rolling"], "pen_from": ledger["prev"],
         "bans": season_bans(sid), "serving": season_ban_list(sid),
@@ -6362,7 +6575,7 @@ def franchise_entries(fid):
     rows = db.execute("""
         SELECT te.id, te.team_name, te.entry_name, te.color_primary,
                te.color_secondary, te.color_accent, te.logo_image,
-               season.season_number, championship.id AS champ_id,
+               te.season_id, season.season_number, championship.id AS champ_id,
                championship.name AS champ_name, championship.tier AS champ_tier
         FROM team_entry te
         JOIN season ON season.id = te.season_id
@@ -6405,7 +6618,7 @@ def franchise_entries(fid):
             e = entries[key] = {
                 "name": key, "cp": None, "cs": None, "ca": None, "logo": None,
                 "spans": [], "seasons": 0, "races": 0, "wins": 0, "podiums": 0,
-                "supers": 0, "dnf": 0, "names": [],
+                "supers": 0, "supers_unknown": 0, "dnf": 0, "names": [],
             }
             order.append(key)
         # The entry's colours are its most recent season's.
@@ -6436,6 +6649,8 @@ def franchise_entries(fid):
             for k in ("races", "wins", "podiums", "supers", "dnf"):
                 e[k] += t[k] or 0
                 c[k] += t[k] or 0
+            if not super_wins_known(r["season_id"]):
+                e["supers_unknown"] += 1
 
     for key in order:
         e = entries[key]

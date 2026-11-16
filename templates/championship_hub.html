@@ -207,7 +207,7 @@
               </a>
             </td>
             <td class="t-center t-num">{{ c.crowns or '·' }}</td>
-            <td class="t-center t-num">{{ c.super or '·' }}</td>
+            <td class="t-center t-num">{{ c.super or '·' }}{{ ui.not_counted(c.super_unknown) }}</td>
             <td class="t-center t-num t-strong">{{ c.p1 or '·' }}</td>
             <td class="t-center">{{ pod(c.p1, c.p2, c.p3) }}</td>
             <td class="t-center t-num">{{ c.one_two or '·' }}</td>
@@ -254,13 +254,13 @@
             <td class="t-center">
               {% if d.wdc %}<span class="pos pos-{{ d.wdc if d.wdc <= 3 else 'x' }} pos-sm">{{ d.wdc }}</span>{% if d.wdc_n > 1 %}<small class="xn">×{{ d.wdc_n }}</small>{% endif %}{% else %}·{% endif %}
             </td>
-            <td class="t-center t-num">{{ d.super or '·' }}</td>
+            <td class="t-center t-num">{{ d.super or '·' }}{{ ui.not_counted(d.super_unknown) }}</td>
             <td class="t-center">
               {% if d.best %}<span class="fin">{{ medal.get(d.best, '') }}{{ d.best }}</span>{% if d.best_n > 1 %}<small class="xn">×{{ d.best_n }}</small>{% endif %}{% else %}·{% endif %}
             </td>
-            <td class="t-center">{{ pod(d.p1, d.p2, d.p3) }}</td>
-            <td class="t-center t-num">{{ d.fl or '·' }}</td>
-            <td class="t-center t-num">{{ d.dnf or '·' }}</td>
+            <td class="t-center">{{ pod(d.p1, d.p2, d.p3) }}{% if d.in_roster %}{{ ui.disputed('driver', d.id, ['wins', 'podiums']) }}{% endif %}</td>
+            <td class="t-center t-num">{{ d.fl or '·' }}{% if d.in_roster %}{{ ui.disputed('driver', d.id, 'fastest_laps') }}{% endif %}</td>
+            <td class="t-center t-num">{{ d.dnf or '·' }}{% if d.in_roster %}{{ ui.disputed('driver', d.id, 'retirements') }}{% endif %}</td>
             {{ pos_cells(d.pos) }}
           </tr>
           {% endfor %}
