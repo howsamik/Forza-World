@@ -7,6 +7,25 @@ anything you reassign by hand stays reassigned.
 
     python seed_channels.py [path/to/ifma.db]
 """
+
+# -- ARCHIVED 2026-11-16 ------------------------------------------------
+# A one-off: run once, in September 2026, and kept as a record of what was
+# done to the data. Run again it can undo corrections made since. It
+# refuses without --run-archived AND a database file named on the command
+# line, which should be a COPY. See archive/README.md.
+import os as _os
+import sys as _sys
+if "--run-archived" not in _sys.argv:
+    _sys.exit("This script is archived. It was a one-off and is kept as a record;\n"
+              "running it again can undo corrections made to ifma.db since.\n"
+              "If you are sure:  python archive/%s --run-archived <a COPY of the database>\n"
+              "See archive/README.md." % _os.path.basename(__file__))
+_sys.argv.remove("--run-archived")
+if len(_sys.argv) < 2:
+    _sys.exit("Name the database file to work on - a copy, not ifma.db.")
+_PROJECT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_sys.path.insert(0, _PROJECT)
+
 import sqlite3
 import sys
 
@@ -15,7 +34,7 @@ try:
 except AttributeError:
     pass
 
-DB = sys.argv[1] if len(sys.argv) > 1 else "ifma.db"
+DB = sys.argv[1]
 
 # name, tagline, remit, colour, order
 #

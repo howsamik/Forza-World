@@ -1,0 +1,58 @@
+# Building, launching and migrating
+
+Open this before rebuilding the exe, changing what happens at launch, or adding a column or an index.
+
+Moved here from `CLAUDE.md` on 2026-11-16, word for word unless a line says otherwise. The reasons are the point: each rule below was written after the thing it forbids had happened.
+
+---
+
+- Packaged to `IFMA.exe` with `python -m PyInstaller IFMA.spec --noconfirm`.
+  **The spec bundles `templates` into the binary**, so a running exe shows
+  the templates as they were at build time. Edit-and-refresh work belongs
+  in `python app.py`; rebuild only to refresh the portable copy.
+  **A build is not finished until `dist\IFMA.exe` is copied over
+  `IFMA.exe` in the project root.** PyInstaller only writes to `dist\`,
+  but the root copy is the one that gets launched, because when frozen
+  `DATABASE_PATH`, `UPLOAD_DIR` and `FONT_DIR` all resolve *next to the
+  executable* — so the root copy sits beside the real `ifma.db`,
+  `uploads\` and `fonts\`, and running `dist\IFMA.exe` instead would
+  quietly create an empty database beside itself. Rebuilding without the
+  copy step is why a rebuilt app still showed a months-old UI. The exe
+  must also be stopped before the copy, since a running one locks the
+  file — and note the onefile bootloader spawns a child, so killing the
+  process you started can leave the real server holding port 8080.
+
+**An index on a migrated column belongs after `_migrate()`.**
+`init_db()` builds its index block before calling `_migrate()`, so
+`CREATE INDEX ... ON race_result(penalty_kind_id)` in that block is a
+hard error on every existing database — the app will not open at all.
+There is a second, short index block after the `_migrate()` call for
+exactly this. The dry run against a copy caught it; running the
+migration straight at `ifma.db` would not have been recoverable without
+the backup.
+
+**A start takes one snapshot, and prunes only its own.** `snapshot_on_launch()`
+copies the database into `backups/` through SQLite's backup API before the app
+touches it. Run from source the reloader starts the program twice and again
+after every saved file; only the first of those takes the snapshot
+(`WERKZEUG_RUN_MAIN` marks the rest). The clean-up keeps the newest 20 files
+named exactly `ifma-YYYYMMDD-HHMMSS.db` (`AUTO_SNAPSHOT`) and never touches any
+other name: until 2026-11-16 it pruned every `ifma-*.db` by date, and five
+restore points the user had named by hand ("-before-rule-sheets") were 9 to
+17 launches from being deleted. A failed snapshot never stops the app.
+
+**The app refuses to start without `ifma.db`** (`refuse_empty_database()`),
+unless `IFMA_NEW_DB=1` is set. A copy of the exe anywhere else would otherwise
+open on an empty database and look as if every season had been lost. So a
+clean copy of a release ships with an initialised empty database.
+
+**A start must not change the file.** `init_db()` runs on every launch, so
+anything it writes unconditionally changes the database every time the app
+opens. It re-inserted the ten default news categories on each start and moved
+that table's id counter to 3,791 for eleven rows. Seed a default only when it
+is missing; `TestSmallRepairs` starts twice and compares every table.
+
+**The tests never touch the real folders.** `IsolatedDBTestCase` rebinds
+`DATABASE_PATH` in both modules and `UPLOAD_DIR` to a temp folder, and asserts
+all three before each test. 261 of the 295 files in the real `uploads/` were
+pictures the suite had left behind.

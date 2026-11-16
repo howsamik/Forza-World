@@ -1,0 +1,134 @@
+# Standings, results and totals
+
+Open this before touching how places, points, titles or career totals are computed, cached or shown, or the results screen.
+
+Moved here from `CLAUDE.md` on 2026-11-16, word for word unless a line says otherwise. The reasons are the point: each rule below was written after the thing it forbids had happened.
+
+---
+
+**The championship hub computes standings once and everything reads
+from that.** `championship_hub()` in `app.py` calls `compute_standings()`
+for every season of the series a single time and keeps the driver and
+team ranks, points and champions in `st[season_id]`; the constructors
+grid, the drivers grid, the crowns, the points records and the timeline
+all derive from that one pass, so a position can never disagree between
+two tables on the same page. A *crown* is both titles in one season
+(the WDC winner's most-started entry also topped the team standings),
+shown as the deeper gold cell; a *super win* is a win with the fastest
+lap.
+
+**One function answers "who finished where" — `constructor_ranks()`.**
+Four places merged a recorded `wcc_position` with the reconstruction,
+each in its own way, and `team_entry_titles` did not merge at all —
+which is how a team profile came to print a crown beside a recorded
+second place while the hub printed the record correctly. The hub,
+`season_titles`, `team_entry_titles` and `season_detail` all read the
+one helper now. Anything new that needs a finishing order reads it too.
+
+The merge **renumbers**, it does not layer. Writing one position by hand
+is an ordinary action — the team form offers a plain number field — and
+layering a record over a reconstruction left a season with a recorded 2
+and no recorded 1 with nobody at position 1 at all, so it lost its
+constructors' champion on every page at once. And it is an *assignment*,
+not a sort: sorting on "recorded position, else computed rank" reads
+plausibly and is wrong, because recording the points leader as SECOND
+leaves nobody claiming first and the renumber promotes them straight
+back. Recorded entries take the slots they name; the rest fill the gaps
+in points order. `/health` counts seasons with a partial record.
+
+**Where `team_entry.wcc_position` is recorded it is the truth, for every
+purpose.** The documents carry a final WCC position for most Formula X
+seasons; `compute_standings` only reconstructs one, and the two can
+disagree — season 3 puts McLaren top on reconstructed points but second
+in the record. The recorded order is merged into `trank` before anything
+reads it, so the printed position, the title count and the crown all come
+from one source. Feeding the grid from the record while deciding crowns
+from the reconstruction is exactly the bug that put a crown next to a
+second place. The season page follows the same rule for its full-season
+constructor standings, so the two pages cannot print different placings
+for one season; the quarter-distance panels stay reconstructions, since
+no record exists for a part-run season. Formula S has no recorded
+positions anywhere and falls back to the computed rank.
+
+**Both hub tables are ordered as a grid in motion, not a hall of fame.**
+Whoever is racing now comes first, in the order they finished the last
+*completed* season (a new entry with no place there sorts to the end of
+that block); everyone else follows in the order they left — most recent
+departure first, and within one season by where they finished it. A
+constructor is "on the grid" if it has an entry in the latest season; a
+driver, if they hold a contract in it. Off-grid rows are dimmed. The
+league columns on `/championships` post every column to
+`/championships/tiers` after a drop, which writes `tier` and
+`sort_order` together. Showcars over time live in `champ_showcar`
+(era- or season-tied, most specific match wins, the championship's own
+showcar is the fallback).
+
+**Cached statistics are recomputed, never incremented.** This now
+covers constructors as well as drivers: `recompute_constructor_stats()`
+rebuilds `franchise` and `manufacturer` wins and podiums from
+`race_result`, and `stat_championships` from the merged order. It runs
+at season end for whoever raced, and is callable over everything as a
+repair pass. Wins and podiums mean *classified* wins and podiums
+everywhere, cached totals included — that filter used to be on the
+display helpers only.
+`process_season_end` used to add a season's tallies to
+`driver.stat_wins` and friends. Increments drift: ending a season twice
+counts twice, an edited or deleted result is never subtracted, and an
+import that writes totals directly gets added to rather than replaced.
+Sixty-six of eighty-three drivers disagreed with their own race results
+this way — one profile header read 0 wins beside a career timeline
+showing 3. The season-end now recomputes each affected driver's totals
+from `race_result` outright, which is idempotent. `total_slp` was the
+exception and accumulated by hand, because `slp_gained` was 0 on every
+historical row; it is derived now, and `recompute_slp()` rebuilds both
+halves of it from the results - see the Super Licence below. If a figure
+can be derived from results, derive it or recompute it; do not maintain
+a running total by hand.
+
+**`season_board()` computes the season page in one pass.** The grand
+table, the constructors' table, the progressive leaderboards and the
+awards are four views of the same results. Computing them apart is how
+two tables on one page come to print different placings — the bug
+`constructor_ranks()` exists to end — so they come out of one function
+and the template only formats them. The full-distance order is the one
+`compute_standings` already gave every other page, and the constructor
+order is `constructor_ranks()`.
+
+`season_splits(total)` decides how a season divides, first rule wins:
+under six rounds the full season only; six to fifteen a half then full;
+sixteen and up, quarters if it divides by four, thirds if by three, and
+otherwise an estimated half. Twenty-four rounds are quarters, not
+thirds, because quarters are listed first. `compute_standings` takes
+`upto`, an exact round count, for exactly this — `fraction` could only
+ever say "the first ceil(n x f) rounds".
+
+**An empty cell in the grand table IS a DNS.** Twelve drivers take the
+start of a round and every one of them gets a row; anything that goes
+wrong after the start is a DNF. So the absence of a row is not missing
+data, it is the record of a driver who did not start, and the cell
+prints a dash. (This paragraph said the opposite until 2026-09-14 — the
+twelve-rows-per-race shape was read as "only the scorers are kept". It
+is not; twelve is the field that started.) `read_status()` is the
+vocabulary: classified, DNF, DNS, DSQ, DNQ, and "no entry" for anything
+it does not recognise. Disqualified prints DSQ, which is what the rows
+store and what the word means.
+
+**Results are entered against the season.** `/results` listed every
+result in the database with a grid for one race bolted on the side, and
+is deleted along with `/results/add`, `/results/<id>/edit` and
+`/results/<id>/delete`. The grid is at
+`/<championship>/season<n>/results`: the rounds are a rail across the
+top, the round's own conditions — circuit, laps, weather, time of day —
+are edited beside its results because they are what the season table's
+column heading is made of, and saving offers the next round. Clearing
+every field on a row deletes that result, which is what the old grid
+already did.
+
+**Derived figures are cached per request, and the cache is invalidated
+by hand.** `compute_standings` memoises full-distance standings in `g`,
+because every staff member's prestige walks their seasons and each walk
+used to recompute the same season from scratch — the staff list took
+4.3 seconds. `staff_prestige` and `season_titles` memoise too. Anything
+that writes `race_result` must call `invalidate_standings()`; a cache
+that outlives the data it summarises is worse than no cache. Interval
+standings (a quarter, a half) are deliberately not cached.

@@ -1,0 +1,8 @@
+# Tools for working on IFMA. The app does not need them to run, and they
+# are not part of the exe. Install with:
+#   pip install -r requirements-dev.txt
+#
+# pyflakes     the linter check.py runs before every commit
+# pyinstaller  builds IFMA.exe from IFMA.spec
+pyflakes==4.1.0
+pyinstaller==6.22.2

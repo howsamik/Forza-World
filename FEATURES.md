@@ -9,8 +9,12 @@ describes one slice of work toward it.
 - `specs/*.md` — one task each, disposable once implemented.
 
 **Status** is marked per feature: **Built** (working today), **Partial** (some
-of it exists), **Missing** (no code yet). Last measured 2026-09-08 against the
-1.4 schema.
+of it exists), **Missing** (no code yet). The markers were last gone through
+feature by feature on 2026-09-08, against the 1.4 schema, and have been
+updated as features landed since. The review of 2026-11-15
+(`specs/review-2026-11-15.md`) is the latest full measurement of the app, and
+`specs/plan-2026-11-16.md` is the order things are being built in now; where
+the "Build order" at the end of this file differs, the plan is newer.
 
 ---
 
@@ -19,7 +23,8 @@ of it exists), **Missing** (no code yet). Last measured 2026-09-08 against the
 The spine everything else hangs from.
 
 **Years** — the top-level unit of time. Each year divides into quarters Q1–Q4.
-Years order by `year.id`; there is no explicit ordering column. — **Built**
+Years order by `year.year_number`, never by `year.id`: the two only ever ran
+in step by accident (`docs/model.md`). — **Built**
 
 **Championships** — name, its own rulesets, and a league level. — **Built**
 
@@ -585,16 +590,16 @@ reported on that basis. The runner moved to the end of the file on
 2026-09-12 and all 132 passed. Twelve more landed on 2026-09-13
 covering the gallery write routes and the year calendar — 144 now.
 
-**Most write routes still have no test.** The suite is 468 cases (the
-season-entry routes - register, edit, delete, loan - gained theirs on
-2026-10-05) and
-covers the logic that decides what the app *says* — standings, crowns,
-entry grouping, timelines, filters, export, the season board — but the
-write paths are where data gets corrupted silently. The results grid is
-now covered, including the case that deletes: a row that comes back
-empty. `add_result` / `edit_result` / `delete_result` are gone with
-`/results`. Still to cover: `process_season_end`, the three `/bulk/*`
-savers, and `_safe_delete`.
+**Every save form is now tested from the outside** — 2026-11-16. The suite
+is 511 cases. `python check.py` runs them with the linter and a compile of
+every template, and three of them look at the whole app rather than one
+feature: every page answers on a small world, every page answers on an empty
+world, and every edit form posted back untouched leaves the database exactly
+as it was. That last one covers Settings, the four `/bulk/*` savers, the
+results grid and every `/…/edit` form, and it found seven screens that wrote
+what nobody chose. Still with no test of their own: `process_season_end`
+beyond the money rules (it is rebuilt in the plan's package 2A), and most
+delete routes.
 
 ~~**Nine race numbers are shared inside one season**~~ — resolved
 2026-09-11. Ridzon took 13, Kayes 91, Ymo 71, Senna 24; Afarina kept 27.

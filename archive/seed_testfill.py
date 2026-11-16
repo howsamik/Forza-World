@@ -12,6 +12,27 @@ Deterministic: a fixed seed, so re-running produces the same world.
 
     python seed_testfill.py
 """
+
+# -- ARCHIVED 2026-11-16 ------------------------------------------------
+# A one-off: run once, in September 2026, and kept as a record of what was
+# done to the data. Run again it can undo corrections made since. It
+# refuses without --run-archived AND a database file named on the command
+# line, which should be a COPY. See archive/README.md.
+import os as _os
+import sys as _sys
+if "--run-archived" not in _sys.argv:
+    _sys.exit("This script is archived. It was a one-off and is kept as a record;\n"
+              "running it again can undo corrections made to ifma.db since.\n"
+              "If you are sure:  python archive/%s --run-archived <a COPY of the database>\n"
+              "See archive/README.md." % _os.path.basename(__file__))
+_sys.argv.remove("--run-archived")
+if len(_sys.argv) < 2:
+    _sys.exit("Name the database file to work on - a copy, not ifma.db.")
+_PROJECT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_sys.path.insert(0, _PROJECT)
+import database as _database
+_database.DATABASE_PATH = _os.path.abspath(_sys.argv.pop(1))
+
 import os
 import random
 import sqlite3
@@ -19,7 +40,7 @@ import sys
 
 # Derived, not hardcoded: this still pointed at "IFMA v1.2" long after
 # the folder had been renamed twice, so it only ever ran by accident.
-PROJECT = os.path.dirname(os.path.abspath(__file__))
+PROJECT = _PROJECT
 sys.path.insert(0, PROJECT)
 os.environ["IFMA_NO_BROWSER"] = "1"
 

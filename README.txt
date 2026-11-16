@@ -127,6 +127,13 @@ Requires Python 3 with Flask installed (pip install flask):
 DATABASE
 --------
 - All data lives in "ifma.db" next to the executable. Back it up by copying
-  that file. Deleting it resets the database.
+  that file.
+- IFMA will not start without an "ifma.db" beside it: it stops and says so,
+  rather than open on an empty database in the wrong folder and look as if
+  the history were gone. To begin a new, empty database on purpose, start it
+  once with IFMA_NEW_DB=1 set.
+- A snapshot of the database is taken at every start, into "backups". The
+  newest 20 that the app made are kept. A snapshot you rename or copy in by
+  hand is never deleted by the app.
 - test_rules.py is safe to run: it builds its own throwaway database in a
   temp folder and never touches ifma.db.

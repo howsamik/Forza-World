@@ -1,6 +1,8 @@
-# Third-party packages IFMA needs. Install them with:
+# What IFMA needs to run. Install with:
 #   pip install -r requirements.txt
 #
 # Everything else app.py imports (sqlite3, os, sys, webbrowser,
 # threading) ships with Python itself.
-Flask
+#
+# The version is the one the current IFMA.exe was built with.
+Flask==3.1.3
