@@ -3432,6 +3432,14 @@ body.nav-top .topbar { display: flex; }
                  text-transform: uppercase; transition: color .3s ease; }
 .fslider-ticks { display: flex; justify-content: space-between; margin-top: 7px;
                  padding: 0 4px; font-size: 10px; color: var(--text-3); }
+/* Not set: the thumb is a hollow ring and the label says so. */
+.fslider.is-unset .fslider-thumb { background: transparent; backdrop-filter: none;
+                                   border-style: dashed; box-shadow: none; }
+.fslider.is-unset .fslider-label { color: var(--text-3); }
+.fslider-clear { display: block; margin: 4px 0 0 auto; padding: 0; border: 0; background: none; cursor: pointer;
+                 font: inherit; font-size: 11px; color: var(--text-2); text-decoration: underline; }
+.fslider-clear:hover { color: var(--text-1); }
+.fslider-clear[hidden] { display: none; }
 
 /* ── Flag / country picker ──────────────────────────────────────── */
 .flag-field { position: relative; }
@@ -4569,7 +4577,28 @@ document.querySelectorAll('[data-reorder]').forEach(function (container) {
     var labels = (sl.getAttribute('data-labels') || '').split('|');
     var emojis = (sl.getAttribute('data-emojis') || '').split('|');
     var useScale = sl.hasAttribute('data-scale');
+    /* The Clear button is the slider's own: the next one after it. */
+    var clear = sl.nextElementSibling;
+    while (clear && !clear.classList.contains('fslider-clear')) {
+      if (clear.classList.contains('fslider')) { clear = null; break; }
+      clear = clear.nextElementSibling;
+    }
+    /* Not set: no fill, no value posted. The slider used to open on a
+       number and write it into the form before anyone touched it. */
+    function unset() {
+      sl.classList.add('is-unset');
+      fill.style.width = '0%';
+      thumb.style.transform = 'translateX(0)';
+      thumb.textContent = '';
+      thumb.style.boxShadow = '';
+      sl.style.boxShadow = '';
+      if (label) { label.textContent = 'Not set'; label.style.color = ''; }
+      if (input) input.value = '';
+      if (clear) clear.hidden = true;
+    }
     function render(v) {
+      sl.classList.remove('is-unset');
+      if (clear) clear.hidden = false;
       var frac = (v - min) / (max - min);
       var pct = frac * 100;
       var color = useScale ? SCALE[Math.min(v - 1, SCALE.length - 1)] : 'var(--a2)';
@@ -4594,9 +4623,9 @@ document.querySelectorAll('[data-reorder]').forEach(function (container) {
     window.addEventListener('mousemove', function (e) { if (dragging) render(fromEvent(e)); });
     window.addEventListener('mouseup', function () { dragging = false; });
     sl.addEventListener('click', function (e) { render(fromEvent(e)); });
-    var start = parseInt((input && input.value) || sl.getAttribute('data-value') || min, 10);
-    if (isNaN(start)) start = min;
-    requestAnimationFrame(function () { render(start); });
+    if (clear) clear.addEventListener('click', unset);
+    var start = parseInt((input && input.value) || sl.getAttribute('data-value') || '', 10);
+    requestAnimationFrame(function () { if (isNaN(start)) unset(); else render(start); });
   });
 })();
 

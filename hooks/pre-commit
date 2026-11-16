@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs before every commit: the linter and the templates, a few seconds.
+# The full check - python check.py - is run by hand before the commit and
+# its output goes into the report; this is the backstop for the part that
+# is cheap enough to run every time.
+#
+# Switched on once per checkout with:
+#     git config core.hooksPath hooks
+exec python check.py --fast

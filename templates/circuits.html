@@ -61,11 +61,11 @@
           </div>
           <div class="field span-2">
             <label>Complexity</label>
-            {{ ui.fslider('complexity_score', 3, COMPLEXITY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
+            {{ ui.fslider('complexity_score', none, COMPLEXITY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
           </div>
           <div class="field span-2">
             <label>Difficulty</label>
-            {{ ui.fslider('difficulty_score', 3, DIFFICULTY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
+            {{ ui.fslider('difficulty_score', none, DIFFICULTY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
           </div>
           <div class="field">
             <label for="ci-rec">Lap record time</label>

@@ -31,11 +31,15 @@
               <span class="sort-note">{% for sp in r.spans %}{{ sp.champ }} S{{ sp.first }}{% if sp.last != sp.first %}–S{{ sp.last }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}</span>
               {% if r.filled %}<span class="pill pill-green" style="margin-left:6px">{{ r.filled }}/{{ r.seasons }} set</span>{% endif %}
             </td>
-            {% for k, fallback in [('cp', '#ff2e63'), ('cs', '#8b5cf6'), ('ca', '#00d4ff')] %}
+            {#  Only what is stored goes in a box. The picker has no name,
+                so its resting colour is never posted.  #}
+            {% for k in ['cp', 'cs', 'ca'] %}
+            {% set v = r.stored[k] %}
             <td><div class="color-pair">
-              <input type="color" value="{{ r[k] if r[k].startswith('#') else fallback }}">
-              <input type="text" name="{{ k }}_{{ r.ident }}" placeholder="unset" style="width:92px"
-                     value="{{ r[k] if r[k].startswith('#') else '' }}">
+              <input type="color" value="{{ v if v and v.startswith('#') and v | length == 7 else '#5d6378' }}"
+                     aria-label="Colour picker">
+              <input type="text" name="{{ k }}_{{ r.ident }}" placeholder="not set" style="width:92px"
+                     value="{{ v or '' }}">
             </div></td>
             {% endfor %}
           </tr>

@@ -21,6 +21,10 @@
       <div class="field">
         <label for="co-role">Role</label>
         <select id="co-role" name="role_select" data-role-select>
+          {#  A contract with no role keeps none unless one is picked. With
+              no blank option the first role, Lead, was what an untouched
+              save stored.  #}
+          {% if not contract.role %}<option value="" selected>Not set</option>{% endif %}
           {% for r in CONTRACT_ROLES %}<option value="{{ r }}" {{ 'selected' if contract.role == r }}>{{ r }}</option>{% endfor %}
           <option value="__custom" {{ 'selected' if contract.role and not is_known }}>Custom…</option>
         </select>

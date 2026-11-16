@@ -9,9 +9,8 @@ from flask import (Flask, g, render_template, request, redirect, url_for,
                    flash, jsonify, abort, session)
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from types import SimpleNamespace
-from database import (get_db as _standalone_db, init_db, DATABASE_PATH,
-                      SEEDABLE_TABLES)
-from showcars import SHOWCARS, showcar_choices, showcar_svg
+from database import init_db, DATABASE_PATH, SEEDABLE_TABLES
+from showcars import showcar_choices, showcar_svg
 
 import sys
 import os
@@ -706,8 +705,10 @@ def wordmark_svg(name, size=44, color=None, radius=None):
 
     label = mark_initials(name)
     hue = mark_hue(name)
-    c1 = color or "hsl(%d 72%% 58%%)" % hue
-    c2 = color or "hsl(%d 68%% 38%%)" % ((hue + 34) % 360)
+    # Escaped: this is printed into an attribute, and a colour is a
+    # stored value like any other.
+    c1 = escape(color) if color else "hsl(%d 72%% 58%%)" % hue
+    c2 = escape(color) if color else "hsl(%d 68%% 38%%)" % ((hue + 34) % 360)
     uid = "wm%d%d" % (hue, abs(hash(label)) % 9973)
     r = radius if radius is not None else round(size * 0.26)
     fs = size * (0.44 if len(label) > 1 else 0.56)
@@ -814,6 +815,34 @@ def _too_large(_e):
     flash("That upload is too large - %d MB is the limit per file."
           % (MAX_UPLOAD_BYTES // (1024 * 1024)))
     return redirect(request.referrer or url_for("index")), 302
+
+
+# A colour the app stores: #rgb or #rrggbb, nothing else. A colour box
+# took any text, and that text is printed into style attributes and into
+# the drawn badges - so a stray quote broke the page it was shown on, and
+# anything after it arrived as markup.
+COLOUR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+NOT_A_COLOUR = ("'%s' is not a colour the app can use - write it as #rgb or "
+                "#rrggbb. Nothing was changed.")
+
+
+def clean_colour(raw):
+    """The colour, or None for a blank box or anything that is not one."""
+    v = (raw or "").strip()
+    return v if COLOUR.match(v) else None
+
+
+def posted_colour(key, keep=None):
+    """A colour field as posted: the colour, None for a blank box, and for
+    text that is not a colour a message and `keep` - what was there."""
+    raw = (request.form.get(key, "") or "").strip()
+    if not raw:
+        return None
+    if COLOUR.match(raw):
+        return raw
+    flash("'%s' is not a colour the app can use - write it as #rgb or "
+          "#rrggbb. The colour was left as it was." % raw[:40])
+    return keep
 
 
 def save_upload(file_storage, prefix):
@@ -1402,10 +1431,21 @@ def get_all_settings():
 
 
 def set_setting(key, value):
+    """Store one setting - unless it already stands at that value.
+
+    A setting nobody has changed has no row: get_setting() answers with
+    the built-in default. Saving the Settings page used to write a row for
+    every field on it, so the first untouched save turned fourteen
+    defaults into fourteen stored values, which then stopped following
+    the defaults they were copies of.
+    """
+    value = str(value)
+    if value == get_setting(key):
+        return
     get_flask_db().execute(
         "INSERT INTO app_setting (key, value) VALUES (?, ?) "
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (key, str(value)),
+        (key, value),
     )
 
 
@@ -1999,7 +2039,7 @@ def _safe_delete(table, pk_col, pk_val, redirect_target, **values):
         db.commit()
         flash(f"Record deleted from {table}.")
     except sqlite3.IntegrityError:
-        flash(f"Cannot delete: this record has dependent data. Remove child records first.")
+        flash("Cannot delete: this record has dependent data. Remove child records first.")
     return redirect(url_for(redirect_target, **values))
 
 
@@ -3349,6 +3389,15 @@ def bulk_fastest_laps():
             if key not in request.form:
                 continue
             driver_id = request.form.get(key, type=int)
+            # A round whose drop-down still says what the database says
+            # was not touched. Saving the page used to rewrite every round
+            # on it and strike every one of them off the ledger of
+            # invented values - 24 marks gone for one season, untouched.
+            holder = db.execute(
+                "SELECT driver_id FROM race_result WHERE race_id = ? AND fastest_lap = 1 "
+                "ORDER BY id LIMIT 1", (race["id"],)).fetchone()
+            if (holder["driver_id"] if holder else None) == (driver_id or None):
+                continue
             db.execute("UPDATE race_result SET fastest_lap = 0 WHERE race_id = ?",
                        (race["id"],))
             if driver_id:
@@ -3431,16 +3480,32 @@ def bulk_liveries():
     db = get_flask_db()
     if request.method == "POST":
         touched = 0
+        shown, refused = {}, []
         for key in request.form:
             if not key.startswith("cp_"):
                 continue
             ident = key[3:]
-            cp = request.form.get("cp_" + ident, "").strip() or None
-            cs = request.form.get("cs_" + ident, "").strip() or None
-            ca = request.form.get("ca_" + ident, "").strip() or None
+            fid, _, entry = ident.partition("|")
+            if fid not in shown:
+                shown[fid] = {e["name"]: e["stored"] for e in
+                              (franchise_entries(int(fid))[0] if fid.isdigit() else [])}
+            was = shown[fid].get(entry, {})
+
+            def typed(k):
+                """A colour somebody put in the box. Blank is "leave it",
+                and so is the value the page itself showed: saving a row
+                nobody touched used to write the entry's latest livery
+                over every earlier season's, and the page's own grey and
+                cyan placeholders into 319 entries that had none."""
+                raw = (request.form.get(k + "_" + ident) or "").strip()
+                v = clean_colour(raw)
+                if raw and v is None:
+                    refused.append(raw[:24])
+                return None if v is None or v == was.get(k) else v
+
+            cp, cs, ca = typed("cp"), typed("cs"), typed("ca")
             if not (cp or cs or ca):
                 continue
-            fid, _, entry = ident.partition("|")
             rows = db.execute(
                 "SELECT id FROM team_entry WHERE franchise_id = ? "
                 "AND COALESCE(entry_name, team_name) = ?", (fid, entry)).fetchall()
@@ -3451,7 +3516,12 @@ def bulk_liveries():
                            (cp, cs, ca, r["id"]))
             touched += len(rows)
         db.commit()
-        flash("Liveries saved — %d season entries updated." % touched)
+        if refused:
+            flash("Not saved, because %s not a colour (#rgb or #rrggbb): %s." % (
+                "it is" if len(refused) == 1 else "they are", ", ".join(refused[:6])))
+        flash("Liveries saved - %d season entr%s updated." % (
+            touched, "y" if touched == 1 else "ies") if touched
+              else "Nothing changed - no colour was edited.")
         return redirect(url_for("bulk_liveries"))
 
     rows = []
@@ -3467,7 +3537,7 @@ def bulk_liveries():
                 "lineage": f["original_name"], "fid": f["id"], "name": e["name"],
                 "spans": e["spans"], "seasons": seasons["n"],
                 "filled": seasons["set_n"] or 0,
-                "cp": e["cp"], "cs": e["cs"], "ca": e["ca"],
+                "cp": e["cp"], "stored": e["stored"],
             })
     return render_template("bulk_liveries.html", rows=rows)
 
@@ -3808,7 +3878,6 @@ def championship_hub(cid):
         "SELECT * FROM era WHERE championship_id = ? ORDER BY start_year_id, id",
         (cid,)).fetchall()
     era_color = {e["id"]: ERA_PALETTE[i % len(ERA_PALETTE)] for i, e in enumerate(eras)}
-    by_sid = {s["id"]: s for s in seasons}
     snum = {s["id"]: s["season_number"] for s in seasons}
     latest = seasons[-1] if seasons else None
     live_ids = {s["id"] for s in seasons if not s["is_completed"]}
@@ -4284,7 +4353,7 @@ def edit_championship(cid):
             flash("Championship name is required.")
             return redirect(url_for("edit_championship", cid=cid))
         existing = db.execute(
-            "SELECT logo_image, showcar_image FROM championship WHERE id = ?",
+            "SELECT logo_image, showcar_image, accent_color FROM championship WHERE id = ?",
             (cid,)).fetchone()
         logo = existing["logo_image"] if existing else None
         new_logo = save_upload(request.files.get("logo_image"), "champ")
@@ -4309,7 +4378,7 @@ def edit_championship(cid):
             (name, tier, slp, logo,
              request.form.get("flavour_text", "").strip() or None,
              request.form.get("showcar", "").strip() or None,
-             request.form.get("accent_color", "").strip() or None,
+             posted_colour("accent_color", existing["accent_color"] if existing else None),
              car_img, cid),
         )
         db.commit()
@@ -6087,11 +6156,19 @@ def save_season_scoring(sid):
     # Written as the season's rules, through the same save as the edit
     # form - so a switch put back where the era has it stops being a
     # departure from the era rather than becoming a copy of it.
+    #
+    # And only a switch that was MOVED is written. An unticked box on a
+    # season whose rule is not set anywhere used to be saved as "No" - a
+    # departure from the era stored by pressing Save on a form nobody had
+    # touched, which the season's own edit form then showed as a change.
     for key, on in (("fl_points", fl), ("penalty_points", pen)):
         rule = rule_by_key(key)
-        if rule is not None:
-            opts = rule_options(rule)
-            set_season_rule(sid, key, opts[0] if on else opts[-1])
+        if rule is None:
+            continue
+        if bool(on) == rule_is_on(rule, season_rule_value(sid, key)):
+            continue
+        opts = rule_options(rule)
+        set_season_rule(sid, key, opts[0] if on else opts[-1])
     set_season_rule(sid, "penalty_threshold",
                     str(threshold) if threshold and threshold > 0 else "")
     db.commit()
@@ -6841,6 +6918,10 @@ def franchise_entries(fid):
 
     for key in order:
         e = entries[key]
+        # What is stored, before anything is drawn in its place. A form
+        # must show and post these - the fallbacks below are paint, and a
+        # page that put them in its inputs wrote them into the database.
+        e["stored"] = {"cp": e["cp"], "cs": e["cs"], "ca": e["ca"]}
         e["cp"] = livery(e["cp"], e["name"])
         e["cs"] = e["cs"] or "#5d6378"
         e["ca"] = e["ca"] or "#00d4ff"
@@ -7682,6 +7763,11 @@ def _entry_form_values(form):
         "color_primary": text("color_primary"),
         "color_secondary": text("color_secondary"),
         "color_accent": text("color_accent"),
+        # The first box holding text that is not a colour. The forms
+        # refuse on it, with what was typed still in them.
+        "bad_colour": next((text(k) for k in ("color_primary", "color_secondary",
+                                              "color_accent")
+                            if text(k) and not COLOUR.match(text(k))), None),
     }
 
 
@@ -7805,6 +7891,8 @@ def add_team():
                    "a season once." % (franchise["original_name"],
                                        season["champ_name"], season["season_number"]))
         season = None
+    elif v["bad_colour"]:
+        problem = NOT_A_COLOUR % v["bad_colour"][:40]
     if problem:
         flash(problem)
         return _entry_form_page(db, franchise, season, back, values=v)
@@ -7958,6 +8046,9 @@ def edit_team(tid):
         new_fid = request.form.get("franchise_id", type=int) or existing["franchise_id"]
         if not v["team_name"] or not v["manufacturer_id"]:
             flash("A season entry needs a name and a manufacturer.")
+            return redirect(url_for("edit_team", tid=tid, back=back))
+        if v["bad_colour"]:
+            flash(NOT_A_COLOUR % v["bad_colour"][:40])
             return redirect(url_for("edit_team", tid=tid, back=back))
         old_logo = existing["logo_image"]
         new_logo = save_upload(request.files.get("logo_image"), "team")
@@ -9068,7 +9159,7 @@ def add_channel():
                "VALUES (?, ?, ?, ?, ?)",
                (name, request.form.get("tagline", "").strip() or None,
                 request.form.get("remit", "").strip() or None,
-                request.form.get("color", "").strip() or "#9ba1b6", nxt))
+                posted_colour("color") or "#9ba1b6", nxt))
     db.commit()
     flash(f"Masthead '{name}' created.")
     return redirect(url_for("list_channels"))
@@ -9082,7 +9173,7 @@ def edit_channel(chid):
         if not name:
             flash("A masthead needs a name.")
             return redirect(url_for("edit_channel", chid=chid))
-        existing = db.execute("SELECT artwork FROM news_channel WHERE id = ?",
+        existing = db.execute("SELECT artwork, color FROM news_channel WHERE id = ?",
                               (chid,)).fetchone()
         art = existing["artwork"] if existing else None
         new_art = save_upload(request.files.get("artwork"), "channel")
@@ -9098,7 +9189,7 @@ def edit_channel(chid):
             (name,
              request.form.get("tagline", "").strip() or None,
              request.form.get("remit", "").strip() or None,
-             request.form.get("color", "").strip() or "#9ba1b6",
+             posted_colour("color", existing["color"] if existing else None) or "#9ba1b6",
              art,
              request.form.get("sort_order", 0, type=int),
              chid))
@@ -9219,7 +9310,7 @@ def delete_news(nid):
 @app.route("/news/categories/add", methods=["POST"])
 def add_news_category():
     name = request.form.get("name", "").strip().lower()
-    color = request.form.get("color", "#9ba1b6").strip()
+    color = posted_colour("color") or "#9ba1b6"
     if not name:
         flash("Category name is required.")
         return redirect(url_for("list_news"))
@@ -9441,9 +9532,14 @@ def settings():
         # era, and a season overrides it where the history changed.
         for tier in LEAGUES:
             # The champion's SLP is derived from the league's licence
-            # class now, so there is nothing here to save.
+            # class now, so only the prize is read here. This line went
+            # out with the SLP one beside it on 2026-09-15, and every save
+            # of this page crashed on the name for two months.
+            prize = request.form.get(f"tier{tier}_prize", type=float)
             if prize is not None:
-                set_setting(f"tier{tier}_prize", prize)
+                # Whole euros stay whole: 10000000, not 10000000.0.
+                set_setting(f"tier{tier}_prize",
+                            int(prize) if float(prize).is_integer() else prize)
         # Prestige tier names. A blank box falls back to the built-in name
         # rather than leaving a tier unlabelled.
         for _t, key, fallback, _c in FRANCHISE_TIERS + STAFF_TIERS:

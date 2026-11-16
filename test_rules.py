@@ -207,7 +207,7 @@ class TestIFMALogic(IsolatedDBTestCase):
         )
         self.db.commit()
 
-        summary = ifma_app.process_season_end(1)
+        ifma_app.process_season_end(1)
 
         # Budget: 10M - 1M(salary1) - 2M(salary2) - 300k(shortfall1) - 500k(debt2) = 6.2M
         updated_te = self.db.execute("SELECT * FROM team_entry WHERE id = 1").fetchone()
@@ -2742,7 +2742,7 @@ class TestPenalties(IsolatedDBTestCase):
 
     def test_the_switch_moves_the_standings_immediately(self):
         """The route must invalidate what compute_standings memoised."""
-        pid = self._kind("Track limits", 1)   # any kind; we want an FL
+        self._kind("Track limits", 1)   # any kind; we want an FL
         race = self._races(1)[0]
         self.db.execute(
             "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
@@ -5505,6 +5505,340 @@ class TestPenaltyPointsLastAYear(IsolatedDBTestCase):
         ifma_app.invalidate_standings()
         self.assertEqual([b["id"] for b in ifma_app.season_ban_list(5)], [1])
         self.assertIn("banned from this season", self._html("/formula-x/season19/carry"))
+
+
+# ======================================================================
+#  The checks every commit has to pass (check.py runs them with the rest)
+#
+#  Not tests of one feature: tests of the whole app from the outside, the
+#  way the review of 2026-11-15 found what the feature tests had missed.
+#  A Settings page that crashed on every save lived for two months beside
+#  468 passing tests, because no test opened it and pressed Save.
+# ======================================================================
+from checks import pages as page_checks          # noqa: E402 - beside the tests it serves
+
+
+class FullWorld(SeasonEntryWorld):
+    """SeasonEntryWorld with one of everything else, so that every edit
+    form in the app has a row to open - and every one of them a field
+    nobody has filled, since that is where a form writes its own idea of
+    a default."""
+
+    def setUp(self):
+        super().setUp()
+        db = self.db
+        db.execute("INSERT INTO staff (id, full_name, role) VALUES (1, 'Pat Boss', 'ceo')")
+        db.execute("INSERT INTO appointment (id, staff_id, franchise_id, start_year_id, "
+                   "start_quarter) VALUES (1, 1, 1, 1, 1)")
+        db.execute("INSERT INTO news_channel (id, name) VALUES (1, 'The Paddock Post')")
+        db.execute("INSERT INTO news_log (id, year_id, championship_id, description, "
+                   "category_tag, season_id) VALUES (1, 1, 1, 'Ada wins for Alpha', 'info', 1)")
+        db.execute("INSERT INTO loan (id, team_entry_id, principal_amount, interest_rate) "
+                   "VALUES (1, 3, 1000000, 0.1)")
+        db.execute("INSERT INTO sponsor (id, team_entry_id, name) VALUES (1, 3, 'Acme')")
+        db.execute("INSERT INTO penalty_kind (id, name, points) VALUES (1, 'Track limits', 1)")
+        # A fastest lap that was invented, and is logged as invented.
+        db.execute("UPDATE race_result SET fastest_lap = 1 WHERE id = 1")
+        db.execute("INSERT INTO data_note (table_name, row_id, column_name, kind, note, stamped) "
+                   "VALUES ('race_result', 1, 'fastest_lap', 'arbitrary', 'for the test', '2026-01-01')")
+        db.commit()
+        # Rules in every state a form has to give back as it found them:
+        # set by the era, a season departing from its era, and a season
+        # saying "No" where its era says nothing at all.
+        set_era_rule(db, 1, "penalty_points", "Yes")
+        set_era_rule(db, 1, "penalty_threshold", "12")
+        set_rule(db, 1, "penalty_points", "No")
+        set_rule(db, 2, "penalty_threshold", "5")
+        set_rule(db, 2, "fl_points", "No")
+        set_rule(db, 3, "fl_points", "Yes")
+        ifma_app.invalidate_standings()
+
+
+def _report(problems):
+    return "\n" + "\n".join("  %s\n      %s\n      (reached from %s)" % p for p in problems)
+
+
+class TestEveryPageAnswers(FullWorld):
+
+    def test_every_page_of_a_small_world_answers(self):
+        pages, problems = page_checks.walk(ifma_app.app, self.client)
+        self.assertEqual(problems, [], _report(problems))
+        # It did walk: the dashboard, a season, a lineage, a season entry.
+        opened = {page_checks.page_key(u) for u in pages}
+        for url in ("/", "/formula-x/season1", "/franchises/1", "/teams/1", "/drivers/1"):
+            self.assertTrue(url in opened, url + " was never opened")
+        self.assertGreater(len(pages), 60)
+
+    def test_the_walk_reports_a_page_that_crashes(self):
+        """A guard that has not been seen working is not a guard."""
+        def _boom():
+            raise RuntimeError("on purpose")
+        real = ifma_app.app.view_functions["glossary"]
+        ifma_app.app.view_functions["glossary"] = _boom
+        try:
+            _pages, problems = page_checks.walk(ifma_app.app, self.client)
+        finally:
+            ifma_app.app.view_functions["glossary"] = real
+        self.assertEqual([page_checks.page_key(p[0]) for p in problems], ["/glossary"])
+        self.assertIn("on purpose", problems[0][1])
+
+    def test_the_form_check_reports_a_form_that_writes(self):
+        """The same, for the other half: a save that changes a row it was
+        not asked to change has to come back as a failure."""
+        real = ifma_app.app.view_functions["edit_driver"]
+
+        def _meddle(did):
+            from flask import request
+            answer = real(did)
+            if request.method == "POST":       # after the real save, or it is overwritten
+                db = ifma_app.get_flask_db()
+                db.execute("UPDATE driver SET full_name = full_name || '!' WHERE id = ?", (did,))
+                db.commit()
+            return answer
+
+        ifma_app.app.view_functions["edit_driver"] = _meddle
+        try:
+            pages, _problems = page_checks.walk(ifma_app.app, self.client)
+            failures = page_checks.untouched_forms(
+                ifma_app.app, self.client,
+                {u: v for u, v in pages.items()
+                 if page_checks.page_key(u) == "/drivers/1/edit"},
+                self.db_path)
+        finally:
+            ifma_app.app.view_functions["edit_driver"] = real
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("full_name: 'Ada' -> 'Ada!'", failures[0][2])
+
+
+class TestAnEmptyWorldWorks(IsolatedDBTestCase):
+    """The clean copy of a release starts here: a database with nothing in
+    it. Every page has to open on it, or the first thing a new world
+    shows is an error."""
+
+    def test_every_page_of_an_empty_world_answers(self):
+        client = ifma_app.app.test_client()
+        pages, problems = page_checks.walk(ifma_app.app, client)
+        self.assertEqual(problems, [], _report(problems))
+        self.assertGreater(len(pages), 20)
+
+
+class TestUntouchedFormsChangeNothing(FullWorld):
+
+    def test_a_form_saved_as_it_opened_changes_nothing(self):
+        """Open every edit form, press Save without touching it, and the
+        database is exactly as it was. Three screens failed this on
+        2026-11-15 - the circuit sliders stored their resting position,
+        the bulk liveries page its placeholder colours, the bulk fastest
+        laps page un-marked every invented lap - and Settings crashed."""
+        pages, problems = page_checks.walk(ifma_app.app, self.client)
+        self.assertEqual(problems, [], _report(problems))
+        forms = page_checks.save_forms(ifma_app.app, pages)
+        failures = page_checks.untouched_forms(
+            ifma_app.app, self.client, pages, self.db_path)
+        self.assertEqual(failures, [], "\n" + "\n".join(
+            "  %s -> %s\n      %s" % f for f in failures))
+        # And it did find the forms: one per kind of thing that can be edited.
+        actions = " ".join(a for _p, a, _f in forms)
+        for needle in ("/settings", "/circuits/1/edit", "/drivers/1/edit", "/teams/1/edit",
+                       "/franchises/1/edit", "/seasons/1/edit", "/eras/1/edit",
+                       "/championships/1/edit", "/races/1/edit", "/contracts/1/edit",
+                       "/staff/1/edit", "/appointments/1/edit", "/news/1/edit",
+                       "/channels/1/edit", "/loans/1/edit", "/manufacturers/1/edit",
+                       "/bulk/liveries", "/bulk/fastestlaps", "/bulk/laps", "/bulk/circuits",
+                       "/results/save"):
+            self.assertIn(needle, actions, "no save form found for " + needle)
+
+
+class TestSavesWriteOnlyWhatWasChanged(FullWorld):
+    """Each screen the form check caught, pinned by what it must still do
+    when somebody DOES change something."""
+
+    def _flashes(self, resp):
+        with self.client.session_transaction() as s:
+            return " | ".join(m for _c, m in s.get("_flashes", []))
+
+    # -- Settings -------------------------------------------------------
+
+    def test_settings_saves_again_and_keeps_whole_euros_whole(self):
+        html = self._html("/settings")
+        _links, forms = page_checks.read_page(html)
+        form = next(f for f in forms if f["method"] == "post" and not f["action"])
+        fields = [(k, "7500000" if k == "tier1_prize" else v) for k, v in form["fields"]]
+        r = self.client.post("/settings", data=MultiDict(fields))
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(ifma_app.get_setting("tier1_prize"), "7500000")
+        self.assertEqual(ifma_app.get_setting("tier2_prize"), "5000000")
+
+    def test_a_setting_put_where_it_stands_stores_nothing(self):
+        count = lambda: self.db.execute("SELECT COUNT(*) FROM app_setting").fetchone()[0]
+        before = count()
+        ifma_app.set_setting("dash_motion", "drift")            # the default
+        self.assertEqual(count(), before)
+        ifma_app.set_setting("dash_motion", "rain")
+        self.assertEqual(count(), before + 1)
+        ifma_app.set_setting("dash_motion", "drift")            # back: the row follows
+        self.assertEqual(ifma_app.get_setting("dash_motion"), "drift")
+
+    # -- circuit sliders ------------------------------------------------
+
+    def test_an_unrated_circuit_opens_not_set_and_stays_unrated(self):
+        html = self._html("/circuits/1/edit")
+        self.assertIn('class="fslider scaled is-unset"', html)
+        self.assertIn('id="sl_complexity_score" name="complexity_score" value=""', html)
+        self.assertIn(">Not set</div>", html)
+        self.assertNotIn('name="complexity_score" value="3"', html)
+
+    def test_a_rating_somebody_chose_is_stored(self):
+        self.client.post("/circuits/1/edit", data={
+            "name": "Track", "gp_tag": "TRK", "complexity_score": "4", "difficulty_score": ""})
+        row = self.db.execute("SELECT * FROM circuit WHERE id = 1").fetchone()
+        self.assertEqual((row["complexity_score"], row["difficulty_score"]), (4, None))
+        self.assertIn('name="complexity_score" value="4"', self._html("/circuits/1/edit"))
+
+    def test_a_new_circuit_starts_unrated_too(self):
+        html = self._html("/circuits")
+        self.assertNotIn('name="complexity_score" value="3"', html)
+        self.assertNotIn('name="difficulty_score" value="3"', html)
+
+    # -- bulk liveries --------------------------------------------------
+
+    def test_the_liveries_page_shows_only_stored_colours(self):
+        html = self._html("/bulk/liveries")
+        self.assertIn('name="cp_2|Beta Racing" placeholder="not set" style="width:92px"\n'
+                      '                     value="#112233"', html)
+        self.assertIn('name="cs_2|Beta Racing" placeholder="not set" style="width:92px"\n'
+                      '                     value=""', html)
+        self.assertNotIn('value="#5d6378">', html.replace('type="color" value="#5d6378"', ""))
+
+    def test_a_typed_livery_goes_to_every_season_of_the_entry(self):
+        r = self.client.post("/bulk/liveries", data={
+            "cp_1|Alpha GP": "#aa0000", "cs_1|Alpha GP": "", "ca_1|Alpha GP": "",
+            "cp_2|Beta Racing": "#112233", "cs_2|Beta Racing": "", "ca_2|Beta Racing": ""})
+        self.assertIn("2 season entries updated", self._flashes(r))
+        self.assertEqual([self._entry(i)["color_primary"] for i in (1, 2, 3, 5)],
+                         ["#aa0000", "#aa0000", None, "#112233"])
+        self.assertIsNone(self._entry(1)["color_secondary"])
+
+    def test_an_untouched_row_does_not_level_an_entrys_seasons(self):
+        """Two seasons of one entry in different liveries. The page shows
+        the later one; saving it untouched must not paint the earlier."""
+        self.db.execute("UPDATE team_entry SET color_primary = '#111111' WHERE id = 1")
+        self.db.execute("UPDATE team_entry SET color_primary = '#222222' WHERE id = 2")
+        self.db.commit()
+        self.client.post("/bulk/liveries", data={
+            "cp_1|Alpha GP": "#222222", "cs_1|Alpha GP": "", "ca_1|Alpha GP": ""})
+        self.assertEqual([self._entry(i)["color_primary"] for i in (1, 2)],
+                         ["#111111", "#222222"])
+
+    def test_text_that_is_not_a_colour_is_refused_by_name(self):
+        r = self.client.post("/bulk/liveries", data={
+            "cp_1|Alpha GP": "red", "cs_1|Alpha GP": "", "ca_1|Alpha GP": ""})
+        said = self._flashes(r)
+        self.assertIn("not a colour", said)
+        self.assertIn("red", said)
+        self.assertIsNone(self._entry(1)["color_primary"])
+
+    # -- bulk fastest laps ----------------------------------------------
+
+    def test_only_the_round_that_changed_leaves_the_ledger(self):
+        """Two rounds with an invented lap each; one is changed."""
+        self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                        "VALUES (9, 1, 1, 2)")
+        self.db.execute("INSERT INTO race_result (id, race_id, driver_id, team_entry_id, "
+                        "finish_position, status, fastest_lap) VALUES (9, 9, 1, 1, 1, 'classified', 1)")
+        self.db.execute("INSERT INTO race_result (id, race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (10, 9, 2, 1, 2, 'classified')")
+        self.db.execute("INSERT INTO data_note (table_name, row_id, column_name, kind, note, stamped) "
+                        "VALUES ('race_result', 9, 'fastest_lap', 'arbitrary', 't', '2026-01-01')")
+        self.db.commit()
+        self.client.post("/bulk/fastestlaps", data={"season_id": 1, "fl_1": 1, "fl_9": 2})
+        notes = [r["row_id"] for r in self.db.execute(
+            "SELECT row_id FROM data_note WHERE column_name = 'fastest_lap' ORDER BY row_id")]
+        self.assertEqual(notes, [1], "round 1 was not touched and stays marked invented")
+        self.assertEqual(self.db.execute(
+            "SELECT driver_id FROM race_result WHERE race_id = 9 AND fastest_lap = 1").fetchone()[0], 2)
+
+    # -- the season page's two switches ---------------------------------
+
+    def _own(self, sid, key):
+        rid = self.db.execute("SELECT id FROM season_rule WHERE rule_key = ?", (key,)).fetchone()[0]
+        row = self.db.execute("SELECT value FROM season_rule_value WHERE season_id = ? "
+                              "AND rule_id = ?", (sid, rid)).fetchone()
+        return row["value"] if row else None
+
+    def test_a_switch_nobody_moved_is_not_written(self):
+        # Season 4: nothing set anywhere. Both boxes unticked, as they open.
+        self.client.post("/seasons/4/scoring", data={"penalty_threshold": ""})
+        self.assertIsNone(self._own(4, "fl_points"))
+        self.assertIsNone(self._own(4, "penalty_points"))
+
+    def test_a_switch_that_was_moved_is_written_and_put_back_follows_the_era(self):
+        self.client.post("/seasons/4/scoring", data={"fl_points": "1"})
+        self.assertEqual(self._own(4, "fl_points"), "Yes")
+        # Season 2 is in the era that counts penalty points: off is a departure...
+        self.client.post("/seasons/2/scoring", data={"penalty_threshold": "5"})
+        self.assertEqual(self._own(2, "penalty_points"), "No")
+        # ...and back on is the era's own setting again, so nothing is stored.
+        self.client.post("/seasons/2/scoring", data={"penalty_points": "1",
+                                                     "penalty_threshold": "5"})
+        self.assertIsNone(self._own(2, "penalty_points"))
+
+    # -- contracts ------------------------------------------------------
+
+    def test_a_contract_with_no_role_keeps_none(self):
+        html = self._html("/contracts/1/edit")
+        self.assertIn('<option value="" selected>Not set</option>', html)
+        self.db.execute("UPDATE contract SET role = 'Second' WHERE id = 2")
+        self.db.commit()
+        self.assertNotIn(">Not set</option>", self._html("/contracts/2/edit"))
+
+    # -- colours --------------------------------------------------------
+
+    def test_a_colour_is_hex_or_it_is_not_a_colour(self):
+        for good in ("#abc", "#A1B2C3", " #112233 "):
+            self.assertEqual(ifma_app.clean_colour(good), good.strip())
+        for bad in ("", None, "red", "#12", "#12345", "#1234567", "112233",
+                    '"><script>alert(1)</script>', "#fff; color:red", "hsl(1 2% 3%)"):
+            self.assertIsNone(ifma_app.clean_colour(bad), bad)
+
+    def test_a_championships_colour_cannot_carry_markup(self):
+        payload = '"><script>alert(1)</script>'
+        self.db.execute("UPDATE championship SET accent_color = '#123456' WHERE id = 1")
+        self.db.commit()
+        r = self.client.post("/championships/1/edit", data={
+            "name": "Formula X", "tier": "1", "accent_color": payload})
+        self.assertIn("not a colour", self._flashes(r))
+        self.assertEqual(self.db.execute(
+            "SELECT accent_color FROM championship WHERE id = 1").fetchone()[0], "#123456")
+        self.assertNotIn("<script>alert(1)", self._html("/championships"))
+
+    def test_the_drawn_badge_escapes_whatever_colour_it_is_given(self):
+        svg = str(ifma_app.wordmark_svg("Alpha", 28, '"><script>x</script>'))
+        self.assertNotIn("<script>", svg)
+
+    def test_a_season_entry_refuses_a_colour_that_is_not_one(self):
+        before = self._count()
+        r = self.client.post("/teams/add", data={
+            "franchise_id": "2", "season_id": "2", "team_name": "Beta Racing",
+            "manufacturer_id": "2", "color_primary": "blue"})
+        self.assertEqual(r.status_code, 200)
+        page = r.get_data(as_text=True)
+        self.assertIn("not a colour", page)
+        self.assertIn('value="blue"', page, "what was typed is still in the form")
+        self.assertEqual(self._count(), before)
+        r = self.client.post("/teams/5/edit", data={
+            "team_name": "Beta Racing", "manufacturer_id": "2", "color_primary": "blue"})
+        self.assertIn("not a colour", self._flashes(r))
+        self.assertEqual(self._entry(5)["color_primary"], "#112233")
+
+
+class TestTemplatesCompile(unittest.TestCase):
+
+    def test_every_template_compiles(self):
+        tdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
+        for name in sorted(os.listdir(tdir)):
+            if name.endswith(".html"):
+                ifma_app.app.jinja_env.get_template(name)      # raises on a syntax error
 
 
 

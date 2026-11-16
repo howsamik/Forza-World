@@ -331,6 +331,33 @@ drawn car blueprint, which is a finished state and not a degraded one.
 
 ## House rules
 
+**Run `python check.py` before every commit, and put its output in the
+report.** One command: the linter (`pyflakes`, a developer-only tool - the
+app does not need it, so it is not a dependency in the sense of the rule
+below), every template compiled, and the tests. Three of those tests look at
+the app from the outside rather than at one feature: every page answers on a
+small world, every page answers on an **empty** world, and **every edit form
+posted back untouched leaves the database exactly as it was**
+(`checks/pages.py`). `--real` also opens the pages of a COPY of `ifma.db`.
+A git hook (`hooks/pre-commit`, switched on once per checkout with
+`git config core.hooksPath hooks`) runs the fast part on every commit.
+
+Why it exists: saving Settings crashed on an undefined name for two months
+beside 468 passing tests, because no test opened the page and pressed Save;
+and three screens changed the record when saved untouched (a slider stored
+its resting position, a bulk page its placeholder colours, another un-marked
+every invented value). The form test found three more the review of
+2026-11-15 had not. **A form may only write what somebody changed**: show
+what is stored and nothing else in an input, give a select an option for
+"not set", and never post a default. A new form is covered by the test the
+day its page is linked from anywhere.
+
+**Changing how places or points are decided: dump the tables first.**
+`python checks/tables.py dump <label>` writes every season's final tables
+and every licence total from a copy of `ifma.db` into `backups/tables/`;
+run it before and after, then `python checks/tables.py diff`. What moved is
+either what the change was for, or a bug.
+
 **The world's vocabulary is the user's, not yours — do not coin terms and do
 not use a defined one loosely.** The one that has already gone wrong: a
 **Crown Championship** is both titles, drivers' and constructors', taken in

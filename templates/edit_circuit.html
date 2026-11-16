@@ -49,11 +49,11 @@
     {% call ui.section('Character', 'How hard it is to learn and to drive, and how highly it is thought of.', 1) %}
       <div class="field">
         <label>Complexity</label>
-        {{ ui.fslider('complexity_score', circuit.complexity_score or 3, COMPLEXITY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
+        {{ ui.fslider('complexity_score', circuit.complexity_score, COMPLEXITY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
       </div>
       <div class="field">
         <label>Difficulty</label>
-        {{ ui.fslider('difficulty_score', circuit.difficulty_score or 3, DIFFICULTY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
+        {{ ui.fslider('difficulty_score', circuit.difficulty_score, DIFFICULTY_LABELS.values()|list, COMPLEXITY_EMOJI.values()|list) }}
       </div>
       <div class="field">
         <label>Prestige rating</label>

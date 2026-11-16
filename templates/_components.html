@@ -96,18 +96,23 @@
 </div>
 {% endmacro %}
 
+{#  A value nobody chose is not a value. With `value` empty the slider
+    rests unset - no fill, "Not set" - and posts nothing until it is
+    moved; it used to open on 3 and store that 3 on the next save, into a
+    circuit nobody had rated. "Clear" puts it back to not set.  #}
 {% macro fslider(name, value, labels, emojis, scale=True, minv=1, maxv=5) %}
-<div class="fslider {{ 'scaled' if scale }}" data-target="#sl_{{ name }}" data-value="{{ value or minv }}"
+<div class="fslider {{ 'scaled' if scale }}{{ '' if value else ' is-unset' }}" data-target="#sl_{{ name }}" data-value="{{ value or '' }}"
      data-min="{{ minv }}" data-max="{{ maxv }}" data-scale="{{ '1' if scale }}"
      data-labels="{{ labels | join('|') }}" data-emojis="{{ emojis | join('|') }}">
   <div class="fslider-fill"></div>
-  <div class="fslider-label"></div>
+  <div class="fslider-label">{{ '' if value else 'Not set' }}</div>
   <div class="fslider-thumb"></div>
 </div>
 <input type="hidden" id="sl_{{ name }}" name="{{ name }}" value="{{ value or '' }}">
 <div class="fslider-ticks">
   {% for l in labels %}<span>{{ emojis[loop.index0] }}</span>{% endfor %}
 </div>
+<button type="button" class="fslider-clear" title="Back to not set"{{ '' if value else ' hidden' }}>Clear</button>
 {% endmacro %}
 
 {% macro uploader(name, current_url, contain=False, label='Drop an image or click to browse') %}
