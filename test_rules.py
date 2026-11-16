@@ -6671,6 +6671,140 @@ class TestTheResultsScreen(SeasonEntryWorld):
         self.assertRegex(self._html(self.URL), r'name="pole" value="6" class="rr-pole" tabindex="-1"\s+checked')
 
 
+class TestTheSuperWinRule(SeasonEntryWorld):
+    """What makes a super win is a rule per era and season (the user's
+    ruling, 2026-11-15): a win with the fastest lap (the default and his
+    own), a win from pole, or a win from pole with the fastest lap.
+
+    The world: Ada's win in Formula X season 1 (result 1, Alpha entry 1).
+    Each test sets the lap and the start it needs."""
+
+    def _win(self, fastest, start):
+        self.db.execute("UPDATE race_result SET fastest_lap = ?, start_position = ? "
+                        "WHERE id = 1", (fastest, start))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+
+    def _supers(self):
+        """The count from every place that counts one."""
+        stats = ifma_app.team_entry_stats(1)["super_wins"]
+        entries, _t = ifma_app.franchise_entries(1)
+        lineage = sum(e["supers"] for e in entries)
+        compared = ifma_app._compare_drivers([1])[0]["supers"]
+        return stats, lineage, compared
+
+    def _licence(self):
+        ifma_app.recompute_slp()
+        self.db.commit()
+        return self.db.execute("SELECT slp_gained FROM race_result WHERE id = 1").fetchone()[0]
+
+    def test_the_rule_is_in_the_catalogue_beside_the_fastest_lap_point(self):
+        rule = ifma_app.rule_by_key("super_win")
+        self.assertEqual((rule["kind"], rule["is_system"]), ("choice", 1))
+        self.assertEqual(ifma_app.rule_options(rule),
+                         ["Win and fastest lap", "Pole and win", "Pole and win and fastest lap"])
+        order = [r["rule_key"] for r in ifma_app.rule_catalogue()]
+        self.assertEqual(order.index("super_win"), order.index("fl_points") + 1)
+
+    def test_by_default_a_super_win_is_a_win_with_the_fastest_lap(self):
+        self.assertEqual(ifma_app.super_win_rule(1), (True, False))
+        self._win(1, None)
+        self.assertEqual(self._supers(), (1, 1, 1))
+        self.assertEqual(self._licence(), 8)              # class X pays 8 for a super win
+        self._win(0, 1)
+        self.assertEqual(self._supers(), (0, 0, 0), "pole alone is not the default")
+        self.assertEqual(self._licence(), 5)
+
+    def test_pole_and_win(self):
+        set_rule(self.db, 1, "super_win", "Pole and win")
+        self._win(1, 3)
+        self.assertEqual(self._supers(), (0, 0, 0), "the fastest lap from third is not enough")
+        self._win(0, 1)
+        self.assertEqual(self._supers(), (1, 1, 1))
+        self.assertEqual(self._licence(), 8)
+
+    def test_pole_win_and_fastest_lap(self):
+        set_rule(self.db, 1, "super_win", "Pole and win and fastest lap")
+        self._win(0, 1)
+        self.assertEqual(self._supers(), (0, 0, 0))
+        self._win(1, 1)
+        self.assertEqual(self._supers(), (1, 1, 1))
+
+    def test_a_season_with_no_starts_recorded_has_no_pole(self):
+        set_rule(self.db, 1, "super_win", "Pole and win")
+        self._win(1, None)
+        self.assertEqual(self._supers(), (0, 0, 0))
+
+    def test_the_era_sets_it_and_a_season_can_depart(self):
+        set_era_rule(self.db, 1, "super_win", "Pole and win")
+        ifma_app.invalidate_standings()
+        self.assertEqual(ifma_app.super_win_rule(1), (False, True))
+        set_rule(self.db, 1, "super_win", "Win and fastest lap")
+        self.assertEqual(ifma_app.super_win_rule(1), (True, False))
+        self.assertEqual(ifma_app.super_win_rule(2), (False, True), "season 2 follows its era")
+
+    def test_the_hub_counts_by_the_rule(self):
+        set_rule(self.db, 1, "super_win", "Pole and win")
+        self._win(0, 1)
+        html = self._html("/championships/1")
+        self.assertIn("each season&#39;s own rule", html)
+
+    def test_the_season_entry_names_its_rule(self):
+        set_rule(self.db, 1, "super_win", "Pole and win")
+        self.assertIn("This season's rule: pole and win", self._html("/teams/1"))
+
+    def test_the_forms_offer_it(self):
+        for url in ("/eras/1/edit", "/seasons/1/edit"):
+            html = self._html(url)
+            self.assertIn(">Super win<", html, url)
+            self.assertIn('data-v="Pole and win"', html, url)
+
+    def test_settings_can_reword_it_but_not_change_its_shape(self):
+        rid = ifma_app.rule_by_key("super_win")["id"]
+        self.client.post("/rules/%d/edit" % rid, data={
+            "name": "Super win", "options": "Win + FL / Pole + win / Pole + win + FL"})
+        self.assertEqual(ifma_app.rule_options(self.db.execute(
+            "SELECT * FROM season_rule WHERE id = ?", (rid,)).fetchone()),
+            ["Win + FL", "Pole + win", "Pole + win + FL"])
+        for options in ("Win + FL / Pole + win", "A / B / C / D"):
+            self.client.post("/rules/%d/edit" % rid, data={"name": "Super win", "options": options})
+            with self.client.session_transaction() as s:
+                said = " ".join(m for _c, m in s.pop("_flashes", []))
+            self.assertIn("a choice of 3 options", said, options)
+        self.assertEqual(len(ifma_app.rule_options(self.db.execute(
+            "SELECT * FROM season_rule WHERE id = ?", (rid,)).fetchone())), 3)
+        self.client.post("/rules/%d/delete" % rid)
+        self.assertIsNotNone(ifma_app.rule_by_key("super_win"), "a system rule cannot be deleted")
+
+    def test_its_settings_card_saved_as_it_opens_is_accepted(self):
+        """Settings splits options on "/", "|" and ",". An option with a
+        comma in it came back as two, and the guard refused the card."""
+        rid = ifma_app.rule_by_key("super_win")["id"]
+        _links, forms = page_checks.read_page(self._html("/settings"))
+        card = next(f for f in forms if f["action"] == "/rules/%d/edit" % rid)
+        page_checks.post_back(self.client, card["action"], card)
+        with self.client.session_transaction() as s:
+            kinds = [c for c, _m in s.pop("_flashes", [])]
+        self.assertEqual(kinds, ["ok"])
+        for o in ifma_app.rule_options(ifma_app.rule_by_key("super_win")):
+            self.assertNotRegex(o, r"[,/|]")
+
+    def test_a_reworded_rule_still_reads_by_position(self):
+        rid = ifma_app.rule_by_key("super_win")["id"]
+        self.db.execute("UPDATE season_rule SET options = 'Classic|Pole|Both' WHERE id = ?", (rid,))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        set_rule(self.db, 1, "super_win", "Pole")
+        self.assertEqual(ifma_app.super_win_rule(1), (False, True))
+
+    def test_an_existing_database_gains_the_rule_where_it_belongs(self):
+        self.db.execute("DELETE FROM season_rule WHERE rule_key = 'super_win'")
+        self.db.commit()
+        init_db()
+        row = self.db.execute("SELECT * FROM season_rule WHERE rule_key = 'super_win'").fetchone()
+        self.assertEqual((row["sort_order"], row["is_system"]), (15, 1))
+
+
 class TestTemplatesCompile(unittest.TestCase):
 
     def test_every_template_compiles(self):

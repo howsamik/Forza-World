@@ -684,7 +684,7 @@ def init_db():
 #           scale   several options in order, shown as a slider
 #           number  a number; blank means unspecified
 #
-# The three is_system rules are read by the app - they change how a
+# The is_system rules are read by the app - they change how a
 # season is scored - so Settings can rename them and rewrite their
 # descriptions but cannot delete them. penalty_threshold is shown inside
 # the Penalty points row rather than as a rule of its own.
@@ -694,6 +694,16 @@ RULE_DEFAULTS = [
      "How strong the AI drivers - the Drivatars - are.", 0),
     ("fl_points", "Fastest lap points", "switch", "Yes|No",
      "Whether the season awards +1 point for the fastest lap.", 1),
+    # Read by position, like a switch: the first option is the default and
+    # the user's own definition. No commas in the options: Settings splits
+    # on them. Pole means starting position 1, which a
+    # result records only where its era tracks qualifying or poles.
+    ("super_win", "Super win", "choice",
+     "Win and fastest lap|Pole and win|Pole and win and fastest lap",
+     "What makes a win a super win, which also pays more licence points. "
+     "Pole means starting first; a season whose era records no starting "
+     "positions has no pole, so under the two pole settings its wins are "
+     "never super.", 1),
     ("penalty_points", "Penalty points", "switch", "Yes|No",
      "Whether the season punishes drivers with accumulating penalty points "
      "that may lead to a one-season ban. The number beside it is the ban "
@@ -740,6 +750,12 @@ RULE_DEFAULTS = [
 ]
 
 
+# Where a system rule sits in Settings when it was added to a database
+# that already had a catalogue: the super-win rule follows the
+# fastest-lap point, which is sort_order 10 in every database.
+SORT_AT = {"super_win": 15}
+
+
 def _seed_rules(cur):
     """Give a database its rule catalogue.
 
@@ -753,10 +769,12 @@ def _seed_rules(cur):
             continue
         if cur.execute("SELECT 1 FROM season_rule WHERE rule_key = ?", (key,)).fetchone():
             continue
+        # A system rule added after a database was made lands beside the
+        # rule it belongs with, not wherever its index now falls.
         cur.execute(
             "INSERT INTO season_rule (rule_key, name, description, kind, options, "
             "sort_order, is_system) VALUES (?, ?, ?, ?, ?, ?, 1)",
-            (key, name, desc, kind, options, order * 10))
+            (key, name, desc, kind, options, SORT_AT.get(key, order * 10)))
 
     if cur.execute("SELECT 1 FROM app_setting WHERE key = 'rules_seeded'").fetchone():
         return

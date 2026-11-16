@@ -28,3 +28,25 @@ An era also has two **tracking** switches, `track_qualifying` and
 era-only columns, not rules, and a season does not override them. Only the
 era form reads them; the recording and the stat columns are on the build
 order (FEATURES.md §6).
+
+**What makes a super win is the system rule `super_win`** (2026-11-16, the
+user's ruling of 2026-11-15). Three options, read by POSITION like a switch,
+so Settings can reword them without changing their meaning:
+`SUPER_WIN_RULES` maps them to (needs the fastest lap, needs pole). The first
+- a win with the fastest lap - is the default and what an unset rule means.
+`super_win_rule(season_id)` reads it once per season (cached, dropped by
+`invalidate_standings()`), and `is_super_win(rule, position, status,
+fastest_lap, start_position)` is the one place that answers "is this a super
+win". The season entry, Compare, the hub, the constructor's page and the
+licence (`slp_for_result` now takes the answer, not the lap) all ask it. Pole
+is `race_result.start_position == 1`; nothing recorded, no pole.
+
+Two traps. **No commas, slashes or bars in a rule's options**: Settings
+splits on all three, so "Pole, win and fastest lap" came back from an
+untouched save as four options. It is "Pole and win and fastest lap". And a
+**system choice keeps its number of options** in Settings, or the meaning of
+each position would shift; `edit_season_rule` refuses anything else. A system
+rule added to a database after its catalogue was seeded is inserted on the
+next start at `SORT_AT[key]` (15, beside the fastest-lap point), not at its
+index, which would collide with an older rule's place.
+

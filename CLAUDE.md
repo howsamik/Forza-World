@@ -253,9 +253,9 @@ no GitHub copy yet"):**
   no second place. It is the one shared place the database keeps on purpose.
   The other 17 shared places are slips for the user to rule on. A version for
   other people must not accept a shared place.
-- **A super win is a win with the fastest lap**, and the definition becomes a
-  rule chosen per season: win and fastest lap, pole and win, or pole and win
-  and fastest lap.
+- **A super win is a win with the fastest lap** by default. Built as the
+  system rule `super_win` (`docs/rules.md`): win and fastest lap, pole and
+  win, or pole and win and fastest lap, set per era and season.
 - The codex and both history documents live in `docs_data/source/`.
 
 **Still open** (plan, rounds 2 and 3): which record is canon where two differ;

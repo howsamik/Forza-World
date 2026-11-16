@@ -51,8 +51,18 @@ WDC finish, best race finish, fastest laps, DNFs); every circuit raced with
 iteration, scores, seasons, length, laps, lap record and most/latest winner;
 the current showcar with a saved list tied to eras and seasons; driver and
 constructor points records (new signings start at 0); and the rulebook. —
-**Built**, rulebook text still to be written; super wins depend on the
+**Built**, rulebook text still to be written. What a super win is follows
+each season's Super win rule (below); by default it depends on the
 fastest-lap flag, which the document import rarely carried.
+
+**The super-win rule** — **Built** 2026-11-16. A season rule with three
+settings, set on the era and departed from by a season: a win with the
+fastest lap (the default, and the user's own), a win from pole, or a win
+from pole with the fastest lap. Pole is starting position 1, which a result
+records only where its era tracks qualifying or poles; under the two pole
+settings a season with no starting positions has no super wins. Every count
+reads it: the season entry, Compare, the hub, the constructor's page and the
+licence, which pays more for a super win.
 
 **Eras** — presets. An era belongs to one championship and sets what its
 seasons play by: the car spec (engine configuration, forced induction, power,

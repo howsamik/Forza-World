@@ -91,7 +91,7 @@
   </div></div>
   <div class="card"><div class="card-pad" style="text-align:center">
     <div class="stat-num" style="font-size:26px">⚡ {{ stats.super_wins }}</div>
-    <div class="stat-label hover-reveal">Super wins<span class="rv">Win + fastest lap, same race</span></div>
+    <div class="stat-label hover-reveal">Super wins<span class="rv">This season's rule: {{ super_win_label(team.season_id) | lower }}</span></div>
   </div></div>
   <div class="card"><div class="card-pad" style="text-align:center">
     <div class="stat-num" style="font-size:26px">{{ stats.wins }}</div><div class="stat-label">Wins</div>

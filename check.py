@@ -71,8 +71,15 @@ def lint():
 def templates():
     t = step("templates")
     sys.path.insert(0, HERE)
-    with contextlib.redirect_stdout(io.StringIO()):
-        import app as ifma
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            import app as ifma
+    except Exception as exc:                      # noqa: BLE001 - reported below
+        # The app does not even import: report it as the failure it is,
+        # rather than stop the check halfway with a traceback.
+        done(t, False, "the app does not import")
+        print("           %s: %s" % (type(exc).__name__, exc))
+        return False
     bad, names = [], sorted(n for n in os.listdir(os.path.join(HERE, "templates"))
                             if n.endswith(".html"))
     for name in names:

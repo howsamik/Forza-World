@@ -1040,8 +1040,9 @@ def team_entry_stats(te_id, season_id=None):
     the same season by the same team (needs season_id)."""
     db = get_flask_db()
     rows = db.execute("""
-        SELECT rr.race_id, rr.driver_id, rr.finish_position, rr.status, rr.fastest_lap
-        FROM race_result rr
+        SELECT rr.race_id, rr.driver_id, rr.finish_position, rr.status, rr.fastest_lap,
+               rr.start_position, te.season_id
+        FROM race_result rr JOIN team_entry te ON te.id = rr.team_entry_id
         WHERE rr.team_entry_id = ?
     """, (te_id,)).fetchall()
 
@@ -1052,7 +1053,8 @@ def team_entry_stats(te_id, season_id=None):
         pos = r["finish_position"]
         if cls and pos == 1:
             p1 += 1
-            if r["fastest_lap"]:
+            if is_super_win(super_win_rule(r["season_id"]), pos, r["status"],
+                            r["fastest_lap"], r["start_position"]):
                 super_wins += 1
         elif cls and pos == 2:
             p2 += 1
@@ -1570,6 +1572,49 @@ def season_scoring(season_id):
     return cache[season_id]
 
 
+# What the three settings of the super-win rule ask for, by position:
+# (needs the fastest lap, needs pole). Read by position like a switch, so
+# Settings can reword the options without changing what they mean.
+SUPER_WIN_RULES = [(True, False), (False, True), (True, True)]
+
+
+def super_win_rule(season_id):
+    """(needs_fastest_lap, needs_pole) in one season, as its rules stand:
+    the season's own setting, else its era's, else the first option -
+    a win with the fastest lap, the user's own definition (2026-11-15)."""
+    cache = g.setdefault("_super_cache", {})
+    if season_id not in cache:
+        rule = rule_by_key("super_win")
+        opts = rule_options(rule) if rule is not None else []
+        value = season_rule_value(season_id, "super_win")
+        i = opts.index(value) if value in opts else 0
+        cache[season_id] = SUPER_WIN_RULES[i] if i < len(SUPER_WIN_RULES) else SUPER_WIN_RULES[0]
+    return cache[season_id]
+
+
+def super_win_label(season_id):
+    """The super-win rule of a season, in the words Settings gives it."""
+    rule = rule_by_key("super_win")
+    opts = rule_options(rule) if rule is not None else []
+    value = season_rule_value(season_id, "super_win")
+    return value if value in opts else (opts[0] if opts else "Win and fastest lap")
+
+
+app.jinja_env.globals["super_win_label"] = super_win_label
+
+
+def is_super_win(rule, position, status, fastest_lap, start_position):
+    """Whether one result is a super win under `rule` (super_win_rule()).
+    The one place that answers it: the season's entry, Compare, the hub,
+    the constructor's page and the licence all ask here. A pole is
+    starting position 1; a result with no starting position recorded has
+    no pole."""
+    if status != "classified" or position != 1:
+        return False
+    needs_fl, needs_pole = rule
+    return (bool(fastest_lap) or not needs_fl) and (start_position == 1 or not needs_pole)
+
+
 def points_for_position(pos, scheme):
     if pos is None or pos < 1 or pos > len(scheme):
         return 0
@@ -1752,6 +1797,7 @@ def invalidate_standings():
     g.pop("_scoring_cache", None)
     g.pop("_threshold_cache", None)
     g.pop("_ledger_cache", None)
+    g.pop("_super_cache", None)
     # Rules feed the scoring too: a season's rule values, and the catalogue
     # they are read through.
     g.pop("_rule_value_cache", None)
@@ -3356,7 +3402,7 @@ COMPARE_METRICS = [
     ("crowns",   "Crown Championships", "higher", "constructors",
      "Both titles in one season"),
     ("wins",     "Wins",            "higher", None, "Race wins"),
-    ("supers",   "Super wins",      "higher", None, "A win taken with the fastest lap"),
+    ("supers",   "Super wins",      "higher", None, "A win that meets its season's super-win rule"),
     ("podiums",  "Podiums",         "higher", None, "Finishes in the top three"),
     ("one_two",  "One-twos",        "higher", "constructors",
      "Both cars first and second in one race"),
@@ -3381,7 +3427,7 @@ def _compare_drivers(ids):
         if d is None:
             continue
         rows = db.execute("""
-            SELECT rr.finish_position, rr.status, rr.fastest_lap,
+            SELECT rr.finish_position, rr.status, rr.fastest_lap, rr.start_position,
                    race.season_id, championship.id AS champ_id,
                    championship.name AS champ_name, season.season_number
             FROM race_result rr
@@ -3419,6 +3465,7 @@ def _compare_constructors(ids):
             continue
         rows = db.execute("""
             SELECT rr.finish_position, rr.status, rr.fastest_lap, rr.race_id,
+                   rr.start_position,
                    te.id AS te_id, race.season_id, championship.id AS champ_id,
                    championship.name AS champ_name, season.season_number
             FROM race_result rr
@@ -3503,7 +3550,8 @@ def _tally(e, r, fastest):
         if pos == 1:
             e["wins"] += 1
             c["wins"] += 1
-            if fastest:
+            if is_super_win(super_win_rule(r["season_id"]), pos, r["status"],
+                            fastest, r["start_position"]):
                 e["supers"] += 1
         if pos <= 3:
             e["podiums"] += 1
@@ -3910,7 +3958,10 @@ GLOSSARY = [
                   "double is already clear, the histories shorten it to a "
                   "capitalised Crown - \"their second Crown\". Shown as the "
                   "deeper gold cell in a season grid."),
-        ("Super win", "A win taken with the fastest lap of the race."),
+        ("Super win", "A win taken with the fastest lap of the race - unless the "
+            "season says otherwise. Its Super win rule can make it a win from "
+            "pole, or a win from pole with the fastest lap. A super win pays "
+            "more licence points than a win."),
         ("Penalty points", "A tally kept against a driver, apart from "
             "championship points, which it never touches. Reach the "
             "season's ban threshold and the driver finishes the season but "
@@ -4149,7 +4200,7 @@ def championship_hub(cid):
     # ── Results, once ─────────────────────────────────────────────────
     res = db.execute("""
         SELECT rr.race_id, rr.team_entry_id, rr.driver_id, rr.finish_position,
-               rr.status, rr.fastest_lap,
+               rr.status, rr.fastest_lap, rr.start_position,
                race.season_id, race.circuit_id, race.round_number,
                te.franchise_id
         FROM race_result rr
@@ -4247,7 +4298,8 @@ def championship_hub(cid):
                 d[f"p{pos}"] += 1
                 if c:
                     c[f"p{pos}"] += 1
-            if pos == 1 and r["fastest_lap"]:
+            if is_super_win(super_win_rule(r["season_id"]), pos, r["status"],
+                            r["fastest_lap"], r["start_position"]):
                 d["super"] += 1
                 if c:
                     c["super"] += 1
@@ -5617,15 +5669,20 @@ def slp_class_of(championship_row):
     return SLP_BY_LEAGUE.get(tier, SLP_DEFAULT_CLASS)
 
 
-def slp_for_result(cls, position, status, fastest_lap):
-    """Race points for one result. A non-finisher scores nothing."""
+def slp_for_result(cls, position, status, super_win):
+    """Race points for one result. A non-finisher scores nothing.
+
+    `super_win` says whether this win is a super win, which is the
+    season's rule to decide (is_super_win); the class only says what one
+    pays. Called with the fastest lap, it reads as it always did - the
+    rule's default IS a win with the fastest lap."""
     table = SLP_CLASSES[cls][2]
     if status != "classified" or position is None:
         return 0
     if position == 1:
-        # A win with the fastest lap is a super win where the class
-        # names one; otherwise a win is a win.
-        return table.get("super", table.get("win", 0)) if fastest_lap \
+        # A super win pays more where the class names a figure for one;
+        # otherwise a win is a win.
+        return table.get("super", table.get("win", 0)) if super_win \
             else table.get("win", 0)
     if position == 2:
         return table.get("second", table.get("podium", 0))
@@ -5672,11 +5729,15 @@ def recompute_slp(driver_ids=None):
     for s in seasons:
         cls = slp_class_of(s)
         # -- the race half, written onto each result --
+        rule = super_win_rule(s["id"])
         for r in db.execute("""
-            SELECT rr.id, rr.driver_id, rr.finish_position, rr.status, rr.fastest_lap
+            SELECT rr.id, rr.driver_id, rr.finish_position, rr.status, rr.fastest_lap,
+                   rr.start_position
             FROM race_result rr JOIN race ra ON ra.id = rr.race_id
             WHERE ra.season_id = ?""", (s["id"],)).fetchall():
-            got = slp_for_result(cls, r["finish_position"], r["status"], r["fastest_lap"])
+            got = slp_for_result(cls, r["finish_position"], r["status"],
+                                 is_super_win(rule, r["finish_position"], r["status"],
+                                              r["fastest_lap"], r["start_position"]))
             db.execute("UPDATE race_result SET slp_gained = ? WHERE id = ?",
                        (got, r["id"]))
             race_total[r["driver_id"]] = race_total.get(r["driver_id"], 0) + got
@@ -7399,17 +7460,26 @@ def franchise_entries(fid):
 
     ids = [r["id"] for r in rows]
     marks = ",".join("?" * len(ids))
-    tally = {r["te"]: r for r in db.execute(f"""
+    tally = {r["te"]: dict(r, supers=0) for r in db.execute(f"""
         SELECT rr.team_entry_id AS te, COUNT(*) races,
                SUM(CASE WHEN rr.finish_position = 1 AND rr.status = 'classified'
                         THEN 1 ELSE 0 END) wins,
                SUM(CASE WHEN rr.finish_position <= 3 AND rr.status = 'classified'
                         THEN 1 ELSE 0 END) podiums,
-               SUM(CASE WHEN rr.finish_position = 1 AND rr.fastest_lap = 1
-                        AND rr.status = 'classified' THEN 1 ELSE 0 END) supers,
                SUM(CASE WHEN rr.status = 'DNF' THEN 1 ELSE 0 END) dnf
         FROM race_result rr WHERE rr.team_entry_id IN ({marks})
         GROUP BY rr.team_entry_id""", ids)}
+    # Super wins by each season's own rule, which SQL cannot read.
+    for w in db.execute(f"""
+            SELECT rr.team_entry_id AS te, te.season_id, rr.finish_position,
+                   rr.status, rr.fastest_lap, rr.start_position
+            FROM race_result rr JOIN team_entry te ON te.id = rr.team_entry_id
+            WHERE rr.team_entry_id IN ({marks}) AND rr.finish_position = 1
+              AND rr.status = 'classified'""", ids):
+        if w["te"] in tally and is_super_win(
+                super_win_rule(w["season_id"]), w["finish_position"], w["status"],
+                w["fastest_lap"], w["start_position"]):
+            tally[w["te"]]["supers"] += 1
 
     entries, order, champs = {}, [], {}
     for r in rows:
@@ -10122,9 +10192,16 @@ def edit_season_rule(rid):
     # The app reads the system rules to score seasons, so they keep their
     # shape: a switch stays a switch of two, the threshold stays a number.
     # Their names, descriptions and option labels are still yours.
-    if rule["is_system"] and kind != rule["kind"]:
+    # A system choice keeps its number of options too: the app reads it by
+    # position, so a fourth option would mean nothing and a lost one would
+    # shift the meaning of the rest.
+    if rule["is_system"] and (kind != rule["kind"] or (
+            rule["kind"] == "choice" and len(new) != len(old))):
         flash(f"'{rule['name']}' is used to score seasons, so it has to stay "
-              + ("a number." if rule["kind"] == "number" else "a switch of two options."), "warn")
+              + ("a number." if rule["kind"] == "number" else
+                 "a switch of two options." if rule["kind"] == "switch" else
+                 "a choice of %d options, in this order. Their wording is yours." % len(old)),
+              "warn")
         return redirect(url_for("settings") + "#rules")
     cleared = _remap_rule_values(rid, old, new) if new != old else 0
     db.execute("UPDATE season_rule SET name = ?, description = ?, kind = ?, options = ? "

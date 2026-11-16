@@ -46,7 +46,8 @@ grid, the drivers grid, the crowns, the points records and the timeline
 all derive from that one pass, so a position can never disagree between
 two tables on the same page. A *crown* is both titles in one season
 (the WDC winner's most-started entry also topped the team standings),
-shown as the deeper gold cell; a *super win* is a win with the fastest
+shown as the deeper gold cell; a *super win* is decided by the season's
+Super win rule (see `docs/rules.md`) - by default a win with the fastest
 lap.
 
 **One function answers "who finished where" — `constructor_ranks()`.**
