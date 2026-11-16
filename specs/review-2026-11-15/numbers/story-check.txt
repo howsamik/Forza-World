@@ -1,0 +1,108 @@
+agrees   #690  story: Samuel Frinz left Formula X after S11 with 14 wins
+        data:  14 wins
+DIFFERS  #690  story: Samuel Frinz left Formula X after S11 with 40 podiums
+        data:  41 podiums
+agrees   #821  story: Mateo Riccu left Formula X after S16 with 45 wins
+        data:  45 wins
+DIFFERS  #821  story: Mateo Riccu left Formula X after S16 with 100 podiums
+        data:  103 podiums
+DIFFERS  #821  story: Mateo Riccu left Formula X after S16 with 11 super
+        data:  2 super
+agrees   #847  story: Darius Kucej left Formula X after S17 with 27 wins
+        data:  27 wins
+agrees   #847  story: Darius Kucej left Formula X after S17 with 91 podiums
+        data:  91 podiums
+DIFFERS  #847  story: Darius Kucej left Formula X after S17 with 3 super
+        data:  1 super
+DIFFERS  #847  story: Darius Kucej left Formula X after S17 with 26 fl
+        data:  25 fl
+DIFFERS  #848  story: Samuel Dan left Formula X after S17 with 32 wins
+        data:  31 wins
+agrees   #848  story: Samuel Dan left Formula X after S17 with 80 podiums
+        data:  80 podiums
+DIFFERS  #848  story: Samuel Dan left Formula X after S17 with 15 super
+        data:  6 super
+DIFFERS  #848  story: Samuel Dan left Formula X after S17 with 72 fl
+        data:  16 fl
+agrees   #853  story: Anton Yakushev left Formula X after S17 with 9 wins
+        data:  9 wins
+DIFFERS  #853  story: Anton Yakushev left Formula X after S17 with 47 podiums
+        data:  51 podiums
+DIFFERS  #853  story: Anton Yakushev left Formula X after S17 with 8 fl
+        data:  21 fl
+agrees   #853  story: Anton Yakushev left Formula X after S17 with 17 seasons
+        data:  17 seasons
+agrees   #893  story: Mark Gemers left Formula X after S18 with 22 wins
+        data:  22 wins
+DIFFERS  #893  story: Mark Gemers left Formula X after S18 with 69 podiums
+        data:  70 podiums
+DIFFERS  #893  story: Mark Gemers left Formula X after S18 with 4 super
+        data:  5 super
+DIFFERS  #893  story: Mark Gemers left Formula X after S18 with 18 fl
+        data:  29 fl
+DIFFERS  #938  story: John Macak left Formula X after S19 with 44 wins
+        data:  45 wins
+DIFFERS  #938  story: John Macak left Formula X after S19 with 99 podiums
+        data:  100 podiums
+DIFFERS  #938  story: John Macak left Formula X after S19 with 12 super
+        data:  1 super
+DIFFERS  #938  story: John Macak left Formula X after S19 with 32 fl
+        data:  18 fl
+agrees   #690  story: Samuel Frinz had 2 WDC podiums
+        data:  top-three season finishes: [(10, 3), (11, 3)]
+agrees   #853  story: Anton Yakushev had 1 WDC podium
+        data:  top-three season finishes: [(7, 3)]
+agrees   #821  story: Mateo Riccu retired with 4 WDC
+        data:  titles in seasons [7, 8, 10, 12]
+DIFFERS  #925  story: after S19 R8 Jodie Higgins equals Mateo Riccu's record of 45 career wins
+        data:  Higgins 47 wins after S19 R8; Riccu 45 in Formula X
+agrees   #930  story: after S19 R14 Higgins has more points than Lacy Sixth's whole title season
+        data:  Higgins 221 after R14; Sixth 215 in S16
+agrees   #775  story: S15 R11 was McLaren's 50th win
+        data:  50 wins for the McLaren lineage up to S15 R11
+DIFFERS  #775  story: S15 R11 was John Macak's 10th Super Win
+        data:  1 wins with the fastest lap up to S15 R11
+DIFFERS  #846  story: Mercedes-Benz Autosport left with 2 wins, 9 podiums, 5 seasons
+        data:  [{'original_name': 'Mercedes-Benz Autosport', 'seasons': 6, 'wins': 2, 'pods': 9}]
+DIFFERS  #879  story: S18 after Q1: Jodie Higgins leads John Macak by 15
+        data:  after 6 rounds: [('Jodie Higgins', 90), ('John Macak', 74), ('Andrew Merimen', 62)]
+agrees   #985  story: FS S10 after R10: Kalle Rovanperä leads, Bruno Senna 1 point behind
+        data:  after 10 rounds: [('Kalle Rovanperä', 95), ('Bruno Senna', 94), ('Mick Schumacher', 90)]
+agrees   #673  story: FX S10 at half distance: Lotus and Ferrari 4 points apart for the constructors' lead
+        data:  after 12 rounds: [('Formula Ferrari', 198), ('Lotus Formula X', 194), ('Raven Racing', 141)]
+agrees   #674  story: FX S10 after R16: Andrea Ivanicova leads the championship
+        data:  after 16 rounds: [('Andrea Ivanicova', 155), ('Mateo Riccu', 149), ('Mark Gemers', 136)]
+agrees   #674  story: FX S10 after R15: Lotus ahead of Ferrari
+        data:  after 15 rounds: [('Lotus Formula X', 240), ('Formula Ferrari', 223), ('McLaren FXRT', 192)]
+DIFFERS  #814  story: FX S16 after R16: Aston Martin RedBull Racing 6 points behind the constructors' leader
+        data:  leader Jaguar 218; [(3, 'Aston Martin RedBull Racing', 207)]
+agrees   #539  story: FX S2: John Macak lost the title by 4 points
+        data:  Jodie Higgins 162, John Macak 158
+agrees   #719  story: FX S12: Toyota finishes 5th in the constructors'
+        data:  order: ['Formula Ferrari', 'Lotus Formula X', 'McLaren FXRT', 'Everest Motorsport', 'Toyota', 'Raven Racing', 'Aston Martin RedBull Racing']
+agrees   #732  story: FX S13: Lotus drivers placed P1 and P2
+        data:  Samuel Dan (Lotus Formula X), Andrea Ivanicova (Lotus Formula X)
+
+FX S2  fastest-lap point on: 19 of 19 laps invented, worth 19 points; margin with them   4, without   3
+FX S3  fastest-lap point on: 20 of 20 laps invented, worth 20 points; margin with them  31, without  28; places that change: [(3, 'Jodie Higgins', 'Chris Brownlee'), (4, 'Chris Brownlee', 'Jodie Higgins')]
+FX S4  fastest-lap point on: 21 of 21 laps invented, worth 21 points; margin with them  73, without  73; places that change: [(6, 'John Macak', 'Andrew Merimen'), (7, 'Andrew Merimen', 'John Macak')]
+FX S5  fastest-lap point on: 21 of 21 laps invented, worth 21 points; margin with them 149, without 150; places that change: [(7, 'Anton Yakushev', 'Charles Csuz'), (8, 'Charles Csuz', 'Anton Yakushev'), (9, 'Elliot Higgins', 'Theo Thomas'), (10, 'Theo Thomas', 'Elliot Higgins')]
+FX S6  fastest-lap point on: 27 of 27 laps invented, worth 27 points; margin with them  24, without  26
+FX S7  fastest-lap point on: 30 of 30 laps invented, worth 30 points; margin with them 237, without 241; places that change: [(14, 'Samuel Derrxe', 'Elliot Higgins'), (15, 'Elliot Higgins', 'Samuel Derrxe')]
+FX S8  fastest-lap point on: 24 of 24 laps invented, worth 24 points; margin with them  11, without  12; places that change: [(14, 'Elliot Higgins', 'Samuel Derrxe'), (15, 'Samuel Derrxe', 'Elliot Higgins')]
+FX S9  fastest-lap point on: 24 of 24 laps invented, worth 24 points; margin with them   5, without   5
+FX S10 fastest-lap point on: 24 of 24 laps invented, worth 24 points; margin with them  10, without  10; places that change: [(11, 'Theo Thomas', 'Darius Kucej'), (12, 'Darius Kucej', 'Theo Thomas')]
+FX S11 fastest-lap point on: 24 of 24 laps invented, worth 24 points; margin with them 118, without 118; places that change: [(6, 'Joe Leech', 'Darius Kucej'), (7, 'Darius Kucej', 'Joe Leech'), (17, 'Karim Ali', 'Chris Brownlee'), (18, 'Chris Brownlee', 'Karim Ali')]
+FX S12 fastest-lap point on: 24 of 24 laps invented, worth 24 points; margin with them  53, without  56; places that change: [(8, 'Charles Csuz', 'Mark Gemers'), (9, 'Chris Brownlee', 'Theo Thomas'), (10, 'Theo Thomas', 'Charles Csuz'), (12, 'Mark Gemers', 'Chris Brownlee'), (13, 'Andrew Merimen', 'Joe Leech'), (14, 'Joe Leech', 'Andrew Merimen')]
+FX S13 fastest-lap point on: 24 of 24 laps invented, worth 24 points; margin with them   9, without  10; places that change: [(4, 'Andrew Merimen', 'Matthew Stevens'), (5, 'Matthew Stevens', 'Andrew Merimen'), (8, 'Darius Kucej', 'Kimi Antonelli'), (9, 'Kimi Antonelli', 'Darius Kucej'), (10, 'Jodie Higgins', 'Joe Leech'), (11, 'Joe Leech', 'Jodie Higgins'), (15, 'Mark Gemers', 'Ramon Pooken'), (16, 'Ramon Pooken', 'Mark Gemers')]
+FX S14 fastest-lap point on: 24 of 24 laps invented, worth 24 points; margin with them  79, without  79; places that change: [(14, 'Elliot Higgins', 'Joe Leech'), (15, 'Joe Leech', 'Elliot Higgins')]
+FX S15 fastest-lap point on: 24 of 24 laps invented, worth 24 points; margin with them 229, without 230
+FX S16 fastest-lap point on: 24 of 24 laps invented, worth 24 points; margin with them  10, without  10; places that change: [(5, 'Theo Thomas', 'Darius Kucej'), (6, 'Darius Kucej', 'Theo Thomas'), (16, 'Oliver Bearman', 'Charles Csuz'), (17, 'Charles Csuz', 'Oliver Bearman')]
+FX S17 fastest-lap point on: 24 of 24 laps invented, worth 24 points; margin with them  26, without  23; places that change: [(5, 'Bruno Senna', 'Pascal Wehrlein'), (6, 'Pascal Wehrlein', 'Bruno Senna'), (10, 'John Macak', 'Oliver Bearman'), (11, 'Oliver Bearman', 'John Macak')]
+FX S18 fastest-lap point on: 24 of 24 laps invented, worth 24 points; margin with them  11, without  11; places that change: [(8, 'Lacy Sixth', 'Carlos Alonso'), (9, 'Carlos Alonso', 'Lacy Sixth')]
+invented fastest laps that carry a championship point: 402
+
+Jodie Higgins, Formula X wins by season in the database: [(1, 2), (2, 4), (3, 1), (4, 5), (5, 11), (6, 6), (7, 1), (8, 2), (9, 2), (12, 2), (13, 1), (15, 1), (16, 1), (18, 5), (19, 9)]
+her S19 wins by round: [1, 6, 8, 10, 12, 14, 18, 21, 23]
+
+42 claims checked: 20 agree, 22 differ

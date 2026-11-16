@@ -1,0 +1,3929 @@
+{
+ "dash": {
+  "h1": "FORZA\nWORLD",
+  "h1Top": 273,
+  "h1Size": "30px",
+  "firstRowTop": 2264,
+  "firstTableTop": 2220,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 4,
+  "targets": 40,
+  "titleAttrOnly": 13,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1H3H3H3H3H3",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "2\nCHAMPIONSHIPS",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "46\nCIRCUITS",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "42\nLINEAGES",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "99\nDRIVERS",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "559\nRACES RACED",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Edit layout",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   }
+  ],
+  "axe": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 4,
+    "ex": [
+     "<th>Championship</th> || Element has insufficient color contrast of 4.18 (foreground color: #727a92, background color: #141720, font size: 9.4pt (12.5px), font weight: normal)",
+     "<th>Season</th> || Element has insufficient color contrast of 4.18 (foreground color: #727a92, background color: #141720, font size: 9.4pt (12.5px), font weight: normal)",
+     "<th class=\"t-right\">Teams</th> || Element has insufficient color contrast of 4.18 (foreground color: #727a92, background color: #141720, font size: 9.4pt (12.5px), font weight: normal)"
+    ]
+   },
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": [
+     "<h3 class=\"ns-name\">The Driver</h3> || Heading order invalid"
+    ]
+   }
+  ]
+ },
+ "champs": {
+  "h1": "CHAMPIONSHIPS",
+  "h1Top": 144,
+  "h1Size": "30px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 1,
+  "targets": 26,
+  "titleAttrOnly": 16,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1H2H2H2",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "2\nCHAMPIONSHIPS",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "46\nCIRCUITS",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "42\nLINEAGES",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "99\nDRIVERS",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "559\nRACES RACED",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Scroll left",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   }
+  ],
+  "axe": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 6,
+    "ex": [
+     "<div class=\"lc-rules\" title=\"X Class / Masterclass League \u2014 15 Super Licence points to enter\">X class \u00b7 32 SLP for the title \u00b7 10M prize</di || Element has insufficient color contrast of 3.97 (foreground color: #727a92, background color: #1b1c22, font size: 8.6pt (11.5px), font weight: normal)",
+     "<div class=\"lc-name\">Professional</div> || Element has insufficient color contrast of 4.01 (foreground color: #8b5cf6, background color: #1b1c22, font size: 10.5pt (14px), font weight: bold). E",
+     "<div class=\"lc-rules\" title=\"S2 Class / Pro League \u2014 5 Super Licence points to enter\">S2 class \u00b7 10 SLP for the title \u00b7 5M prize</div> || Element has insufficient color contrast of 3.97 (foreground color: #727a92, background color: #1b1c22, font size: 8.6pt (11.5px), font weight: normal)"
+    ]
+   }
+  ]
+ },
+ "hubfx": {
+  "h1": "Formula X",
+  "h1Top": 192,
+  "h1Size": "62px",
+  "firstRowTop": 1517,
+  "firstTableTop": 1471,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "tlx-frame",
+    "ch": 245,
+    "sh": 245,
+    "cw": 1597,
+    "sw": 5376,
+    "y": "auto",
+    "x": "auto"
+   },
+   {
+    "tag": "DIV",
+    "cls": "table-wrap wbody",
+    "ch": 677,
+    "sh": 1556,
+    "cw": 1597,
+    "sw": 1597,
+    "y": "auto",
+    "x": "auto"
+   },
+   {
+    "tag": "DIV",
+    "cls": "table-wrap wbody",
+    "ch": 785,
+    "sh": 2484,
+    "cw": 1597,
+    "sw": 1597,
+    "y": "auto",
+    "x": "auto"
+   },
+   {
+    "tag": "DIV",
+    "cls": "table-wrap wbody",
+    "ch": 569,
+    "sh": 2707,
+    "cw": 1597,
+    "sw": 1660,
+    "y": "auto",
+    "x": "auto"
+   },
+   {
+    "tag": "DIV",
+    "cls": "wbody pb",
+    "ch": 569,
+    "sh": 1915,
+    "cw": 386,
+    "sw": 386,
+    "y": "auto",
+    "x": "auto"
+   },
+   {
+    "tag": "DIV",
+    "cls": "wbody pb",
+    "ch": 569,
+    "sh": 957,
+    "cw": 386,
+    "sw": 386,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {
+   "DIV.uploader": 1
+  },
+  "hiddenFileInputs": 2,
+  "smallTargets": 432,
+  "targets": 1102,
+  "titleAttrOnly": 709,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(158, 179, 201)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to Championships",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "New season",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Edit",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Delete",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "20\nSEASONS",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "6\nERAS",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   }
+  ],
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": [
+     "<th></th> || Element does not have text that is visible to screen readers"
+    ]
+   }
+  ]
+ },
+ "timeline": {
+  "h1": "TIMELINE",
+  "h1Top": 177,
+  "h1Size": "30px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 2,
+  "targets": 15,
+  "titleAttrOnly": 6,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1H4H4",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "DIV",
+    "txt": "Formula X\nFormula S\n0\n1\n",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "",
+    "ring": "rgb(255, 255, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "",
+    "ring": "rgb(255, 255, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Overview",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Seasons",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "2\nCHAMPIONSHIPS",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   }
+  ],
+  "axe": [
+   {
+    "id": "heading-order",
+    "impact": "moderate",
+    "n": 1,
+    "ex": [
+     "<h4>Drivers</h4> || Heading order invalid"
+    ]
+   }
+  ]
+ },
+ "fx19": {
+  "h1": "Formula X \u00b7 Season 19",
+  "h1Top": 242,
+  "h1Size": "62px",
+  "firstRowTop": 760,
+  "firstTableTop": 712,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "gt-wrap wbody",
+    "ch": 677,
+    "sh": 677,
+    "cw": 1597,
+    "sw": 1810,
+    "y": "auto",
+    "x": "auto"
+   },
+   {
+    "tag": "DIV",
+    "cls": "race-strip",
+    "ch": 101,
+    "sh": 101,
+    "cw": 1541,
+    "sw": 2600,
+    "y": "auto",
+    "x": "auto"
+   },
+   {
+    "tag": "DIV",
+    "cls": "card-pad wbody",
+    "ch": 461,
+    "sh": 1054,
+    "cw": 790,
+    "sw": 790,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 22,
+  "defaultLinks": 2,
+  "nativeChecks": 2,
+  "mouseOnly": {},
+  "hiddenFileInputs": 1,
+  "smallTargets": 75,
+  "targets": 188,
+  "titleAttrOnly": 645,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to Formula X",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Formula X",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "GEN 5 - Blown Turbo V12 ",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "No rules changed from th",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Previous season",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "S20 \u2192",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   }
+  ],
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": [
+     "<th></th> || Element does not have text that is visible to screen readers"
+    ]
+   },
+   {
+    "id": "select-name",
+    "impact": "critical",
+    "n": 22,
+    "ex": [
+     "<select name=\"end_year_id\" required=\"\" style=\"height:26px; padding:0 4px; font-size:12px\">\n              <option value=\"\">End at\u2026</option>\n  || Element does not have an implicit (wrapped) <label>",
+     "<select name=\"end_year_id\" required=\"\" style=\"height:26px; padding:0 4px; font-size:12px\">\n              <option value=\"\">End at\u2026</option>\n  || Element does not have an implicit (wrapped) <label>",
+     "<select name=\"end_year_id\" required=\"\" style=\"height:26px; padding:0 4px; font-size:12px\">\n              <option value=\"\">End at\u2026</option>\n  || Element does not have an implicit (wrapped) <label>"
+    ]
+   }
+  ]
+ },
+ "fx20": {
+  "h1": "Formula X \u00b7 Season 20",
+  "h1Top": 242,
+  "h1Size": "62px",
+  "firstRowTop": 1053,
+  "firstTableTop": 1023,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "card-pad wbody",
+    "ch": 461,
+    "sh": 1054,
+    "cw": 790,
+    "sw": 790,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 22,
+  "defaultLinks": 2,
+  "nativeChecks": 2,
+  "mouseOnly": {},
+  "hiddenFileInputs": 1,
+  "smallTargets": 49,
+  "targets": 120,
+  "titleAttrOnly": 42,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to Formula X",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Formula X",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "GEN 5 - Blown Turbo V12 ",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "No rules changed from th",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Previous season",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Edit season",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   }
+  ],
+  "axe": [
+   {
+    "id": "empty-table-header",
+    "impact": "minor",
+    "n": 1,
+    "ex": [
+     "<th></th> || Element does not have text that is visible to screen readers"
+    ]
+   },
+   {
+    "id": "select-name",
+    "impact": "critical",
+    "n": 28,
+    "ex": [
+     "<select name=\"circuit_ids\"> || Element does not have an implicit (wrapped) <label>",
+     "<select name=\"circuit_ids\"> || Element does not have an implicit (wrapped) <label>",
+     "<select name=\"circuit_ids\"> || Element does not have an implicit (wrapped) <label>"
+    ]
+   }
+  ]
+ },
+ "results19": {
+  "h1": "Season 19 \u2014 enter results",
+  "h1Top": 242,
+  "h1Size": "56px",
+  "firstRowTop": 734,
+  "firstTableTop": 690,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "rr-rail reveal in",
+    "ch": 68,
+    "sh": 68,
+    "cw": 1599,
+    "sw": 1854,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 22,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 23,
+  "targets": 195,
+  "titleAttrOnly": 28,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to Season 19",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Manage rounds",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "1\nVermilion3",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "2\nWhite Dunes",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "3\nButterfly",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "4\nMuleg\u00e9 Int.",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   }
+  ],
+  "axe": [
+   {
+    "id": "aria-required-children",
+    "impact": "critical",
+    "n": 1,
+    "ex": [
+     "<div class=\"rr-rail reveal in\" role=\"tablist\" aria-label=\"Rounds\"> || Element has children which are not allowed: a"
+    ]
+   }
+  ]
+ },
+ "drivers": {
+  "h1": "Drivers",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": 876,
+  "firstTableTop": 832,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "table-wrap wbody",
+    "ch": 954,
+    "sh": 6082,
+    "cw": 1597,
+    "sw": 1597,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {
+   "DIV.flag-current": 1
+  },
+  "hiddenFileInputs": 0,
+  "smallTargets": 99,
+  "targets": 457,
+  "titleAttrOnly": 339,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Compare",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "New Driver",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "Search drivers, national",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Custom",
+    "ring": "rgb(255, 255, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Number",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Nationality",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "driver": {
+  "h1": "Mateo Riccu",
+  "h1Top": 255,
+  "h1Size": "30px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 10,
+  "targets": 21,
+  "titleAttrOnly": 3,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to Drivers",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Compare",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Edit",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Customize",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Raven Racing",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Formula Ferrari",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "staff": {
+  "h1": "Staff",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": 852,
+  "firstTableTop": 808,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "table-wrap wbody",
+    "ch": 846,
+    "sh": 4625,
+    "cw": 1597,
+    "sw": 1597,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {
+   "DIV.flag-current": 1
+  },
+  "hiddenFileInputs": 0,
+  "smallTargets": 109,
+  "targets": 398,
+  "titleAttrOnly": 264,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "New Staff",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "Search staff",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Custom",
+    "ring": "rgb(255, 255, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Name",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Role",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Experience",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "staff91": {
+  "h1": " Adrian Newey",
+  "h1Top": 255,
+  "h1Size": "30px",
+  "firstRowTop": 1323,
+  "firstTableTop": 1279,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "card-pad wbody",
+    "ch": 569,
+    "sh": 1128,
+    "cw": 1597,
+    "sw": 1597,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 2,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 23,
+  "targets": 51,
+  "titleAttrOnly": 6,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to Staff",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Edit",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Customize",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Add Post",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 pick a team \u2014\nAlpha Ro",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "Same as profile (enginee",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": [
+   {
+    "id": "select-name",
+    "impact": "critical",
+    "n": 2,
+    "ex": [
+     "<select name=\"end_year_id\" required=\"\" style=\"height:30px; padding:0 6px\"> || Element does not have an implicit (wrapped) <label>",
+     "<select name=\"end_quarter\" style=\"height:30px; padding:0 6px\">\n              <option value=\"1\">Q1</option><option value=\"2\">Q2</option><opti || Element does not have an implicit (wrapped) <label>"
+    ]
+   }
+  ]
+ },
+ "franchises": {
+  "h1": "Constructors",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": 893,
+  "firstTableTop": 849,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "table-wrap wbody",
+    "ch": 846,
+    "sh": 2479,
+    "cw": 1597,
+    "sw": 1597,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 0,
+  "defaultLinks": 7,
+  "nativeChecks": 0,
+  "mouseOnly": {
+   "DIV.flag-current": 1
+  },
+  "hiddenFileInputs": 0,
+  "smallTargets": 42,
+  "targets": 257,
+  "titleAttrOnly": 202,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "New lineage",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "Search constructors, a n",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Customize",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "original_name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 None (original) \u2014\nAlph",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "Active\nDormant\nDefunct",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "franchise": {
+  "h1": " Formula Ferrari",
+  "h1Top": 255,
+  "h1Size": "30px",
+  "firstRowTop": 867,
+  "firstTableTop": 823,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "wbody card-pad",
+    "ch": 461,
+    "sh": 492,
+    "cw": 1597,
+    "sw": 1597,
+    "y": "auto",
+    "x": "auto"
+   },
+   {
+    "tag": "DIV",
+    "cls": "wbody card-pad",
+    "ch": 461,
+    "sh": 591,
+    "cw": 790,
+    "sw": 790,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 34,
+  "targets": 113,
+  "titleAttrOnly": 133,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to Constructors",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Enter a season",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Compare",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Edit",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Customize",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Formula X",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "manufacturers": {
+  "h1": "Manufacturers",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": 762,
+  "firstTableTop": 718,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "table-wrap wbody",
+    "ch": 738,
+    "sh": 2595,
+    "cw": 1597,
+    "sw": 1597,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {
+   "DIV.flag-current": 1
+  },
+  "hiddenFileInputs": 0,
+  "smallTargets": 44,
+  "targets": 203,
+  "titleAttrOnly": 147,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "New Manufacturer",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "Search manufacturers",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Customize",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "base_fee",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "Active\nWithdrawn",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "circuits": {
+  "h1": "Circuits",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": 546,
+  "firstTableTop": 502,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "table-wrap wbody",
+    "ch": 846,
+    "sh": 3002,
+    "cw": 1597,
+    "sw": 1597,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {
+   "DIV.fslider": 2,
+   "SPAN.zone": 10,
+   "DIV.uploader": 1
+  },
+  "hiddenFileInputs": 1,
+  "smallTargets": 0,
+  "targets": 114,
+  "titleAttrOnly": 49,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "New Circuit",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "Search circuits",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Customize",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "gp_tag",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "length_km",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "team": {
+  "h1": "Formula Ferrari",
+  "h1Top": 255,
+  "h1Size": "30px",
+  "firstRowTop": 692,
+  "firstTableTop": 648,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {
+   "SPAN.btn": 1
+  },
+  "hiddenFileInputs": 0,
+  "smallTargets": 12,
+  "targets": 59,
+  "titleAttrOnly": 29,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to Formula Ferrari",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Formula Ferrari",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Formula X season 20",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "\u2190 S19",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Edit",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Sign a driver",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "contracts": {
+  "h1": "Contracts",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": 546,
+  "firstTableTop": 502,
+  "vh": 940,
+  "scrollers": [
+   {
+    "tag": "DIV",
+    "cls": "table-wrap wbody",
+    "ch": 954,
+    "sh": 39587,
+    "cw": 1597,
+    "sw": 1597,
+    "y": "auto",
+    "x": "auto"
+   }
+  ],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 642,
+  "targets": 1946,
+  "titleAttrOnly": 1287,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "New Contract",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "Search driver, team or r",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Customize",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 Select \u2014\nAlain Lucas \u00b7",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 Select \u2014\nAston Martin ",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "Lead\nSecond\nReserve\nTest",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "loans": {
+  "h1": "Loan ledger",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 0,
+  "targets": 14,
+  "titleAttrOnly": 3,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Grant a loan",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 Select \u2014\nAston Martin ",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "amount",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Grant",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Cancel",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Customize",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "news": {
+  "h1": "Newsroom",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 0,
+  "targets": 1007,
+  "titleAttrOnly": 973,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "New Category",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "New Story",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "Search the newsroom",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Customize",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": [
+   {
+    "id": "label",
+    "impact": "critical",
+    "n": 2,
+    "ex": [
+     "<input type=\"color\" value=\"#00d4ff\"> || Element does not have an implicit (wrapped) <label>",
+     "<input type=\"text\" name=\"color\" value=\"#00d4ff\"> || Element does not have an implicit (wrapped) <label>"
+    ]
+   }
+  ]
+ },
+ "eras": {
+  "h1": "Eras",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 11,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 2,
+  "targets": 26,
+  "titleAttrOnly": 13,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "New era",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "Formula X\nFormula S",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Create and set up",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "BUTTON",
+    "txt": "Cancel",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "DIV",
+    "txt": "0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n1",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "eraedit": {
+  "h1": "GEN 5 - Blown Turbo V12 era",
+  "h1Top": 242,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 15,
+  "targets": 73,
+  "titleAttrOnly": 19,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1H2H2H2H2H2H2",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "All eras",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "Formula X\nFormula S",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Season 17",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Season 18",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Season 19",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "seasonedit": {
+  "h1": "Edit season 20",
+  "h1Top": 242,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 15,
+  "targets": 57,
+  "titleAttrOnly": 3,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1H2H2H2H2H2H2",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to the season",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "GEN 5 - Blown Turbo V12 ",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "GP-Sprint\nFormula S - Ju",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "season_number",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "Year 0\nYear 1\nYear 2\nYea",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "Q1\nQ2\nQ3\nQ4",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "settings": {
+  "h1": "Settings",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 37,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 38,
+  "targets": 180,
+  "titleAttrOnly": 60,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(255, 255, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "dash_wallpaper",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "news_wallpaper",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "dash_borders",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "franchise_tier1_name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "franchise_tier2_name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "franchise_tier3_name",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "n": 3,
+    "ex": [
+     "<span class=\"rcat-lock\" tabindex=\"0\" title=\"Used to score seasons \u2014 it can be renamed and described, not removed\" aria-label=\"Cannot be remo || aria-label attribute cannot be used on \"span\" elements with no valid role attribute.",
+     "<span class=\"rcat-lock\" tabindex=\"0\" title=\"Used to score seasons \u2014 it can be renamed and described, not removed\" aria-label=\"Cannot be remo || aria-label attribute cannot be used on \"span\" elements with no valid role attribute.",
+     "<span class=\"rcat-lock\" tabindex=\"0\" title=\"Used to score seasons \u2014 it can be renamed and described, not removed\" aria-label=\"Cannot be remo || aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+    ]
+   },
+   {
+    "id": "aria-required-children",
+    "impact": "critical",
+    "n": 19,
+    "ex": [
+     "<div class=\"rcat-row rcat-head\" role=\"row\">\n        <span>Rule</span><span>What it means</span><span>Options</span><span></span><span></span || Required ARIA children role not present: cell, columnheader, gridcell, rowheader",
+     "<div class=\"rcat-row\" role=\"row\"> || Element has children which are not allowed: input[aria-label], button[aria-label], select[aria-label]",
+     "<div class=\"rcat-row\" role=\"row\"> || Element has children which are not allowed: input[aria-label], button[aria-label], span[aria-label], select[aria-label]"
+    ]
+   }
+  ]
+ },
+ "health": {
+  "h1": "Data health",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": 406,
+  "firstTableTop": 406,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 0,
+  "targets": 24,
+  "titleAttrOnly": 46,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Export",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Bulk entry",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Open",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Open",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Open",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Open",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "bulk": {
+  "h1": "Fill in the gaps",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 0,
+  "targets": 13,
+  "titleAttrOnly": 6,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Data health",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "319\nTeam liveries\nPrimar",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "46\nCircuit specs\nLength,",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "560\nLap counts\nHow many ",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "536\nFastest laps\nWho set",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   null
+  ],
+  "axe": []
+ },
+ "bulkliv": {
+  "h1": "Team liveries",
+  "h1Top": 242,
+  "h1Size": "56px",
+  "firstRowTop": 427,
+  "firstTableTop": 383,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 277,
+  "targets": 493,
+  "titleAttrOnly": 2,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to bulk entry",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Alpha Romeo",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "cp_130|Alpha Romeo",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "cs_130|Alpha Romeo",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   }
+  ],
+  "axe": [
+   {
+    "id": "label",
+    "impact": "critical",
+    "n": 207,
+    "ex": [
+     "<input type=\"color\" value=\"#ff2e63\"> || Element does not have an implicit (wrapped) <label>",
+     "<input type=\"color\" value=\"#5d6378\"> || Element does not have an implicit (wrapped) <label>",
+     "<input type=\"color\" value=\"#00d4ff\"> || Element does not have an implicit (wrapped) <label>"
+    ]
+   }
+  ]
+ },
+ "compare": {
+  "h1": "Compare",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 0,
+  "targets": 15,
+  "titleAttrOnly": 2,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Drivers",
+    "ring": "rgb(255, 255, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Constructors",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 none \u2014\nAlain Lucas\nAla",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 none \u2014\nAlain Lucas\nAla",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 none \u2014\nAlain Lucas\nAla",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 none \u2014\nAlain Lucas\nAla",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "glossary": {
+  "h1": "Glossary",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 0,
+  "targets": 8,
+  "titleAttrOnly": 2,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(255, 255, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   null,
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "driveredit": {
+  "h1": "Edit driver",
+  "h1Top": 242,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {
+   "DIV.flag-current": 1
+  },
+  "hiddenFileInputs": 0,
+  "smallTargets": 1,
+  "targets": 16,
+  "titleAttrOnly": 2,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1H2H2",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to Profile",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "full_name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "Active\nBenched\nRetired",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "preferred_number",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "base_value",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "slp_tier",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "circuitedit": {
+  "h1": "Edit circuit",
+  "h1Top": 242,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {
+   "DIV.fslider": 2,
+   "SPAN.zone": 10,
+   "DIV.uploader": 1
+  },
+  "hiddenFileInputs": 1,
+  "smallTargets": 1,
+  "targets": 20,
+  "titleAttrOnly": 2,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1H2H2H2H2",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to Circuits",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "gp_tag",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "length_km",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 Select \u2014\nOpen outdoor\n",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 Select \u2014\ntrackside\nded",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "teamedit": {
+  "h1": "Edit season entry",
+  "h1Top": 242,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {
+   "DIV.uploader": 1
+  },
+  "hiddenFileInputs": 1,
+  "smallTargets": 1,
+  "targets": 26,
+  "titleAttrOnly": 2,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1H2H2H2H2H2",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to Formula Ferrari",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "Alpha Romeo\nAlphaTauri\nA",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "team_name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "entry_name",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "SELECT",
+    "txt": "\u2014 Select \u2014\nAlfa Romeo\nAp",
+    "ring": "shadow",
+    "onscreen": true
+   },
+   {
+    "t": "INPUT",
+    "txt": "car_model",
+    "ring": "shadow",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "carry": {
+  "h1": "Carry the grid",
+  "h1Top": 242,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 2,
+  "targets": 10,
+  "titleAttrOnly": 2,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Back to season 20",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Enter a constructor",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   null,
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   }
+  ],
+  "axe": []
+ },
+ "world": {
+  "h1": "World registry",
+  "h1Top": 203,
+  "h1Size": "56px",
+  "firstRowTop": null,
+  "firstTableTop": null,
+  "vh": 940,
+  "scrollers": [],
+  "whiteSelects": 0,
+  "defaultLinks": 2,
+  "nativeChecks": 0,
+  "mouseOnly": {},
+  "hiddenFileInputs": 0,
+  "smallTargets": 0,
+  "targets": 13,
+  "titleAttrOnly": 2,
+  "lang": "en",
+  "hasMain": true,
+  "headings": "H1",
+  "skipLink": false,
+  "tabStops": [
+   {
+    "t": "A",
+    "txt": "Forza World \u2014 dashboard",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Championships",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Timeline",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "World",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Paddock",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Newsroom",
+    "ring": "rgb(0, 212, 255)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Glossary \u2014 what each ter",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "Settings",
+    "ring": "rgb(170, 177, 197)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "99\nDrivers\nThe grid rost",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "42\nConstructors\nLineages",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "79\nStaff\nCEOs and engine",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "46\nCircuits\nTracks, layo",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   {
+    "t": "A",
+    "txt": "44\nManufacturers\nEngine ",
+    "ring": "rgb(16, 16, 16)",
+    "onscreen": true
+   },
+   null
+  ],
+  "axe": []
+ }
+}

@@ -1,0 +1,562 @@
+[
+{
+"endpoint": "export_csv",
+"requests": 1,
+"ms_median": 250.6,
+"ms_max": 250.6,
+"sql_median": 36,
+"sql_max": 36,
+"kb_median": 0,
+"kb_max": 0
+},
+{
+"endpoint": "list_races",
+"requests": 6,
+"ms_median": 113.75,
+"ms_max": 220.8,
+"sql_median": 27.0,
+"sql_max": 41,
+"kb_median": 2429,
+"kb_max": 4364
+},
+{
+"endpoint": "list_staff",
+"requests": 9,
+"ms_median": 117.8,
+"ms_max": 179.7,
+"sql_median": 1486,
+"sql_max": 1486,
+"kb_median": 526,
+"kb_max": 526
+},
+{
+"endpoint": "championship_hub",
+"requests": 10,
+"ms_median": 86.69999999999999,
+"ms_max": 161.6,
+"sql_median": 165.0,
+"sql_max": 165,
+"kb_median": 589,
+"kb_max": 596
+},
+{
+"endpoint": "index",
+"requests": 12,
+"ms_median": 9.85,
+"ms_max": 144.1,
+"sql_median": 71.0,
+"sql_max": 71,
+"kb_median": 347,
+"kb_max": 347
+},
+{
+"endpoint": "season_detail",
+"requests": 51,
+"ms_median": 26.4,
+"ms_max": 100.7,
+"sql_median": 71,
+"sql_max": 79,
+"kb_median": 633,
+"kb_max": 685
+},
+{
+"endpoint": "list_news",
+"requests": 6,
+"ms_median": 44.45,
+"ms_max": 79.9,
+"sql_median": 11.0,
+"sql_max": 11,
+"kb_median": 1301,
+"kb_max": 1301
+},
+{
+"endpoint": "timeline",
+"requests": 5,
+"ms_median": 43.3,
+"ms_max": 68.0,
+"sql_median": 196,
+"sql_max": 196,
+"kb_median": 446,
+"kb_max": 446
+},
+{
+"endpoint": "compare",
+"requests": 11,
+"ms_median": 7.0,
+"ms_max": 67.7,
+"sql_median": 7,
+"sql_max": 222,
+"kb_median": 337,
+"kb_max": 360
+},
+{
+"endpoint": "staff_profile",
+"requests": 81,
+"ms_median": 10.9,
+"ms_max": 65.5,
+"sql_median": 84,
+"sql_max": 285,
+"kb_median": 327,
+"kb_max": 338
+},
+{
+"endpoint": "franchise_profile",
+"requests": 46,
+"ms_median": 9.85,
+"ms_max": 62.2,
+"sql_median": 65.5,
+"sql_max": 178,
+"kb_median": 339,
+"kb_max": 376
+},
+{
+"endpoint": "team_profile",
+"requests": 325,
+"ms_median": 22.3,
+"ms_max": 59.4,
+"sql_median": 93,
+"sql_max": 155,
+"kb_median": 338,
+"kb_max": 350
+},
+{
+"endpoint": "list_contracts",
+"requests": 12,
+"ms_median": 39.55,
+"ms_max": 50.2,
+"sql_median": 9.0,
+"sql_max": 9,
+"kb_median": 982,
+"kb_max": 982
+},
+{
+"endpoint": "bulk_index",
+"requests": 3,
+"ms_median": 36.7,
+"ms_max": 37.3,
+"sql_median": 14,
+"sql_max": 14,
+"kb_median": 313,
+"kb_max": 313
+},
+{
+"endpoint": "settings",
+"requests": 7,
+"ms_median": 6.1,
+"ms_max": 36.4,
+"sql_median": 35,
+"sql_max": 35,
+"kb_median": 370,
+"kb_max": 370
+},
+{
+"endpoint": "list_drivers",
+"requests": 20,
+"ms_median": 13.95,
+"ms_max": 31.4,
+"sql_median": 8.0,
+"sql_max": 8,
+"kb_median": 563,
+"kb_max": 563
+},
+{
+"endpoint": "list_circuits",
+"requests": 9,
+"ms_median": 7.2,
+"ms_max": 28.9,
+"sql_median": 9,
+"sql_max": 9,
+"kb_median": 375,
+"kb_max": 375
+},
+{
+"endpoint": "uploaded_file",
+"requests": 117,
+"ms_median": 0.2,
+"ms_max": 28.2,
+"sql_median": 0,
+"sql_max": 0,
+"kb_median": 0,
+"kb_max": 0
+},
+{
+"endpoint": "list_franchises",
+"requests": 12,
+"ms_median": 8.350000000000001,
+"ms_max": 24.0,
+"sql_median": 9.0,
+"sql_max": 9,
+"kb_median": 457,
+"kb_max": 457
+},
+{
+"endpoint": "bulk_fastest_laps",
+"requests": 6,
+"ms_median": 9.4,
+"ms_max": 23.5,
+"sql_median": 21.0,
+"sql_max": 35,
+"kb_median": 333,
+"kb_max": 353
+},
+{
+"endpoint": "season_results",
+"requests": 162,
+"ms_median": 4.1,
+"ms_max": 22.8,
+"sql_median": 21.0,
+"sql_max": 21,
+"kb_median": 371,
+"kb_max": 381
+},
+{
+"endpoint": "driver_profile",
+"requests": 105,
+"ms_median": 3.1,
+"ms_max": 21.7,
+"sql_median": 11,
+"sql_max": 11,
+"kb_median": 320,
+"kb_max": 327
+},
+{
+"endpoint": "edit_team",
+"requests": 323,
+"ms_median": 2.2,
+"ms_max": 20.9,
+"sql_median": 14,
+"sql_max": 14,
+"kb_median": 320,
+"kb_max": 320
+},
+{
+"endpoint": "carry_grid",
+"requests": 23,
+"ms_median": 4.4,
+"ms_max": 17.7,
+"sql_median": 33,
+"sql_max": 44,
+"kb_median": 318,
+"kb_max": 335
+},
+{
+"endpoint": "bulk_circuits",
+"requests": 2,
+"ms_median": 13.75,
+"ms_max": 17.2,
+"sql_median": 7.0,
+"sql_max": 7,
+"kb_median": 404,
+"kb_max": 404
+},
+{
+"endpoint": "bulk_liveries",
+"requests": 3,
+"ms_median": 15.5,
+"ms_max": 17.1,
+"sql_median": 160,
+"sql_max": 160,
+"kb_median": 389,
+"kb_max": 389
+},
+{
+"endpoint": "data_health",
+"requests": 4,
+"ms_median": 13.85,
+"ms_max": 15.7,
+"sql_median": 82.0,
+"sql_max": 82,
+"kb_median": 331,
+"kb_max": 331
+},
+{
+"endpoint": "edit_season",
+"requests": 33,
+"ms_median": 3.4,
+"ms_max": 14.7,
+"sql_median": 15,
+"sql_max": 15,
+"kb_median": 336,
+"kb_max": 336
+},
+{
+"endpoint": "list_eras",
+"requests": 4,
+"ms_median": 5.300000000000001,
+"ms_max": 14.1,
+"sql_median": 14.0,
+"sql_max": 14,
+"kb_median": 317,
+"kb_max": 317
+},
+{
+"endpoint": "list_championships",
+"requests": 6,
+"ms_median": 6.1,
+"ms_max": 13.7,
+"sql_median": 17.0,
+"sql_max": 17,
+"kb_median": 324,
+"kb_max": 324
+},
+{
+"endpoint": "list_manufacturers",
+"requests": 9,
+"ms_median": 5.3,
+"ms_max": 13.6,
+"sql_median": 8,
+"sql_max": 8,
+"kb_median": 445,
+"kb_max": 445
+},
+{
+"endpoint": "new_team",
+"requests": 3,
+"ms_median": 2.5,
+"ms_max": 13.0,
+"sql_median": 10,
+"sql_max": 13,
+"kb_median": 338,
+"kb_max": 339
+},
+{
+"endpoint": "edit_news",
+"requests": 478,
+"ms_median": 1.7,
+"ms_max": 12.7,
+"sql_median": 11.0,
+"sql_max": 11,
+"kb_median": 318,
+"kb_max": 318
+},
+{
+"endpoint": "edit_era",
+"requests": 13,
+"ms_median": 2.4,
+"ms_max": 12.5,
+"sql_median": 18,
+"sql_max": 20,
+"kb_median": 334,
+"kb_max": 334
+},
+{
+"endpoint": "edit_circuit",
+"requests": 48,
+"ms_median": 2.1500000000000004,
+"ms_max": 11.7,
+"sql_median": 9.0,
+"sql_max": 9,
+"kb_median": 321,
+"kb_max": 321
+},
+{
+"endpoint": "manufacturer_profile",
+"requests": 45,
+"ms_median": 2.0,
+"ms_max": 11.5,
+"sql_median": 9,
+"sql_max": 9,
+"kb_median": 316,
+"kb_max": 324
+},
+{
+"endpoint": "list_loans",
+"requests": 3,
+"ms_median": 5.3,
+"ms_max": 10.4,
+"sql_median": 8,
+"sql_max": 8,
+"kb_median": 316,
+"kb_max": 316
+},
+{
+"endpoint": "edit_appointment",
+"requests": 146,
+"ms_median": 2.0,
+"ms_max": 10.1,
+"sql_median": 10.0,
+"sql_max": 10,
+"kb_median": 316,
+"kb_max": 317
+},
+{
+"endpoint": "edit_staff",
+"requests": 80,
+"ms_median": 2.2,
+"ms_max": 9.9,
+"sql_median": 9.0,
+"sql_max": 9,
+"kb_median": 358,
+"kb_max": 359
+},
+{
+"endpoint": "edit_championship",
+"requests": 3,
+"ms_median": 1.6,
+"ms_max": 9.1,
+"sql_median": 8,
+"sql_max": 8,
+"kb_median": 316,
+"kb_max": 316
+},
+{
+"endpoint": "list_channels",
+"requests": 2,
+"ms_median": 4.95,
+"ms_max": 7.9,
+"sql_median": 8.0,
+"sql_max": 8,
+"kb_median": 321,
+"kb_max": 321
+},
+{
+"endpoint": "edit_franchise",
+"requests": 43,
+"ms_median": 2.0,
+"ms_max": 7.6,
+"sql_median": 8,
+"sql_max": 8,
+"kb_median": 360,
+"kb_max": 363
+},
+{
+"endpoint": "edit_channel",
+"requests": 5,
+"ms_median": 1.2,
+"ms_max": 6.8,
+"sql_median": 7,
+"sql_max": 7,
+"kb_median": 313,
+"kb_max": 313
+},
+{
+"endpoint": "edit_driver",
+"requests": 101,
+"ms_median": 1.8,
+"ms_max": 6.4,
+"sql_median": 7,
+"sql_max": 7,
+"kb_median": 355,
+"kb_max": 355
+},
+{
+"endpoint": "edit_contract",
+"requests": 643,
+"ms_median": 1.2,
+"ms_max": 6.3,
+"sql_median": 7,
+"sql_max": 7,
+"kb_median": 313,
+"kb_max": 313
+},
+{
+"endpoint": "export_database",
+"requests": 1,
+"ms_median": 6.3,
+"ms_max": 6.3,
+"sql_median": 0,
+"sql_max": 0,
+"kb_median": 0,
+"kb_max": 0
+},
+{
+"endpoint": "bulk_laps",
+"requests": 6,
+"ms_median": 2.75,
+"ms_max": 6.0,
+"sql_median": 8.0,
+"sql_max": 8,
+"kb_median": 319,
+"kb_max": 319
+},
+{
+"endpoint": "world",
+"requests": 3,
+"ms_median": 2.1,
+"ms_max": 5.4,
+"sql_median": 11,
+"sql_max": 11,
+"kb_median": 313,
+"kb_max": 313
+},
+{
+"endpoint": "glossary",
+"requests": 8,
+"ms_median": 1.9,
+"ms_max": 5.4,
+"sql_median": 6.0,
+"sql_max": 6,
+"kb_median": 318,
+"kb_max": 318
+},
+{
+"endpoint": "edit_race",
+"requests": 561,
+"ms_median": 1.4,
+"ms_max": 5.2,
+"sql_median": 9,
+"sql_max": 9,
+"kb_median": 315,
+"kb_max": 315
+},
+{
+"endpoint": "edit_manufacturer",
+"requests": 45,
+"ms_median": 1.8,
+"ms_max": 5.2,
+"sql_median": 7,
+"sql_max": 7,
+"kb_median": 354,
+"kb_max": 355
+},
+{
+"endpoint": "export_index",
+"requests": 2,
+"ms_median": 4.05,
+"ms_max": 4.3,
+"sql_median": 35.0,
+"sql_max": 35,
+"kb_median": 315,
+"kb_max": 315
+},
+{
+"endpoint": "entry",
+"requests": 2,
+"ms_median": 2.65,
+"ms_max": 3.9,
+"sql_median": 6.0,
+"sql_max": 6,
+"kb_median": 314,
+"kb_max": 314
+},
+{
+"endpoint": "font_file",
+"requests": 26,
+"ms_median": 0.3,
+"ms_max": 3.0,
+"sql_median": 0.0,
+"sql_max": 0,
+"kb_median": 0,
+"kb_max": 0
+},
+{
+"endpoint": "paddock",
+"requests": 2,
+"ms_median": 1.35,
+"ms_max": 1.5,
+"sql_median": 8.0,
+"sql_max": 8,
+"kb_median": 311,
+"kb_max": 311
+},
+{
+"endpoint": "remove_test_data",
+"requests": 1,
+"ms_median": 0.3,
+"ms_max": 0.3,
+"sql_median": 0,
+"sql_max": 0,
+"kb_median": 0,
+"kb_max": 0
+}
+]

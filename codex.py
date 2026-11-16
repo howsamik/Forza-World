@@ -17,10 +17,17 @@ import os
 import re
 import unicodedata
 
+# The codex lives with the project, in docs_data/source/, since 2026-11-15.
+# Until then it was read from Downloads, where one tidy-up would have left
+# nineteen seasons of results with nothing to be checked against. IFMA_CODEX
+# still names another copy; Downloads is only the fallback for a checkout
+# that has no source folder.
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_IN_PROJECT = os.path.join(_HERE, "docs_data", "source", "IFMA_Master_Data_Codex.md")
+_IN_DOWNLOADS = os.path.join(os.path.expanduser("~"), "Downloads",
+                             "IFMA_Master_Data_Codex.md")
 CODEX_PATH = os.environ.get(
-    "IFMA_CODEX",
-    os.path.join(os.path.expanduser("~"), "Downloads", "IFMA_Master_Data_Codex.md"),
-)
+    "IFMA_CODEX", _IN_PROJECT if os.path.exists(_IN_PROJECT) else _IN_DOWNLOADS)
 
 
 # ---------------------------------------------------------------------------

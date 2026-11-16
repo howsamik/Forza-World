@@ -1,0 +1,71 @@
+DIFFERS  #685  story: Ferrari's 100th podium: season 11, round 6, by Mateo Riccu
+        data:  S10 R24 (Mateo Riccu)
+DIFFERS  #708  story: Ferrari's 50th win: season 12, round 6, by Mateo Riccu
+        data:  S12 R12 (Jodie Higgins)
+DIFFERS  #718  story: McLaren's 100th podium: season 12, round 24
+        data:  S12 R16 (Mark Gemers)
+DIFFERS  #748  story: Everest's 100th podium: season 14, round 12, a one-two
+        data:  S14 R8 (Andrew Merimen)
+DIFFERS  #745  story: Ferrari's 11th super win: season 14, round 6, by Kimi Antonelli
+        data:  never: only 1; Ferrari super wins in all: 1
+DIFFERS  #745  story: CycloneFox held the record with 11 super wins before season 14
+        data:  5 by the end of season 13
+DIFFERS  #777  story: McLaren's 11th super win: season 15, round 15, by John Macak
+        data:  S19 R2 (Bruno Senna); McLaren super wins in all: 11
+DIFFERS  #779  story: McLaren's 150th and 151st podium: season 15, round 22
+        data:  152 before the round, 154 after it
+DIFFERS  #817  story: Mateo Riccu's 100th podium: season 16, round 22
+        data:  S16 R14 (Mateo Riccu)
+DIFFERS  #884  story: Lotus's 100th podium: season 18, round 11, by Jodie Higgins
+        data:  S18 R6 (Jodie Higgins)
+DIFFERS  #929  story: Ferrari's 200th podium: John Macak's second place at Phoenixville, season 19
+        data:  S19 R10 (Kimi Antonelli); Phoenixville is round 14, Ferrari second there: ['John Macak']
+agrees   #932  story: Lotus reaches 50 wins during season 19, after round 8
+        data:  S19 R14 (Jodie Higgins)
+DIFFERS  #934  story: Jodie Higgins's 50th win: late in season 19 (the fifth win after round 8 is round 21)
+        data:  S19 R14 (Jodie Higgins)
+DIFFERS  #935  story: McLaren's 200th podium: Chris Brownlee's win in season 19
+        data:  S19 R9 (Bruno Senna); Brownlee's S19 wins: ['R22']
+agrees   #646  story: season 9: a review takes Richard Kantorak's only win away
+        data:  wins on record: 0 []
+DIFFERS  #646  story: the same review takes two podiums away from AlphaTauri
+        data:  podiums on record: 3; disqualified rows for the team: 0
+agrees   #716  story: after season 12 Mateo Riccu has 4 titles, equal with Jodie Higgins
+        data:  Riccu 4, Higgins 4
+agrees   #936  story: season 19 is Jodie Higgins's 5th title
+        data:  5
+agrees   #677  story: season 10 is Ferrari's 2nd crown championship (both titles)
+        data:  2 crowns, 3 constructors' titles
+agrees   #889  story: season 18 is Ferrari's 4th crown and 5th constructors' title
+        data:  4 crowns, 5 constructors' titles
+agrees   #937  story: season 19 is Lotus's 2nd crown championship
+        data:  2 crowns, 2 constructors' titles
+DIFFERS  #917  story: Joe Leech retires after 14 seasons with 6 wins and 25 podiums
+        data:  6 wins, 26 podiums, 14 seasons
+agrees   #820  story: Ramon Pooken retires after 12 full seasons with 2 wins
+        data:  2 wins, 13 seasons with a start
+agrees   #633  story: season 8: Darius Kucej is the 3rd driver to win 4 or more in a row
+        data:  drivers with such a run by then: [(9, 'Jodie Higgins'), (8, 'Mateo Riccu'), (4, 'Darius Kucej')]
+agrees   #944  story: Formula S season 2: Andrea Ivanicova wins 3 in a row
+        data:  [(6, 'Samuel Dan'), (3, 'Andrea Ivanicova')]
+agrees   #541  story: season 2: Damian Walker finishes 18th of 20 drivers
+        data:  18 of 20
+agrees   #533  story: season 1: AlphaTauri finishes 6th
+        data:  6
+DIFFERS  #938  story: John Macak retires as the 2nd highest licence scorer of all time
+        data:  [('Jodie Higgins', 710), ('Mateo Riccu', 629), ('John Macak', 596), ('Darius Kucej', 517)]
+
+THE CALENDAR: does the round the story names run at the circuit it names?
+   14 of 14 agree
+
+THE EVENTS: did the race the story describes end the way it says?
+   12 of 12 happened as told
+
+WHERE THE STORIES ARE SHOWN
+   477 stories; 274 name a driver, 294 name a team, 0 have no season
+   on /news: 477 of 477 | on the dashboard: 12 of 477
+   season 19's stories on the season 19 page: 0 of 47
+   stories naming Jodie Higgins on her page: 0 of 23
+   stories naming Lotus on the Lotus page: 0 of 33
+
+28 claims checked: 12 agree, 16 differ

@@ -1,0 +1,101 @@
+TEAMS, SEASON BY SEASON (208 recorded lines)
+  wins     205 of 208 recorded values match
+  podiums  198 of 208 recorded values match
+  points    11 of  20 recorded values match
+  wcc      197 of 197 recorded values match
+  lines with no single matching entry: 0 []
+  S1  Ferrari                            podiums 2 recorded, 3 here; points 194 recorded, 192 here
+  S2  Ferrari                            points 114 recorded, 112 here
+  S3  Ferrari                            points 232 recorded, 229 here
+  S4  Ferrari                            points 164 recorded, 163 here
+  S5  Formula Ferrari                    points 147 recorded, 150 here
+  S7  Formula Ferrari                    points 753 recorded, 746 here
+  S8  Formula Ferrari                    points 353 recorded, 347 here
+  S9  Formula Ferrari                    points 307 recorded, 309 here
+  S10 Formula Ferrari                    points 444 recorded, 440 here
+  S9  Lotus Formula X                    wins 5 recorded, 6 here; podiums 11 recorded, 12 here
+  S1  McLaren                            podiums 5 recorded, 6 here
+  S15 McLaren FXRT                       podiums 23 recorded, 24 here
+  S9  Raven Racing                       podiums 2 recorded, 3 here
+  S5  Cyclone Fox Motorsport             wins 2 recorded, 1 here; podiums 5 recorded, 4 here
+  S9  Vanwall Racing                     podiums 12 recorded, 13 here
+  S13 Vanwall Racing                     podiums 5 recorded, 8 here
+  S14 Vanwall Racing                     wins 3 recorded, 1 here; podiums 5 recorded, 3 here
+  S1  Alpha Tauri                        podiums 4 recorded, 3 here
+
+  Points on top of race points, per season: what the record implies / what the database adds for fastest laps / rounds
+    S1  recorded teams  1   implied   +2.0   database   0   rounds 19
+    S2  recorded teams  1   implied   +3.0   database   1   rounds 19
+    S3  recorded teams  1   implied   +5.0   database   2   rounds 20
+    S4  recorded teams  1   implied   +2.0   database   1   rounds 21
+    S5  recorded teams  1   implied   +0.0   database   3   rounds 21
+    S6  recorded teams  1   implied   +4.0   database   4   rounds 28
+    S7  recorded teams  1   implied   +8.0   database   1   rounds 30
+    S8  recorded teams  1   implied   +6.0   database   0   rounds 24
+    S9  recorded teams  1   implied   +1.0   database   3   rounds 24
+    S10 recorded teams  1   implied   +5.0   database   1   rounds 24
+    S19 recorded teams 10   implied  +24.0   database  24   rounds 24
+
+DRIVERS (48 recorded)
+  wins             42 of  47 recorded values match
+  podiums          30 of  47 recorded values match
+  super wins       29 of  47 recorded values match
+  fastest laps      7 of  47 recorded values match
+  retirements      35 of  46 recorded values match
+  licence points    7 of  47 recorded values match
+  Brychta Gonval       fastest laps 0 recorded, 1 here
+  Richard Kantorak     fastest laps 2 recorded, 5 here
+  Samuel Kollar        fastest laps 1 recorded, 3 here
+  Nikolas Karkels        not in the database under that name
+  Damian Walker        fastest laps 1 recorded, 2 here
+  Vitek Vencl          fastest laps 1 recorded, 4 here
+  Natalie Cruz         fastest laps 4 recorded, 11 here
+  Simon Dunco          podiums 7 recorded, 6 here; super wins 0 recorded, 1 here; fastest laps 4 recorded, 7 here
+  Samuel Frinz         podiums 40 recorded, 41 here; super wins 0 recorded, 1 here; fastest laps 11 recorded, 5 here
+  Eric Villenueve      fastest laps 0 recorded, 10 here
+  Samuel Derrxe        fastest laps 6 recorded, 10 here; retirements 3 recorded, 2 here
+  Karim Ali            super wins 0 recorded, 1 here; fastest laps 6 recorded, 9 here
+  Taylor Stevio        fastest laps 2 recorded, 3 here; retirements 3 recorded, 2 here
+  Ramon Pooken         podiums 24 recorded, 25 here; fastest laps 10 recorded, 17 here
+  Mateo Riccu          podiums 100 recorded, 103 here; super wins 11 recorded, 2 here; fastest laps 31 recorded, 13 here; retirements 2 recorded, 3 here
+  Anton Yakushev       podiums 47 recorded, 51 here; fastest laps 8 recorded, 21 here
+  Andrea Ivanicova     wins 18 recorded, 19 here; podiums 49 recorded, 51 here; super wins 2 recorded, 4 here; fastest laps 9 recorded, 18 here
+  Samuel Dan           wins 32 recorded, 31 here; super wins 15 recorded, 6 here; fastest laps 72 recorded, 16 here; retirements 4 recorded, 5 here
+  Darius Kucej         super wins 3 recorded, 1 here; fastest laps 26 recorded, 25 here; retirements 0 recorded, 1 here
+  Mark Gemers          podiums 69 recorded, 70 here; super wins 4 recorded, 5 here; fastest laps 18 recorded, 29 here; retirements 4 recorded, 5 here
+  Joe Leech            podiums 25 recorded, 26 here; fastest laps 5 recorded, 17 here
+  Liam Lawson          fastest laps 1 recorded, 0 here; retirements 2 recorded, 1 here
+  Logan Sargeant       fastest laps 1 recorded, 0 here
+  Hoki Hoshi           fastest laps 0 recorded, 1 here
+  Elliot Higgins       podiums 27 recorded, 28 here; super wins 0 recorded, 2 here; fastest laps 12 recorded, 23 here
+  Oliver Bearman       fastest laps 2 recorded, 5 here
+  Lacy Sixth           podiums 25 recorded, 15 here; fastest laps 7 recorded, 5 here; retirements 4 recorded, 3 here
+  Kamui Kobayashi      fastest laps 4 recorded, 2 here
+  Theo Thomas          podiums 54 recorded, 55 here; super wins 0 recorded, 3 here; fastest laps 12 recorded, 18 here; retirements 2 recorded, 3 here
+  Charles Csuz         podiums 65 recorded, 66 here; super wins 2 recorded, 1 here; fastest laps 21 recorded, 27 here
+  Carlos Alonso        fastest laps 0 recorded, 1 here
+  Valentino Rossi      fastest laps 3 recorded, 2 here
+  Pascal Wehrlein      podiums 13 recorded, 14 here; fastest laps 5 recorded, 6 here
+  Andrew Merimen       podiums 66 recorded, 69 here; super wins 0 recorded, 3 here; fastest laps 22 recorded, 19 here
+  Chris Brownlee       super wins 2 recorded, 3 here; fastest laps 16 recorded, 23 here
+  Mark Rosberg         fastest laps 0 recorded, 1 here
+  Matthew Stevens      wins 30 recorded, 31 here; podiums 94 recorded, 96 here; super wins 4 recorded, 3 here
+  Anthon Kubica        fastest laps 5 recorded, 4 here
+  Kimi Antonelli       super wins 4 recorded, 0 here; fastest laps 10 recorded, 9 here
+  John Macak           wins 44 recorded, 45 here; podiums 99 recorded, 100 here; super wins 12 recorded, 1 here; fastest laps 32 recorded, 18 here; retirements 3 recorded, 5 here
+  Bruno Senna          super wins 1 recorded, 2 here; fastest laps 2 recorded, 6 here; retirements 2 recorded, 3 here
+  Jodie Higgins        wins 51 recorded, 53 here; podiums 107 recorded, 111 here; super wins 9 recorded, 3 here; fastest laps 35 recorded, 25 here
+
+CONSTRUCTORS: a recorded place with no more points than the place below it
+  S2   3. Stellaris                      232 = race   231 + 1 laps |  4. Velocity Racing                234 = race   232 + 2 laps
+  S3   5. Everest Motorsport             218 = race   216 + 2 laps |  6. Velocity Racing                220 = race   217 + 3 laps
+  S4   4. Raven Racing                   255 = race   253 + 2 laps |  5. Everest Motorsport             256 = race   253 + 3 laps
+  S4   8. Blaze Point                    147 = race   147 + 0 laps |  9. Endstone Automotive            149 = race   148 + 1 laps
+  S5   5. Cyclone Fox Motorsport         175 = race   173 + 2 laps |  6. Raven Racing                   203 = race   202 + 1 laps
+  S8   7. NEOM Cyclone Fox Motorsport    220 = race   219 + 1 laps |  8. Raven Racing                   222 = race   217 + 5 laps   <- race points alone give the recorded order
+  S11  4. Vanwall Racing                 229 = race   229 + 0 laps |  5. Alpine                         231 = race   227 + 4 laps   <- race points alone give the recorded order
+  S12  6. Raven Racing                   268 = race   265 + 3 laps |  7. Aston Martin RedBull Racing    269 = race   264 + 5 laps   <- race points alone give the recorded order
+  S15  2. Lotus Formula X                325 = race   323 + 2 laps |  3. Formula Ferrari                325 = race   321 + 4 laps   <- race points alone give the recorded order
+  S16  9. Mugen Lexus 無限                 153 = race   150 + 3 laps | 10. Alpine                         154 = race   152 + 2 laps
+  S18  4. Everest Motorsport             274 = race   272 + 2 laps |  5. Jaguar                         274 = race   270 + 4 laps   <- race points alone give the recorded order
+  recorded places that the points order reproduces: 177 of 197

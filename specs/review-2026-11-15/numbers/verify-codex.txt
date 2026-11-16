@@ -1,0 +1,60 @@
+=== Driver season totals (recomputed vs codex) ===
+OK Formula S S1   drivers=18  
+OK Formula S S2   drivers=20  
+OK Formula S S3   drivers=20  
+OK Formula S S4   drivers=20  
+OK Formula S S5   drivers=20  
+OK Formula S S6   drivers=20  
+OK Formula S S7   drivers=20  
+!! Formula S S8   drivers=20  antonkubica: missing; damianwalker: missing  extra: anthonkubica, damianwalkerjr
+!! Formula S S9   drivers=20  logansargeant: 44 vs 44.5; michealandretti: missing; mickschumacher: 63 vs 63.5; damianwalker: missing  extra: damianwalkerjr, michaelandretti
+!! Formula S S10  drivers=24  damianwalker: missing; samuelwilliammoon: 49 vs 49.5; liablock: 29 vs 29.5; logansargeant: 47 vs 47.5  extra: damianwalkerjr
+!! Formula S S11  drivers=24  isackhadjar: missing; damianwalker: missing  extra: damianwalkerjr, isaachadjar
+!! Formula X S1   drivers=18  nataliecruz: 104 vs 106
+OK Formula X S2   drivers=20  
+OK Formula X S3   drivers=20  
+OK Formula X S4   drivers=22  
+!! Formula X S5   drivers=20  samuelderrxe: 105 vs 106
+OK Formula X S6   drivers=20  
+OK Formula X S7   drivers=22  
+OK Formula X S8   drivers=22  
+OK Formula X S9   drivers=22  
+OK Formula X S10  drivers=20  
+OK Formula X S11  drivers=20  
+OK Formula X S12  drivers=20  
+OK Formula X S13  drivers=20  
+OK Formula X S14  drivers=20  
+OK Formula X S15  drivers=20  
+OK Formula X S16  drivers=24  
+!! Formula X S17  drivers=21    extra: charlescsuz
+OK Formula X S18  drivers=20  
+OK Formula X S19  drivers=22  
+
+=== Formula X team wins / podiums per season ===
+!! S1 alphatauri: db (0, 3) vs codex (0, 4)
+!! S1 ferrari: db (1, 3) vs codex (1, 2)
+!! S1 mclaren: db (1, 6) vs codex (1, 5)
+!! S5 cyclonefoxmotorsport: db (1, 4) vs codex (2, 5)
+!! S7 racingendstonerenaultautom: no team entry in db
+!! S9 lotusformulax: db (6, 12) vs codex (5, 11)
+!! S9 ravenracing: db (1, 3) vs codex (1, 2)
+!! S9 vanwallracing: db (5, 13) vs codex (5, 12)
+!! S13 vanwallracing: db (3, 8) vs codex (3, 5)
+!! S15 mclarenfxrt: db (15, 24) vs codex (15, 23)
+!! S16 yamaharacing: no team entry in db
+!! S17 yamaharacing: no team entry in db
+!! S18 mclarenxr: no team entry in db
+!! S18 yamaharacing: no team entry in db
+!! S19 astonmartin: db (0, 2) vs codex (0, 0)
+!! S19 audisport: db (1, 5) vs codex (0, 0)
+!! S19 everestmotorsport: db (0, 5) vs codex (0, 0)
+!! S19 formulaferrari: db (3, 11) vs codex (0, 0)
+!! S19 honda: db (1, 2) vs codex (0, 0)
+!! S19 houselotus: db (10, 18) vs codex (0, 0)
+!! S19 mclarenxr: no team entry in db
+!! S19 nihondesignyamaha: db (0, 2) vs codex (0, 0)
+!! S19 renaultsport: db (4, 13) vs codex (0, 0)
+!! S19 teamstellaris: db (0, 3) vs codex (0, 0)
+173/197 team-seasons match
+
+Seasons with any driver difference: 7/30

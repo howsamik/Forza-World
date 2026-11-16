@@ -40,16 +40,27 @@ class IsolatedDBTestCase(unittest.TestCase):
     # leak state into the next test.
     # ------------------------------------------------------------------
 
+    # The same goes for pictures. Every upload route writes into
+    # app.UPLOAD_DIR, read at call time, and until 2026-11-16 that was the
+    # real uploads/ folder beside ifma.db: 261 of its 295 files were
+    # gallery_*.png left behind by this suite. The folder is rebound to one
+    # inside the temp directory, which goes when the class does.
+
     @classmethod
     def setUpClass(cls):
         cls._tmpdir = tempfile.mkdtemp(prefix="ifma-tests-")
         cls._real_database_path = database.DATABASE_PATH
         cls._real_app_path = ifma_app.DATABASE_PATH
+        cls._real_upload_dir = ifma_app.UPLOAD_DIR
+        cls._upload_dir = os.path.join(cls._tmpdir, "uploads")
+        os.makedirs(cls._upload_dir, exist_ok=True)
+        ifma_app.UPLOAD_DIR = cls._upload_dir
 
     @classmethod
     def tearDownClass(cls):
         database.DATABASE_PATH = cls._real_database_path
         ifma_app.DATABASE_PATH = cls._real_app_path
+        ifma_app.UPLOAD_DIR = cls._real_upload_dir
         shutil.rmtree(cls._tmpdir, ignore_errors=True)
 
     def setUp(self):
@@ -61,6 +72,11 @@ class IsolatedDBTestCase(unittest.TestCase):
         # Guard against a future edit reintroducing the live path.
         assert self.db_path != self._real_database_path
         assert os.path.basename(self.db_path) != "ifma.db"
+        # And the live pictures: a guard that has not been seen working is
+        # not a guard, so it is asserted where every test starts.
+        assert ifma_app.UPLOAD_DIR == self._upload_dir
+        assert os.path.abspath(ifma_app.UPLOAD_DIR) != os.path.abspath(self._real_upload_dir)
+        assert os.path.abspath(ifma_app.UPLOAD_DIR).startswith(os.path.abspath(self._tmpdir))
 
         if os.path.exists(self.db_path):
             try:
@@ -3136,14 +3152,55 @@ class TestLaunchGuards(IsolatedDBTestCase):
 
     def test_only_the_newest_are_kept(self):
         for i in range(8):
-            ifma_app.snapshot_database(stamp="202601010000%02d" % i, keep=3)
+            ifma_app.snapshot_database(stamp="20260101-0000%02d" % i, keep=3)
         left = sorted(f for f in os.listdir(ifma_app.backup_dir())
                       if f.startswith("ifma-"))
         self.assertEqual(len(left), 3)
         # The three kept are the NEWEST three, which sort last.
-        self.assertEqual(left, ["ifma-20260101000005.db",
-                                "ifma-20260101000006.db",
-                                "ifma-20260101000007.db"])
+        self.assertEqual(left, ["ifma-20260101-000005.db",
+                                "ifma-20260101-000006.db",
+                                "ifma-20260101-000007.db"])
+
+    def test_a_named_restore_point_is_never_pruned(self):
+        """The five the user named in September were next in line to be
+        deleted by date. A name the app did not write is not the app's to
+        remove, however old it is, and it does not count towards the 20."""
+        os.makedirs(ifma_app.backup_dir(), exist_ok=True)
+        named = ["ifma-20250101-000000-before-rule-sheets.db",   # older than all
+                 "ifma-20250101-000000 copy.db",
+                 "ifma-before-anything.db",
+                 "my-own-copy.db"]
+        for n in named:
+            with open(os.path.join(ifma_app.backup_dir(), n), "wb") as f:
+                f.write(b"kept")
+        for i in range(6):
+            ifma_app.snapshot_database(stamp="20260101-0000%02d" % i, keep=2)
+        left = set(os.listdir(ifma_app.backup_dir()))
+        for n in named:
+            self.assertIn(n, left)
+        self.assertEqual(left - set(named),
+                         {"ifma-20260101-000004.db", "ifma-20260101-000005.db"})
+
+    def test_what_the_app_writes_is_what_it_prunes(self):
+        """The two must not drift apart: a stamp the pattern does not
+        recognise would never be pruned, and the folder would only grow."""
+        path = ifma_app.snapshot_database()
+        self.assertRegex(os.path.basename(path), ifma_app.AUTO_SNAPSHOT)
+
+    def test_a_start_takes_one_snapshot_not_one_per_reload(self):
+        """Run from source the reloader runs the launch path again for the
+        server it starts, and again after every saved file."""
+        real = os.environ.pop("WERKZEUG_RUN_MAIN", None)
+        try:
+            self.assertIsNotNone(ifma_app.snapshot_on_launch())
+            before = set(os.listdir(ifma_app.backup_dir()))
+            os.environ["WERKZEUG_RUN_MAIN"] = "true"
+            self.assertIsNone(ifma_app.snapshot_on_launch())
+            self.assertEqual(set(os.listdir(ifma_app.backup_dir())), before)
+        finally:
+            os.environ.pop("WERKZEUG_RUN_MAIN", None)
+            if real is not None:
+                os.environ["WERKZEUG_RUN_MAIN"] = real
 
     def test_a_missing_database_is_not_a_snapshot(self):
         self._drop_the_database()

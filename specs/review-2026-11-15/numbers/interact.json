@@ -1,0 +1,294 @@
+{
+ "reveal_and_countup": [
+  [
+   79,
+   "0",
+   8,
+   0,
+   "0"
+  ],
+  [
+   370,
+   "0",
+   8,
+   1,
+   "0"
+  ],
+  [
+   484,
+   "0",
+   8,
+   6,
+   "0"
+  ],
+  [
+   612,
+   "84",
+   8,
+   8,
+   "0.21688"
+  ],
+  [
+   726,
+   "90",
+   8,
+   8,
+   "0.639453"
+  ],
+  [
+   839,
+   "95",
+   8,
+   8,
+   "0.883079"
+  ],
+  [
+   957,
+   "98",
+   8,
+   8,
+   "0.984044"
+  ],
+  [
+   1071,
+   "99",
+   8,
+   8,
+   "1"
+  ],
+  [
+   1186,
+   "99",
+   8,
+   8,
+   "1"
+  ],
+  [
+   1300,
+   "99",
+   8,
+   8,
+   "1"
+  ],
+  [
+   1414,
+   "99",
+   8,
+   8,
+   "1"
+  ],
+  [
+   1527,
+   "99",
+   8,
+   8,
+   "1"
+  ],
+  [
+   1641,
+   "99",
+   8,
+   8,
+   "1"
+  ],
+  [
+   1755,
+   "99",
+   8,
+   8,
+   "1"
+  ],
+  [
+   1868,
+   "99",
+   8,
+   8,
+   "1"
+  ],
+  [
+   1982,
+   "99",
+   8,
+   8,
+   "1"
+  ]
+ ],
+ "flag_picker": {
+  "cells": 63,
+  "cellTag": "DIV",
+  "focusable": -1
+ },
+ "escape_leaves_edit_mode": false,
+ "timeline_blocks": 31,
+ "circuit_slider_defaults": [
+  [
+   "complexity_score",
+   "3"
+  ],
+  [
+   "difficulty_score",
+   "3"
+  ],
+  [
+   "rating",
+   ""
+  ]
+ ],
+ "toast": [
+  {
+   "cls": "toasts",
+   "txt": "Type REMOVE to confirm. Nothing was deleted.\n\u2715",
+   "border": "rgb(242, 244, 250)",
+   "bg": "rgba(0, 0, 0, 0)",
+   "role": null,
+   "live": null
+  },
+  {
+   "cls": "toast ok",
+   "txt": "Type REMOVE to confirm. Nothing was deleted.\n\u2715",
+   "border": "rgba(255, 255, 255, 0.067)",
+   "bg": "rgba(28, 31, 44, 0.78)",
+   "role": null,
+   "live": null
+  },
+  {
+   "cls": "toast-x",
+   "txt": "\u2715",
+   "border": "rgb(114, 122, 146)",
+   "bg": "rgba(0, 0, 0, 0)",
+   "role": null,
+   "live": null
+  }
+ ],
+ "toast_after_6s": 3,
+ "grid_row_boxes": [
+  {
+   "name": "pos",
+   "type": "number",
+   "x": 1039,
+   "right": 1085,
+   "y": 748,
+   "w": 46,
+   "h": 30
+  },
+  {
+   "name": "status",
+   "type": "select-one",
+   "x": 1121,
+   "right": 1215,
+   "y": 748,
+   "w": 94,
+   "h": 30
+  },
+  {
+   "name": "fastest_lap",
+   "type": "radio",
+   "x": 1251,
+   "right": 1264,
+   "y": 755,
+   "w": 13,
+   "h": 13
+  },
+  {
+   "name": "penkind",
+   "type": "select-one",
+   "x": 1303,
+   "right": 1457,
+   "y": 749,
+   "w": 154,
+   "h": 30
+  },
+  {
+   "name": "pen",
+   "type": "text",
+   "x": 1460,
+   "right": 1614,
+   "y": 751,
+   "w": 154,
+   "h": 26
+  },
+  {
+   "name": "penpts",
+   "type": "number",
+   "x": 1493,
+   "right": 1533,
+   "y": 748,
+   "w": 40,
+   "h": 30
+  },
+  {
+   "name": "slp",
+   "type": "number",
+   "x": 1569,
+   "right": 1621,
+   "y": 748,
+   "w": 52,
+   "h": 30
+  }
+ ],
+ "grid_cols": [
+  [
+   "No.",
+   41,
+   98
+  ],
+  [
+   "Driver",
+   98,
+   562
+  ],
+  [
+   "Team",
+   562,
+   1021
+  ],
+  [
+   "Finish",
+   1021,
+   1103
+  ],
+  [
+   "Status",
+   1103,
+   1233
+  ],
+  [
+   "FL",
+   1233,
+   1285
+  ],
+  [
+   "Penalty",
+   1285,
+   1475
+  ],
+  [
+   "P pts",
+   1475,
+   1551
+  ],
+  [
+   "SLP",
+   1551,
+   1639
+  ]
+ ],
+ "grid_autofocus": "BODY",
+ "left_grid_with_unsaved_change": {
+  "from": "http://127.0.0.1:8080/formula-x/season19/results",
+  "to": "http://127.0.0.1:8080/formula-x/season19/results?race_id=1019",
+  "dialogs": []
+ },
+ "season_forms": {
+  "forms": 24,
+  "posts": {
+   "/seasons/N/scoring": 1,
+   "/seasons/N/images/add": 1,
+   "/appointments/N/end": 22
+  }
+ },
+ "driver100_text_has_title_words": {
+  "champion": true,
+  "text": "Jodie Higgins\nChampionships\nTimeline\nWorld\nPaddock\nNewsroom\nBack to Drivers\n14\nJodie Higgins\nUnited Kingdom\nActive\n34.2M\nValue\n710\nSLP\n302\nRaces\n55\nWins\n121\nPodiums\n5\nDNF\nCompare\nEdit\nDriver dossier\nCustomize\n302\nRaces\n55\nWins\n121\nPodiums\n5 DNF\n710\nSuperLicence points\nno tier\nCareer Timeline\nFormula X\n6 spells\nStellaris\nLead\nS1\u2013S3 \u00b7 3 seasons\nYear 1 \u00b7 #14\n45 races \u00b7 7 wins \u00b7 14 podiums \u00b7 0 DNF\nStellaris Racing\nLead\nS4\nYear 4 \u00b7 #14\n16 races \u00b7 5 wins \u00b7 9 podiums \u00b7 0 DNF\nStellaris GPRT\nLead\nS5\u2013S9 \u00b7 5 seasons\nYear 5 \u00b7 #14\n94 races \u00b7 22 wins \u00b7 39 podiums \u00b7 2 DNF\nFormula Ferrari\nSecond\nS12\u2013S16 \u00b7 5 s"
+ }
+}

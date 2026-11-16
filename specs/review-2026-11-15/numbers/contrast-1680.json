@@ -1,0 +1,4722 @@
+{
+"dash": {
+"runs": 20,
+"fail": 2,
+"below3": 0,
+"items": [
+{
+"t": "Newsroom",
+"cr": 3.54,
+"fs": 13.5,
+"fw": 700,
+"cls": "SPAN.lbl",
+"fg": [
+170,
+177,
+197
+],
+"bg": [
+81,
+84,
+92
+],
+"upper": false
+},
+{
+"t": "Paddock",
+"cr": 4.38,
+"fs": 13.5,
+"fw": 700,
+"cls": "SPAN.lbl",
+"fg": [
+170,
+177,
+197
+],
+"bg": [
+65,
+71,
+79
+],
+"upper": false
+}
+]
+},
+"champs": {
+"runs": 28,
+"fail": 10,
+"below3": 5,
+"items": [
+{
+"t": "No season running",
+"cr": 1.21,
+"fs": 11.5,
+"fw": 700,
+"cls": "B.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+68,
+116,
+130
+],
+"upper": false
+},
+{
+"t": "FX",
+"cr": 1.31,
+"fs": 28.2,
+"fw": 900,
+"cls": "text.",
+"fg": [
+242,
+244,
+250
+],
+"bg": [
+255,
+209,
+102
+],
+"upper": false
+},
+{
+"t": "Enter",
+"cr": 1.44,
+"fs": 13,
+"fw": 700,
+"cls": "A.btn.btn-primary",
+"fg": [
+255,
+255,
+255
+],
+"bg": [
+255,
+209,
+102
+],
+"upper": false
+},
+{
+"t": "FS",
+"cr": 1.61,
+"fs": 28.2,
+"fw": 900,
+"cls": "text.",
+"fg": [
+242,
+244,
+250
+],
+"bg": [
+0,
+212,
+255
+],
+"upper": false
+},
+{
+"t": "Enter",
+"cr": 1.77,
+"fs": 13,
+"fw": 700,
+"cls": "A.btn.btn-primary",
+"fg": [
+255,
+255,
+255
+],
+"bg": [
+0,
+212,
+255
+],
+"upper": false
+},
+{
+"t": "Newsroom",
+"cr": 3.11,
+"fs": 13.5,
+"fw": 700,
+"cls": "SPAN.lbl",
+"fg": [
+170,
+177,
+197
+],
+"bg": [
+89,
+92,
+102
+],
+"upper": false
+},
+{
+"t": "Paddock",
+"cr": 3.85,
+"fs": 13.5,
+"fw": 700,
+"cls": "SPAN.lbl",
+"fg": [
+170,
+177,
+197
+],
+"bg": [
+75,
+78,
+89
+],
+"upper": false
+},
+{
+"t": "Live",
+"cr": 4.11,
+"fs": 11.5,
+"fw": 700,
+"cls": "B.",
+"fg": [
+124,
+242,
+200
+],
+"bg": [
+86,
+109,
+95
+],
+"upper": false
+},
+{
+"t": "New championship",
+"cr": 4.48,
+"fs": 13,
+"fw": 700,
+"cls": "SPAN.cc-new-l",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+13,
+15,
+21
+],
+"upper": false
+},
+{
+"t": "World",
+"cr": 4.49,
+"fs": 13.5,
+"fw": 700,
+"cls": "SPAN.lbl",
+"fg": [
+170,
+177,
+197
+],
+"bg": [
+64,
+69,
+79
+],
+"upper": false
+}
+]
+},
+"hubfx": {
+"runs": 64,
+"fail": 25,
+"below3": 4,
+"items": [
+{
+"t": "New season",
+"cr": 1.44,
+"fs": 13,
+"fw": 700,
+"cls": "BUTTON.btn.btn-primary",
+"fg": [
+255,
+255,
+255
+],
+"bg": [
+255,
+209,
+102
+],
+"upper": false
+},
+{
+"t": "S17",
+"cr": 2.91,
+"fs": 11,
+"fw": 800,
+"cls": "A.tlx-season.done",
+"fg": [
+200,
+87,
+85
+],
+"bg": [
+96,
+30,
+31
+],
+"upper": false
+},
+{
+"t": "S18",
+"cr": 2.92,
+"fs": 11,
+"fw": 800,
+"cls": "A.tlx-season.done",
+"fg": [
+200,
+87,
+85
+],
+"bg": [
+96,
+29,
+31
+],
+"upper": false
+},
+{
+"t": "S19",
+"cr": 2.92,
+"fs": 11,
+"fw": 800,
+"cls": "A.tlx-season.done",
+"fg": [
+200,
+87,
+85
+],
+"bg": [
+96,
+29,
+30
+],
+"upper": false
+},
+{
+"t": "Free note",
+"cr": 3.22,
+"fs": 12.5,
+"fw": 600,
+"cls": "LABEL.",
+"fg": [
+170,
+177,
+197
+],
+"bg": [
+105,
+88,
+52
+],
+"upper": false
+},
+{
+"t": "S16",
+"cr": 3.42,
+"fs": 11,
+"fw": 800,
+"cls": "A.tlx-season.done",
+"fg": [
+216,
+142,
+84
+],
+"bg": [
+106,
+62,
+32
+],
+"upper": false
+},
+{
+"t": "S20",
+"cr": 3.54,
+"fs": 11,
+"fw": 800,
+"cls": "A.tlx-season.live",
+"fg": [
+236,
+107,
+104
+],
+"bg": [
+113,
+33,
+38
+],
+"upper": false
+},
+{
+"t": "GEN 5 - Blown Turbo V12 era",
+"cr": 3.65,
+"fs": 8.5,
+"fw": 800,
+"cls": "DIV.tlx-eralab",
+"fg": [
+208,
+47,
+43
+],
+"bg": [
+19,
+18,
+26
+],
+"upper": true
+},
+{
+"t": "S15",
+"cr": 3.7,
+"fs": 11,
+"fw": 800,
+"cls": "A.tlx-season.done",
+"fg": [
+216,
+187,
+121
+],
+"bg": [
+106,
+88,
+52
+],
+"upper": false
+},
+{
+"t": "Eras",
+"cr": 3.86,
+"fs": 10.5,
+"fw": 700,
+"cls": "SPAN.qs-l",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+32,
+31,
+28
+],
+"upper": true
+},
+{
+"t": "Seasons",
+"cr": 3.87,
+"fs": 10.5,
+"fw": 700,
+"cls": "SPAN.qs-l",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+31,
+31,
+28
+],
+"upper": true
+},
+{
+"t": "Constructors",
+"cr": 3.94,
+"fs": 10.5,
+"fw": 700,
+"cls": "SPAN.qs-l",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+30,
+29,
+27
+],
+"upper": true
+},
+{
+"t": "Drivers",
+"cr": 4.18,
+"fs": 10.5,
+"fw": 700,
+"cls": "SPAN.qs-l",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+22,
+24,
+25
+],
+"upper": true
+},
+{
+"t": "19",
+"cr": 4.38,
+"fs": 11,
+"fw": 700,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+16,
+18,
+24
+],
+"upper": false
+},
+{
+"t": "The season plays by this era's spec, sco",
+"cr": 4.42,
+"fs": 12,
+"fw": 400,
+"cls": "DIV.hint",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+15,
+17,
+23
+],
+"upper": false
+},
+{
+"t": "sets them.",
+"cr": 4.42,
+"fs": 12,
+"fw": 400,
+"cls": "DIV.hint",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+15,
+17,
+23
+],
+"upper": false
+},
+{
+"t": "Its address:",
+"cr": 4.42,
+"fs": 12,
+"fw": 400,
+"cls": "DIV.hint",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+15,
+17,
+23
+],
+"upper": false
+},
+{
+"t": "Anything this season does differently fr",
+"cr": 4.42,
+"fs": 12,
+"fw": 400,
+"cls": "DIV.hint",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+16,
+16,
+27
+],
+"upper": false
+},
+{
+"t": "15",
+"cr": 4.42,
+"fs": 11,
+"fw": 700,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+15,
+17,
+23
+],
+"upper": false
+},
+{
+"t": "/formula-x/season<n>",
+"cr": 4.43,
+"fs": 12,
+"fw": 400,
+"cls": "CODE.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+14,
+16,
+22
+],
+"upper": false
+},
+{
+"t": "Races raced",
+"cr": 4.45,
+"fs": 10.5,
+"fw": 700,
+"cls": "SPAN.qs-l",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+14,
+16,
+22
+],
+"upper": true
+},
+{
+"t": "16",
+"cr": 4.45,
+"fs": 11,
+"fw": 700,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+14,
+16,
+23
+],
+"upper": false
+},
+{
+"t": "17",
+"cr": 4.45,
+"fs": 11,
+"fw": 700,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+14,
+16,
+22
+],
+"upper": false
+},
+{
+"t": "18",
+"cr": 4.45,
+"fs": 11,
+"fw": 700,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+14,
+16,
+22
+],
+"upper": false
+},
+{
+"t": "Circuits",
+"cr": 4.46,
+"fs": 10.5,
+"fw": 700,
+"cls": "SPAN.qs-l",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+13,
+16,
+22
+],
+"upper": true
+}
+]
+},
+"fx19": {
+"runs": 127,
+"fail": 39,
+"below3": 2,
+"items": [
+{
+"t": "Enter results",
+"cr": 1.44,
+"fs": 13,
+"fw": 700,
+"cls": "A.btn.btn-primary",
+"fg": [
+255,
+255,
+255
+],
+"bg": [
+255,
+209,
+102
+],
+"upper": false
+},
+{
+"t": "24 with results",
+"cr": 2.95,
+"fs": 10.5,
+"fw": 400,
+"cls": "DIV.st-sub",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+54,
+51,
+44
+],
+"upper": false
+},
+{
+"t": "24 of 24 rounds recorded\n        \u00b7 22 dr",
+"cr": 3.03,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+58,
+46,
+53
+],
+"upper": false
+},
+{
+"t": "Driver",
+"cr": 3.14,
+"fs": 10.5,
+"fw": 700,
+"cls": "TH.gt-name",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R1",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R2",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R3",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R4",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R5",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R6",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R7",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R8",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R9",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R10",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R11",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R12",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R13",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R14",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R15",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R16",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R17",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R18",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R19",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R20",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R21",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R22",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "R23",
+"cr": 3.14,
+"fs": 9,
+"fw": 700,
+"cls": "SPAN.gt-rn",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+47,
+54
+],
+"upper": false
+},
+{
+"t": "No season notes",
+"cr": 3.15,
+"fs": 12,
+"fw": 600,
+"cls": "SPAN.pill.is-off",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+52,
+46,
+33
+],
+"upper": false
+},
+{
+"t": "DNF",
+"cr": 3.15,
+"fs": 11.5,
+"fw": 700,
+"cls": "SPAN.v",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+46,
+55
+],
+"upper": false
+},
+{
+"t": "DNF",
+"cr": 3.17,
+"fs": 11.5,
+"fw": 700,
+"cls": "SPAN.v",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+44,
+46,
+54
+],
+"upper": false
+},
+{
+"t": "DNF",
+"cr": 3.18,
+"fs": 11.5,
+"fw": 700,
+"cls": "SPAN.v",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+43,
+46,
+54
+],
+"upper": false
+},
+{
+"t": "No rules changed from the era",
+"cr": 3.2,
+"fs": 12,
+"fw": 600,
+"cls": "A.pill.is-off",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+51,
+45,
+32
+],
+"upper": false
+},
+{
+"t": "DNF",
+"cr": 3.22,
+"fs": 11.5,
+"fw": 700,
+"cls": "SPAN.v",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+42,
+45,
+53
+],
+"upper": false
+},
+{
+"t": "DNF",
+"cr": 3.31,
+"fs": 11.5,
+"fw": 700,
+"cls": "SPAN.v",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+40,
+43,
+51
+],
+"upper": false
+},
+{
+"t": "supplying engines",
+"cr": 3.5,
+"fs": 10.5,
+"fw": 400,
+"cls": "DIV.st-sub",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+46,
+36,
+43
+],
+"upper": false
+},
+{
+"t": "on the grid",
+"cr": 3.69,
+"fs": 10.5,
+"fw": 400,
+"cls": "DIV.st-sub",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+32,
+34,
+44
+],
+"upper": false
+},
+{
+"t": "97",
+"cr": 4.27,
+"fs": 10,
+"fw": 800,
+"cls": "SPAN.gt-no",
+"fg": [
+206,
+195,
+190
+],
+"bg": [
+110,
+79,
+63
+],
+"upper": false
+},
+{
+"t": "12",
+"cr": 4.27,
+"fs": 10,
+"fw": 800,
+"cls": "SPAN.gt-no",
+"fg": [
+206,
+195,
+190
+],
+"bg": [
+110,
+79,
+63
+],
+"upper": false
+},
+{
+"t": "No penalty points",
+"cr": 4.48,
+"fs": 12,
+"fw": 600,
+"cls": "SPAN.pill.is-off",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+13,
+15,
+21
+],
+"upper": false
+}
+]
+},
+"results19": {
+"runs": 69,
+"fail": 32,
+"below3": 0,
+"items": [
+{
+"t": "White Dunes",
+"cr": 3.03,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+52,
+49,
+43
+],
+"upper": false
+},
+{
+"t": "Butterfly",
+"cr": 3.03,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+52,
+49,
+43
+],
+"upper": false
+},
+{
+"t": "Muleg\u00e9 Int.",
+"cr": 3.13,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+49,
+47,
+43
+],
+"upper": false
+},
+{
+"t": "22 seats \u00b7 fastest lap point is on",
+"cr": 3.18,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+43,
+46,
+54
+],
+"upper": false
+},
+{
+"t": "Badlands",
+"cr": 3.25,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+47,
+44,
+42
+],
+"upper": false
+},
+{
+"t": "These are what the season table's column",
+"cr": 3.31,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+40,
+43,
+52
+],
+"upper": false
+},
+{
+"t": "HorizonGP",
+"cr": 3.36,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+43,
+42,
+40
+],
+"upper": false
+},
+{
+"t": "Nordbakken",
+"cr": 3.54,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+38,
+38,
+38
+],
+"upper": false
+},
+{
+"t": "Canyon Giant",
+"cr": 3.77,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+31,
+33,
+37
+],
+"upper": false
+},
+{
+"t": "Phoenixville",
+"cr": 3.86,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+29,
+31,
+36
+],
+"upper": false
+},
+{
+"t": "Silverwood",
+"cr": 3.86,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+29,
+31,
+36
+],
+"upper": false
+},
+{
+"t": "Aurora Bay",
+"cr": 3.89,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+29,
+30,
+35
+],
+"upper": false
+},
+{
+"t": "Ares",
+"cr": 3.9,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+28,
+30,
+35
+],
+"upper": false
+},
+{
+"t": "Grand Lluvia",
+"cr": 3.9,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+28,
+30,
+35
+],
+"upper": false
+},
+{
+"t": "Velocity",
+"cr": 3.9,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+28,
+30,
+35
+],
+"upper": false
+},
+{
+"t": "Neo-Airen City",
+"cr": 3.9,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+28,
+30,
+35
+],
+"upper": false
+},
+{
+"t": "Martinhall",
+"cr": 3.9,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+28,
+30,
+36
+],
+"upper": false
+},
+{
+"t": "M\u00e9xico GP",
+"cr": 3.9,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+28,
+30,
+36
+],
+"upper": false
+},
+{
+"t": "FA Speedway",
+"cr": 3.9,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+28,
+30,
+35
+],
+"upper": false
+},
+{
+"t": "Greenstone",
+"cr": 3.9,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+28,
+30,
+35
+],
+"upper": false
+},
+{
+"t": "The Line",
+"cr": 3.9,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+28,
+30,
+35
+],
+"upper": false
+},
+{
+"t": "Formula X \u00b7 GEN 5 - Blown Turbo V12 era",
+"cr": 4.07,
+"fs": 12.5,
+"fw": 600,
+"cls": "DIV.eyebrow",
+"fg": [
+170,
+177,
+197
+],
+"bg": [
+82,
+74,
+63
+],
+"upper": false
+},
+{
+"t": "No.",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Driver",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Team",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Finish",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Status",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "FL",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-center",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Penalty",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "P pts",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "SLP",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Guanajuato",
+"cr": 4.44,
+"fs": 9.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+15,
+16,
+23
+],
+"upper": false
+}
+]
+},
+"drivers": {
+"runs": 99,
+"fail": 17,
+"below3": 2,
+"items": [
+{
+"t": "New Driver",
+"cr": 2.46,
+"fs": 13,
+"fw": 700,
+"cls": "BUTTON.btn.btn-primary",
+"fg": [
+255,
+255,
+255
+],
+"bg": [
+31,
+176,
+242
+],
+"upper": false
+},
+{
+"t": "Sort:",
+"cr": 2.62,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+54,
+59,
+72
+],
+"upper": false
+},
+{
+"t": "38 represented \u00b7 0 not set \u00b7 click one t",
+"cr": 3.26,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+41,
+44,
+53
+],
+"upper": false
+},
+{
+"t": "54 retired or benched",
+"cr": 3.58,
+"fs": 10.5,
+"fw": 400,
+"cls": "DIV.st-sub",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+37,
+46
+],
+"upper": false
+},
+{
+"t": "euros",
+"cr": 3.6,
+"fs": 10.5,
+"fw": 400,
+"cls": "DIV.st-sub",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+36,
+46
+],
+"upper": false
+},
+{
+"t": "No.",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Driver",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+33
+],
+"upper": false
+},
+{
+"t": "Nation",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+33
+],
+"upper": false
+},
+{
+"t": "Status",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+33
+],
+"upper": false
+},
+{
+"t": "Value",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+33
+],
+"upper": false
+},
+{
+"t": "SLP",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+33
+],
+"upper": false
+},
+{
+"t": "Races",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+33
+],
+"upper": false
+},
+{
+"t": "Wins",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+33
+],
+"upper": false
+},
+{
+"t": "Podiums",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "DNF",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Actions",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "World",
+"cr": 4.49,
+"fs": 12.5,
+"fw": 600,
+"cls": "DIV.eyebrow",
+"fg": [
+170,
+177,
+197
+],
+"bg": [
+33,
+73,
+95
+],
+"upper": false
+}
+]
+},
+"driver": {
+"runs": 93,
+"fail": 13,
+"below3": 7,
+"items": [
+{
+"t": "\u00b7 2 seasons",
+"cr": 2.58,
+"fs": 11.5,
+"fw": 500,
+"cls": "I.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+57,
+60,
+68
+],
+"upper": false
+},
+{
+"t": "\u00b7 2 seasons",
+"cr": 2.59,
+"fs": 11.5,
+"fw": 500,
+"cls": "I.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+56,
+60,
+68
+],
+"upper": false
+},
+{
+"t": "\u00b7 3 seasons",
+"cr": 2.62,
+"fs": 11.5,
+"fw": 500,
+"cls": "I.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+51,
+60,
+71
+],
+"upper": false
+},
+{
+"t": "\u00b7 2 seasons",
+"cr": 2.62,
+"fs": 11.5,
+"fw": 500,
+"cls": "I.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+51,
+60,
+71
+],
+"upper": false
+},
+{
+"t": "\u00b7 4 seasons",
+"cr": 2.62,
+"fs": 11.5,
+"fw": 500,
+"cls": "I.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+56,
+59,
+67
+],
+"upper": false
+},
+{
+"t": "\u00b7 9 seasons",
+"cr": 2.68,
+"fs": 11.5,
+"fw": 500,
+"cls": "I.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+52,
+58,
+68
+],
+"upper": false
+},
+{
+"t": "\u00b7 12 seasons",
+"cr": 2.74,
+"fs": 11.5,
+"fw": 500,
+"cls": "I.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+53,
+56,
+64
+],
+"upper": false
+},
+{
+"t": "3 spells",
+"cr": 3.31,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+40,
+43,
+52
+],
+"upper": false
+},
+{
+"t": "3 spells",
+"cr": 3.31,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+40,
+43,
+52
+],
+"upper": false
+},
+{
+"t": "2 spells",
+"cr": 3.31,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+40,
+43,
+52
+],
+"upper": false
+},
+{
+"t": "1 spell",
+"cr": 3.31,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+40,
+43,
+52
+],
+"upper": false
+},
+{
+"t": "3 DNF",
+"cr": 3.63,
+"fs": 10.5,
+"fw": 400,
+"cls": "DIV.st-sub",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+33,
+36,
+45
+],
+"upper": false
+},
+{
+"t": "no tier",
+"cr": 3.63,
+"fs": 10.5,
+"fw": 400,
+"cls": "DIV.st-sub",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+33,
+36,
+45
+],
+"upper": false
+}
+]
+},
+"franchise": {
+"runs": 52,
+"fail": 12,
+"below3": 1,
+"items": [
+{
+"t": "Enter a season",
+"cr": 2.46,
+"fs": 13,
+"fw": 700,
+"cls": "A.btn.btn-primary",
+"fg": [
+255,
+255,
+255
+],
+"bg": [
+31,
+176,
+242
+],
+"upper": false
+},
+{
+"t": "6 seasons \u00b7 111 starts",
+"cr": 3.2,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+51,
+43,
+52
+],
+"upper": false
+},
+{
+"t": "2 entries",
+"cr": 3.22,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+42,
+45,
+53
+],
+"upper": false
+},
+{
+"t": "16 seasons \u00b7 482 starts",
+"cr": 3.23,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+46,
+44,
+49
+],
+"upper": false
+},
+{
+"t": "Who this garage came from, and who took ",
+"cr": 3.31,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+40,
+43,
+52
+],
+"upper": false
+},
+{
+"t": "22 season entries",
+"cr": 3.58,
+"fs": 10.5,
+"fw": 400,
+"cls": "DIV.st-sub",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+37,
+46
+],
+"upper": false
+},
+{
+"t": "Standalone lineage \u2014 it neither succeede",
+"cr": 3.59,
+"fs": 13.5,
+"fw": 400,
+"cls": "DIV.empty",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+33,
+37,
+46
+],
+"upper": false
+},
+{
+"t": "Championship",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Entries",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-center",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+33
+],
+"upper": false
+},
+{
+"t": "Seasons",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-center",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+33
+],
+"upper": false
+},
+{
+"t": "Wins",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-center",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+33
+],
+"upper": false
+},
+{
+"t": "Podiums",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-center",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+33
+],
+"upper": false
+}
+]
+},
+"team": {
+"runs": 63,
+"fail": 12,
+"below3": 1,
+"items": [
+{
+"t": "Car",
+"cr": 2.96,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.k",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+47,
+51,
+59
+],
+"upper": false
+},
+{
+"t": "Engine",
+"cr": 3.0,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.k",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+47,
+50,
+59
+],
+"upper": false
+},
+{
+"t": "latest \u2192",
+"cr": 3.09,
+"fs": 13,
+"fw": 700,
+"cls": "SPAN.btn.btn-ghost",
+"fg": [
+120,
+122,
+134
+],
+"bg": [
+44,
+47,
+63
+],
+"upper": false
+},
+{
+"t": "Posts follow the lineage, not the season",
+"cr": 3.18,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+43,
+46,
+54
+],
+"upper": false
+},
+{
+"t": "No strikes",
+"cr": 3.49,
+"fs": 12,
+"fw": 600,
+"cls": "SPAN.pill.is-off",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+36,
+39,
+49
+],
+"upper": false
+},
+{
+"t": "No finish yet",
+"cr": 3.5,
+"fs": 12,
+"fw": 600,
+"cls": "SPAN.pill.is-off",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+39,
+49
+],
+"upper": false
+},
+{
+"t": "No sponsors yet \u2014 sign the first deal.",
+"cr": 3.63,
+"fs": 13.5,
+"fw": 400,
+"cls": "DIV.empty",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+33,
+36,
+45
+],
+"upper": false
+},
+{
+"t": "No.",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Driver",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Role",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Seat",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Salary",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+}
+]
+},
+"circuits": {
+"runs": 120,
+"fail": 37,
+"below3": 2,
+"items": [
+{
+"t": "\u2605\u2605\u2605\u2605\u2605",
+"cr": 1.56,
+"fs": 19,
+"fw": 400,
+"cls": "SPAN.stars-wrap.star-input",
+"fg": [
+65,
+73,
+84
+],
+"bg": [
+34,
+43,
+56
+],
+"upper": false
+},
+{
+"t": "New Circuit",
+"cr": 2.46,
+"fs": 13,
+"fw": 700,
+"cls": "BUTTON.btn.btn-primary",
+"fg": [
+255,
+255,
+255
+],
+"bg": [
+31,
+176,
+242
+],
+"upper": false
+},
+{
+"t": "Year 10 Q1",
+"cr": 3.21,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+43,
+45,
+54
+],
+"upper": false
+},
+{
+"t": "\u00b7 Mateo Riccu",
+"cr": 3.22,
+"fs": 13.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+42,
+45,
+53
+],
+"upper": false
+},
+{
+"t": "The short name results tables use. One c",
+"cr": 3.3,
+"fs": 12,
+"fw": 400,
+"cls": "SPAN.hint",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+37,
+44,
+52
+],
+"upper": false
+},
+{
+"t": "\u00b7 Jodie Higgins",
+"cr": 3.31,
+"fs": 13.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+40,
+43,
+52
+],
+"upper": false
+},
+{
+"t": "Year 14 Q1",
+"cr": 3.31,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+40,
+43,
+51
+],
+"upper": false
+},
+{
+"t": "\ud83d\udfe1",
+"cr": 3.35,
+"fs": 10,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+39,
+42,
+51
+],
+"upper": false
+},
+{
+"t": "\ud83d\udfe3",
+"cr": 3.35,
+"fs": 10,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+39,
+42,
+51
+],
+"upper": false
+},
+{
+"t": "\ud83d\udfe2",
+"cr": 3.37,
+"fs": 10,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+37,
+42,
+51
+],
+"upper": false
+},
+{
+"t": "\ud83d\udfe0",
+"cr": 3.37,
+"fs": 10,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+37,
+42,
+51
+],
+"upper": false
+},
+{
+"t": "\ud83d\udfe3",
+"cr": 3.38,
+"fs": 10,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+42,
+53
+],
+"upper": false
+},
+{
+"t": "\ud83d\udfe0",
+"cr": 3.39,
+"fs": 10,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+42,
+52
+],
+"upper": false
+},
+{
+"t": "\ud83d\udd34",
+"cr": 3.4,
+"fs": 10,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+38,
+41,
+50
+],
+"upper": false
+},
+{
+"t": "\u00b7 Jodie Higgins",
+"cr": 3.4,
+"fs": 13.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+38,
+41,
+50
+],
+"upper": false
+},
+{
+"t": "Year 15 Q1",
+"cr": 3.4,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+38,
+41,
+50
+],
+"upper": false
+},
+{
+"t": "\ud83d\udfe1",
+"cr": 3.43,
+"fs": 10,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+41,
+51
+],
+"upper": false
+},
+{
+"t": "\ud83d\udd34",
+"cr": 3.43,
+"fs": 10,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+41,
+52
+],
+"upper": false
+},
+{
+"t": "\u00b7 Matthew Stevens",
+"cr": 3.44,
+"fs": 13.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+37,
+40,
+49
+],
+"upper": false
+},
+{
+"t": "Year 17 Q1",
+"cr": 3.44,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+33,
+41,
+51
+],
+"upper": false
+},
+{
+"t": "Year 16 Q1",
+"cr": 3.46,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+35,
+40,
+49
+],
+"upper": false
+},
+{
+"t": "\u00b7 Matthew Stevens",
+"cr": 3.46,
+"fs": 13.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+35,
+40,
+50
+],
+"upper": false
+},
+{
+"t": "Year 17 Q1",
+"cr": 3.47,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+40,
+50
+],
+"upper": false
+},
+{
+"t": "\ud83d\udfe2",
+"cr": 3.54,
+"fs": 10,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+35,
+38,
+47
+],
+"upper": false
+},
+{
+"t": "\u00b7 Elliot Higgins",
+"cr": 3.54,
+"fs": 13.5,
+"fw": 400,
+"cls": "SPAN.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+38,
+47
+],
+"upper": false
+},
+{
+"t": "9 still open",
+"cr": 3.58,
+"fs": 10.5,
+"fw": 400,
+"cls": "DIV.st-sub",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+37,
+46
+],
+"upper": false
+},
+{
+"t": "Circuit",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Layout",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Length",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Type",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Pitlane",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Complexity",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Difficulty",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Lap Record",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Prestige",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Actions",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "World",
+"cr": 4.49,
+"fs": 12.5,
+"fw": 600,
+"cls": "DIV.eyebrow",
+"fg": [
+170,
+177,
+197
+],
+"bg": [
+33,
+73,
+95
+],
+"upper": false
+}
+]
+},
+"contracts": {
+"runs": 75,
+"fail": 14,
+"below3": 1,
+"items": [
+{
+"t": "New Contract",
+"cr": 2.13,
+"fs": 13,
+"fw": 700,
+"cls": "BUTTON.btn.btn-primary",
+"fg": [
+255,
+255,
+255
+],
+"bg": [
+34,
+201,
+147
+],
+"upper": false
+},
+{
+"t": "A constructor's entry in a running seaso",
+"cr": 3.27,
+"fs": 12,
+"fw": 400,
+"cls": "DIV.hint",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+41,
+44,
+52
+],
+"upper": false
+},
+{
+"t": "Leave blank to use the driver's preferre",
+"cr": 3.29,
+"fs": 12,
+"fw": 400,
+"cls": "DIV.hint",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+39,
+44,
+51
+],
+"upper": false
+},
+{
+"t": "euros per season",
+"cr": 3.58,
+"fs": 10.5,
+"fw": 400,
+"cls": "DIV.st-sub",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+37,
+46
+],
+"upper": false
+},
+{
+"t": "Driver",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "No.",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Season entry",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Season",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Role",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Seat",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Salary",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Years",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Actions",
+"cr": 4.19,
+"fs": 12.5,
+"fw": 600,
+"cls": "TH.t-right",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+20,
+23,
+32
+],
+"upper": false
+},
+{
+"t": "Paddock",
+"cr": 4.25,
+"fs": 12.5,
+"fw": 600,
+"cls": "DIV.eyebrow",
+"fg": [
+170,
+177,
+197
+],
+"bg": [
+34,
+80,
+71
+],
+"upper": false
+}
+]
+},
+"news": {
+"runs": 68,
+"fail": 6,
+"below3": 0,
+"items": [
+{
+"t": "team change",
+"cr": 3.12,
+"fs": 12.5,
+"fw": 700,
+"cls": "BUTTON.cat-pill",
+"fg": [
+255,
+46,
+99
+],
+"bg": [
+40,
+62,
+71
+],
+"upper": false
+},
+{
+"t": "rule change",
+"cr": 3.33,
+"fs": 12.5,
+"fw": 700,
+"cls": "BUTTON.cat-pill",
+"fg": [
+139,
+92,
+246
+],
+"bg": [
+41,
+43,
+52
+],
+"upper": false
+},
+{
+"t": "New Story",
+"cr": 3.34,
+"fs": 13,
+"fw": 700,
+"cls": "BUTTON.btn.btn-primary",
+"fg": [
+255,
+255,
+255
+],
+"bg": [
+255,
+61,
+139
+],
+"upper": false
+},
+{
+"t": "scandal",
+"cr": 3.58,
+"fs": 12.5,
+"fw": 700,
+"cls": "BUTTON.cat-pill",
+"fg": [
+255,
+0,
+0
+],
+"bg": [
+39,
+42,
+51
+],
+"upper": false
+},
+{
+"t": "0 untagged",
+"cr": 3.58,
+"fs": 10.5,
+"fw": 400,
+"cls": "DIV.st-sub",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+37,
+46
+],
+"upper": false
+},
+{
+"t": "driver_ban",
+"cr": 4.36,
+"fs": 12.5,
+"fw": 700,
+"cls": "BUTTON.cat-pill",
+"fg": [
+255,
+77,
+94
+],
+"bg": [
+40,
+43,
+52
+],
+"upper": false
+}
+]
+},
+"settings": {
+"runs": 24,
+"fail": 12,
+"below3": 11,
+"items": [
+{
+"t": "Ambient gradient",
+"cr": 2.73,
+"fs": 10.5,
+"fw": 600,
+"cls": "SPAN.wall-cap",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+54,
+56,
+65
+],
+"upper": false
+},
+{
+"t": "Capture 01",
+"cr": 2.74,
+"fs": 10.5,
+"fw": 600,
+"cls": "SPAN.wall-cap",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+54,
+56,
+64
+],
+"upper": false
+},
+{
+"t": "Capture 02",
+"cr": 2.74,
+"fs": 10.5,
+"fw": 600,
+"cls": "SPAN.wall-cap",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+54,
+56,
+64
+],
+"upper": false
+},
+{
+"t": "Capture 07",
+"cr": 2.74,
+"fs": 10.5,
+"fw": 600,
+"cls": "SPAN.wall-cap",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+53,
+56,
+64
+],
+"upper": false
+},
+{
+"t": "Capture 10",
+"cr": 2.76,
+"fs": 10.5,
+"fw": 600,
+"cls": "SPAN.wall-cap",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+53,
+55,
+69
+],
+"upper": false
+},
+{
+"t": "Capture 05",
+"cr": 2.77,
+"fs": 10.5,
+"fw": 600,
+"cls": "SPAN.wall-cap",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+53,
+55,
+66
+],
+"upper": false
+},
+{
+"t": "Capture 06",
+"cr": 2.77,
+"fs": 10.5,
+"fw": 600,
+"cls": "SPAN.wall-cap",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+53,
+55,
+65
+],
+"upper": false
+},
+{
+"t": "Capture 11",
+"cr": 2.77,
+"fs": 10.5,
+"fw": 600,
+"cls": "SPAN.wall-cap",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+53,
+54,
+69
+],
+"upper": false
+},
+{
+"t": "Capture 04",
+"cr": 2.78,
+"fs": 10.5,
+"fw": 600,
+"cls": "SPAN.wall-cap",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+53,
+55,
+63
+],
+"upper": false
+},
+{
+"t": "Capture 09",
+"cr": 2.79,
+"fs": 10.5,
+"fw": 600,
+"cls": "SPAN.wall-cap",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+53,
+54,
+67
+],
+"upper": false
+},
+{
+"t": "Capture 08",
+"cr": 2.86,
+"fs": 10.5,
+"fw": 600,
+"cls": "SPAN.wall-cap",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+51,
+53,
+61
+],
+"upper": false
+},
+{
+"t": "The front page's wallpaper and motion",
+"cr": 3.07,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+46,
+48,
+58
+],
+"upper": false
+}
+]
+},
+"health": {
+"runs": 33,
+"fail": 15,
+"below3": 13,
+"items": [
+{
+"t": "Recomputed at season end; a non-zero cou",
+"cr": 1.9,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+83,
+87,
+108
+],
+"bg": [
+45,
+45,
+62
+],
+"upper": false
+},
+{
+"t": "clear",
+"cr": 1.92,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+81,
+87,
+104
+],
+"bg": [
+41,
+45,
+53
+],
+"upper": false
+},
+{
+"t": "clear",
+"cr": 1.97,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+80,
+86,
+103
+],
+"bg": [
+38,
+41,
+50
+],
+"upper": false
+},
+{
+"t": "Totals across every championship the lin",
+"cr": 1.98,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+79,
+85,
+103
+],
+"bg": [
+37,
+40,
+50
+],
+"upper": false
+},
+{
+"t": "Two drivers claiming one number in the s",
+"cr": 2.01,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+78,
+84,
+101
+],
+"bg": [
+35,
+38,
+47
+],
+"upper": false
+},
+{
+"t": "clear",
+"cr": 2.01,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+78,
+84,
+101
+],
+"bg": [
+35,
+38,
+47
+],
+"upper": false
+},
+{
+"t": "clear",
+"cr": 2.02,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+78,
+84,
+101
+],
+"bg": [
+34,
+37,
+46
+],
+"upper": false
+},
+{
+"t": "A season entry with a final position but",
+"cr": 2.02,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+78,
+84,
+101
+],
+"bg": [
+34,
+37,
+47
+],
+"upper": false
+},
+{
+"t": "A season's results table has one column ",
+"cr": 2.02,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+78,
+84,
+102
+],
+"bg": [
+34,
+37,
+49
+],
+"upper": false
+},
+{
+"t": "clear",
+"cr": 2.02,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+78,
+84,
+101
+],
+"bg": [
+34,
+37,
+46
+],
+"upper": false
+},
+{
+"t": "A driver who passed a season's penalty t",
+"cr": 2.02,
+"fs": 11,
+"fw": 400,
+"cls": "DIV.sort-note",
+"fg": [
+78,
+83,
+103
+],
+"bg": [
+35,
+36,
+50
+],
+"upper": false
+},
+{
+"t": "clear",
+"cr": 2.03,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+78,
+83,
+101
+],
+"bg": [
+34,
+36,
+46
+],
+"upper": false
+},
+{
+"t": "clear",
+"cr": 2.04,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+77,
+83,
+100
+],
+"bg": [
+32,
+35,
+44
+],
+"upper": false
+},
+{
+"t": "A number that disagrees with what it is ",
+"cr": 3.09,
+"fs": 11,
+"fw": 400,
+"cls": "SPAN.sort-note",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+47,
+47,
+58
+],
+"upper": false
+},
+{
+"t": "Bulk entry",
+"cr": 4.23,
+"fs": 13,
+"fw": 700,
+"cls": "A.btn.btn-primary",
+"fg": [
+255,
+255,
+255
+],
+"bg": [
+139,
+92,
+246
+],
+"upper": false
+}
+]
+},
+"eraedit": {
+"runs": 30,
+"fail": 3,
+"below3": 1,
+"items": [
+{
+"t": "An era belongs to one championship. Its ",
+"cr": 2.92,
+"fs": 12.5,
+"fw": 400,
+"cls": "P.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+51,
+50,
+70
+],
+"upper": false
+},
+{
+"t": "What every season of the era races with.",
+"cr": 3.26,
+"fs": 12.5,
+"fw": 400,
+"cls": "P.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+41,
+44,
+53
+],
+"upper": false
+},
+{
+"t": "Save era",
+"cr": 4.23,
+"fs": 13,
+"fw": 700,
+"cls": "BUTTON.btn.btn-primary",
+"fg": [
+255,
+255,
+255
+],
+"bg": [
+139,
+92,
+246
+],
+"upper": false
+}
+]
+},
+"glossary": {
+"runs": 28,
+"fail": 7,
+"below3": 0,
+"items": [
+{
+"t": "season entry",
+"cr": 3.57,
+"fs": 12,
+"fw": 700,
+"cls": "B.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+34,
+37,
+49
+],
+"upper": false
+},
+{
+"t": "; its 2018 registration is one",
+"cr": 3.62,
+"fs": 12,
+"fw": 400,
+"cls": "P.hint",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+33,
+36,
+47
+],
+"upper": false
+},
+{
+"t": "lineage",
+"cr": 3.65,
+"fs": 12,
+"fw": 700,
+"cls": "B.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+33,
+35,
+47
+],
+"upper": false
+},
+{
+"t": ".\n      A manufacturer sits outside all ",
+"cr": 3.65,
+"fs": 12,
+"fw": 400,
+"cls": "P.hint",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+33,
+35,
+47
+],
+"upper": false
+},
+{
+"t": "; \"Lotus Formula X\" and \"House Lotus\"\n  ",
+"cr": 3.66,
+"fs": 12,
+"fw": 400,
+"cls": "P.hint",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+33,
+35,
+46
+],
+"upper": false
+},
+{
+"t": "Read it downward: House Lotus is a",
+"cr": 3.67,
+"fs": 12,
+"fw": 400,
+"cls": "P.hint",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+32,
+35,
+45
+],
+"upper": false
+},
+{
+"t": "team entries",
+"cr": 3.67,
+"fs": 12,
+"fw": 700,
+"cls": "B.",
+"fg": [
+114,
+122,
+146
+],
+"bg": [
+32,
+35,
+44
+],
+"upper": false
+}
+]
+}
+}

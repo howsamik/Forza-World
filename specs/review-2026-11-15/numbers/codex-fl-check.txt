@@ -1,0 +1,27 @@
+season  rounds  codex FL pts  database laps  drivers with another number  final places that differ  champion
+S1      19        0             0             0 of 18                      0                        Samuel Dan
+S2      19       19            19            14 of 20                      5                        Jodie Higgins
+S3      20       21            20            10 of 20                      0                        Mark Gemers
+S4      21       24            21            15 of 22                      2                        Jodie Higgins
+S5      21       21            21            12 of 20                      8                        Jodie Higgins
+        constructors, with the codex's points: 5. Cyclone Fox Motorsport 180, 6. Raven Racing 203
+S6      28       27            27            14 of 20                      2                        Jodie Higgins
+S7      30       29            30            19 of 22                      4                        Mateo Riccu
+S8      24       24            24            17 of 22                      4                        Mateo Riccu
+S9      24       23            24            17 of 22                      2                        Mark Gemers
+S10     24       23            24            14 of 20                      4                        Mateo Riccu
+S11     24       22            24            14 of 20                      4                        Matthew Stevens
+        constructors, with the codex's points: 5. Alpine 229, 6. Lotus Formula X 229
+S12     24       24            24            15 of 20                      6                        Mateo Riccu
+S13     24       23            24            16 of 20                      9                        Samuel Dan
+S14     24       24            24            15 of 20                      2                        John Macak
+S15     24       24            24            14 of 20                      2                        John Macak
+S16     24       24            24            21 of 24                      4                        Lacy Sixth
+S17     24       23            24            11 of 22                      2                        Darius Kucej
+S18     24       24            24            12 of 20                      2                        Kimi Antonelli
+S19     24       24            24             0 of 22                      0                        Jodie Higgins
+
+fastest-lap points on record in the codex: 423 | added by the database's laps: 426
+driver seasons with a different number: 250 of 394
+final places that differ from today's tables: 62 | champions that differ: 0
+neighbouring recorded constructors' places in the right order by points, of 178 pairs: today 167, with the codex's points 176

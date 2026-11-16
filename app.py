@@ -9508,6 +9508,12 @@ def open_browser():
 # ---------------------------------------------------------------------------
 BACKUP_DIRNAME = "backups"
 BACKUP_KEEP = 20
+# What the app itself writes: ifma-YYYYMMDD-HHMMSS.db and nothing after the
+# stamp. Only these are ever pruned. A snapshot somebody renamed or copied
+# in by hand - "ifma-20260918-121624-before-rule-sheets.db" - is a restore
+# point with a reason in its name, and it used to be deleted in turn with
+# the rest, by date, because the prune took every "ifma-*.db" it found.
+AUTO_SNAPSHOT = re.compile(r"^ifma-\d{8}-\d{6}\.db$")
 
 
 def backup_dir():
@@ -9546,10 +9552,11 @@ def snapshot_database(stamp=None, keep=BACKUP_KEEP):
         finally:
             src.close()
 
-        # Keep the newest `keep`. Sorted by name, which sorts by time
-        # because the stamp is fixed-width and big-endian.
-        kept = sorted(f for f in os.listdir(out)
-                      if f.startswith("ifma-") and f.endswith(".db"))
+        # Keep the newest `keep` of the app's OWN snapshots. Sorted by name,
+        # which sorts by time because the stamp is fixed-width and
+        # big-endian. Anything not named exactly as the app names them is
+        # somebody's restore point: never counted, never deleted.
+        kept = sorted(f for f in os.listdir(out) if AUTO_SNAPSHOT.match(f))
         for old in kept[:-keep] if keep else []:
             try:
                 os.remove(os.path.join(out, old))
@@ -9559,6 +9566,22 @@ def snapshot_database(stamp=None, keep=BACKUP_KEEP):
     except Exception as exc:                      # noqa: BLE001 - see docstring
         print("WARNING: could not write a backup (%s). Starting anyway." % exc)
         return None
+
+
+def snapshot_on_launch():
+    """The one snapshot a start takes. Returns its path, or None.
+
+    Run from source, Flask's reloader starts the program twice: once as
+    the watcher and once as the server it watches, which it then restarts
+    on every saved file. Each of those ran the launch path, so an evening
+    of edits wrote a snapshot per save and pushed the older ones out of
+    the folder. The watcher takes the snapshot; the server it starts
+    (marked by WERKZEUG_RUN_MAIN) does not. The packaged exe has no
+    reloader and is always the first case.
+    """
+    if os.environ.get("WERKZEUG_RUN_MAIN"):
+        return None
+    return snapshot_database()
 
 
 def newest_backup():
@@ -9610,7 +9633,7 @@ if __name__ == "__main__":
     # empty database this guard exists to prevent.
     if not refuse_empty_database():
         sys.exit(1)
-    snapshot_database()
+    snapshot_on_launch()
     init_db()
     
     is_frozen = getattr(sys, 'frozen', False)

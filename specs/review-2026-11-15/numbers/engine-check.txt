@@ -1,0 +1,63 @@
+1. SHARED POSITIONS
+   FX S2  R18 P8  Brychta Gonval + Richard Kantorak
+   FX S6  R10 P8  Chris Brownlee + Mark Gemers
+   FX S6  R20 P8  Matthew Stevens + Mateo Riccu
+   FX S6  R28 P7  Darius Kucej + Damian Walker
+   FX S7  R14 P1  Mateo Riccu + Samuel Frinz
+   FX S10 R10 P11 Chris Brownlee + Ramon Pooken
+   FX S11 R10 P5  Darius Kucej + Joe Leech
+   FX S12 R10 P8  Ramon Pooken + Karim Ali
+   FX S14 R7  P11 Mark Gemers + Ramon Pooken
+   FX S15 R24 P9  Matthew Stevens + Elliot Higgins
+   FX S16 R10 P12 Joe Leech + Sukar Jaka
+   FX S16 R12 P7  Matthew Stevens + Oliver Bearman
+   FX S17 R4  P6  Lacy Sixth + Pascal Wehrlein
+   FX S18 R20 P8  Andrew Merimen + Oliver Bearman
+   FS S7  R9  P7  Max Goodspeed + Oliver Kollar
+   FS S9  R4  P10 Logan Sargeant + Peter Ridzon
+   FS S10 R12 P7  Mate Raikönnen + Kalle Rovanperä
+   FS S10 R12 P10 Nick Andrew + Teo Ascari
+
+2. A TYPING MISTAKE IN A POINTS SCHEME (letter O for a zero)
+   scheme before: None   stored after save: None   status 200
+   scheme the standings now use: [25, 18, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1]
+   refused with a message: True
+   top five before: [('Jodie Higgins', 378), ('Bruno Senna', 234), ('John Macak', 198), ('Kimi Antonelli', 182), ('Anthon Kubica', 158)]
+   top five after:  [('Jodie Higgins', 378), ('Bruno Senna', 234), ('John Macak', 198), ('Kimi Antonelli', 182), ('Anthon Kubica', 158)]
+   places that changed hands: 0 of 22
+
+3. LICENCE POINTS FOR AN UNFINISHED SEASON
+   Formula X S19 cut to 3 rounds and left open; Formula S S11 ended.
+   S19 open: True | leader after 3 rounds: Bruno Senna 52 pts
+   licence rows for that open season: [(1, 'race', 11.0, 'title bonus', 32)]
+
+4. WHAT 'END SEASON' WRITES (S20 exactly as it stands today: no rounds)
+   status 302 | season closed: True
+   driver value  Hoki Hoshi                 400000 ->      1500000
+   driver value  Jaan Mardenborough        1200000 ->      1500000
+   driver value  Alex Arnoux                     0 ->      1500000
+   team budget   Everest Motorsport      254800000 ->    253300000
+   team budget   Aston Martin             43800000 ->     43500000
+   team budget   Jaguar                  143100000 ->    142000000
+   newsroom line #1038 [season_end, channel None]: Season #20 has been officially completed.
+   shown on /news: True
+
+5. LEVEL ON POINTS: WHAT DECIDES THE PLACE
+   drivers' places settled by the alphabet: 15
+   of those, a countback of finishing places would settle 15:
+     FX S7 P17/P18 Andrea Ivanicova and Joe Leech, 58 points | a countback of places gives it to Andrea Ivanicova
+     FX S8 P9/P10 Andrew Merimen and Ramon Pooken, 128 points | a countback of places gives it to Andrew Merimen | licence points 5 and 4
+     FX S12 P11/P12 Andrea Ivanicova and Mark Gemers, 133 points | a countback of places gives it to Mark Gemers (the table has it the other way)
+     FX S16 P12/P13 Mark Gemers and Samuel Dan, 110 points | a countback of places gives it to Samuel Dan (the table has it the other way) | licence points 2 and 0
+     FS S1 P7/P8 Charles Csuz and Nicolas Karkels, 55 points | a countback of places gives it to Nicolas Karkels (the table has it the other way)
+     FS S1 P16/P17 Brychta Gonval and Elliot Higgins, 21 points | a countback of places gives it to Elliot Higgins (the table has it the other way)
+     FS S2 P8/P9 Mateo Riccu and Samuel Dan, 62 points | a countback of places gives it to Mateo Riccu | licence points 1 and 0
+     FS S3 P9/P10 John Macak and Matthew Stevens, 62 points | a countback of places gives it to John Macak
+     FS S3 P12/P13 Andrew Merimen and Chris Brownlee, 34 points | a countback of places gives it to Andrew Merimen
+     FS S3 P13/P14 Chris Brownlee and Theo Thomas, 34 points | a countback of places gives it to Theo Thomas (the table has it the other way)
+     FS S3 P17/P18 Mia Kayes and Sukar Jaka, 19 points | a countback of places gives it to Mia Kayes
+     FS S6 P18/P19 Oliver Kollar and Sha Ymo, 17 points | a countback of places gives it to Oliver Kollar
+     FS S7 P10/P11 Nick Andrew and Samuel William Moon, 41 points | a countback of places gives it to Samuel William Moon (the table has it the other way)
+     FS S7 P16/P17 Max Goodspeed and Oliver Kollar, 26 points | a countback of places gives it to Oliver Kollar (the table has it the other way)
+     FS S11 P13/P14 Daniel Kristensen and Ian Vandenberg, 48 points | a countback of places gives it to Daniel Kristensen
+   dead level on every finishing place, 0:
