@@ -59,6 +59,10 @@ teams' history, the roster and the codex's value table give him it); the 16
 GP-Sprint season 2 and 3 stories moved to their seasons' years; "Alpha
 Romeo" written as the real marque, Alfa Romeo, in its seven places. The
 rest of 3D is gone over instance by instance: `specs/rulings-3d-instances.md`.
+The shared places followed that evening, behind
+`backups/ifma-20261116-201153-before-3d-shared-places.db`: the user placed the
+two drivers in fourteen of them (each moved result carries a `data_note`), so
+those rounds no longer follow the codex's points, which gave both the same.
 **Freeroam** is a weather condition: the weather was not preset (the user,
 2026-11-16; in the glossary).
 

@@ -1,7 +1,9 @@
 # Your rulings for 3D, 2026-11-16
 
 **Answered the same day.** 1: restore (written). 2: name every one and go
-over them. 3: yes (written). 4: name every one and check. 5: Freeroam is a
+over them (answered one by one the same evening: 14 written behind
+`backups/ifma-20261116-201153-before-3d-shared-places.db`; 2.9, 2.10 and 2.13
+asked again). 3: yes (written). 4: name every one and check. 5: Freeroam is a
 weather condition, the weather was not preset (in the glossary now); name
 every one. 6: the real marque, Alfa Romeo (written). 7: name every one and
 go over them. 8: write now; no version bump: 1.5 is out and boxed, 1.6 is

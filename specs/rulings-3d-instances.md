@@ -6,7 +6,16 @@ Companion to `specs/rulings-3d.md`, for going over them one by one. Read off `if
 
 Your codex holds each race as points per driver. In each round below two drivers carry the same points and one place is empty: one of them finished there. For each, the round's full classified order, so you can place them. Answer with the driver who took the empty place, or "leave".
 
+**Ruled 2026-11-16.** Fourteen written behind `backups/ifma-20261116-201153-before-3d-shared-places.db`, each moved result
+with a `data_note` naming its ruling: 2.1 to 2.8, 2.11, 2.12, 2.14 to 2.17. Held
+and asked again: 2.9, 2.10, 2.13. The codex gives both drivers in a shared place
+the same points, so the season totals it prints now differ from the app's for
+those drivers (`verify_codex.py`: 15 of 30 seasons with a driver difference, 7
+before). No title changed.
+
 ### 2.1 · FX S2 round 18, Velocity Valley Circuit (year 2) · 8th shared
+
+**Your ruling:** Gonval P5 (10 pts), Kantorak P8. Written.
 
 Classified: P1 Jodie Higgins (Stellaris) · P2 Darius Kucej (Velocity Racing) · P3 Charles Csuz (RedBull Racing) · P4 Chris Brownlee (Stellaris) · **P5: empty** · P6 Mateo Riccu (Raven Racing) · P7 Andrew Merimen (Cyclone Fox Motorsport) · **P8 Brychta Gonval (RedBull Racing)** · **P8 Richard Kantorak (PulseX)** · P9 Samuel Frinz (Ferrari) · P10 Nicolas Karkels (Raven Racing) · P11 Matthew Stevens (McLaren) · P12 Elliot Higgins (Everest Motorsport).
 
@@ -15,12 +24,16 @@ Classified: P1 Jodie Higgins (Stellaris) · P2 Darius Kucej (Velocity Racing) ·
 
 ### 2.2 · FX S6 round 10, Grand Lluvia Ring (year 6) · 8th shared
 
+**Your ruling:** Gemers P8, Brownlee P9 (4 pts). Written.
+
 Classified: P1 Jodie Higgins (Stellaris GPRT) · P2 Theo Thomas (Aston Martin RedBull Racing) · P3 Mateo Riccu (Formula Ferrari) · P4 Darius Kucej (Vanwall Racing) · P5 Natalie Cruz (Raven Racing) · P6 Joe Leech (Endstone Automotive) · P7 Vitek Vencl (Blaze Point) · **P8 Chris Brownlee (Stellaris GPRT)** · **P8 Mark Gemers (McLaren FXRT)** · **P9: empty** · P10 Andrew Merimen (NEOM Cyclone Fox Motorsport) · P11 Samuel Dan (NEOM Cyclone Fox Motorsport) · P12 Eric Villenueve (Everest Motorsport).
 
 - If **Chris Brownlee** took P9: -1 points for Brownlee in the round; no final place moves.
 - If **Mark Gemers** took P9: -1 points for Gemers in the round; no final place moves.
 
 ### 2.3 · FX S6 round 20, Circuit Grand Calderring (year 6) · 8th shared
+
+**Your ruling:** Riccu P9. Written. It opens one disagreement: the teams' history gives Formula Ferrari 495 points in season 6; the results now give 494.
 
 Classified: P1 Jodie Higgins (Stellaris GPRT) · P2 Anton Yakushev (Aston Martin RedBull Racing) · P3 Darius Kucej (Vanwall Racing) · P4 Charles Csuz (Raven Racing) · P5 Samuel Frinz (Formula Ferrari) · P6 John Macak (Everest Motorsport) · P7 Natalie Cruz (Raven Racing) · **P8 Mateo Riccu (Formula Ferrari)** · **P8 Matthew Stevens (McLaren FXRT)** · **P9: empty** · P10 Andrew Merimen (NEOM Cyclone Fox Motorsport) · P11 Joe Leech (Endstone Automotive) · P12 Vitek Vencl (Blaze Point).
 
@@ -29,12 +42,16 @@ Classified: P1 Jodie Higgins (Stellaris GPRT) · P2 Anton Yakushev (Aston Martin
 
 ### 2.4 · FX S6 round 28, Lotus Ring (year 6) · 7th shared
 
+**Your ruling:** Walker P6, Kucej P7. Written.
+
 Classified: P1 Mark Gemers (McLaren FXRT) · P2 Chris Brownlee (Stellaris GPRT) · P3 Samuel Dan (NEOM Cyclone Fox Motorsport) · P4 Natalie Cruz (Raven Racing) · P5 Mateo Riccu (Formula Ferrari) · **P6: empty** · **P7 Damian Walker (Endstone Automotive)** · **P7 Darius Kucej (Vanwall Racing)** · P8 Matthew Stevens (McLaren FXRT) · P9 Samuel Derrxe (Blaze Point) · P10 Samuel Frinz (Formula Ferrari) · P11 Vitek Vencl (Blaze Point) · P12 Eric Villenueve (Everest Motorsport).
 
 - If **Darius Kucej** took P6: +2 points for Kucej in the round; no final place moves.
 - If **Damian Walker** took P6: +2 points for Walker in the round; no final place moves.
 
 ### 2.5 · FX S10 round 10, Stellar Circuit (year 10) · 11th shared
+
+**Your ruling:** Pooken P10. Written.
 
 Classified: P1 John Macak (McLaren FXRT) · P2 Charles Csuz (Vanwall Racing) · P3 Samuel Derrxe (Raven Racing) · P4 Andrea Ivanicova (Lotus Formula X) · P5 Eric Villenueve (Alpine) · P6 Samuel Frinz (Formula Ferrari) · P7 Mateo Riccu (Formula Ferrari) · P8 Karim Ali (Everest Motorsport) · P9 Anton Yakushev (Aston Martin RedBull Racing) · **P10: empty** · **P11 Chris Brownlee (Stellaris GPRT)** · **P11 Ramon Pooken (Raven Racing)** · P12 Samuel Dan (Lotus Formula X).
 
@@ -43,12 +60,16 @@ Classified: P1 John Macak (McLaren FXRT) · P2 Charles Csuz (Vanwall Racing) · 
 
 ### 2.6 · FX S11 round 10, Stellar Circuit (year 11) · 5th shared
 
+**Your ruling:** Kucej P4, Leech P5. Written.
+
 Classified: P1 John Macak (McLaren FXRT) · P2 Andrea Ivanicova (Lotus Formula X) · P3 Matthew Stevens (Everest Motorsport) · **P4: empty** · **P5 Darius Kucej (Vanwall Racing)** · **P5 Joe Leech (Alpine)** · P6 Ramon Pooken (Raven Racing) · P7 Mateo Riccu (Formula Ferrari) · P8 Elliot Higgins (Stellaris GPRT) · P9 Karim Ali (CycloneFox Cadillac) · P10 Mark Gemers (McLaren FXRT) · P11 Samuel Dan (Lotus Formula X) · P12 Simon Dunco (CycloneFox Cadillac).
 
 - If **Darius Kucej** took P4: +2 points for Kucej in the round; no final place moves.
 - If **Joe Leech** took P4: +2 points for Leech in the round; Joe Leech 7→6; Darius Kucej 6→7.
 
 ### 2.7 · FX S12 round 10, Stellar Circuit (year 12) · 8th shared
+
+**Your ruling:** Pooken P7. Written.
 
 Classified: P1 Chris Brownlee (Aston Martin RedBull Racing) · P2 Mark Gemers (McLaren FXRT) · P3 Samuel Dan (Lotus Formula X) · P4 Joe Leech (Toyota) · P5 John Macak (McLaren FXRT) · P6 Jodie Higgins (Formula Ferrari) · **P7: empty** · **P8 Karim Ali (Toyota)** · **P8 Ramon Pooken (Raven Racing)** · P9 Theo Thomas (Aston Martin RedBull Racing) · P10 Charles Csuz (Vanwall Racing) · P11 Andrew Merimen (Everest Motorsport) · P12 Samuel Derrxe (Stellaris Mercedes).
 
@@ -57,12 +78,16 @@ Classified: P1 Chris Brownlee (Aston Martin RedBull Racing) · P2 Mark Gemers (M
 
 ### 2.8 · FX S14 round 7, Circuito Internacional de Mulegé (year 14) · 11th shared
 
+**Your ruling:** Pooken P12. Written.
+
 Classified: P1 Matthew Stevens (Everest Motorsport) · P2 Andrew Merimen (Everest Motorsport) · P3 Kimi Antonelli (Formula Ferrari) · P4 John Macak (McLaren FXRT) · P5 Charles Csuz (Vanwall Racing) · P6 Mateo Riccu (Aston Martin RedBull Racing) · P7 Joe Leech (Mercedes-Benz Autosport) · P8 Taylor Stevio (Vanwall Racing) · P9 Chris Brownlee (Raven Racing) · P10 Karim Ali (Toyota) · **P11 Mark Gemers (Raven Racing)** · **P11 Ramon Pooken (Alpine)** · **P12: empty**.
 
 - If **Mark Gemers** took P12: -1 points for Gemers in the round; no final place moves.
 - If **Ramon Pooken** took P12: -1 points for Pooken in the round; no final place moves.
 
 ### 2.9 · FX S15 round 24, Silverwood Ring (year 15) · 9th shared
+
+**Your ruling:** "Stevens P10". Held, asked again: 10th is Joe Leech's, and 6th stays empty.
 
 Classified: P1 Kimi Antonelli (Formula Ferrari) · P2 Mark Gemers (Raven Racing) · P3 Darius Kucej (McLaren FXRT) · P4 Charles Csuz (Aston Martin RedBull Racing) · P5 Ramon Pooken (Alpine) · **P6: empty** · P7 Andrew Merimen (Everest Motorsport) · P8 Samuel Dan (Lotus Formula X) · **P9 Elliot Higgins (Mercedes-Benz Autosport)** · **P9 Matthew Stevens (Everest Motorsport)** · P10 Joe Leech (Mercedes-Benz Autosport) · P11 Mateo Riccu (Aston Martin RedBull Racing) · P12 Jodie Higgins (Formula Ferrari).
 
@@ -71,12 +96,16 @@ Classified: P1 Kimi Antonelli (Formula Ferrari) · P2 Mark Gemers (Raven Racing)
 
 ### 2.10 · FX S16 round 10, Grand Lluvia Ring (year 16) · 12th shared
 
+**Your ruling:** Macak P10, Leech P11, Jaka P12; Logan Sargeant did not actually race. Held, asked again: removing a result was not one of the options; the codex pays Sargeant 2 points for the round.
+
 Classified: P1 Valentino Rossi (Nihon Design Yamaha) · P2 Mateo Riccu (Aston Martin RedBull Racing) · P3 Darius Kucej (McLaren FXRT) · P4 Kimi Antonelli (Formula Ferrari) · P5 Andrea Ivanicova (Nihon Design Yamaha) · P6 Andrew Merimen (Everest Motorsport) · P7 Mark Gemers (Lotus Formula X) · P8 Anton Yakushev (Alpine) · P9 Charles Csuz (Raven Racing) · P10 John Macak (McLaren FXRT) · P11 Logan Sargeant (Mercedes-Benz Autosport) · **P12 Joe Leech (Mercedes-Benz Autosport)** · **P12 Sukar Jaka (Vanwall Racing)** · **P13: empty**.
 
 - If **Joe Leech** took P13: -1 points for Leech in the round; no final place moves.
 - If **Sukar Jaka** took P13: -1 points for Jaka in the round; no final place moves.
 
 ### 2.11 · FX S16 round 12, Neo-Airen City Street Circuit (year 16) · 7th shared
+
+**Your ruling:** Stevens P7, Bearman P8. Written.
 
 Classified: P1 Samuel Dan (Raven Racing) · P2 Liam Lawson (Aston Martin RedBull Racing) · P3 Valentino Rossi (Nihon Design Yamaha) · P4 Darius Kucej (McLaren FXRT) · P5 Charles Csuz (Raven Racing) · P6 Ramon Pooken (Alpine) · **P7 Matthew Stevens (Everest Motorsport)** · **P7 Oliver Bearman (Mugen Lexus 無限)** · **P8: empty** · P9 Lacy Sixth (Jaguar) · P10 Theo Thomas (Jaguar) · P11 Sukar Jaka (Vanwall Racing) · P12 Andrea Ivanicova (Nihon Design Yamaha).
 
@@ -85,12 +114,16 @@ Classified: P1 Samuel Dan (Raven Racing) · P2 Liam Lawson (Aston Martin RedBull
 
 ### 2.12 · FX S17 round 4, Circuito Internacional de Mulegé (year 17) · 6th shared
 
+**Your ruling:** Sixth P6, Wehrlein P7. Written.
+
 Classified: P1 Matthew Stevens (Everest Motorsport) · P2 Liam Lawson (Aston Martin RedBull Racing) · P3 Darius Kucej (McLaren FXRT) · P4 Elliot Higgins (Mercedes-Benz Autosport) · P5 Kimi Antonelli (Formula Ferrari) · **P6 Lacy Sixth (Jaguar)** · **P6 Pascal Wehrlein (Aston Martin RedBull Racing)** · **P7: empty** · P8 Theo Thomas (Jaguar) · P9 Joe Leech (Mercedes-Benz Autosport) · P10 Valentino Rossi (Nihon Design Yamaha) · P11 Andrew Merimen (Everest Motorsport) · P12 Oliver Bearman (Mugen Lexus 無限).
 
 - If **Lacy Sixth** took P7: -2 points for Sixth in the round; no final place moves.
 - If **Pascal Wehrlein** took P7: -2 points for Wehrlein in the round; no final place moves.
 
 ### 2.13 · FX S18 round 20, NEOM: The Line (year 18) · 8th shared
+
+**Your ruling:** Andrew Merimen did not actually race; Bearman P8. Held, asked again: without his 5 points Everest's recorded 4th in the constructors' sits on 269 against Jaguar's 273.
 
 Classified: P1 Mark Gemers (House Lotus) · P2 Mark Rosberg (Everest Motorsport) · P3 Pascal Wehrlein (Jaguar) · P4 Kimi Antonelli (Formula Ferrari) · P5 John Macak (Formula Ferrari) · P6 Chris Brownlee (McLaren XRace) · P7 Charles Csuz (NEOM Audi Sport) · **P8 Andrew Merimen (Everest Motorsport)** · **P8 Oliver Bearman (Mugen Honda 無限)** · P9 Anthon Kubica (Alpine) · P10 Valentino Rossi (Nihon Design Yamaha) · P11 Lacy Sixth (Jaguar) · P12 Elliot Higgins (Aston Martin RedBull Racing).
 
@@ -101,6 +134,8 @@ Thirteen drivers are classified in a round with twelve places, so there is no em
 
 ### 2.14 · FS S7 round 9, Rush Mountain (year 15) · 7th shared
 
+**Your ruling:** Kobayashi P5, Goodspeed P6, Kollar P7, Ridzon P8, Andrew P9, Mardenborough P10, Hoshi P11, Sir John Geilver DSQ. Written; Goodspeed and Kollar swap 16th/17th.
+
 Classified: P1 Anthon Kubica (Yamaha Racing) · P2 Mark Rosberg (Audi Sport) · P3 Pascal Wehrlein (Quadra) · P4 Daniel Dann (McLaren FSRT) · **P5: empty** · P6 Kamui Kobayashi (Apollo GP) · **P7 Max Goodspeed (Quadra)** · **P7 Oliver Kollar (Team Lotus)** · P8 Peter Ridzon (Nissan Nismo) · P9 Nick Andrew (Hoonigan) · P10 Jaan Mardenborough (Team 6Sense) · P11 Hoki Hoshi (Team Lotus).
 Not classified: Sir John Geilver (DSQ).
 
@@ -108,6 +143,8 @@ Not classified: Sir John Geilver (DSQ).
 - If **Oliver Kollar** took P5: +4 points for Kollar in the round; no final place moves.
 
 ### 2.15 · FS S9 round 4, Martinhall Racetrack (year 17) · 10th shared
+
+**Your ruling:** Ridzon P10, Sargeant P11, Block P12. Written; Sargeant and Thayakaran swap 12th/13th.
 
 Classified: P1 Carlos Alonso (Alfa Romeo) · P2 Daniel Dann (Koenigsegg Ghost FS) · P3 Isaac Hadjar (Quadra) · P4 Scott Mansell (Team 6Sense) · P5 Samuel William Moon (Reeves ARCH Racing) · P6 Michael Andretti (Apollo GP) · P7 Mate Raikönnen (Alfa Romeo) · P8 Max Goodspeed (Quadra) · P9 Damian Walker Jr. (Williams) · **P10 Logan Sargeant (Team 6Sense)** · **P10 Peter Ridzon (Williams)** · P11 Lia Block (Hoonigan).
 
@@ -118,12 +155,16 @@ No empty place inside the order: if one of the pair was 11th, Lia Block (P11) wa
 
 ### 2.16 · FS S10 round 12, Lotus Ring (year 18) · 7th shared
 
+**Your ruling:** Rovanperä P8. Written.
+
 Classified: P1 Mick Schumacher (Nissan Nismo) · P2 Bruno Senna (Reeves ARCH Racing) · P3 Scott Mansell (Team 6Sense) · P4 Max Goodspeed (Quadra) · P5 Juju Noda (Williams) · P6 Jaan Mardenborough (Nissan Nismo) · **P7 Kalle Rovanperä (Magma Genesis)** · **P7 Mate Raikönnen (Alfa Romeo)** · **P8: empty** · P9 Samuel William Moon (Reeves ARCH Racing) · P10 Nick Andrew (Onyx Competition) · P10 Teo Ascari (Magma Genesis) · **P11: empty** · P12 Christian Vanderwell (Williams).
 
 - If **Mate Raikönnen** took P8: -1 points for Raikönnen in the round; no final place moves.
 - If **Kalle Rovanperä** took P8: -1 points for Rovanperä in the round; no final place moves.
 
 ### 2.17 · FS S10 round 12, Lotus Ring (year 18) · 10th shared
+
+**Your ruling:** Andrew P11. Written.
 
 Classified: P1 Mick Schumacher (Nissan Nismo) · P2 Bruno Senna (Reeves ARCH Racing) · P3 Scott Mansell (Team 6Sense) · P4 Max Goodspeed (Quadra) · P5 Juju Noda (Williams) · P6 Jaan Mardenborough (Nissan Nismo) · P7 Kalle Rovanperä (Magma Genesis) · P7 Mate Raikönnen (Alfa Romeo) · **P8: empty** · P9 Samuel William Moon (Reeves ARCH Racing) · **P10 Nick Andrew (Onyx Competition)** · **P10 Teo Ascari (Magma Genesis)** · **P11: empty** · P12 Christian Vanderwell (Williams).
 

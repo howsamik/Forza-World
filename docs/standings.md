@@ -112,7 +112,11 @@ When it went in, the app's standings came to equal the codex's season totals
 in 26 of 30 seasons (10 before); no title changed hands. The four left are
 results, not laps: Formula S seasons 9 and 10 have half points in the codex,
 Formula X season 1 (Natalie Cruz) and season 5 (Samuel Derrxe) are a point
-or two apart. `backups/tables/` holds the before and after.
+or two apart. `backups/tables/` holds the before and after. **Since 3D the
+codex is no longer the target in every season:** the user placed the drivers
+in fourteen shared places on 2026-11-16, where the codex had given both the
+same points, so `verify_codex.py` reports 15 of 30 seasons with a driver
+total that differs (7 before). That is the ruling, not a regression.
 
 **One function answers "who finished where" — `constructor_ranks()`.**
 Four places merged a recorded `wcc_position` with the reconstruction,
