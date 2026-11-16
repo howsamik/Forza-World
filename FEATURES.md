@@ -78,8 +78,10 @@ new championship starts with one era, "Era 1".
 switches, **Qualifying** and **Pole positions**, on the era only (a season
 does not override them). — **Partial** 2026-10-04: the switches are stored
 (`era.track_qualifying`, `era.track_poles`) and edited in the era form's
-Tracking section. The recording and the stat columns are not built; see
-§6 of the build order.
+Tracking section. The recording is built (2026-11-16): a result stores its
+starting position (`race_result.start_position`), typed on the results
+screen, and a pole is start position 1. The stat columns (poles, front
+rows, places gained) are not built; plan package 5E.
 
 **Seasons** — belong to an era. Each carries:
 
@@ -630,7 +632,7 @@ reported on that basis. The runner moved to the end of the file on
 covering the gallery write routes and the year calendar — 144 now.
 
 **Every save form is now tested from the outside** — 2026-11-16. The suite
-is 511 cases. `python check.py` runs them with the linter and a compile of
+was 511 cases then, and is 598 at 1.6. `python check.py` runs them with the linter and a compile of
 every template, and three of them look at the whole app rather than one
 feature: every page answers on a small world, every page answers on an empty
 world, and every edit form posted back untouched leaves the database exactly
@@ -676,8 +678,8 @@ Bulk entry exists for the first three; the rest need a form or a script.
   entered as they are raced.
 - **penalties** — none recorded, and the offence catalogue is empty
   until the first one is written in Settings
-- **staff nationality** — 38 of 79, all invented characters; deliberately
-  left unset and *not* backlog
+- ~~**staff nationality** — 38 of 79 unset~~ — all 79 have been set since
+  before 2026-09-18 (`docs/data.md`)
 - **written histories** — 21 of 42 lineages have none
 - **logos** — no championship and no team entry has one; the drawn
   wordmark is the fallback everywhere
@@ -759,7 +761,9 @@ does not exist yet.
   2. Do the standings order and the points totals move with it, or only
      which cells are shown?
 - **Qualifying and pole position tracking** — the era switches landed
-  2026-10-04; the tracking system is marked to do and not started. The
+  2026-10-04; the recording on 2026-11-16 (the starting position on each
+  result, typed on the results screen, decided as plan question 24, so
+  points 1 to 3 below are settled); the stat columns are still to do. The
   user's rule for display: **if any era of a championship has the switch
   on, even once, that championship's stat tables show the stat** — the
   hub's drivers and constructors tables, and the profiles' per-championship

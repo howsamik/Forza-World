@@ -62,7 +62,15 @@ text.
 See the note in the session record — the calendar is numbered from 1 and
 fifteen queries order years by `id`, so a year 0 needs a decision first.
 
-### Arbitrary — 566 values
+### Arbitrary — 566 values (31 left since 2026-11-16)
+
+**2026-11-16: the 535 invented fastest laps are gone.** `import_recorded.py`
+set them back to "no fastest lap" and deleted their notes, and put the
+codex's fastest-lap points per driver per season in their place
+(`docs/standings.md`, "Recorded figures"). The 31 season summaries below
+are what remains. The lap paragraph below is kept as the record of what
+was done on 2026-09-15.
+
 
 - **`season.summary` on all 31 seasons.** Every season's summary was
   blank, so the timeline's hover card — the tethered panel that is the

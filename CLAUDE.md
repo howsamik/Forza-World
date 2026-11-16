@@ -33,9 +33,9 @@ data as that, not as test rows.
   here, not in `app.py`. Its last section, "Recorded figures", reads the
   user's own records (`docs/standings.md`).
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
-- `templates/` — 58 Jinja2 templates. All extend `base.html`, which also holds
+- `templates/` — 58 Jinja2 templates. The pages extend `base.html`, which holds
   the entire stylesheet and all client-side JavaScript inline (5,500 lines).
-- `test_rules.py` — the unittest suite, 595 tests. Despite its name it covers
+- `test_rules.py` — the unittest suite, 598 tests. Despite its name it covers
   far more than the money rules: standings, titles, timelines, the season
   page, forms, and the three whole-app checks below.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
@@ -223,6 +223,9 @@ stops being true, correct it there the same day.
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
+**2026-11-16, the user, after round 2:** 1.6 is cut (`release-1.6`), and
+Formula X season 7 round 14 is marked a dead heat in the data.
+
 **2026-11-16, the user, on round 2:** yes to all.
 
 - **The invented fastest laps come out** of the points, super wins, licences
@@ -231,7 +234,6 @@ file; when you meet such a rule, correct the topic file.
 - **Where two records disagree, the app's own figure is shown, and every
   contradiction is flagged** with an amber mark (`ui.disputed`) that explains
   it on hover, and listed on `/health/records`. Never corrected silently.
-- **The scoring code moves to `engine.py`.** Done.
 - **The roster's career totals run to the latest finished season**, Formula X
   season 19, as its own heading says ("until Season 19").
 
@@ -245,15 +247,13 @@ no GitHub copy yet"):**
   it while parked. *Penalties and bans* stay on. *Licence points* stay, shown
   as a count, gating nothing. *Sponsorships* stay reachable, under the money
   switch. The academy waits.
-- **1.5 was cut after Stage 2, 1.6 after 3B.** The 2026-10-06 constructor page opens 2.0.
+- **1.5 was cut after Stage 2.** The 2026-10-06 constructor page opens 2.0.
 - **Starting position and pole.** Typed on the results screen as one more line
   of car numbers. Stored as one column on a result. A pole is start position 1;
   in an era that tracks poles only, the screen asks for the pole sitter alone.
   Shown: poles, front rows, places gained.
-- **A "Manage season" page** holds end, re-open, delete, calendar and
-  cancelled rounds, from Stage 2 on. Reading pages read.
-- **No remote copy on GitHub yet.** Do not create one or prepare for one
-  until asked.
+- **"Manage season"** holds end, re-open, delete, calendar, cancelled rounds.
+- **No remote copy on GitHub yet**; do not create or prepare one until asked.
 
 **2026-11-15, the user, answering the review:**
 

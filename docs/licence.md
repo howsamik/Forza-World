@@ -37,6 +37,14 @@ and stored on `race_result.slp_gained`, so a result explains itself;
 by construction, which is the rule the rest of the app already follows
 for wins and podiums.
 
+A third term since 2026-11-16: **super wins on record.** Where the roster
+counts a driver's super wins (Formula X up to season 19,
+`super_wins_on_record`), a win in that span is paid as a plain win in
+`slp_gained`, and `recompute_slp()` adds the class's super-win bonus above
+a win once per recorded super win (`super_win_bonus`, `_span_bonus`). So a
+super win is never paid twice, and none is lost because its race no longer
+says who set the fastest lap (`docs/standings.md`, "Recorded figures").
+
 Three things about the Formula X table, all deliberate. **Nothing is
 deducted** - the ruleset as first written took points off below 17th and
 stripped fifteen from a former top-three finisher, which pushed good

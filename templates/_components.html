@@ -76,8 +76,9 @@
 {% macro disputed(subject, sid, figures) %}
 {%- set text = record_flag(subject, sid, *figures) if figures is not string else record_flag(subject, sid, figures) -%}
 {%- if text -%}
-{%- set shown = "The figure shown is the app's own count" ~ (", over every season it covers." if subject == 'driver' else ".") -%}
-<span class="qtip rec-flag" tabindex="0" role="img" aria-label="The records disagree: {{ text }}" data-tip="{{ text }} {{ shown }}">!</span>
+{#  Each text says which figure the page shows: the app's count, or for a
+    typed constructors' place, the place as typed.  #}
+<span class="qtip rec-flag" tabindex="0" role="img" aria-label="The records disagree: {{ text }}" data-tip="{{ text }}">!</span>
 {%- endif -%}
 {% endmacro %}
 
@@ -86,7 +87,7 @@
    counted, and a total over it is a part, not the whole. #}
 {% macro not_counted(n) %}
 {%- if n -%}
-{%- set text = "Not counted in %d season%s: %s races do not record who set the fastest lap, which the super-win rule needs." % (n, '' if n == 1 else 's', 'its' if n == 1 else 'their') -%}
+{%- set text = "Not counted in %d season%s: %s races do not all record who set the fastest lap, which the super-win rule needs." % (n, '' if n == 1 else 's', 'its' if n == 1 else 'their') -%}
 <span class="qtip rec-flag rec-unknown" tabindex="0" role="img" aria-label="{{ text }}" data-tip="{{ text }}">?</span>
 {%- endif -%}
 {% endmacro %}

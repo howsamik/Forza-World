@@ -57,9 +57,14 @@ app rebuilds from results. Two of its figures ARE the app's figure, because
 nothing finer exists:
 
 - *Fastest-lap points as season totals.* The codex gives them per driver per
-  Formula X season; the laps the app once held for those seasons were
-  invented and came out. `fl_points_on_record(season_id)` returns them. A
-  season with them has ONE source of fastest-lap points, its totals:
+  Formula X season (`fl_codex_totals`); the laps the app once held for
+  seasons 1 to 18 were invented and came out. **One source per season:**
+  where every raced round records its lap (`fl_known_by_round`; season 19)
+  the rounds decide, as the app's own record, and the codex is checked
+  against them (a contradiction where a driver's figures differ); where
+  they do not all, the totals decide. `fl_points_on_record(season_id)`
+  returns the totals only where they decide. A season they decide has ONE
+  source of fastest-lap points, its totals:
   `compute_standings`, `season_board`, the hub and Compare all skip the
   per-round point there, and a lap ticked on one of its rounds scores
   nothing (it still marks a super win). The totals cannot be split by round,
@@ -68,26 +73,35 @@ nothing finer exists:
   leaderboards only the last has them, so the last is still the standings.
   A driver's go to the team they last raced for, as their points do.
 - *Career super wins.* The roster gives each driver's Formula X super wins up
-  to season 19 (`career_record`, `in_record_span`). Inside that span a
+  to season 19, as its heading says, though season 19's rounds record their
+  laps (`career_record`, `in_record_span`). Inside that span a
   driver's super wins are NOT counted race by race (`super_wins_on_record`):
   the recorded count replaces them in the hub and Compare, and
   `recompute_slp` pays the class's super-win bonus above a win once per
   recorded super win. A constructor has no such record, so the hub still
   counts a team's.
-- *Not known is not nought.* A finished season whose races record no fastest
-  lap at all, under a super-win rule that needs the lap, has super wins
-  nobody can count: `team_entry_stats` gives None and the season entry shows
-  "—" with the reason. A pole-and-win season is counted as ever.
+- *Not known is not nought.* A finished season whose rounds do not ALL
+  record a fastest lap, under a super-win rule that needs the lap, has super
+  wins nobody can count (`super_wins_known`): `team_entry_stats` gives None
+  and the season entry shows "—" with the reason; the hub, Compare and the
+  lineage page add a grey "?" (`ui.not_counted`) to a total that leaves such
+  seasons out. One lap typed into such a season does not make it known:
+  that would turn "not known" into a count that reads as complete. A
+  pole-and-win season is counted as ever.
 
 Everything else on record is checked, never used: `contradictions()` lists
 each place a record and the results disagree (a team's wins, podiums or
 points; a driver's career wins, podiums, retirements, fastest laps or licence
 points; a recorded constructors' place held on no more points than the place
-below it; more fastest-lap points on record than a season had rounds). **The
-app's figure is the one shown** (the user's ruling); `record_flag(subject,
-id, *figures)` gives the hover text, the `ui.disputed` macro draws the amber
-"!" beside the figure, and `/health/records` lists them all with both
-numbers. A page that prints one of these figures asks `ui.disputed` for it.
+below it; more fastest-lap points on record than a season had rounds; the
+codex against a season whose rounds all record their lap). **The app's
+figure is the one shown** (the user's ruling), except a typed constructors'
+place, which `constructor_ranks` lets stand: each contradiction's text ends
+by saying which figure the page shows. `record_flag(subject, id, *figures)`
+gives the hover text, the `ui.disputed` macro draws the amber "!" beside the
+figure, and `/health/records` lists them all with both numbers. A page that
+prints one of these figures asks `ui.disputed` for it. The codex's season
+points totals are not stored, so not compared.
 
 When it went in, the app's standings came to equal the codex's season totals
 in 26 of 30 seasons (10 before); no title changed hands. The four left are

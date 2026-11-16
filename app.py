@@ -13,7 +13,7 @@ from database import init_db, DATABASE_PATH, SEEDABLE_TABLES
 from showcars import showcar_choices, showcar_svg
 import engine
 from engine import (  # noqa: E402 - the scoring code; see engine.py
-    fl_points_on_record, fl_known_by_round, career_record, in_record_span,
+    fl_points_on_record, career_record, in_record_span,
     super_wins_on_record, record_flag, contradictions, SOURCE_NAMES,
     super_wins_known,
     _championship_of, _parse_scheme, banned_but_racing, compute_standings,
@@ -159,8 +159,9 @@ SPONSOR_TIERS = ["Title", "Main", "Driver", "Minor"]
 # Country flags: ISO 3166-1 alpha-2 code -> (name, flag emoji).  A compact
 # but broad set covering common motorsport nations; the picker also accepts
 # free text so any nationality can still be entered.
-# The application's version. Everything that shows a version reads
-# this, so a bump is one edit here plus the folder name.
+# The application's version. The menu, Settings and the export read it;
+# the README's title and "what's new" are written by hand. The project
+# folder keeps its name, "IFMA v1.5" (docs/build.md).
 APP_VERSION = "1.6"
 
 
@@ -2891,7 +2892,7 @@ def health_checks():
         ("Staff nationality",
          q("SELECT COUNT(*) FROM staff WHERE nationality IS NULL OR nationality = ''"),
          q("SELECT COUNT(*) FROM staff"), url_for("list_staff"),
-         "Invented characters are deliberately unset; this is not all backlog."),
+         ""),
         # A season whose fastest laps are on record as season totals has
         # no round to fill in: which round each came from is not known.
         ("Rounds with no fastest lap recorded",
@@ -5237,13 +5238,11 @@ def season_board(sid):
         "rounds": rounds, "drivers": drivers, "teams": teams,
         "seat_max": seat_max, "splits": splits, "awards": awards,
         "fl_on": fl_on, "pen_on": pen_on, "scheme": scheme, "scored": scored,
-        # Where this season's fastest laps are known from: "totals" (on
-        # record per driver, rounds unknown), "rounds", or "none".
+        # Where this season's fastest-lap points come from: "totals" (the
+        # codex, per driver; its rounds do not all say who set the lap),
+        # "rounds", or "none" recorded at all.
         "fl_source": "totals" if on_record else (
-            "rounds" if fl_known_by_round(sid) else "none"),
-        # Totals on record AND laps marked on its rounds (Formula X season
-        # 19): the totals decide the points, the laps still mark super wins.
-        "fl_rounds_too": bool(on_record) and any(r["fastest_lap"] for r in results),
+            "rounds" if any(r["fastest_lap"] for r in results) else "none"),
         "penalties": pen_rows, "threshold": threshold,
         "pen_rolling": ledger["rolling"], "pen_from": ledger["prev"],
         "bans": season_bans(sid), "serving": season_ban_list(sid),

@@ -66,9 +66,11 @@ and no rows of the world. Launching the exe there would also leave a
 scratch place and start that copy. `release/` is not tracked; the source at
 the release is `git archive` of its tag. 1.5 is tagged `release-1.5`,
 because `v1.5` was already the tag (and a branch) for the start of the 1.5
-work; 1.6 follows it as `release-1.6`. A version is `APP_VERSION` in
-`app.py`, the last line of the menu in `base.html` and the README's title
-and "what's new"; the project folder keeps its name, `IFMA v1.5`. **When a
+work; 1.6 follows it as `release-1.6` (annotated, like 1.5). A version is
+`APP_VERSION` in `app.py`, which the menu, Settings and the export read,
+and the README's title and "what's new"; the project folder keeps its
+name, `IFMA v1.5`. The source zip is `git archive --prefix=IFMA-v<n>-source/`,
+so it unpacks into one folder. **When a
 change to the data needs the new code to read it** (as the import of the
 user's records did: the 1.5 exe scores Formula X seasons 2 to 18 with no
 fastest-lap points), the root exe is rebuilt and copied FIRST, then the

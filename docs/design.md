@@ -1,6 +1,6 @@
 # The look, as it is built today
 
-Open this before touching the stylesheet, a colour, a material, type, flags or fonts. It describes the look of versions up to 1.5. A DESIGN.md replaces it in Stage 4; until then it stands.
+Open this before touching the stylesheet, a colour, a material, type, flags or fonts. It describes the look of versions up to 1.6. A DESIGN.md replaces it in Stage 4; until then it stands.
 
 Moved here from `CLAUDE.md` on 2026-11-16, word for word unless a line says otherwise. The reasons are the point: each rule below was written after the thing it forbids had happened.
 

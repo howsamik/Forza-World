@@ -529,7 +529,7 @@ def invalidate_standings():
     g.pop("_threshold_cache", None)
     g.pop("_ledger_cache", None)
     g.pop("_super_cache", None)
-    for key in ("_recorded", "_fl_record", "_season_facts", "_fl_known", "_careers",
+    for key in ("_recorded", "_fl_record", "_fl_codex", "_season_facts", "_fl_known", "_careers",
                 "_contradictions", "_flag_index"):
         g.pop(key, None)
     # Rules feed the scoring too: a season's rule values, and the catalogue
@@ -1247,21 +1247,34 @@ def recorded_rows():
     return rows
 
 
-def fl_points_on_record(season_id):
-    """{driver_id: fastest-lap points} on record for one season, or {}.
-
-    A season with these has ONE source of fastest-lap points: its totals.
-    Round-by-round laps, where any are entered for it, decide nothing
-    about its points; they still mark its super wins."""
-    by_season = g.get("_fl_record")
+def fl_codex_totals(season_id):
+    """{driver_id: fastest-lap points} the codex records for one season, or
+    {}: what is on record, whether or not it decides anything."""
+    by_season = g.get("_fl_codex")
     if by_season is None:
         by_season = {}
         for r in recorded_rows():
             if r["figure"] == "fl_points" and r["subject"] == "driver" and r["season_id"]:
                 # Whole points: a REAL column would print 12 as "12.0".
                 by_season.setdefault(r["season_id"], {})[r["subject_id"]] = int(round(r["value"]))
-        g._fl_record = by_season
+        g._fl_codex = by_season
     return by_season.get(season_id, {})
+
+
+def fl_points_on_record(season_id):
+    """{driver_id: fastest-lap points} that DECIDE a season's fastest-lap
+    points, or {} when its rounds decide them.
+
+    One source per season. Where every raced round records who set the
+    fastest lap (Formula X season 19), the rounds are the app's own record
+    and decide; the codex's totals for that season are only checked against
+    them (contradictions()). Where the rounds do not all say, the codex's
+    totals decide, and a lap ticked on one of the rounds scores nothing; it
+    still marks a super win where the season is known."""
+    totals = fl_codex_totals(season_id)
+    if not totals or fl_known_by_round(season_id):
+        return {}
+    return totals
 
 
 def season_facts():
@@ -1284,19 +1297,26 @@ def fl_known_by_round(season_id):
     """Whether the races of a season say who set the fastest lap.
 
     A season still running is: its rounds are entered from now on. A
-    finished one is if any of its results carries a fastest lap. Formula X
-    seasons 1 to 18 and all of Formula S do not, since the invented laps
-    came out - their super wins cannot be counted race by race."""
+    finished one is when EVERY round it raced (not cancelled, with results)
+    records a fastest lap. One lap typed into a finished season that had
+    none is a start, not a record: counted as known, its super wins would
+    read as complete. Formula X seasons 1 to 18 and all of Formula S record
+    none, since the invented laps came out; season 19 records every one."""
     known = g.setdefault("_fl_known", {})
     if season_id not in known:
         f = season_facts().get(season_id)
         if f is not None and not f[4]:
             known[season_id] = True
         else:
-            known[season_id] = get_flask_db().execute(
-                "SELECT 1 FROM race_result rr JOIN race ra ON ra.id = rr.race_id "
-                "WHERE ra.season_id = ? AND rr.fastest_lap = 1 LIMIT 1",
-                (season_id,)).fetchone() is not None
+            row = get_flask_db().execute("""
+                SELECT COUNT(*) AS raced,
+                       SUM(EXISTS (SELECT 1 FROM race_result rr
+                                   WHERE rr.race_id = ra.id AND rr.fastest_lap = 1)) AS lapped
+                FROM race ra
+                WHERE ra.season_id = ? AND ra.is_cancelled = 0
+                  AND EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = ra.id)""",
+                (season_id,)).fetchone()
+            known[season_id] = bool(row["raced"]) and row["lapped"] == row["raced"]
     return known[season_id]
 
 
@@ -1389,7 +1409,8 @@ def contradictions():
                 word = {"wins": "wins", "podiums": "podiums", "points": "points"}[fig]
                 add("team", "team_entry", te, fig, have, r["value"],
                     "The teams' history gives %s %s for this season; the results here "
-                    "give %s." % (_say(r["value"]), word, _say(have)), r["season_id"])
+                    "give %s, the figure shown." % (_say(r["value"]), word, _say(have)),
+                    r["season_id"])
 
     # -- a driver's Formula X career, against the roster -----------------
     career = {}
@@ -1437,7 +1458,8 @@ def contradictions():
             if abs(have[fig] - rec["value"]) > 0.01:
                 add("driver", "driver", did, fig, have[fig], rec["value"],
                     "The drivers' history gives %s %s %s; the app's results for "
-                    "those seasons give %s." % (
+                    "those seasons give %s. The figure shown is the app's own count, "
+                    "over every season it covers." % (
                         _say(rec["value"]), word, span_name, _say(have[fig])))
 
     # -- a recorded constructors' place with no more points than the next -
@@ -1459,14 +1481,37 @@ def contradictions():
             if pa <= pb:
                 add("place", "team_entry", a["id"], "place", pa, a["wcc_position"],
                     "Recorded %s in the constructors' championship, ahead of %s (%s), "
-                    "on %s points: %g to %g." % (
+                    "on %s points: %g to %g. The place shown is the recorded one." % (
                         _ordinal(a["wcc_position"]), b["team_name"],
                         _ordinal(b["wcc_position"]),
                         "the same" if pa == pb else "fewer", pa, pb), sid)
 
+    # -- the codex against rounds that all record their lap -------------
+    # There the rounds decide (fl_points_on_record); the codex is checked.
+    names = None
+    for sid in facts:
+        codex = fl_codex_totals(sid)
+        if not codex or not fl_known_by_round(sid):
+            continue
+        fl_on, _p = season_scoring(sid)
+        got = {r["driver_id"]: r["n"] for r in db.execute("""
+            SELECT rr.driver_id, COUNT(*) AS n FROM race_result rr
+            JOIN race ra ON ra.id = rr.race_id
+            WHERE ra.season_id = ? AND rr.fastest_lap = 1 AND rr.status = 'classified'
+            GROUP BY rr.driver_id""", (sid,))} if fl_on else {}
+        if names is None:
+            names = {r["id"]: r["full_name"] for r in db.execute("SELECT id, full_name FROM driver")}
+        for did in sorted(set(codex) | set(got)):
+            if codex.get(did, 0) != got.get(did, 0):
+                add("season", "season", sid, "fl_points", got.get(did, 0), codex.get(did, 0),
+                    "The codex gives %s %d fastest-lap points this season; its rounds give "
+                    "%d, which decide the points." % (
+                        names.get(did, "driver %d" % did), codex.get(did, 0), got.get(did, 0)),
+                    sid)
+
     # -- more fastest-lap points on record than the season had rounds ----
     for sid in facts:
-        on_record = fl_points_on_record(sid)
+        on_record = fl_codex_totals(sid)
         if not on_record:
             continue
         rounds = db.execute("SELECT COUNT(*) FROM race WHERE season_id = ? AND is_cancelled = 0",

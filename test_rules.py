@@ -6895,6 +6895,17 @@ class TestRecordedFigures(IsolatedDBTestCase):
         self.db.commit()
         self._fresh()
 
+    def _laps_everywhere(self, ann_in_round_1=False):
+        """A fastest lap on every round of season 1: Di's, who never wins,
+        except round 1's, which can be Ann's winning one."""
+        for rid in range(1, 7):
+            self.db.execute("UPDATE race_result SET fastest_lap = 0 WHERE race_id = ?", (rid,))
+            who = 1 if (ann_in_round_1 and rid == 1) else 4
+            self.db.execute("UPDATE race_result SET fastest_lap = 1 WHERE race_id = ? "
+                            "AND driver_id = ?", (rid, who))
+        self.db.commit()
+        self._fresh()
+
     def _points(self, sid=1, **kw):
         d, t, _u, _n = ifma_app.compute_standings(sid, **kw)
         return {r["id"]: r["points"] for r in d}, {r["id"]: r["points"] for r in t}
@@ -6958,7 +6969,7 @@ class TestRecordedFigures(IsolatedDBTestCase):
         self._record("driver", 1, "super_wins", 4, "drivers", through=1)
         self.assertEqual(ifma_app._compare_drivers([1])[0]["supers_unknown"], 0,
                          "a season the roster covers is counted, in the roster")
-        self._lap(3, 4)
+        self._laps_everywhere()
         self.assertTrue(ifma_app.super_wins_known(1))
         self.assertEqual(ifma_app._compare_drivers([2])[0]["supers_unknown"], 0)
 
@@ -6971,8 +6982,56 @@ class TestRecordedFigures(IsolatedDBTestCase):
         self.assertEqual(ifma_app.team_entry_stats(1)["super_wins"], 0,
                          "a pole-and-win season does not need the lap")
         set_rule(self.db, 1, "super_win", None)
-        self._lap(1, 1)
+        self._laps_everywhere(ann_in_round_1=True)
         self.assertEqual(ifma_app.team_entry_stats(1)["super_wins"], 1)
+
+    def test_one_lap_does_not_make_a_finished_season_known(self):
+        """The audit's case: Data health sends the user to fill in the laps
+        of seasons that have none. The first one typed must not turn the
+        season's "not known" into a count that reads as complete."""
+        self._lap(1, 1)                                   # Ann's win, round 1 of 6
+        self.assertFalse(engine.fl_known_by_round(1))
+        self.assertIsNone(ifma_app.team_entry_stats(1)["super_wins"])
+        self.assertIn("do not all record", self._html("/teams/1"))
+        self._laps_everywhere(ann_in_round_1=True)
+        self.assertTrue(engine.fl_known_by_round(1))
+        self.assertEqual(ifma_app.team_entry_stats(1)["super_wins"], 1)
+
+    def test_rounds_that_all_record_their_lap_decide_and_the_codex_is_checked(self):
+        """Formula X season 19's case: every round records its lap, and the
+        codex has totals too. The rounds are the app's own record and decide;
+        where the codex differs it is a contradiction, marked and listed."""
+        self._laps_everywhere()                            # Di, six laps
+        self._record("driver", 4, "fl_points", 5, "codex", season_id=1)
+        self.assertEqual(ifma_app.fl_points_on_record(1), {}, "the rounds decide")
+        self.assertEqual(engine.fl_codex_totals(1), {4: 5})
+        drivers, _t = self._points()
+        self.assertEqual(drivers[4], 75 + 6)
+        found = ifma_app.contradictions()
+        self.assertEqual([(f["kind"], f["app"], f["record"]) for f in found],
+                         [("season", 6, 5)])
+        self.assertIn("The codex gives Di 5 fastest-lap points this season; its rounds give 6",
+                      found[0]["text"])
+        self.assertEqual(ifma_app.season_board(1)["fl_source"], "rounds")
+        self.assertIn(self.MARK, self._html("/seasons/1"))
+        # Agreeing, nothing is listed.
+        self.db.execute("UPDATE recorded_figure SET value = 6")
+        self.db.commit()
+        self._fresh()
+        self.assertEqual(ifma_app.contradictions(), [])
+
+    def test_a_typed_place_says_it_is_the_one_shown(self):
+        """For a typed constructors' place the page shows the place as typed
+        (constructor_ranks lets a record win), so its mark must not claim
+        that the figure shown is the app's count."""
+        self.db.execute("UPDATE team_entry SET wcc_position = 1 WHERE id = 2")
+        self.db.execute("UPDATE team_entry SET wcc_position = 2 WHERE id = 1")
+        self.db.commit()
+        self._fresh()
+        found = ifma_app.contradictions()
+        self.assertEqual([(f["kind"], f["subject_id"]) for f in found], [("place", 2)])
+        self.assertIn("The place shown is the recorded one.", found[0]["text"])
+        self.assertNotIn("app's own count", found[0]["text"])
 
     def test_career_super_wins_on_record_replace_the_count_in_their_span(self):
         self._lap(1, 1)                                   # a super win, round 1

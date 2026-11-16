@@ -142,7 +142,7 @@
           </div>
           <span class="chart-meta">
             {% if res.status != 'classified' %}<span class="pill pill-red" style="padding:1px 8px">{{ res.status }}</span>{% endif %}
-            {{ res.slp_gained }} SLP{{ ' · ' ~ res.penalty if res.penalty }}
+            {{ '%g' % res.slp_gained if res.slp_gained is not none else 0 }} SLP{{ ' · ' ~ res.penalty if res.penalty }}
           </span>
         </div>
         {% endfor %}

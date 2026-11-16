@@ -148,8 +148,11 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if args[:1] == ["dump"]:
         rest, source = args[1:], None
-        if rest[:1] == ["--db"] and len(rest) > 1:
-            source, rest = rest[1], rest[2:]
+        if "--db" in rest:
+            i = rest.index("--db")
+            if i + 1 >= len(rest):
+                sys.exit("--db needs a path")
+            source, rest = rest[i + 1], rest[:i] + rest[i + 2:]
         dump(" ".join(rest), source)
     elif args[:1] == ["diff"]:
         diff(*args[1:3])

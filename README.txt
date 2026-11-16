@@ -18,33 +18,54 @@ WHAT'S NEW IN 1.6
 -----------------
 Your own records
 - The fastest laps the app once invented, so that super wins and the
-  fastest-lap point had something to count, are gone.
+  fastest-lap point had something to count, are gone: from Formula X
+  seasons 1 to 18 and from every Formula S season. Season 19 keeps its
+  own, which were real.
 - Where the codex records each driver's fastest-lap points for a Formula X
-  season, those are the season's fastest-lap points. Which rounds they came
-  from is not known, so the season's earlier leaderboards leave them out
-  and its final table has them.
-- Up to Formula X season 19 a driver's super wins come from the drivers'
-  history, because those races no longer say who set the fastest lap. A
-  team's super wins in such a season read "-" (not known), and a total
-  that leaves such seasons out carries a grey "?" that says how many.
-- Where your codex, drivers' history or teams' history disagrees with what
-  the app counts from the results, the app's figure is shown with an amber
-  "!" beside it. Hover over it for both figures. Data health, "Records
-  that disagree", lists every one.
+  season whose rounds do not all say who set the lap (seasons 2 to 18),
+  those are the season's fastest-lap points. Which rounds they came from
+  is not known, so the season's earlier leaderboards leave them out and
+  its final table has them. Where every round says (season 19), the rounds
+  decide, and the codex is checked against them.
+- The final tables of Formula X seasons 2 to 18 have changed: points in
+  all of them, finishing places in most. No title changed hands. Four
+  constructors' stored title counts were out of date and are corrected
+  (CycloneFox Motorsport, Nihon Design Yamaha, Renault Sport, Raven
+  Racing), which raises their prestige. Twenty licence totals moved.
+- A driver's super wins up to Formula X season 19 come from the drivers'
+  history, which counts them to that season. A season whose races do not
+  all record the fastest lap has super wins nobody can count: Formula X
+  seasons 1 to 18 and every Formula S season. A team's super wins in such
+  a season read "—" (not known), and a total that leaves such seasons out
+  carries a grey "?" that says how many. Entering the laps of every round
+  of a season makes its super wins countable again.
+- Where your drivers' history or teams' history disagrees with what the
+  app counts from the results, an amber "!" sits beside the figure; hover
+  over it for both. The figure shown is the app's own count, except a
+  constructors' place you typed in, which stands as typed. Also marked: a
+  typed place held on no more points than the place below it, and codex
+  fastest-lap points that cannot be right for their season. Data health,
+  "Records that disagree", lists every one. The codex's season points
+  totals are not compared there.
+- The records are loaded from your documents by import_recorded.py, which
+  runs from the source (done on your database on 16 November 2026). A
+  database that has not had it run keeps its old laps.
 
 Data health
 - A new section, "For you to rule on": places shared in a round (a round
   confirmed as a dead heat aside), rounds with results and no winner,
-  stories dated before their season, posts that overlap, and the records
-  that disagree. Real faults stay under "Contradictions", which should
-  read zero.
+  stories dated in a year before their season, posts that overlap, and the
+  records that disagree. Real faults stay under "Contradictions", which
+  should read zero.
 - Stored title counts are checked against the standings; "Rebuild totals"
   corrects them.
-- "Rounds with no fastest lap recorded" leaves out the seasons known only
-  by their totals: there is no round to fill in.
+- "Rounds with no fastest lap recorded" leaves out the seasons known by
+  their codex totals. It counts the rounds of Formula X season 1 and of
+  Formula S, whose invented laps are gone.
 
 Also
-- Licence points per round print as whole numbers on a season entry's page.
+- Licence points print as whole numbers on a season entry's page and on
+  the races list.
 
 WHAT'S NEW IN 1.5
 -----------------

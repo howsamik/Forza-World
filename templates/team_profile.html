@@ -93,7 +93,7 @@
     {#  None when the season's races do not say who set the fastest lap:
         then nobody can count its super wins, and 0 would be a claim.  #}
     <div class="stat-num" style="font-size:26px">⚡ {{ '—' if stats.super_wins is none else stats.super_wins }}</div>
-    <div class="stat-label hover-reveal">Super wins<span class="rv">{% if stats.super_wins is none %}Not known: this season's races do not record who set the fastest lap{% else %}This season's rule: {{ super_win_label(team.season_id) | lower }}{% endif %}</span></div>
+    <div class="stat-label hover-reveal">Super wins<span class="rv">{% if stats.super_wins is none %}Not known: this season's races do not all record who set the fastest lap{% else %}This season's rule: {{ super_win_label(team.season_id) | lower }}{% endif %}</span></div>
   </div></div>
   <div class="card"><div class="card-pad" style="text-align:center">
     <div class="stat-num" style="font-size:26px">{{ stats.wins }}</div><div class="stat-label">Wins{{ ui.disputed('team_entry', team.id, 'wins') }}</div>
