@@ -5574,6 +5574,15 @@ class FullWorld(SeasonEntryWorld):
         set_rule(db, 2, "penalty_threshold", "5")
         set_rule(db, 2, "fl_points", "No")
         set_rule(db, 3, "fl_points", "Yes")
+        # Weather as it was typed by hand, and a time of day that only
+        # exists inside the weather: a form must give both back unchanged.
+        db.execute("UPDATE race SET weather_tag = 'L. Rain' WHERE id = 2")
+        db.execute("UPDATE race SET weather_tag = 'Clear - Dawn' WHERE id = 4")
+        db.commit()
+        # The world is consistent, as the app now keeps it: every cached
+        # total agrees with the results it is derived from.
+        ifma_app.recompute_totals()
+        db.commit()
         ifma_app.invalidate_standings()
 
 
@@ -6444,6 +6453,222 @@ class TestEndingASeason(SeasonEntryWorld):
         with ifma_app.app.test_request_context():
             self.assertTrue(ifma_app.money_on())
         self.assertIn('name="money_on" value="1" checked', self._html("/settings"))
+
+
+class TestTheResultsScreen(SeasonEntryWorld):
+    """Where a round goes in. Season 5 of Formula X (id 3) has one round
+    (race 3) and Alpha's two drivers: contract 5 is Ada, contract 6 is Bo."""
+
+    URL = "/formula-x/season5/results"
+
+    def _flashes(self):
+        with self.client.session_transaction() as s:
+            return " | ".join(m for _c, m in s.pop("_flashes", []))
+
+    def _save(self, **fields):
+        data = {"race_id": "3", "circuit_id": "1", "fastest_lap": "0"}
+        data.update(fields)
+        return self.client.post("/seasons/3/results/save", data=data)
+
+    def _results(self, race=3):
+        return [(r["driver_id"], r["team_entry_id"], r["finish_position"], r["status"],
+                 r["fastest_lap"]) for r in self.db.execute(
+                     "SELECT * FROM race_result WHERE race_id = ? ORDER BY driver_id, "
+                     "team_entry_id", (race,))]
+
+    def _second_seat(self):
+        """Ada also signs for Beta in the same season."""
+        self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                        "team_name) VALUES (6, 2, 3, 2, 'Beta Racing')")
+        self.db.execute("INSERT INTO contract (id, driver_id, team_entry_id, priority_order) "
+                        "VALUES (9, 1, 6, 1)")
+        self.db.commit()
+
+    # -- what is on the page --------------------------------------------
+
+    def test_the_page_has_quick_entry_and_asks_for_no_licence_points(self):
+        html = self._html(self.URL)
+        for box in ('id="qe-order"', 'id="qe-dnf"', 'id="qe-fl"', 'id="qe-fill"'):
+            self.assertIn(box, html)
+        self.assertNotIn('name="slp_', html, "licence points are worked out, not typed")
+        self.assertNotRegex(html, r'id="qe-(order|dnf|fl)"[^>]*\bname=',
+                            "quick entry fills the grid; it is not posted itself")
+        self.assertIn('data-cid="5"', html)
+        self.assertRegex(html, r'data-cid="5" data-i="\d+"\s+data-number="[^"]*" data-name="ada"')
+
+    def test_leaving_with_typed_work_asks_first(self):
+        self.assertIn('<form method="post" id="rr-form" data-guard', self._html(self.URL))
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "templates", "base.html"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn('form[data-guard], .fcard form[method="post"]', js)
+        self.assertIn("window.addEventListener('beforeunload'", js)
+        for name in ("bulk_circuits", "bulk_fastestlaps", "bulk_laps", "bulk_liveries"):
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                   "templates", name + ".html"), encoding="utf-8") as f:
+                self.assertIn('<form method="post" data-guard>', f.read(), name)
+
+    def test_done_saves(self):
+        """"Done" sat beside Save and threw the round away."""
+        html = self._html(self.URL)
+        self.assertIn('name="go" value="done">Save and close</button>', html)
+        self.assertNotRegex(html, r'<a class="btn btn-ghost"[^>]*>Done</a>')
+        r = self._save(pos_5="1", go="done")
+        self.assertTrue(r.headers["Location"].endswith("/formula-x/season5"))
+        self.assertEqual(self._results(), [(1, 3, 1, "classified", 0)])
+
+    # -- a row is a contract --------------------------------------------
+
+    def test_a_driver_with_two_seats_has_a_row_and_a_result_for_each(self):
+        self._second_seat()
+        self._save(pos_5="1")                                  # Ada wins it for Alpha
+        html = self._html(self.URL)
+        self.assertRegex(html, r'name="pos_5"[^>]*\n\s+value="1"')
+        self.assertRegex(html, r'name="pos_9"[^>]*\n\s+value=""', "her Beta row is empty")
+        # Saved untouched, the win stays where it was driven.
+        _links, forms = page_checks.read_page(html)
+        form = next(f for f in forms if f["action"].endswith("/results/save"))
+        page_checks.post_back(self.client, form["action"], form)
+        self.assertEqual(self._results(), [(1, 3, 1, "classified", 0)])
+
+    def test_one_result_a_round_for_a_driver(self):
+        self._second_seat()
+        self._save(pos_5="1", pos_9="2")
+        self.assertEqual(self._results(), [(1, 3, 1, "classified", 0)])
+        self.assertIn("already a result in this round under another team", self._flashes())
+
+    def test_signing_a_second_seat_says_so(self):
+        self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
+                        "team_name) VALUES (6, 2, 3, 2, 'Beta Racing')")
+        self.db.commit()
+        self.client.post("/contracts/add", data={
+            "driver_id": "1", "team_entry_id": "6", "role_select": "Lead", "priority_order": "1"})
+        self.assertIn("already has a seat this season, with Alpha", self._flashes())
+        self.assertEqual(self._count("contract"), 9)
+
+    # -- emptying a row --------------------------------------------------
+
+    def test_an_emptied_row_is_gone_not_a_ghost(self):
+        self._save(pos_5="1", pos_6="2")
+        self._save(pos_5="", status_5="-", pos_6="2")
+        self.assertEqual(self._results(), [(2, 3, 2, "classified", 0)])
+
+    def test_a_fastest_lap_can_be_taken_off_again(self):
+        self._save(pos_5="1", pos_6="2", fastest_lap="5")
+        self.assertEqual(self._results()[0][4], 1)
+        self.assertIn('name="fastest_lap" value="0"', self._html(self.URL))
+        self._save(pos_5="1", pos_6="2", fastest_lap="0")
+        self.assertEqual([r[4] for r in self._results()], [0, 0])
+
+    # -- what looks wrong ------------------------------------------------
+
+    def test_a_shared_place_is_saved_and_said(self):
+        self._save(pos_5="1", pos_6="1")
+        self.assertEqual(len(self._results()), 2, "nothing typed is thrown away")
+        said = self._flashes()
+        self.assertIn("place 1 is shared by Ada and Bo", said)
+        self.assertIn("tick Dead heat", said)
+        self.assertIn("Look again: place 1 is shared by Ada and Bo", self._html(self.URL))
+
+    def test_a_dead_heat_is_confirmed_and_then_left_alone(self):
+        self._save(pos_5="1", pos_6="1", dead_heat="1")
+        self.assertNotIn("is shared by", self._flashes())
+        self.assertEqual(self.db.execute(
+            "SELECT dead_heat FROM race WHERE id = 3").fetchone()[0], 1)
+        self.assertEqual(ifma_app.round_problems(self.db, 3), [])
+        self.assertNotIn("shared", " ".join(
+            m["text"] for m in ifma_app.season_end_missing(self.db, 3)))
+        self.assertRegex(self._html(self.URL), r'name="dead_heat" value="1" checked')
+
+    def test_no_winner_and_a_gap_are_said(self):
+        self._save(pos_5="2", pos_6="4")
+        said = self._flashes()
+        self.assertIn("nobody is first", said)
+        self.assertIn("no driver in place 3", said)
+
+    # -- totals are rebuilt at once --------------------------------------
+
+    def test_career_totals_and_licences_follow_the_save(self):
+        stat = lambda col, did=1: self.db.execute(
+            "SELECT %s FROM driver WHERE id = ?" % col, (did,)).fetchone()[0]
+        with ifma_app.app.test_request_context():
+            ifma_app.recompute_totals()
+            ifma_app.get_flask_db().commit()
+        wins, slp = stat("stat_wins"), stat("total_slp")
+        lineage = self.db.execute("SELECT stat_total_wins FROM franchise WHERE id = 1").fetchone()[0]
+        self._save(pos_5="1", pos_6="2")
+        self.assertEqual(stat("stat_wins"), wins + 1)
+        self.assertGreater(stat("total_slp"), slp)
+        self.assertEqual(self.db.execute(
+            "SELECT stat_total_wins FROM franchise WHERE id = 1").fetchone()[0], lineage + 1)
+        # And back again when the win is corrected to a second place.
+        self._save(pos_5="2", pos_6="1")
+        self.assertEqual(stat("stat_wins"), wins)
+        self.assertEqual(stat("stat_wins", 2), 1)
+        self.assertRegex(self._html(self.URL), r'class="t-right t-num rrg-slp"[^>]*>\d')
+
+    # -- the round's own conditions --------------------------------------
+
+    def test_weather_as_it_was_typed_is_not_rewritten_by_a_save(self):
+        self.db.execute("UPDATE race SET weather_tag = 'L. Rain - Dawn' WHERE id = 3")
+        self.db.commit()
+        html = self._html(self.URL)
+        _links, forms = page_checks.read_page(html)
+        form = next(f for f in forms if f["action"].endswith("/results/save"))
+        page_checks.post_back(self.client, form["action"], form)
+        row = self.db.execute("SELECT weather_tag, time_of_day FROM race WHERE id = 3").fetchone()
+        self.assertEqual((row["weather_tag"], row["time_of_day"]), ("L. Rain - Dawn", None))
+        # Choosing another one is a change, and is written.
+        self._save(weather_tag="Clear", time_of_day="Night")
+        row = self.db.execute("SELECT weather_tag, time_of_day FROM race WHERE id = 3").fetchone()
+        self.assertEqual((row["weather_tag"], row["time_of_day"]), ("Clear", "Night"))
+
+    def test_the_page_does_not_open_on_a_cancelled_round(self):
+        self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                        "VALUES (31, 3, 1, 2)")
+        self.db.execute("UPDATE race SET is_cancelled = 1 WHERE id = 3")
+        self.db.commit()
+        html = self._html(self.URL)
+        self.assertIn('name="race_id" value="31"', html)
+        self.assertRegex(html, r'class="rr-chip\s+off"')
+
+    # -- where a driver started -----------------------------------------
+
+    def test_an_era_that_tracks_nothing_asks_for_no_start(self):
+        html = self._html(self.URL)
+        self.assertNotIn('name="start_', html)
+        self.assertNotIn('name="pole"', html)
+        # ...and a save leaves a stored start where it is.
+        self._save(pos_5="1")
+        self.db.execute("UPDATE race_result SET start_position = 4 WHERE race_id = 3")
+        self.db.commit()
+        self._save(pos_5="1")
+        self.assertEqual(self.db.execute(
+            "SELECT start_position FROM race_result WHERE race_id = 3").fetchone()[0], 4)
+
+    def test_an_era_that_tracks_qualifying_asks_where_each_driver_started(self):
+        self.db.execute("UPDATE era SET track_qualifying = 1 WHERE id = 1")
+        self.db.commit()
+        html = self._html(self.URL)
+        self.assertIn('name="start_5"', html)
+        self.assertIn('id="qe-grid"', html)
+        self._save(pos_5="1", start_5="3", start_6="1")
+        rows = {r["driver_id"]: r["start_position"] for r in self.db.execute(
+            "SELECT * FROM race_result WHERE race_id = 3")}
+        self.assertEqual(rows, {1: 3}, "Bo has no finish and no status, so no row to keep a start on")
+
+    def test_an_era_that_tracks_poles_asks_for_the_pole_sitter_alone(self):
+        self.db.execute("UPDATE era SET track_poles = 1 WHERE id = 1")
+        self.db.commit()
+        html = self._html(self.URL)
+        self.assertIn('name="pole" value="6"', html)
+        self.assertIn('id="qe-pole"', html)
+        self.assertNotIn('name="start_', html)
+        self._save(pos_5="1", pos_6="2", pole="6")
+        rows = {r["driver_id"]: r["start_position"] for r in self.db.execute(
+            "SELECT * FROM race_result WHERE race_id = 3")}
+        self.assertEqual(rows, {1: None, 2: 1})
+        self.assertRegex(self._html(self.URL), r'name="pole" value="6" class="rr-pole" tabindex="-1"\s+checked')
 
 
 class TestTemplatesCompile(unittest.TestCase):

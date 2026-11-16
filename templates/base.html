@@ -2252,11 +2252,54 @@ a.card.st, a.card.st:visited { color: inherit; text-decoration: none; }
 .rrg input:focus, .rrg select:focus { outline: none;
   border-color: var(--accent); box-shadow: var(--focus-ring); }
 .rrg input::placeholder { color: var(--text-3); }
-.rrg input[type="radio"] { width: auto; height: auto; }
-/* The offence and its circumstances share one cell: the picker on top,
-   the note under it. The note is the reason race_result.penalty exists. */
-.rrg .pen-pick + .pen-note { margin-top: 4px; height: 26px; font-size: 11.5px; }
+.rrg input[type="radio"] { width: auto; height: auto; accent-color: #ff2d96; }
 .rrg td { vertical-align: middle; }
+/* Every column has a width, so no field is laid over the next. The note
+   box was 154px wide in a column with 15px left for it and lay across the
+   two boxes to its right; Status was cut to "- Not en". */
+.rrg .rrg-no { width: 46px; }
+.rrg .rrg-pos { width: 84px; }
+.rrg .rrg-status { width: 172px; }
+.rrg .rrg-fl { width: 74px; }
+.rrg .rrg-pen { width: 230px; }
+.rrg .rrg-pts { width: 76px; }
+.rrg .rrg-slp { width: 60px; }
+/* A place is the field typed most: it has an edge you can see. */
+.rrg .rr-pos, .rrg .rr-start { border-color: var(--stroke-hi); background: rgba(0,0,0,.34);
+  font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.rrg .rr-pos.is-dupe { border-color: var(--warn); box-shadow: 0 0 0 2px var(--warn-soft); }
+/* The offence and its circumstances share one cell: the picker on top,
+   the note under it, shown once there is a penalty. */
+.rrg .pen-note { display: none; margin-top: 4px; height: 26px; font-size: 11.5px; }
+.rrg tr.has-pen .pen-note { display: block; }
+.rrg-none { display: block; margin-top: 3px; font-size: 10.5px; font-weight: 500;
+            color: var(--text-3); cursor: pointer; white-space: nowrap; }
+.rrg-none input { vertical-align: -2px; margin-right: 3px; }
+/* Once a round is going in, the rows nobody has entered step back: ten
+   of twenty-two seats stay empty every round. */
+.rrg tbody.some-entered tr.is-empty td { opacity: .5; }
+.rrg tbody.some-entered tr.is-empty:hover td,
+.rrg tbody.some-entered tr.is-empty:focus-within td { opacity: 1; }
+.rr-chip.off { opacity: .45; }
+.rr-chip.off b { text-decoration: line-through; }
+.rr-order { margin: 0 0 0 auto; }
+.rr-order .tab-btn { border: 0; cursor: pointer; font-family: inherit; }
+/* The foot of the grid follows the reader: twenty-two rows put the Save
+   button a screen and a half away. Opaque, because rows scroll under it. */
+.rr-foot { position: sticky; bottom: 0; z-index: 5; padding: 12px 28px 14px;
+           border-top: 1px solid var(--hairline);
+           background: linear-gradient(180deg, rgba(18,20,30,.94), rgba(14,16,24,.98));
+           display: flex; flex-direction: column; gap: 8px; }
+.rr-warn { font-size: 13px; color: #ffd39c; }
+.rr-dead { margin: 0; }
+.rr-dead span { font-size: 13px; color: var(--text-1); }
+/* Quick entry: the line of car numbers that fills the grid. */
+.qe-grid { display: grid; gap: 14px; grid-template-columns: 2fr 1fr 1fr; }
+.qe-grid .qe-wide { grid-column: span 1; }
+.qe-grid input { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.qe-foot { display: flex; align-items: center; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
+.qe-bad { color: #ffa0a8; }
+@media (max-width: 900px) { .qe-grid { grid-template-columns: 1fr; } }
 
 /* ── Weather and time chips ──────────────────────────────────────
    Two small glyphs in the head of a results column. They carry a
@@ -4456,6 +4499,27 @@ if (menuBtn) menuBtn.addEventListener('click', function () {
 });
 
 /* Confirm destructive submits */
+/* ═══ Unsaved work ═════════════════════════════════════════════════
+   A form that has been typed in and not saved asks before the page is
+   left. A typed round - twenty-two rows - used to vanish on a click of
+   another round's chip. Any form marked data-guard, and every edit form
+   (.fcard), is watched; saving clears it. A script that fills fields
+   itself calls window.ifmaDirty(), since that fires no input event. */
+(function () {
+  var dirty = false;
+  document.querySelectorAll('form[data-guard], .fcard form[method="post"]').forEach(function (f) {
+    f.addEventListener('input', function () { dirty = true; });
+    f.addEventListener('change', function () { dirty = true; });
+    f.addEventListener('submit', function () { dirty = false; });
+  });
+  window.ifmaDirty = function () { dirty = true; };
+  window.addEventListener('beforeunload', function (e) {
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();
+
 document.querySelectorAll('form[data-confirm]').forEach(function (f) {
   f.addEventListener('submit', function (e) {
     if (!window.confirm(f.getAttribute('data-confirm'))) e.preventDefault();

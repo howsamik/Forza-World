@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "_components.html" as ui with context %}
-{% block title %}{{ season.champ_name }} S{{ season.season_number }} — enter results{% endblock %}
+{% block title %}{{ season.champ_name }} S{{ season.season_number }} · enter results{% endblock %}
 {% block page %}
 
 {% set lg = LEAGUES.get(season.champ_tier, LEAGUES[3]) %}
@@ -10,25 +10,23 @@
 
 <header class="page-head reveal" style="--accent: {{ accent }}; --tone: {{ accent }}">
   <div>
-    <div class="eyebrow"><i class="tone-dot"></i> {{ season.champ_name }} · {{ season.era_name }}</div>
-    <h1 class="page-title">Season {{ season.season_number }} — enter results</h1>
-    <p class="page-sub">One round at a time. The grid is pre-filled with whatever is
-      already recorded, so clearing a row removes that result. Points come from this
-      season's scheme: {{ scheme | join(', ') }}.</p>
+    <h1 class="page-title" data-crumb="{{ season.champ_name }} S{{ season.season_number }} · results">Enter results</h1>
+    <p class="page-sub">{{ season.champ_name }} season {{ season.season_number }}, one round at a time.
+      Points: {{ scheme | join(', ') }}.</p>
   </div>
   <div class="head-actions">
-    <a class="btn btn-ghost" href="{{ url_for('list_races', season_id=season.id) }}"><svg><use href="#i-flag"/></svg>Manage rounds</a>
+    <a class="btn btn-ghost" href="{{ url_for('season_manage', sid=season.id) }}#calendar"><svg><use href="#i-gear"/></svg>Manage season</a>
   </div>
 </header>
 
 {% if rounds %}
-{#  The rail. Switching round was the expensive part of the old page —
-    it meant going back through a list of every result in the database.  #}
+{#  The rail. Every round is one click from every other; a chip says which
+    round, which circuit, and whether anything is recorded yet.  #}
 <div class="rr-rail reveal" role="tablist" aria-label="Rounds">
   {% for r in rounds %}
-  <a class="rr-chip {{ 'on' if race and r.id == race.id }} {{ 'filled' if r.filled }}"
+  <a class="rr-chip {{ 'on' if race and r.id == race.id }} {{ 'filled' if r.filled }}{{ ' off' if r.is_cancelled }}"
      href="{{ url_for('season_results', sid=season.id, race_id=r.id) }}"
-     title="{{ r.circuit_name }}{{ ' · ' ~ r.filled ~ ' entries' if r.filled else ' · nothing recorded' }}">
+     title="{{ r.circuit_name }}{{ ' · cancelled' if r.is_cancelled else (' · ' ~ r.filled ~ ' entries' if r.filled else ' · nothing recorded') }}">
     <b>{{ r.round_number }}</b><span>{{ r.gp_tag or r.circuit_name }}</span>
   </a>
   {% endfor %}
@@ -36,8 +34,62 @@
 {% endif %}
 
 {% if race %}
-<form method="post" action="{{ url_for('save_season_results', sid=season.id) }}">
+{#  data-guard: leaving with something typed and not saved asks first. A
+    typed round used to vanish on a click of another round's chip.  #}
+<form method="post" id="rr-form" data-guard action="{{ url_for('save_season_results', sid=season.id) }}">
   <input type="hidden" name="race_id" value="{{ race.id }}">
+
+  {% if race.is_cancelled %}
+  <div class="scope-bar reveal">
+    <span class="scope-l"><i class="tone-dot"></i> Round {{ race.round_number }} is marked cancelled</span>
+    <span>It was on the calendar and never run, so it has no results.</span>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('season_manage', sid=season.id) }}#calendar">Change that on the calendar</a>
+  </div>
+  {% endif %}
+
+  {% if grid %}
+  {#  Quick entry. The game's result screen lists drivers first to last;
+      the grid below lists them by team. Typing the car numbers in the
+      order they finished fills the grid, and the grid is what is saved:
+      none of these boxes has a name, so none of them is posted.  #}
+  <div class="card reveal qe" style="margin-bottom:16px">
+    <div class="card-head">
+      <div class="card-title"><svg><use href="#i-bolt"/></svg>Quick entry</div>
+      <span class="sort-note">Car numbers in the order they finished, as the result screen lists them</span>
+    </div>
+    <div class="card-pad" style="padding-top:6px">
+      <div class="qe-grid">
+        <div class="field qe-wide">
+          <label for="qe-order">Finishing order</label>
+          <input id="qe-order" type="text" autocomplete="off" autofocus placeholder="14 24 97 12 …">
+        </div>
+        <div class="field">
+          <label for="qe-dnf">Did not finish</label>
+          <input id="qe-dnf" type="text" autocomplete="off" placeholder="45 23">
+        </div>
+        <div class="field">
+          <label for="qe-fl">Fastest lap</label>
+          <input id="qe-fl" type="text" autocomplete="off" placeholder="24">
+        </div>
+        {% if season.track_qualifying %}
+        <div class="field qe-wide">
+          <label for="qe-grid">Starting grid</label>
+          <input id="qe-grid" type="text" autocomplete="off" placeholder="pole first">
+        </div>
+        {% elif season.track_poles %}
+        <div class="field">
+          <label for="qe-pole">Pole</label>
+          <input id="qe-pole" type="text" autocomplete="off" placeholder="24">
+        </div>
+        {% endif %}
+      </div>
+      <div class="qe-foot">
+        <button class="btn btn-ghost" type="button" id="qe-fill"><svg><use href="#i-check"/></svg>Fill the grid</button>
+        <span class="hint" id="qe-msg" role="status" style="margin:0">Separate numbers with spaces. The first letters of a name work too; separate names with commas.</span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 
   <div class="card reveal" style="margin-bottom:16px">
     <div class="card-head">
@@ -74,7 +126,7 @@
           </select>
           {% if race.weather_tag and read_weather(race.weather_tag)[1] != race.weather_tag %}
           <div class="hint">Recorded as “{{ race.weather_tag }}”, read as
-            {{ read_weather(race.weather_tag)[1] }}. Saving rewrites it to the tidy form.</div>
+            {{ read_weather(race.weather_tag)[1] }}. It is rewritten only if you choose another.</div>
           {% endif %}
         </div>
         <div class="field">
@@ -95,35 +147,62 @@
     <div class="card-head">
       <div class="card-title"><svg><use href="#i-result"/></svg>Result grid</div>
       <span class="sort-note">{{ grid | length }} seats{{ ' · fastest lap point is on' if scoring[0] }}{{ ' · ban at ' ~ threshold ~ ' penalty points' if threshold }}</span>
+      {% if grid %}
+      <span class="tabs rr-order" role="group" aria-label="Order of the rows">
+        <button type="button" class="tab-btn active" data-order="team">By team</button>
+        <button type="button" class="tab-btn" data-order="finish">By finish</button>
+      </span>
+      {% endif %}
     </div>
     {% if grid %}
+    {% set has_fl = grid | map(attribute='r') | select | selectattr('fastest_lap') | list | length > 0 %}
     <div class="table-wrap">
       <table class="tbl rrg">
         <thead><tr>
-          <th style="width:46px">No.</th>
+          <th class="rrg-no">No.</th>
           <th>Driver</th>
           <th>Team</th>
-          <th style="width:82px">Finish</th>
-          <th style="width:130px">Status</th>
-          <th class="t-center" style="width:52px" title="Only one driver can hold it">FL</th>
-          <th style="width:190px">Penalty</th>
-          <th style="width:76px" title="Filled in from the penalty; change it for a one-off">P pts</th>
-          <th style="width:88px">SLP</th>
+          {% if season.track_qualifying %}<th class="rrg-pos" title="Where the driver started. 1 is pole.">Start</th>
+          {% elif season.track_poles %}<th class="rrg-fl t-center" title="Who started from pole">Pole
+            <label class="rrg-none" title="No pole recorded"><input type="radio" name="pole" value="0" tabindex="-1"
+                   {{ 'checked' if not (grid | map(attribute='r') | select | selectattr('start_position', 'equalto', 1) | list) }}> none</label></th>{% endif %}
+          <th class="rrg-pos">Finish</th>
+          <th class="rrg-status">Status</th>
+          <th class="rrg-fl t-center" title="Only one driver can hold it">FL
+            {#  A radio cannot be unticked, so a fastest lap marked by
+                mistake could not be taken off again. "none" takes it off.  #}
+            <label class="rrg-none" title="Nobody: no fastest lap recorded"><input type="radio" name="fastest_lap" value="0" tabindex="-1"
+                   {{ 'checked' if not has_fl }}> none</label></th>
+          <th class="rrg-pen">Penalty</th>
+          <th class="rrg-pts" title="Filled in from the penalty; change it for a one-off">P pts</th>
+          <th class="rrg-slp t-right" title="Super Licence points for this result. The app works them out; they are not typed.">SLP</th>
         </tr></thead>
         <tbody>
           {% for g in grid %}
           {% set c = g.c %}{% set r = g.r %}
-          <tr class="livery" style="--cp:{{ livery(c.color_primary, c.team_name) }}">
-            <td class="t-num">{{ c.number or '—' }}</td>
+          {% set penalised = r and (r.penalty_kind_id or r.penalty or r.penalty_pts) %}
+          <tr class="livery{{ ' has-pen' if penalised }}" style="--cp:{{ livery(c.color_primary, c.team_name) }}"
+              data-cid="{{ c.contract_id }}" data-i="{{ loop.index0 }}"
+              data-number="{{ c.number if c.number is not none else '' }}" data-name="{{ c.driver_name | lower }}">
+            <td class="t-num">{{ c.number if c.number is not none else '—' }}</td>
             <td class="t-strong">{{ c.driver_name }}</td>
             {#  The tint stops here. Everything to the right is a field,
                 and a coloured wash behind an input makes it unreadable.  #}
             <td class="fade">{{ c.entry_name or c.team_name }}</td>
-            <td class="pc"><input type="number" name="pos_{{ c.contract_id }}" min="1" max="40"
+            {% if season.track_qualifying %}
+            <td class="pc"><input type="number" name="start_{{ c.contract_id }}" min="1" max="60" class="rr-start"
+                       value="{{ r.start_position if r and r.start_position is not none else '' }}"
+                       aria-label="Starting position of {{ c.driver_name }}"></td>
+            {% elif season.track_poles %}
+            <td class="t-center pc"><input type="radio" name="pole" value="{{ c.contract_id }}" class="rr-pole" tabindex="-1"
+                       {{ 'checked' if r and r.start_position == 1 }}
+                       aria-label="Pole: {{ c.driver_name }}"></td>
+            {% endif %}
+            <td class="pc"><input type="number" name="pos_{{ c.contract_id }}" min="1" max="60" class="rr-pos"
                        value="{{ r.finish_position if r and r.finish_position is not none else '' }}"
-                       aria-label="Finish position for {{ c.driver_name }}"></td>
+                       aria-label="Finishing position of {{ c.driver_name }}"></td>
             <td class="pc">
-              <select name="status_{{ c.contract_id }}" aria-label="Status for {{ c.driver_name }}">
+              <select name="status_{{ c.contract_id }}" class="rr-status" aria-label="Status of {{ c.driver_name }}">
                 <option value="-">— Not entered —</option>
                 {% for key, label, tip in STATUSES %}{% if key != 'none' %}
                 <option value="{{ key }}" title="{{ tip }}"
@@ -132,19 +211,18 @@
               </select>
             </td>
             <td class="t-center pc">
-              <input type="radio" name="fastest_lap" value="{{ c.contract_id }}"
+              <input type="radio" name="fastest_lap" value="{{ c.contract_id }}" class="rr-fl" tabindex="-1"
                      {{ 'checked' if r and r.fastest_lap }}
-                     style="accent-color:#ff2d96" aria-label="Fastest lap: {{ c.driver_name }}">
+                     aria-label="Fastest lap: {{ c.driver_name }}">
             </td>
-            {#  Pick the offence and the points follow from it. The
-                number stays editable for a one-off that differs from the
-                tariff, and whatever is in it is what gets stored. The
-                note is the circumstances, and it is the reason the
-                `penalty` column exists - deleting this input is how the
-                first version of this grid came to NULL that column on
-                every save.  #}
-            <td class="pc">
-              <select class="pen-pick" name="penkind_{{ c.contract_id }}"
+            {#  Pick the offence and the points follow from it. The note is
+                the circumstances, and it is the reason the `penalty`
+                column exists. It sits UNDER the picker and only shows once
+                there is a penalty: it used to lie across the next two
+                boxes. The penalty fields are out of the Tab order until a
+                penalty is chosen - most rows never have one.  #}
+            <td class="pc rrg-pen">
+              <select class="pen-pick" name="penkind_{{ c.contract_id }}" tabindex="-1"
                       data-pts="#penpts-{{ c.contract_id }}"
                       aria-label="Penalty for {{ c.driver_name }}">
                 <option value="">— None —</option>
@@ -155,58 +233,248 @@
                 {% endfor %}
                 {% if r and r.penalty_kind_id and r.penalty_kind_id not in penalties | map(attribute='id') | list %}
                 {#  An archived offence stays selectable on the result that
-                    already carries it, or saving the round would drop it.
-                    It carries the points the result was given, so the
-                    picker treats them as this row's tariff instead of
-                    finding none and leaving the box alone.  #}
+                    already carries it, or saving the round would drop it.  #}
                 <option value="{{ r.penalty_kind_id }}" data-points="{{ r.penalty_pts }}"
                         selected>(archived penalty)</option>
                 {% endif %}
               </select>
-              <input class="pen-note" type="text" name="pen_{{ c.contract_id }}"
-                     placeholder="note (optional)" value="{{ r.penalty or '' if r else '' }}"
+              <input class="pen-note" type="text" name="pen_{{ c.contract_id }}" {{ '' if penalised else 'tabindex=-1' }}
+                     placeholder="what happened (optional)" value="{{ r.penalty or '' if r else '' }}"
                      aria-label="Penalty note for {{ c.driver_name }}">
             </td>
             {#  A stored 0 has to render as "0". An empty box means "take
                 the tariff", so rendering 0 as empty turned a deliberate
-                no-points penalty into the full tariff on the next save of
-                that round - even a save that touched a different driver. #}
-            <td class="pc"><input type="number" id="penpts-{{ c.contract_id }}"
-                       name="penpts_{{ c.contract_id }}" min="0" max="99"
+                no-points penalty into the full tariff on the next save.  #}
+            <td class="pc"><input type="number" id="penpts-{{ c.contract_id }}" {{ '' if penalised else 'tabindex=-1' }}
+                       name="penpts_{{ c.contract_id }}" min="0" max="99" class="rr-penpts"
                        value="{{ r.penalty_pts if r and (r.penalty_pts or r.penalty_kind_id or r.penalty) else '' }}"
                        aria-label="Penalty points for {{ c.driver_name }}"></td>
-            <td class="pc"><input type="number" name="slp_{{ c.contract_id }}" step="0.1"
-                       value="{{ r.slp_gained or '' if r else '' }}"
-                       aria-label="SLP for {{ c.driver_name }}"></td>
+            <td class="t-right t-num rrg-slp" title="Worked out by the app when the round is saved">{% if r %}{{ '%g' | format(r.slp_gained or 0) }}{% else %}<span class="fade">—</span>{% endif %}</td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-    <div class="card-pad form-actions" style="padding-top:12px">
-      <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save round {{ race.round_number }}</button>
-      {% if next_round %}
-      <button class="btn btn-ghost" type="submit" name="go" value="{{ next_round.id }}">
-        Save and go to round {{ next_round.round_number }}</button>
-      {% endif %}
-      <a class="btn btn-ghost" href="{{ url_for('season_detail', sid=season.id) }}">Done</a>
-      <span class="hint" style="margin-left:auto">Clearing every field on a row deletes
-        that result. Only one driver can hold the fastest lap.</span>
+    <div class="rr-foot">
+      {#  What looks wrong, said while it is being typed and again after a
+          save. A shared place is a slip unless it is ticked as a dead heat.  #}
+      <div class="rr-warn" id="rr-warn" role="status"{{ '' if problems else ' hidden' }}>{{ ('Look again: ' ~ (problems | join('; ')) ~ '.') if problems }}</div>
+      <label class="check-row rr-dead" id="rr-dead"{{ '' if race.dead_heat or problems else ' hidden' }}>
+        <input type="checkbox" name="dead_heat" value="1" {{ 'checked' if race.dead_heat }}>
+        <span>Dead heat: the drivers on a shared place finished level</span></label>
+      <div class="form-actions" style="margin:0">
+        <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>Save round {{ race.round_number }}</button>
+        {% if next_round %}
+        <button class="btn btn-ghost" type="submit" name="go" value="{{ next_round.id }}">
+          Save and go to round {{ next_round.round_number }}</button>
+        {% endif %}
+        <button class="btn btn-ghost" type="submit" name="go" value="done">Save and close</button>
+        <span class="hint" style="margin:0 0 0 auto">Emptying a row removes that result. Up, Down and Enter move between rows.</span>
+      </div>
     </div>
     {% else %}
     <div class="empty"><svg><use href="#i-helmet"/></svg><br>
-      No drivers under contract for this season — there is nothing to fill in.<br>
+      No drivers under contract for this season, so there is nothing to fill in.<br>
       A driver signs for a constructor's entry in the season: open the entry from the
       <a href="{{ url_for('season_detail', sid=season.id) }}">season page</a> and use Sign a driver,
       or go to <a href="{{ url_for('list_contracts') }}">Contracts</a>.</div>
     {% endif %}
   </div>
 </form>
+
+<script>
+/* The results grid: quick entry, live warnings, the keyboard, row order.
+   The grid's own fields are what is posted; everything here only fills
+   or reads them. */
+(function () {
+  var form = document.getElementById('rr-form');
+  if (!form) return;
+  var body = form.querySelector('table.rrg tbody');
+  if (!body) return;
+  var rows = [].slice.call(body.querySelectorAll('tr[data-cid]'));
+  var warn = document.getElementById('rr-warn');
+  var dead = document.getElementById('rr-dead');
+  var msg = document.getElementById('qe-msg');
+  function q(row, sel) { return row.querySelector(sel); }
+  function dirty() { if (window.ifmaDirty) window.ifmaDirty(); }
+
+  /* ── Quick entry ─────────────────────────────────────────────── */
+  function tokens(text) {
+    text = (text || '').trim();
+    if (!text) return [];
+    return (/[,;\n]/.test(text) ? text.split(/[,;\n]+/) : text.split(/\s+/))
+      .map(function (t) { return t.trim(); }).filter(Boolean);
+  }
+  /* A token is a car number, or the first letters of a name or of any
+     word in one. It has to fit exactly one driver. */
+  function find(tok, problems) {
+    var hits;
+    if (/^\d+$/.test(tok)) {
+      hits = rows.filter(function (r) { return r.dataset.number === String(parseInt(tok, 10)); });
+    } else {
+      var t = tok.toLowerCase();
+      hits = rows.filter(function (r) {
+        var n = r.dataset.name;
+        return n.indexOf(t) === 0 || n.split(/\s+/).some(function (w) { return w.indexOf(t) === 0; });
+      });
+    }
+    if (hits.length === 1) return hits[0];
+    problems.push(hits.length ? '"' + tok + '" fits ' + hits.length + ' drivers'
+                              : 'no driver for "' + tok + '"');
+    return null;
+  }
+  function box(id) { var el = document.getElementById(id); return el ? el.value : ''; }
+  function say(text, bad) {
+    if (!msg) return;
+    msg.textContent = text;
+    msg.classList.toggle('qe-bad', !!bad);
+  }
+  function fill() {
+    var problems = [];
+    function list(id) {
+      return tokens(box(id)).map(function (t) { return find(t, problems); });
+    }
+    var order = list('qe-order'), dnf = list('qe-dnf'), fl = list('qe-fl');
+    var gridline = list('qe-grid'), pole = list('qe-pole');
+    var seen = [];
+    order.concat(dnf).forEach(function (r) {
+      if (!r) return;
+      if (seen.indexOf(r) !== -1) problems.push(q(r, '.t-strong').textContent + ' is listed twice');
+      seen.push(r);
+    });
+    if (fl.length > 1) problems.push('only one driver can hold the fastest lap');
+    if (pole.length > 1) problems.push('only one driver can start from pole');
+    if (problems.length) { say('Nothing was filled: ' + problems.join('; ') + '.', true); return; }
+    if (!order.length && !dnf.length && !fl.length && !gridline.length && !pole.length) {
+      say('Type the car numbers in the order they finished first.', true); return;
+    }
+    /* A finishing order replaces the round: every row is emptied first,
+       or a driver left over from an earlier attempt keeps an old place. */
+    if (order.length || dnf.length) {
+      rows.forEach(function (r) { q(r, '.rr-pos').value = ''; q(r, '.rr-status').value = '-'; });
+      order.forEach(function (r, i) { q(r, '.rr-pos').value = i + 1; q(r, '.rr-status').value = 'classified'; });
+      dnf.forEach(function (r) { q(r, '.rr-status').value = 'DNF'; });
+    }
+    if (fl.length) q(fl[0], '.rr-fl').checked = true;
+    if (gridline.length) {
+      rows.forEach(function (r) { var s = q(r, '.rr-start'); if (s) s.value = ''; });
+      gridline.forEach(function (r, i) { var s = q(r, '.rr-start'); if (s) s.value = i + 1; });
+    }
+    if (pole.length && q(pole[0], '.rr-pole')) q(pole[0], '.rr-pole').checked = true;
+    dirty();
+    refresh();
+    setOrder('finish');
+    var bits = [];
+    if (order.length) bits.push(order.length + ' finisher' + (order.length === 1 ? '' : 's'));
+    if (dnf.length) bits.push(dnf.length + ' did not finish');
+    if (fl.length) bits.push('fastest lap ' + q(fl[0], '.t-strong').textContent);
+    if (gridline.length) bits.push('a starting grid of ' + gridline.length);
+    if (pole.length) bits.push('pole ' + q(pole[0], '.t-strong').textContent);
+    say('Filled: ' + bits.join(', ') + '. Check it, then save.', false);
+    var save = form.querySelector('.rr-foot .btn-primary');
+    if (save) save.focus();
+  }
+  var fillBtn = document.getElementById('qe-fill');
+  if (fillBtn) fillBtn.addEventListener('click', fill);
+  ['qe-order', 'qe-dnf', 'qe-fl', 'qe-grid', 'qe-pole'].forEach(function (id) {
+    var el = document.getElementById(id);
+    /* Enter in a quick-entry box fills the grid; it must not submit a
+       round that has not been looked at. */
+    if (el) el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); fill(); }
+    });
+  });
+
+  /* ── What looks wrong, while it is typed ─────────────────────── */
+  function refresh() {
+    var byPos = {}, any = false;
+    rows.forEach(function (r) {
+      var pos = q(r, '.rr-pos'), st = q(r, '.rr-status').value;
+      var entered = pos.value !== '' || st !== '-';
+      any = any || entered;
+      r.classList.toggle('is-empty', !entered);
+      pos.classList.remove('is-dupe');
+      if (pos.value !== '' && (st === '-' || st === 'classified')) {
+        (byPos[pos.value] = byPos[pos.value] || []).push(r);
+      }
+      r.classList.toggle('has-pen', q(r, '.pen-pick').value !== ''
+                         || q(r, '.pen-note').value !== '' || q(r, '.rr-penpts').value !== '');
+      var tab = r.classList.contains('has-pen') ? '0' : '-1';
+      q(r, '.pen-note').tabIndex = tab; q(r, '.rr-penpts').tabIndex = tab;
+    });
+    body.classList.toggle('some-entered', any);
+    var notes = [], shared = false;
+    var places = Object.keys(byPos).map(Number).sort(function (a, b) { return a - b; });
+    places.forEach(function (p) {
+      if (byPos[p].length > 1) {
+        shared = true;
+        byPos[p].forEach(function (r) { q(r, '.rr-pos').classList.add('is-dupe'); });
+        notes.push('place ' + p + ' is shared by ' + byPos[p].map(function (r) {
+          return q(r, '.t-strong').textContent; }).join(' and '));
+      }
+    });
+    if (places.length && places[0] !== 1) notes.push('nobody is first');
+    var expect = 1, gaps = [];
+    places.forEach(function (p) {
+      while (expect < p) { if (expect !== 1) gaps.push(expect); expect++; }
+      expect = p + byPos[p].length;
+    });
+    if (gaps.length) notes.push('no driver in place ' + gaps.slice(0, 6).join(', '));
+    var ticked = dead && dead.querySelector('input').checked;
+    if (shared && ticked) notes = notes.filter(function (n) { return n.indexOf('is shared by') === -1; });
+    if (warn) {
+      warn.hidden = !notes.length;
+      warn.textContent = notes.length ? 'Look again: ' + notes.join('; ') + '.' : '';
+    }
+    if (dead) dead.hidden = !(shared || ticked);
+  }
+  form.addEventListener('input', refresh);
+  form.addEventListener('change', refresh);
+
+  /* ── The keyboard: Up, Down and Enter walk a column ──────────── */
+  body.addEventListener('keydown', function (e) {
+    var el = e.target;
+    if (!el.matches('.rr-pos, .rr-start')) return;
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+    e.preventDefault();                       /* no stepping the number, no submit */
+    var kind = el.classList.contains('rr-pos') ? '.rr-pos' : '.rr-start';
+    var order = [].slice.call(body.querySelectorAll('tr[data-cid]'));
+    var i = order.indexOf(el.closest('tr'));
+    var next = order[i + (e.key === 'ArrowUp' ? -1 : 1)];
+    if (next) { var t = q(next, kind); t.focus(); t.select(); }
+  });
+
+  /* ── Row order: by team, as the grid is set out, or by finish ── */
+  function setOrder(how) {
+    var sorted = rows.slice();
+    if (how === 'finish') {
+      var rank = function (r) {
+        var p = parseInt(q(r, '.rr-pos').value, 10), st = q(r, '.rr-status').value;
+        if (!isNaN(p) && (st === '-' || st === 'classified')) return p;
+        if (st !== '-') return 500;           /* retired, disqualified */
+        return 900;                           /* not entered */
+      };
+      sorted.sort(function (a, b) { return rank(a) - rank(b) || a.dataset.i - b.dataset.i; });
+    } else {
+      sorted.sort(function (a, b) { return a.dataset.i - b.dataset.i; });
+    }
+    sorted.forEach(function (r) { body.appendChild(r); });
+    form.querySelectorAll('.rr-order .tab-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.order === how);
+    });
+  }
+  form.querySelectorAll('.rr-order .tab-btn').forEach(function (b) {
+    b.addEventListener('click', function () { setOrder(b.dataset.order); });
+  });
+
+  refresh();
+})();
+</script>
 {% else %}
 <div class="card reveal">
   <div class="empty"><svg><use href="#i-flag"/></svg><br>
     This season has no rounds yet.<br>
-    <a href="{{ url_for('list_races', season_id=season.id) }}" style="color:var(--a3)">Add the calendar</a> first.</div>
+    <a href="{{ url_for('season_manage', sid=season.id) }}#calendar" style="color:var(--a3)">Build the calendar</a> first.</div>
 </div>
 {% endif %}
 

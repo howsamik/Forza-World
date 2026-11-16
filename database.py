@@ -897,6 +897,15 @@ def _migrate(conn, cur):
         # the weather, which no count could read: the dashboard said
         # "1 to fill" about Formula X season 6 round 25 for good.
         ("race",       "is_cancelled",     "INTEGER NOT NULL DEFAULT 0"),
+        # Two drivers on one finishing place in this round is meant: they
+        # finished level. Without the mark a shared place is reported as a
+        # slip to correct. Formula X season 7 round 14 is the one the
+        # history really has.
+        ("race",       "dead_heat",        "INTEGER NOT NULL DEFAULT 0"),
+        # Where the driver started. Position 1 is pole. Empty for every
+        # result recorded before the era switches for qualifying and poles
+        # existed; only an era that tracks one of them asks for it.
+        ("race_result", "start_position",  "INTEGER"),
         ("era",        "track_qualifying", "INTEGER NOT NULL DEFAULT 0"),
         ("era",        "track_poles",      "INTEGER NOT NULL DEFAULT 0"),
         ("season",     "spec_induction",   "TEXT"),

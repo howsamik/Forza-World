@@ -23,7 +23,7 @@
 </div>
 
 {% if races %}
-<form method="post">
+<form method="post" data-guard>
   <input type="hidden" name="season_id" value="{{ season_id }}">
   <div class="card reveal">
     <div class="card-head"><div class="card-title"><svg><use href="#i-flag"/></svg>{{ current.champ_name }} · Season {{ current.season_number }}</div>

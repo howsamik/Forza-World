@@ -145,6 +145,49 @@ vocabulary: classified, DNF, DNS, DSQ, DNQ, and "no entry" for anything
 it does not recognise. Disqualified prints DSQ, which is what the rows
 store and what the word means.
 
+**The results screen, as rebuilt on 2026-11-16** (`season_results`,
+`save_season_results`, `season_results.html`). What it holds to:
+
+- **A row is a contract**, and a result is found by driver AND season entry.
+  It used to be found by driver alone: a driver with two seats in a season
+  showed one result on both rows, and saving the round untouched moved a win
+  to the other team. One result a round for a driver; a second is refused by
+  name. Signing a second seat is allowed and said.
+- **Licence points are not a field.** The app works them out, and they are not
+  in the "was this row touched" test. As a field that arrived filled in, an
+  emptied row was left as a ghost: classified, no position, still a start.
+- **Every total is rebuilt after every save** (`recompute_totals()`, a quarter
+  of a second on the full history): career figures, wins, podiums, titles,
+  licences. They were rebuilt only at season end, which no page could reach.
+  The bulk fastest-lap page does the same. `/health` has "Rebuild totals" for
+  totals that went stale another way.
+- **Quick entry**: car numbers in finishing order, the retirements, the
+  fastest lap, and where the era asks, the starting grid or the pole. It only
+  fills the grid; none of its boxes has a `name`, so the grid is still the one
+  thing posted. A finishing order replaces the round: every row is emptied
+  first. A token must fit exactly one driver or nothing is filled.
+- **What looks wrong is said, not refused** (`round_problems()`): a place two
+  drivers share, nobody first, a gap. The page marks it while it is typed and
+  the save says it again. Nothing typed is thrown away.
+- **A dead heat is confirmed, per round** (`race.dead_heat`). Ticked, a shared
+  place is meant and stops being reported. Formula X season 7 round 14 is the
+  one the history has. A version for other people must refuse a shared place
+  instead; that is not built.
+- **A fastest lap can be taken off**: the "none" radio posts 0.
+- **Leaving with typed work asks first** (`data-guard`, and every `.fcard`
+  form; `window.ifmaDirty()` for a script that fills fields). "Done" is "Save
+  and close".
+- **Weather and time are written only when another is chosen.** The boxes
+  open on how the stored text reads, so posting them back used to rewrite
+  "L. Rain" and file a time of day found inside "Clear - Dawn".
+- **The starting position** is `race_result.start_position`, asked for only
+  when the season's era tracks qualifying (a box per row) or poles only (one
+  radio; that driver started first). A start alone is not a result: a driver
+  with no finish and no status has no row to keep it on. An era that tracks
+  neither posts nothing and what is stored is kept.
+- Penalty fields are out of the Tab order until the row has a penalty; Up,
+  Down and Enter walk the Finish column; the foot with Save follows the reader.
+
 **Results are entered against the season.** `/results` listed every
 result in the database with a grid for one race bolted on the side, and
 is deleted along with `/results/add`, `/results/<id>/edit` and
