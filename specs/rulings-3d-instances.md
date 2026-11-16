@@ -97,6 +97,8 @@ Classified: P1 Mark Gemers (House Lotus) · P2 Mark Rosberg (Everest Motorsport)
 - If **Andrew Merimen** took P9: -1 points for Merimen in the round; no final place moves.
 - If **Oliver Bearman** took P9: -1 points for Bearman in the round; no final place moves.
 
+Thirteen drivers are classified in a round with twelve places, so there is no empty place inside the order: if one of the pair was 9th, the four behind (Anthon Kubica P9, Valentino Rossi P10, Lacy Sixth P11, Elliot Higgins P12) were each one place lower and lose a point each. Either way, no final place moves. The other reading: one of the thirteen did not finish (who?).
+
 ### 2.14 · FS S7 round 9, Rush Mountain (year 15) · 7th shared
 
 Classified: P1 Anthon Kubica (Yamaha Racing) · P2 Mark Rosberg (Audi Sport) · P3 Pascal Wehrlein (Quadra) · P4 Daniel Dann (McLaren FSRT) · **P5: empty** · P6 Kamui Kobayashi (Apollo GP) · **P7 Max Goodspeed (Quadra)** · **P7 Oliver Kollar (Team Lotus)** · P8 Peter Ridzon (Nissan Nismo) · P9 Nick Andrew (Hoonigan) · P10 Jaan Mardenborough (Team 6Sense) · P11 Hoki Hoshi (Team Lotus).
@@ -109,8 +111,10 @@ Not classified: Sir John Geilver (DSQ).
 
 Classified: P1 Carlos Alonso (Alfa Romeo) · P2 Daniel Dann (Koenigsegg Ghost FS) · P3 Isaac Hadjar (Quadra) · P4 Scott Mansell (Team 6Sense) · P5 Samuel William Moon (Reeves ARCH Racing) · P6 Michael Andretti (Apollo GP) · P7 Mate Raikönnen (Alfa Romeo) · P8 Max Goodspeed (Quadra) · P9 Damian Walker Jr. (Williams) · **P10 Logan Sargeant (Team 6Sense)** · **P10 Peter Ridzon (Williams)** · P11 Lia Block (Hoonigan).
 
-- If **Logan Sargeant** took P11: -1 points for Sargeant in the round; Yuwan Thayakaran 13→12; Logan Sargeant 12→13.
+- If **Logan Sargeant** took P11: -1 points for Sargeant in the round; he and Yuwan Thayakaran swap 12th/13th.
 - If **Peter Ridzon** took P11: -1 points for Ridzon in the round; no final place moves.
+
+No empty place inside the order: if one of the pair was 11th, Lia Block (P11) was 12th and loses a point. The other reading: one of the twelve did not finish.
 
 ### 2.16 · FS S10 round 12, Lotus Ring (year 18) · 7th shared
 
