@@ -122,6 +122,26 @@
     </div>
   </div>
 
+  {#  Money is a layer on top of the record, and it has never been fed:
+      every salary is 0. Parked, it is still shown where it is stored,
+      and ending a season changes none of it.  #}
+  <div class="card reveal" id="money">
+    <div class="card-head"><div class="card-title"><svg><use href="#i-loan"/></svg>Money</div>
+      <span class="sort-note">Salaries, budgets, loans, prize money and driver value</span></div>
+    <div class="card-pad" style="padding-top:6px">
+      <label class="check-row" style="display:flex">
+        <input type="checkbox" name="money_on" value="1" {{ 'checked' if values.money_on == '1' }}>
+        <span>Run the money rules when a season ends</span>
+      </label>
+      <div class="hint">Off, ending a season touches no budget, salary, loan, prize or driver value:
+        it marks the season finished and rebuilds the totals, nothing more. On, it also takes in
+        sponsor income, repays earlier loans, pays salaries, lifts a driver below 1.5 M to that
+        floor at the team's cost, covers a budget left below zero with an emergency loan, and pays
+        the champion's prize. Either way you are shown every value before it changes. Penalty
+        points and bans are not part of this and always count.</div>
+    </div>
+  </div>
+
   <div class="card reveal">
     <div class="card-head"><div class="card-title"><svg><use href="#i-trophy"/></svg>Champion Rewards by League Level</div></div>
     <div class="card-pad" style="padding-top:6px">

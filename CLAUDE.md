@@ -152,6 +152,16 @@ season page, `penalty_ledger()` for what stands against a driver. Do not write
 a second query for something one of them already answers. Anything that writes
 `race_result` calls `invalidate_standings()`.
 
+**A change that touches many rows is plan, preview, apply, record, undo.**
+The user sees what will change before it does, and the app can reverse exactly
+what it did. Ending a season is the model (`docs/season-cycle.md`): the preview
+runs the real routine inside a savepoint and rolls it back, so it cannot
+disagree with the button. "Carry the grid" follows the same shape.
+
+**Money is parked** (`money_on()`, off by default). An ending touches no
+budget, salary, loan, prize or driver value while it is off. Penalties, bans
+and licence points are not money.
+
 **A message says what kind it is:** `flash(text, "ok" | "warn" | "alert" |
 "info")`. A refusal is "warn", something missing or broken is "alert". A test
 fails on a `flash()` with no kind.
@@ -186,6 +196,7 @@ machine are out of scope unless the user has said yes to that thing.
 |---|---|
 | `docs/model.md` | anything that stores or links a team, a season entry, a lineage, a year; carrying the grid; the calendar |
 | `docs/standings.md` | how places, points, titles or career totals are computed, cached or shown; the results screen |
+| `docs/season-cycle.md` | ending, re-opening or deleting a season; its calendar; a cancelled round; the money switch |
 | `docs/licence.md` | Super Licence points |
 | `docs/penalties.md` | penalty points, the offence catalogue, thresholds, bans |
 | `docs/rules.md` | the rule catalogue, an era's preset, a season's departures, tracking switches |

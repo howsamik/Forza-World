@@ -111,6 +111,22 @@ Tracking section. The recording and the stat columns are not built; see
   reported on both seasons and counted on `/health`, never enforced by
   refusing a contract.
 
+**Ending a season** — **Built** 2026-11-16. From "Manage season"
+(`/<championship>/season<n>/manage`), which holds the tools that change a
+season: its calendar, ending it or re-opening it, deleting it. Ending first
+shows what is missing and every stored value it will change; it then takes a
+labelled snapshot, marks the season finished, rebuilds career totals, title
+counts and licence points, and keeps a record so that "Re-open season" puts
+back exactly what it changed. It files nothing in the newsroom. A season with
+no calendar or no result is refused unless the word END is typed. Money
+effects run only when the money switch in Settings is on (it is off: the
+money layer is parked). Until this, no page could end a season at all.
+
+**The calendar** — **Built** 2026-11-16. One form on Manage season, one row
+per round, and it stays: add, move, remove a round that has no results, or
+mark one cancelled. A cancelled round keeps its column and is left out of
+every count of rounds still to fill.
+
 **Races** — season, circuit, round number in the calendar, lap count, weather,
 time of day, and results. — **Built**
 
@@ -496,8 +512,11 @@ story.
 team), leave sport (driver, track, team), engine change, rule or regulation
 change, info, tech, season end, driver ban, loans, scandal.
 
-**Automatic generation** — **Partial**. Stories are written automatically only
-inside season-end processing. Missing triggers:
+**Automatic generation** — **Missing, on purpose for now.** Until 2026-11-16
+the ending of a season wrote three lines of its own into the newsroom, with no
+masthead, beside the headlines the user wrote. It files nothing now: the app
+will offer DRAFTS after a round is saved ("After the flag", plan package 5B)
+and never publish by itself. The triggers such drafts would cover:
 
 - a driver changes teams
 - a team changes something (engine, colours, name, ownership)

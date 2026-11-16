@@ -202,7 +202,7 @@
         {% if seasons_without_rounds %}
         {{ seasons_without_rounds | join(', ') }} {{ 'is' if seasons_without_rounds | length == 1 else 'are' }}
         running but {{ 'has' if seasons_without_rounds | length == 1 else 'have' }} no rounds yet —
-        <a href="{{ url_for('list_races') }}" style="color:var(--accent)">build the calendar</a>.
+        <a href="{{ (url_for('season_manage', sid=first_without_rounds) ~ '#calendar') if first_without_rounds else url_for('list_races') }}" style="color:var(--accent)">build the calendar</a>.
         {% elif live_season_count %}
         Every round of every running season already has a result.
         {% else %}

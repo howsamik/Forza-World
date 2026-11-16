@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}End {{ season.champ_name }} S{{ season.season_number }}{% endblock %}
+{% block page %}
+
+{#  Before a season is ended: what it still lacks, and every stored value
+    the ending will change. `plan` is not a description of the ending - it
+    is the ending, run and taken back (season_end_preview), so what is
+    listed here is what the button at the bottom does.  #}
+<a class="back-link reveal" href="{{ url_for('season_manage', sid=season.id) }}"><svg><use href="#i-back"/></svg>Back to Manage season</a>
+
+<div class="page-head reveal">
+  <div>
+    <h1 class="page-title" data-crumb="{{ season.champ_name }} S{{ season.season_number }} · end">End season {{ season.season_number }}</h1>
+    <p class="page-sub">{{ season.champ_name }} · {{ season.year_name }}. Nothing has been changed yet.</p>
+  </div>
+</div>
+
+{% set ch = plan.changes %}
+<div class="card fcard reveal">
+<div class="card-pad">
+
+  {% call ui.section('What is missing', 'Looked for before anything else. A season can be ended with gaps; it cannot be ended by accident.', 1) %}
+    {% for m in missing %}
+    <div class="fact"><span class="pill {{ 'pill-red' if m.level == 'stop' else 'pill-amber' }}">{{ 'Not ready' if m.level == 'stop' else 'Worth a look' }}</span>
+      <small>{{ m.text }}</small></div>
+    {% else %}
+    <div class="fact">Nothing<small>Every round on the calendar has results, and each has a winner.</small></div>
+    {% endfor %}
+  {% endcall %}
+
+  {% call ui.section('Champions', 'Who takes the titles as the tables stand.', 2) %}
+    <div class="fact">{{ plan.titles.wdc or 'Nobody' }}<small>Drivers' champion</small></div>
+    <div class="fact">{{ plan.titles.wcc or 'Nobody' }}<small>Constructors' champion{% if plan.titles.crown %} · a Crown Championship: both titles in one season{% endif %}</small></div>
+  {% endcall %}
+
+  {% call ui.section('What ending it will change', 'Every stored value that moves, as it is now and as it will be. Re-opening the season puts the money back and rebuilds the rest.', 1) %}
+    <div class="fact">The season is marked finished
+      <small>From then on it has champions, and its final places pay their licence points.</small></div>
+
+    {#  This season's drivers, and apart from them any stored total that
+        was out of date for somebody else: the ending rebuilds every
+        licence from the results, so it corrects those in passing.  #}
+    {% set own = ch.licence | selectattr(0, 'in', plan.in_season) | list %}
+    {% set stale = ch.licence | rejectattr(0, 'in', plan.in_season) | list %}
+    <div class="fact">Licence points: {{ own | length }} driver{{ '' if own | length == 1 else 's' }} of this season
+      {% if own %}
+      <small>What their final places pay.
+        <span class="end-list">{% for _i, name, was, now in own %}<span>{{ name }} <b>{{ was }} → {{ now }}</b></span>{% endfor %}</span></small>
+      {% else %}<small>Nobody's total moves.</small>{% endif %}</div>
+    {% if stale %}
+    <div class="fact">Also brought up to date: {{ stale | length }} licence total{{ '' if stale | length == 1 else 's' }}
+      <small>Drivers who are not in this season, whose stored total no longer matched their results. Every licence is rebuilt from the results when a season ends.
+        <span class="end-list">{% for _i, name, was, now in stale %}<span>{{ name }} <b>{{ was }} → {{ now }}</b></span>{% endfor %}</span></small></div>
+    {% endif %}
+
+    <div class="fact">Career totals: {{ ch.career | length }} driver{{ '' if ch.career | length == 1 else 's' }}
+      {% if ch.career %}
+      <small>Rebuilt from their results: starts, wins, podiums, retirements.
+        <span class="end-list">{% for _i, name, was, now in ch.career %}<span>{{ name }} <b>{{ was[1] }} → {{ now[1] }} wins, {{ was[2] }} → {{ now[2] }} podiums</b></span>{% endfor %}</span></small>
+      {% else %}<small>They already agree with the results.</small>{% endif %}</div>
+
+    <div class="fact">Constructors' totals: {{ ch.lineages | length }} lineage{{ '' if ch.lineages | length == 1 else 's' }}
+      {% if ch.lineages %}
+      <small><span class="end-list">{% for _i, name, was, now in ch.lineages %}<span>{{ name }} <b>{{ was[0] }} → {{ now[0] }} wins, {{ was[2] }} → {{ now[2] }} title{{ '' if now[2] == 1 else 's' }}</b></span>{% endfor %}</span></small>
+      {% else %}<small>They already agree with the results.</small>{% endif %}</div>
+
+    {% if money %}
+    <div class="fact">Budgets: {{ ch.budgets | length }} season entr{{ 'y' if ch.budgets | length == 1 else 'ies' }}
+      {% if ch.budgets %}
+      <small>Sponsor income in; earlier loans, salaries and value shortfalls out; the prize to the champion.
+        <span class="end-list">{% for _i, name, was, now in ch.budgets %}<span>{{ name }} <b>{{ was | money }} → {{ now | money }}</b></span>{% endfor %}</span></small>
+      {% else %}<small>No budget moves.</small>{% endif %}</div>
+    <div class="fact">Driver values: {{ ch['values'] | length }}
+      {% if ch['values'] %}
+      <small>Raised to the 1.5 M floor, paid for by the team.
+        <span class="end-list">{% for _i, name, was, now in ch['values'] %}<span>{{ name }} <b>{{ was | money }} → {{ now | money }}</b></span>{% endfor %}</span></small>
+      {% else %}<small>Nobody is below the floor.</small>{% endif %}</div>
+    <div class="fact">Loans: {{ ch.loans_repaid | length }} repaid, {{ ch.loans_made | length }} emergency loan{{ '' if ch.loans_made | length == 1 else 's' }} made
+      <small>An emergency loan clears a budget left below zero.</small></div>
+    {% else %}
+    <div class="fact">No money moves
+      <small>Money is parked, so no budget, salary, loan, prize or driver value is touched.
+        <a href="{{ url_for('settings') }}#money">That is a switch in Settings</a>.</small></div>
+    {% endif %}
+
+    <div class="fact">Nothing is filed in the newsroom
+      <small>The stories are yours to write.</small></div>
+  {% endcall %}
+
+  {% call ui.section('End it', 'A snapshot of the database is taken first and kept under its own name. Manage season can re-open the season afterwards.', 1) %}
+    <form method="post" action="{{ url_for('end_season', sid=season.id) }}">
+      {% if stop %}
+      <div class="field" style="max-width:340px">
+        <label for="end-confirm">Type END to end it as it is</label>
+        <input id="end-confirm" type="text" name="confirm" autocomplete="off" placeholder="END">
+        <div class="hint">It is not ready (see the top of this page), so the app asks in words.</div>
+      </div>
+      {% endif %}
+      <div class="form-actions inline">
+        <button class="btn btn-primary" type="submit"><svg><use href="#i-check"/></svg>End season {{ season.season_number }}</button>
+        <a class="btn btn-ghost" href="{{ url_for('season_manage', sid=season.id) }}">Not yet</a>
+      </div>
+    </form>
+  {% endcall %}
+
+</div>
+</div>
+
+{% endblock %}

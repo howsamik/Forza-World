@@ -81,6 +81,10 @@
        href="{{ url_for('season_detail', sid=prev_next[1].id) }}">S{{ prev_next[1].season_number }} →</a>
     {% endif %}
     <a class="btn btn-ghost" href="{{ url_for('edit_season', sid=season.id) }}"><svg><use href="#i-edit"/></svg>Edit season</a>
+    {#  Its calendar, ending it or re-opening it, deleting it: the tools
+        that change the season live on their own page.  #}
+    <a class="btn btn-ghost" href="{{ url_for('season_manage', sid=season.id) }}"
+       title="The calendar, ending or re-opening the season, deleting it"><svg><use href="#i-gear"/></svg>Manage season</a>
     <a class="btn btn-primary" href="{{ url_for('season_results', sid=season.id) }}"><svg><use href="#i-result"/></svg>Enter results</a>
   </div>
 </header>
@@ -169,9 +173,9 @@
             <th class="gt-rank">#</th>
             <th class="gt-name" style="text-align:left; padding-left:10px">Driver</th>
             {% for r in board.rounds %}
-            <th class="gt-r">
+            <th class="gt-r{{ ' is-cancelled' if r.cancelled }}">
               <a class="gt-rh" href="{{ url_for('season_results', sid=season.id, race_id=r.id) }}"
-                 title="Round {{ r.n }} · {{ r.circuit }} · {{ r.weather.label }}, {{ r.time.label | lower }}{{ ' — this circuit has no GP tag, so the column falls back to its full name' if not r.tagged }}">
+                 title="Round {{ r.n }} · {{ r.circuit }} · {{ 'cancelled: on the calendar and never run' if r.cancelled else r.weather.label ~ ', ' ~ (r.time.label | lower) }}{{ ' — this circuit has no GP tag, so the column falls back to its full name' if not r.tagged }}">
                 <span class="gt-rt">
                   <span class="gt-rn">R{{ r.n }}</span>
                   <span class="gt-cond wx">

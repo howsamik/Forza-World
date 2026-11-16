@@ -122,6 +122,9 @@ class TestIFMALogic(IsolatedDBTestCase):
         self.db.execute("INSERT INTO era (championship_id, name) VALUES (1, 'Hybrid Era')")
         self.db.execute("INSERT INTO franchise (original_name) VALUES ('Scuderia Ferrari')")
         self.db.execute("INSERT INTO manufacturer (name) VALUES ('Ferrari Power')")
+        # These are tests of the money rules, so money is in play. It is
+        # parked by default: see money_on().
+        ifma_app.set_setting("money_on", "1")
         self.db.commit()
 
     # ==================================================================
@@ -1130,7 +1133,7 @@ class TestNewFields(IsolatedDBTestCase):
         self.db.execute("UPDATE team_entry SET current_budget = 1000000 WHERE id = 1")
         self.db.commit()
 
-        ifma_app.process_season_end(1)
+        ifma_app.process_season_end(1, money=True)
         loan = self.db.execute("SELECT * FROM loan").fetchone()
         self.assertEqual(loan["loan_type"], "emergency")
         self.assertEqual(loan["taken_year_id"], 2)
@@ -6129,6 +6132,318 @@ class TestPlacesLevelOnPoints(IsolatedDBTestCase):
         self.assertEqual([t["name"] for t in teams], ["T2", "T1"])
         ranks, order = ifma_app.constructor_ranks(1)
         self.assertEqual(order, [2, 1])
+
+
+class TestEndingASeason(SeasonEntryWorld):
+    """Ending a season is plan, preview, apply, record, undo. Until
+    2026-11-16 no page could end one, and the address behind it closed a
+    season with no rounds in it, charged teams, wrote its own headlines
+    and could not be reversed (review of 2026-11-15, B02 and E04)."""
+
+    S5 = 3          # Formula X season 5: running, one round, no result
+
+    def _flashes(self):
+        with self.client.session_transaction() as s:
+            return " | ".join(m for _c, m in s.pop("_flashes", []))
+
+    def _race_it(self):
+        """Ada wins the one round of season 5 for Alpha, Bo is second."""
+        for did, pos in ((1, 1), (2, 2)):
+            self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                            "finish_position, status) VALUES (3, ?, 3, ?, 'classified')",
+                            (did, pos))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+
+    def _done(self, sid=3):
+        return self.db.execute("SELECT is_completed FROM season WHERE id = ?",
+                               (sid,)).fetchone()[0]
+
+    def _money_setup(self):
+        self.db.execute("UPDATE team_entry SET current_budget = 10000000 WHERE id = 3")
+        self.db.execute("UPDATE contract SET salary = 1000000 "
+                        "WHERE driver_id = 1 AND team_entry_id = 3")
+        self.db.execute("UPDATE driver SET base_value = 400000 WHERE id = 1")
+        self.db.commit()
+
+    # -- the preview ----------------------------------------------------
+
+    def test_looking_changes_nothing(self):
+        """The preview runs the ending for real and takes it back."""
+        self._race_it()
+        self._money_setup()
+        ifma_app.set_setting("money_on", "1")
+        self.db.commit()
+        before = page_checks.dump(self.db_path)
+        html = self._html("/formula-x/season5/end")
+        self.assertEqual(page_checks.differences(before, page_checks.dump(self.db_path)), [])
+        self.assertEqual(self._done(), 0)
+        # ...and it shows what the ending WOULD do, value by value.
+        self.assertIn("Ada", html)
+        self.assertIn("10,000,000 → 17,900,000", html)
+        self.assertIn("400,000 → 1,500,000", html)
+        self.assertIn("Nothing is filed in the newsroom", html)
+
+    def test_the_preview_names_the_champions(self):
+        self._race_it()
+        html = self._html("/formula-x/season5/end")
+        self.assertRegex(html, r'<div class="fact">Ada<small>Drivers\' champion</small>')
+        self.assertRegex(html, r'<div class="fact">Alpha<small>Constructors\' champion')
+        self.assertIn("a Crown Championship: both titles in one season", html)
+
+    def test_with_money_parked_the_preview_says_no_money_moves(self):
+        self._race_it()
+        self._money_setup()
+        html = self._html("/formula-x/season5/end")
+        self.assertIn("No money moves", html)
+        self.assertNotIn("17,900,000", html)
+
+    # -- refusals -------------------------------------------------------
+
+    def test_a_season_nobody_raced_is_refused_without_the_word(self):
+        r = self.client.post("/seasons/3/end")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/formula-x/season5/end", r.headers["Location"])
+        self.assertIn("Type END", self._flashes())
+        self.assertEqual(self._done(), 0)
+        self.assertEqual(self._count("season_close"), 0)
+        # In words, it goes through.
+        self.client.post("/seasons/3/end", data={"confirm": "END"})
+        self.assertEqual(self._done(), 1)
+
+    def test_a_finished_season_cannot_be_ended_again(self):
+        self.client.post("/seasons/1/end")
+        self.assertIn("already finished", self._flashes())
+        self.assertEqual(self._count("season_close"), 0)
+
+    def test_what_is_missing_is_named(self):
+        missing = ifma_app.season_end_missing(self.db, 3)
+        self.assertEqual([m["level"] for m in missing], ["stop"])
+        self.assertIn("No round has a result", missing[0]["text"])
+        self._race_it()
+        self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) "
+                        "VALUES (30, 3, 1, 2)")
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (3, 2, 3, 1, 'classified')")
+        self.db.commit()
+        texts = " ".join(m["text"] for m in ifma_app.season_end_missing(self.db, 3))
+        self.assertIn("1 round with no result: round 2 (Track)", texts)
+        self.assertIn("A finishing place is shared in round 1 (place 1)", texts)
+        self.assertNotIn("stop", [m["level"] for m in ifma_app.season_end_missing(self.db, 3)])
+
+    # -- the ending -----------------------------------------------------
+
+    def test_ending_marks_it_finished_takes_a_snapshot_and_keeps_a_record(self):
+        self._race_it()
+        stories = self._count("news_log")
+        r = self.client.post("/seasons/3/end")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self._done(), 1)
+        close = self.db.execute("SELECT * FROM season_close").fetchone()
+        self.assertEqual((close["season_id"], close["money_on"], close["reopened_at"]),
+                         (3, 0, None))
+        self.assertRegex(close["snapshot"],
+                         r"^ifma-\d{8}-\d{6}-before-ending-formula-x-season-5\.db$")
+        self.assertTrue(os.path.exists(os.path.join(ifma_app.backup_dir(), close["snapshot"])))
+        # It says nothing to the newsroom.
+        self.assertEqual(self._count("news_log"), stories)
+
+    def test_the_snapshot_holds_the_season_still_running(self):
+        self._race_it()
+        self.client.post("/seasons/3/end")
+        name = self.db.execute("SELECT snapshot FROM season_close").fetchone()[0]
+        copy = sqlite3.connect(os.path.join(ifma_app.backup_dir(), name))
+        self.assertEqual(copy.execute(
+            "SELECT is_completed FROM season WHERE id = 3").fetchone()[0], 0)
+        copy.close()
+
+    def test_money_parked_no_budget_and_no_value_is_touched(self):
+        self._race_it()
+        self._money_setup()
+        self.client.post("/seasons/3/end")
+        self.assertEqual(self._entry(3)["current_budget"], 10000000)
+        self.assertEqual(self.db.execute(
+            "SELECT base_value FROM driver WHERE id = 1").fetchone()[0], 400000)
+        self.assertEqual(self._count("loan"), 0)
+
+    def test_money_on_the_rules_run_and_reopening_puts_every_value_back(self):
+        self._race_it()
+        self._money_setup()
+        ifma_app.set_setting("money_on", "1")
+        self.db.commit()
+        self.client.post("/seasons/3/end")
+        # 10 M - 1 M salary - 1.1 M to lift Ada to the floor + the 10 M prize.
+        self.assertEqual(self._entry(3)["current_budget"], 17900000)
+        self.assertEqual(self.db.execute(
+            "SELECT base_value FROM driver WHERE id = 1").fetchone()[0], 1500000)
+        self.client.post("/seasons/3/reopen")
+        self.assertEqual(self._done(), 0)
+        self.assertEqual(self._entry(3)["current_budget"], 10000000)
+        self.assertEqual(self.db.execute(
+            "SELECT base_value FROM driver WHERE id = 1").fetchone()[0], 400000)
+        self.assertIsNotNone(self.db.execute(
+            "SELECT reopened_at FROM season_close").fetchone()[0])
+        # And it can be ended again, which keeps a second record.
+        self.client.post("/seasons/3/end")
+        self.assertEqual(self._entry(3)["current_budget"], 17900000)
+        self.assertEqual(self._count("season_close"), 2)
+
+    def test_the_title_and_the_licence_bonus_come_and_go_with_the_ending(self):
+        self._race_it()
+        slp = lambda: self.db.execute("SELECT total_slp FROM driver WHERE id = 1").fetchone()[0]
+        titles = lambda: self.db.execute(
+            "SELECT stat_championships FROM franchise WHERE id = 1").fetchone()[0]
+        with ifma_app.app.test_request_context():
+            ifma_app.recompute_slp()
+            ifma_app.get_flask_db().commit()
+        running = slp()
+        self.assertEqual(titles(), 0)
+        self.client.post("/seasons/3/end")
+        self.assertGreater(slp(), running, "the champion's bonus is paid once it is over")
+        self.assertEqual(titles(), 1)
+        self.client.post("/seasons/3/reopen")
+        self.assertEqual(slp(), running)
+        self.assertEqual(titles(), 0)
+
+    def test_a_season_the_import_finished_reopens_by_clearing_the_mark(self):
+        r = self.client.post("/seasons/1/reopen")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self._done(1), 0)
+        self.assertIn("marked finished by the import", self._flashes())
+        self.assertEqual(self._count("season_close"), 0)
+
+    def test_the_bare_routine_still_answers_as_it_did(self):
+        self._race_it()
+        out = ifma_app.process_season_end(3)
+        self.assertEqual(out["season_id"], 3)
+        self.assertEqual(out["events"][-1], "[OK] Season end processing complete.")
+        self.assertEqual(ifma_app.process_season_end(3), {"error": "Season is already completed."})
+        self.assertEqual(ifma_app.process_season_end(999), {"error": "Season not found."})
+
+    # -- the page that holds the tools ----------------------------------
+
+    def test_the_season_page_links_its_tools(self):
+        self.assertIn('href="/formula-x/season5/manage"', self._html("/formula-x/season5"))
+
+    def test_manage_says_where_the_season_stands_and_what_it_lacks(self):
+        html = self._html("/formula-x/season5/manage")
+        self.assertIn("End the season", html)
+        self.assertIn("No round has a result", html)
+        self.assertIn('href="/formula-x/season5/end"', html)
+        self.assertNotIn("Re-open season", html)
+        done = self._html("/formula-x/season1/manage")
+        self.assertIn("Re-open season 1", done)
+        self.assertIn("marked finished by the import", done)
+        self.assertNotIn("End the season", done)
+
+    def test_delete_says_what_is_in_the_way(self):
+        html = self._html("/formula-x/season1/manage")
+        self.assertIn("It still has 1 round, 1 result, 2 season entries.", html)
+        self.client.post("/seasons/1/delete")
+        self.assertIn("1 round, 1 result, 2 season entries", self._flashes())
+        self.assertEqual(self._count("season"), 4)
+
+    def test_an_empty_season_is_deleted_from_manage(self):
+        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
+                        "VALUES (9, 1, 1, 9)")
+        self.db.commit()
+        self.assertIn("It is empty", self._html("/formula-x/season9/manage"))
+        r = self.client.post("/seasons/9/delete")
+        self.assertTrue(r.headers["Location"].endswith("/championships/1"))
+        self.assertEqual(self._count("season"), 4)
+
+    # -- the calendar ---------------------------------------------------
+
+    def _cal(self, **rows):
+        data = {"span": "4"}
+        data.update(rows)
+        return self.client.post("/seasons/3/calendar/save", data=data)
+
+    def _rounds(self, sid=3):
+        return [(r["round_number"], r["circuit_id"], r["is_cancelled"]) for r in self.db.execute(
+            "SELECT * FROM race WHERE season_id = ? ORDER BY round_number", (sid,))]
+
+    def test_the_calendar_adds_moves_and_removes_rounds(self):
+        self.db.execute("INSERT INTO circuit (id, name) VALUES (2, 'Ring')")
+        self.db.commit()
+        self._cal(circuit_1="1", circuit_2="2", circuit_3="2", circuit_4="")
+        self.assertEqual(self._rounds(), [(1, 1, 0), (2, 2, 0), (3, 2, 0)])
+        self.assertIn("2 added", self._flashes())
+        self._cal(circuit_1="2", circuit_2="2", circuit_3="", circuit_4="")
+        self.assertEqual(self._rounds(), [(1, 2, 0), (2, 2, 0)])
+        self.assertIn("1 moved to another circuit, 1 removed", self._flashes())
+
+    def test_the_calendar_stays_once_rounds_exist(self):
+        """The old builder vanished after the first six rounds."""
+        html = self._html("/formula-x/season5/manage")
+        self.assertEqual(html.count('name="circuit_'), 7)       # round 1 and six free rows
+        self.assertEqual(self._html("/formula-x/season5/manage?rounds=24").count('name="circuit_'), 24)
+
+    def test_a_round_with_results_is_not_removed_or_cancelled(self):
+        self._race_it()
+        self._cal(circuit_1="", cancel_1="1")
+        self.assertEqual(self._rounds(), [(1, 1, 0)])
+        self.assertIn("a round with results is a record", self._flashes())
+
+    def test_a_cancelled_round_is_not_a_round_to_fill(self):
+        def empty_rounds():
+            for _n, _i, _b, checks in ifma_app.health_checks():
+                for c in checks:
+                    if c[0] == "Rounds with no result":
+                        return c[1]
+        with ifma_app.app.test_request_context():
+            before = empty_rounds()
+        self._cal(circuit_1="1", cancel_1="1")
+        self.assertEqual(self._rounds(), [(1, 1, 1)])
+        with ifma_app.app.test_request_context():
+            self.assertEqual(empty_rounds(), before - 1)
+        self.assertEqual(ifma_app.compute_standings(3)[3], 0, "no round left to score")
+        board = ifma_app.season_board(3)
+        self.assertEqual([r["cancelled"] for r in board["rounds"]], [True])
+        self.assertIn('class="gt-r is-cancelled"', self._html("/formula-x/season5"))
+
+    def test_the_cancelled_weather_note_is_carried_once(self):
+        self.db.execute("UPDATE race SET weather_tag = 'Canceled' WHERE id = 3")
+        self.db.execute("DELETE FROM app_setting WHERE key = 'cancelled_carried'")
+        self.db.commit()
+        init_db()
+        self.assertEqual(self._rounds(), [(1, 1, 1)])
+        # Restored by hand, it is not cancelled again by the next start.
+        self.db.execute("UPDATE race SET is_cancelled = 0 WHERE id = 3")
+        self.db.commit()
+        init_db()
+        self.assertEqual(self._rounds(), [(1, 1, 0)])
+
+    # -- the Races list -------------------------------------------------
+
+    def test_the_races_list_opens_on_one_season(self):
+        r = self.client.get("/races")
+        self.assertEqual(r.status_code, 302)
+        self.assertRegex(r.headers["Location"], r"/races\?season_id=[34]$")
+        html = self._html("/races?season_id=3")
+        self.assertIn('<select id="race-season" name="season_id"', html)
+        self.assertNotIn("Show every season", html)
+
+    # -- snapshots and the switch ---------------------------------------
+
+    def test_a_labelled_snapshot_is_never_pruned(self):
+        path = ifma_app.snapshot_database(stamp="20260101-000000",
+                                          label="Before ending Formula X, season 5!")
+        self.assertTrue(path.endswith("ifma-20260101-000000-before-ending-formula-x-season-5.db"))
+        for i in range(1, 6):
+            ifma_app.snapshot_database(stamp="20260101-0000%02d" % i, keep=2)
+        self.assertIn(os.path.basename(path), os.listdir(ifma_app.backup_dir()))
+
+    def test_money_is_parked_until_settings_says_otherwise(self):
+        self.assertFalse(ifma_app.money_on())
+        html = self._html("/settings")
+        _links, forms = page_checks.read_page(html)
+        form = next(f for f in forms if f["method"] == "post" and not f["action"])
+        self.assertNotIn("money_on", dict(form["fields"]))        # unticked
+        self.client.post("/settings", data=MultiDict(form["fields"] + [("money_on", "1")]))
+        with ifma_app.app.test_request_context():
+            self.assertTrue(ifma_app.money_on())
+        self.assertIn('name="money_on" value="1" checked', self._html("/settings"))
 
 
 class TestTemplatesCompile(unittest.TestCase):

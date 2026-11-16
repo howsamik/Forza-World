@@ -15,11 +15,22 @@
   </div>
 </div>
 
+{#  One season at a time, and the page says which. Every other season is
+    one choice away; there is no "all of them", which was 560 rounds.  #}
 {% if scope %}
 <div class="scope-bar reveal">
   <span class="scope-l"><i class="tone-dot"></i> Showing one season</span>
   <a class="plain" href="{{ url_for('season_detail', sid=scope.id) }}"><b>{{ scope.champ_name }} · Season {{ scope.season_number }}</b></a>
-  <a class="btn btn-ghost btn-sm" href="{{ url_for('list_races') }}">Show every season</a>
+  <form method="get" class="row-form" style="margin-left:auto">
+    <label for="race-season" class="visually-hidden">Show another season</label>
+    <select id="race-season" name="season_id" class="row-input" onchange="this.form.submit()">
+      {% for s in every_season %}
+      <option value="{{ s.id }}" {{ 'selected' if s.id == scope.id }}>{{ s.champ_name }} · Season {{ s.season_number }}{{ '' if s.is_completed else ' (running)' }}</option>
+      {% endfor %}
+    </select>
+    <noscript><button class="btn btn-ghost btn-sm" type="submit">Show</button></noscript>
+  </form>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('season_manage', sid=scope.id) }}#calendar">Build the calendar</a>
 </div>
 {% endif %}
 

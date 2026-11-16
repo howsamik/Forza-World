@@ -15,6 +15,7 @@ from showcars import showcar_choices, showcar_svg
 import sys
 import os
 import io
+import json
 import time
 import datetime
 
@@ -1447,6 +1448,8 @@ SETTING_DEFAULTS = {
     "dash_motion": "drift",        # drift | rain | speed | off
     "dash_borders": "0",           # widget outlines on the dashboard
     "news_wallpaper": "",          # backdrop behind the newsstand
+    # The money rules at season end. Off: parked (see money_on()).
+    "money_on": "0",
 }
 
 
@@ -1599,8 +1602,11 @@ def compute_standings(season_id, fraction=1.0, upto=None):
         cache = g.setdefault("_standings_cache", {})
         if season_id in cache:
             return cache[season_id]
+    # A cancelled round was never run: it is not one of the rounds a
+    # season is scored over, or one a quarter-distance table counts.
     races = db.execute(
-        "SELECT id FROM race WHERE season_id = ? ORDER BY round_number", (season_id,)
+        "SELECT id FROM race WHERE season_id = ? AND is_cancelled = 0 "
+        "ORDER BY round_number", (season_id,)
     ).fetchall()
     total = len(races)
     if total == 0:
@@ -1775,247 +1781,179 @@ def close_connection(exception):
 #  CORE BUSINESS LOGIC
 # ===========================================================================
 
-def process_season_end(season_id):
+def money_on():
+    """True when the money rules are in play.
+
+    Money - salaries, budgets, loans, prize money, driver value - is a
+    layer on top of the record, and it has never been fed: every salary
+    is 0 and there is no loan. It is parked behind one switch in Settings
+    (the user's decision, 2026-11-16). Parked, ending a season changes no
+    budget and no driver's value; what is stored is still shown.
     """
-    Master end-of-season routine.  Called when a season's is_completed flag
-    is set to True.  Executes the following steps in order:
+    return get_setting("money_on") == "1"
 
-    1. Repay any outstanding loans from *previous* seasons (same franchise).
-    2. Pay driver salaries and apply driver-value rules (1.5 M floor,
-       debt -> OUT-season ban).
-    3. Apply team-budget rules (forced emergency loan if negative balance).
-    4. Aggregate race-result statistics for drivers, franchises, manufacturers.
-    5. Log summary events into news_log.
 
-    Returns a summary dict for flash-message / API consumption.
+def recompute_driver_stats(driver_ids=None):
+    """Rebuild drivers' cached career totals from the results themselves.
+
+    Recomputed from every result the driver has, not added to what is
+    stored. Incrementing drifts: a season ended twice counts twice, an
+    edited result is never subtracted, and an import that writes totals
+    directly is overwritten by the next increment. Sixty-six of
+    eighty-three drivers once disagreed with their own results that way.
+    With no ids, every driver.
     """
     db = get_flask_db()
-    summary = {"season_id": season_id, "events": []}
+    sql = """
+        UPDATE driver SET
+            stat_races   = (SELECT COUNT(*) FROM race_result
+                            WHERE driver_id = driver.id),
+            stat_wins    = (SELECT COUNT(*) FROM race_result
+                            WHERE driver_id = driver.id AND finish_position = 1
+                              AND status = 'classified'),
+            stat_podiums = (SELECT COUNT(*) FROM race_result
+                            WHERE driver_id = driver.id AND finish_position <= 3
+                              AND status = 'classified'),
+            stat_dnf     = (SELECT COUNT(*) FROM race_result
+                            WHERE driver_id = driver.id AND status = 'DNF')
+    """
+    if driver_ids is None:
+        db.execute(sql)
+        return
+    for did in set(driver_ids):
+        db.execute(sql + " WHERE id = ?", (did,))
 
-    # -- 0. Verify the season exists and is not already completed -----------
-    season = db.execute(
-        "SELECT * FROM season WHERE id = ?", (season_id,)
-    ).fetchone()
-    if season is None:
-        return {"error": "Season not found."}
-    if season["is_completed"]:
-        return {"error": "Season is already completed."}
 
-    year_id = season["year_id"]
-
-    # Fetch championship_id via era for news logging
-    era = db.execute(
-        "SELECT * FROM era WHERE id = ?", (season["era_id"],)
-    ).fetchone()
-    championship_id = era["championship_id"] if era else None
-
-    # -- 1. Gather all team entries for this season ------------------------
+def _end_season_money(db, season, events):
+    """The money rules of a season end, for each of its entries: sponsor
+    income in, earlier loans repaid, salaries paid, the 1.5 M value floor,
+    and an emergency loan for a budget left below zero. Only when the
+    money switch is on. Writes; does not commit."""
+    season_id, year_id = season["id"], season["year_id"]
     team_entries = db.execute(
-        "SELECT * FROM team_entry WHERE season_id = ?", (season_id,)
-    ).fetchall()
+        "SELECT * FROM team_entry WHERE season_id = ?", (season_id,)).fetchall()
 
-    # Track loan IDs we have already repaid this run (prevents double-repay
-    # when the same franchise has entries in multiple championships).
+    # Loans already repaid in this run: the same franchise can have
+    # entries in more than one championship.
     repaid_loan_ids = set()
 
     for te in team_entries:
         te_id = te["id"]
         budget = te["current_budget"]
 
-        # -- 1a0. Collect active sponsorship income -----------------------
         sponsor_income = db.execute(
             "SELECT COALESCE(SUM(amount_per_season), 0) AS total FROM sponsor "
             "WHERE team_entry_id = ? AND status = 'active'", (te_id,)
         ).fetchone()["total"]
         if sponsor_income:
             budget += sponsor_income
-            summary["events"].append(
+            events.append(
                 f"Team '{te['team_name']}' received {sponsor_income:,.0f} "
-                f"in sponsorship income."
-            )
+                f"in sponsorship income.")
 
-        # -- 1a. Repay outstanding loans from previous seasons -------------
-        franchise_id = te["franchise_id"]
         prior_loans = db.execute("""
             SELECT loan.* FROM loan
             JOIN team_entry ON loan.team_entry_id = team_entry.id
             WHERE team_entry.franchise_id = ?
               AND team_entry.season_id != ?
               AND loan.is_paid = 0
-        """, (franchise_id, season_id)).fetchall()
-
+        """, (te["franchise_id"], season_id)).fetchall()
         for loan in prior_loans:
             if loan["id"] in repaid_loan_ids:
                 continue
             repaid_loan_ids.add(loan["id"])
-
             repayment = loan["principal_amount"] * (1 + loan["interest_rate"])
             budget -= repayment
-            db.execute(
-                "UPDATE loan SET is_paid = 1 WHERE id = ?", (loan["id"],)
-            )
-            summary["events"].append(
+            db.execute("UPDATE loan SET is_paid = 1 WHERE id = ?", (loan["id"],))
+            events.append(
                 f"Team '{te['team_name']}' repaid loan #{loan['id']} "
-                f"({repayment:,.0f} total incl. interest)."
-            )
+                f"({repayment:,.0f} total incl. interest).")
 
-        # -- 1b. Process contracts / driver value adjustments --------------
-        contracts = db.execute(
-            "SELECT * FROM contract WHERE team_entry_id = ?", (te_id,)
-        ).fetchall()
-
-        for con in contracts:
-            driver_id = con["driver_id"]
+        for con in db.execute(
+                "SELECT * FROM contract WHERE team_entry_id = ?", (te_id,)).fetchall():
             driver = db.execute(
-                "SELECT * FROM driver WHERE id = ?", (driver_id,)
-            ).fetchone()
-
+                "SELECT * FROM driver WHERE id = ?", (con["driver_id"],)).fetchone()
             drv_value = driver["base_value"]
-
-            # Pay salary
             budget -= con["salary"]
 
-            # -- Driver value floor rule -----------------------------------
             if drv_value < 0:
-                # Negative value -> team pays off debt, driver banned next season
+                # The team pays the debt off. The rule also says the driver
+                # sits the next season out; nothing stores that ban, so the
+                # line says so rather than announce one.
                 debt = abs(drv_value)
                 budget -= debt
-                db.execute(
-                    "UPDATE driver SET base_value = ? WHERE id = ?",
-                    (DRIVER_MIN_VALUE, driver_id),
-                )
-                summary["events"].append(
+                db.execute("UPDATE driver SET base_value = ? WHERE id = ?",
+                           (DRIVER_MIN_VALUE, driver["id"]))
+                events.append(
                     f"[WARNING] Driver '{driver['full_name']}' had NEGATIVE value "
                     f"({drv_value:,.0f}).  Team '{te['team_name']}' paid {debt:,.0f} "
-                    f"debt.  Driver is BANNED for the next season."
-                )
-                db.execute(
-                    "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (year_id, championship_id, season_id,
-                     f"Driver '{driver['full_name']}' enters OUT-season after negative value.",
-                     "driver_ban"),
-                )
-
+                    f"debt.  The debt rule keeps the driver out of the next season; "
+                    f"the app does not record that ban.")
             elif drv_value < DRIVER_MIN_VALUE:
-                # Below 1.5 M -> team pays the difference
                 shortfall = DRIVER_MIN_VALUE - drv_value
                 budget -= shortfall
-                db.execute(
-                    "UPDATE driver SET base_value = ? WHERE id = ?",
-                    (DRIVER_MIN_VALUE, driver_id),
-                )
-                summary["events"].append(
+                db.execute("UPDATE driver SET base_value = ? WHERE id = ?",
+                           (DRIVER_MIN_VALUE, driver["id"]))
+                events.append(
                     f"Driver '{driver['full_name']}' value was {drv_value:,.0f} "
                     f"(below 1.5 M).  Team '{te['team_name']}' covered shortfall "
-                    f"of {shortfall:,.0f}.  Value reset to 1.5 M."
-                )
+                    f"of {shortfall:,.0f}.  Value reset to 1.5 M.")
 
-        # -- 1c. Write final budget ---------------------------------------
-        db.execute(
-            "UPDATE team_entry SET current_budget = ? WHERE id = ?",
-            (budget, te_id),
-        )
+        db.execute("UPDATE team_entry SET current_budget = ? WHERE id = ?",
+                   (budget, te_id))
 
-        # -- 1d. Team budget rules -----------------------------------------
         if budget < 0:
-            # Forced emergency loan to clear the debt
             loan_amount = abs(budget)
             db.execute(
                 "INSERT INTO loan (team_entry_id, principal_amount, interest_rate, "
                 "is_paid, loan_type, taken_year_id, taken_quarter) "
                 "VALUES (?, ?, ?, 0, 'emergency', ?, ?)",
                 (te_id, loan_amount, EMERGENCY_LOAN_RATE,
-                 year_id, season["end_quarter"]),
-            )
-            budget += loan_amount  # clears to zero
-            db.execute(
-                "UPDATE team_entry SET current_budget = ? WHERE id = ?",
-                (budget, te_id),
-            )
-            summary["events"].append(
+                 year_id, season["end_quarter"]))
+            db.execute("UPDATE team_entry SET current_budget = 0 WHERE id = ?", (te_id,))
+            events.append(
                 f"[ALERT] Team '{te['team_name']}' had negative budget.  "
                 f"Emergency loan of {loan_amount:,.0f} issued at "
-                f"{EMERGENCY_LOAN_RATE*100:.0f}% interest."
-            )
-            db.execute(
-                "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (year_id, championship_id, season_id,
-                 f"Team '{te['team_name']}' forced into emergency loan ({loan_amount:,.0f}).",
-                 "emergency_loan"),
-            )
+                f"{EMERGENCY_LOAN_RATE*100:.0f}% interest.")
 
-    # -- 2. Update aggregate driver stats from this season's results -------
-    results = db.execute("""
-        SELECT rr.driver_id,
-               COUNT(*)                                                   AS races,
-               SUM(CASE WHEN rr.finish_position = 1
-                        AND rr.status = 'classified' THEN 1 ELSE 0 END) AS wins,
-               SUM(CASE WHEN rr.finish_position <= 3
-                        AND rr.status = 'classified' THEN 1 ELSE 0 END) AS podiums,
-               SUM(CASE WHEN rr.status = 'DNF' THEN 1 ELSE 0 END)        AS dnfs,
-               SUM(rr.slp_gained)                                         AS slp
-        FROM race_result rr
-        JOIN race r ON rr.race_id = r.id
-        WHERE r.season_id = ?
-        GROUP BY rr.driver_id
-    """, (season_id,)).fetchall()
 
-    # Recomputed from every result the driver has, not added to what is
-    # already stored. Incrementing drifts: a season ended twice counts
-    # twice, an edited result is never subtracted, and an import that
-    # writes the totals directly is overwritten by the next increment.
-    # Sixty-six of eighty-three drivers had disagreed with their own race
-    # results this way. The licence total is not touched here at all: it
-    # is rebuilt from nothing by recompute_slp() further down. (This used
-    # to add the season's points first, under a comment saying the total
-    # had to accumulate; the rebuild then threw the sum away.)
-    for row in results:
-        db.execute("""
-            UPDATE driver SET
-                stat_races   = (SELECT COUNT(*) FROM race_result
-                                WHERE driver_id = driver.id),
-                stat_wins    = (SELECT COUNT(*) FROM race_result
-                                WHERE driver_id = driver.id AND finish_position = 1
-                                  AND status = 'classified'),
-                stat_podiums = (SELECT COUNT(*) FROM race_result
-                                WHERE driver_id = driver.id AND finish_position <= 3
-                                  AND status = 'classified'),
-                stat_dnf     = (SELECT COUNT(*) FROM race_result
-                                WHERE driver_id = driver.id AND status = 'DNF')
-            WHERE id = ?
-        """, (row["driver_id"],))
+def _end_season_core(db, season, money):
+    """Everything ending a season does. Writes, does not commit, and says
+    nothing to the newsroom. Returns the lines that say what it did.
 
-    # -- 3. Update aggregate team / franchise / manufacturer stats ---------
-    team_results = db.execute("""
-        SELECT rr.team_entry_id,
-               SUM(CASE WHEN rr.finish_position = 1
-                        AND rr.status = 'classified' THEN 1 ELSE 0 END) AS wins,
-               SUM(CASE WHEN rr.finish_position <= 3
-                        AND rr.status = 'classified' THEN 1 ELSE 0 END) AS podiums
-        FROM race_result rr
-        JOIN race r ON rr.race_id = r.id
-        WHERE r.season_id = ?
-        GROUP BY rr.team_entry_id
-    """, (season_id,)).fetchall()
+    Kept apart from the commit so that the preview can run THIS, read off
+    what changed, and take it back: what the preview shows and what the
+    button does are one piece of code and cannot disagree.
 
-    # Recomputed, not added to - the same rule the drivers above follow.
-    # See recompute_constructor_stats for why an increment cannot hold.
+    It used to file its own lines in the newsroom - "Season #20 has been
+    officially completed." - with no masthead, beside 477 headlines the
+    user wrote. It files nothing now. Stories are the user's.
+    """
+    season_id = season["id"]
+    events = []
+    era = db.execute("SELECT * FROM era WHERE id = ?", (season["era_id"],)).fetchone()
+    championship_id = era["championship_id"] if era else None
+
+    if money:
+        _end_season_money(db, season, events)
+
+    # Career totals of everyone who raced it, rebuilt from their results.
+    recompute_driver_stats(r["driver_id"] for r in db.execute(
+        "SELECT DISTINCT rr.driver_id FROM race_result rr "
+        "JOIN race r ON rr.race_id = r.id WHERE r.season_id = ?", (season_id,)).fetchall())
+
+    # The lineages and engine makers that raced it, for the same rebuild.
     fids, mids = set(), set()
-    for row in team_results:
-        te = db.execute(
-            "SELECT franchise_id, manufacturer_id FROM team_entry WHERE id = ?",
-            (row["team_entry_id"],)
-        ).fetchone()
-        if te:
-            if te["franchise_id"]:
-                fids.add(te["franchise_id"])
-            if te["manufacturer_id"]:
-                mids.add(te["manufacturer_id"])
+    for te in db.execute(
+            "SELECT DISTINCT te.franchise_id, te.manufacturer_id FROM race_result rr "
+            "JOIN race r ON rr.race_id = r.id "
+            "JOIN team_entry te ON te.id = rr.team_entry_id "
+            "WHERE r.season_id = ?", (season_id,)).fetchall():
+        if te["franchise_id"]:
+            fids.add(te["franchise_id"])
+        if te["manufacturer_id"]:
+            mids.add(te["manufacturer_id"])
 
-    # -- 3b. Crown champions: award league-level points and prize money ----
-    # (the constructor totals are rebuilt below, once the season is closed)
     driver_standings, team_standings, _, _ = compute_standings(season_id, 1.0)
     if driver_standings:
         champ_row = db.execute(
@@ -2023,82 +1961,226 @@ def process_season_end(season_id):
         ).fetchone() if championship_id else None
         tier = champ_row["tier"] if champ_row else 3
         tier = tier if tier in LEAGUES else 3
-        prize = float(get_setting(f"tier{tier}_prize") or 0)
 
-        # The title's Super Licence points come from the licence table for
-        # this league's class, like every other SLP in the app. They used
-        # to come from tier{n}_champion_points - 100, 80, 60, 40, 20 - and
-        # were ADDED to the running total, which was a second ladder on a
-        # different scale that the derived total would wipe on the next
-        # recompute. That setting keeps its other job, the prize money.
         champ_driver = driver_standings[0]
+        # The title's licence points come from the licence table for this
+        # league's class, like every other SLP in the app.
         title_slp = slp_for_championship(
             SLP_BY_LEAGUE.get(tier, SLP_DEFAULT_CLASS), 1, len(driver_standings))
-        summary["events"].append(
+        events.append(
             f"[OK] {champ_driver['name']} is champion "
-            f"({champ_driver['points']} pts) and receives {title_slp} SLP."
-        )
-        db.execute(
-            "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (year_id, championship_id, season_id,
-             f"{champ_driver['name']} wins the Drivers' Championship of Season "
-             f"#{season['season_number']} ({LEAGUES[tier][0]}).",
-             "record"),
-        )
+            f"({champ_driver['points']} pts) and receives {title_slp} SLP.")
 
         _tranks, torder = constructor_ranks(season_id, team_standings)
         if torder:
             champ_team = next((r for r in team_standings if r["id"] == torder[0]),
                               None) or {"id": torder[0], "name": "", "points": 0}
-            db.execute(
-                "UPDATE team_entry SET current_budget = current_budget + ? WHERE id = ?",
-                (prize, champ_team["id"]),
-            )
             te_row = db.execute(
-                "SELECT franchise_id FROM team_entry WHERE id = ?", (champ_team["id"],)
-            ).fetchone()
+                "SELECT franchise_id, team_name FROM team_entry WHERE id = ?",
+                (champ_team["id"],)).fetchone()
             if te_row and te_row["franchise_id"]:
                 fids.add(te_row["franchise_id"])
-            summary["events"].append(
-                f"[OK] {champ_team['name']} wins the Teams' title and "
-                f"a {prize:,.0f} prize."
-            )
-            db.execute(
-                "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (year_id, championship_id, season_id,
-                 f"{champ_team['name']} wins the Teams' Championship of Season "
-                 f"#{season['season_number']} — prize {prize:,.0f}.",
-                 "record"),
-            )
+            name = champ_team["name"] or (te_row["team_name"] if te_row else "")
+            if money:
+                prize = float(get_setting(f"tier{tier}_prize") or 0)
+                db.execute(
+                    "UPDATE team_entry SET current_budget = current_budget + ? WHERE id = ?",
+                    (prize, champ_team["id"]))
+                events.append(
+                    f"[OK] {name} wins the Teams' title and a {prize:,.0f} prize.")
+            else:
+                events.append(f"[OK] {name} wins the Teams' title.")
 
-    # -- 4. Mark season as completed ---------------------------------------
-    db.execute(
-        "UPDATE season SET is_completed = 1 WHERE id = ?", (season_id,)
-    )
+    db.execute("UPDATE season SET is_completed = 1 WHERE id = ?", (season_id,))
+    # A finished season has champions; nothing memoised knew that yet.
+    invalidate_standings()
 
-    # -- 4b. Rebuild the constructor totals --------------------------------
     # After the season is closed, so the title just won is counted, and
-    # derived rather than added to: ending a season twice must not count
-    # it twice, and a result edited after the fact must be reflected.
+    # derived rather than added to.
     recompute_constructor_stats(fids, mids)
-    # Licences are derived, never incremented: rebuild them from the
-    # results now that this season is closed.
     recompute_slp()
+    return events
 
-    db.execute(
-        "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (year_id, championship_id, season_id,
-         f"Season #{season['season_number']} has been officially completed.",
-         "season_end"),
-    )
 
+def process_season_end(season_id, money=None):
+    """End a season and commit. `money` forces the money rules on or off;
+    left alone it follows the switch in Settings.
+
+    The page that ends a season goes through end_season(), which also
+    takes a snapshot and records what changed so it can be undone. This
+    is the bare routine, for the tests and for a script.
+
+    Returns {"season_id", "events"} or {"error"}.
+    """
+    db = get_flask_db()
+    season = db.execute("SELECT * FROM season WHERE id = ?", (season_id,)).fetchone()
+    if season is None:
+        return {"error": "Season not found."}
+    if season["is_completed"]:
+        return {"error": "Season is already completed."}
+    events = _end_season_core(db, season, money_on() if money is None else money)
     db.commit()
+    events.append("[OK] Season end processing complete.")
+    return {"season_id": season_id, "events": events}
 
-    summary["events"].append("[OK] Season end processing complete.")
-    return summary
+
+# ---------------------------------------------------------------------------
+# What an ending changes: read before, read after, compare
+# ---------------------------------------------------------------------------
+def season_end_state(db):
+    """Every stored value a season end can touch, as it stands now."""
+    def rows(sql):
+        return db.execute(sql).fetchall()
+    return {
+        "budget": {r["id"]: (r["team_name"], r["current_budget"]) for r in rows(
+            "SELECT id, team_name, current_budget FROM team_entry")},
+        "value": {r["id"]: (r["full_name"], r["base_value"]) for r in rows(
+            "SELECT id, full_name, base_value FROM driver")},
+        "licence": {r["id"]: (r["full_name"], r["total_slp"]) for r in rows(
+            "SELECT id, full_name, total_slp FROM driver")},
+        "career": {r["id"]: (r["full_name"], (r["stat_races"], r["stat_wins"],
+                                               r["stat_podiums"], r["stat_dnf"]))
+                   for r in rows("SELECT id, full_name, stat_races, stat_wins, "
+                                 "stat_podiums, stat_dnf FROM driver")},
+        "lineage": {r["id"]: (r["original_name"], (r["stat_total_wins"],
+                                                    r["stat_total_podiums"],
+                                                    r["stat_championships"]))
+                    for r in rows("SELECT id, original_name, stat_total_wins, "
+                                  "stat_total_podiums, stat_championships FROM franchise")},
+        "loan": {r["id"]: (r["team_entry_id"], r["principal_amount"], r["is_paid"],
+                           r["loan_type"])
+                 for r in rows("SELECT id, team_entry_id, principal_amount, is_paid, "
+                               "loan_type FROM loan")},
+        "stories": db.execute("SELECT COUNT(*) FROM news_log").fetchone()[0],
+    }
+
+
+def season_end_changes(before, after):
+    """What moved between two states, as lists a page can print:
+    [(id, name, was, now)] for budgets, values, licence, career totals
+    and lineages; loans repaid and loans made; stories filed."""
+    def moved(key):
+        out = []
+        for i, (name, now) in after[key].items():
+            was = before[key].get(i, (name, None))[1]
+            if was != now:
+                out.append((i, name, was, now))
+        return sorted(out, key=lambda r: r[1] or "")
+    return {
+        "budgets": moved("budget"), "values": moved("value"),
+        "licence": moved("licence"), "career": moved("career"),
+        "lineages": moved("lineage"),
+        "loans_repaid": sorted(i for i, l in after["loan"].items()
+                               if l[2] and i in before["loan"] and not before["loan"][i][2]),
+        "loans_made": sorted(i for i in after["loan"] if i not in before["loan"]),
+        "stories": after["stories"] - before["stories"],
+    }
+
+
+def season_end_missing(db, season_id):
+    """What a season still lacks before it is ended: [{level, text}].
+
+    `stop` is something that makes the ending meaningless - no calendar,
+    no result at all - and has to be confirmed in words. `warn` is worth
+    a look and does not stand in the way: a round still empty, a round
+    with no winner, a place two drivers share.
+    """
+    rounds = db.execute("""
+        SELECT race.id, race.round_number AS n, race.is_cancelled,
+               circuit.name AS circuit,
+               (SELECT COUNT(*) FROM race_result rr WHERE rr.race_id = race.id) AS results,
+               (SELECT COUNT(*) FROM race_result rr WHERE rr.race_id = race.id
+                  AND rr.finish_position = 1 AND rr.status = 'classified') AS winners
+        FROM race JOIN circuit ON circuit.id = race.circuit_id
+        WHERE race.season_id = ? ORDER BY race.round_number""", (season_id,)).fetchall()
+    live = [r for r in rounds if not r["is_cancelled"]]
+    out = []
+
+    def names(rs):
+        shown = ", ".join("round %d (%s)" % (r["n"], r["circuit"]) for r in rs[:6])
+        return shown + (" and %d more" % (len(rs) - 6) if len(rs) > 6 else "")
+
+    if not live:
+        out.append({"level": "stop", "text": "The season has no calendar: there is "
+                    "no round to end it on."})
+    elif not any(r["results"] for r in live):
+        out.append({"level": "stop", "text": "No round has a result. Ending it now "
+                    "would close a season nobody raced."})
+    else:
+        empty = [r for r in live if not r["results"]]
+        if empty:
+            out.append({"level": "warn", "text": "%d round%s with no result: %s. Enter "
+                        "them, or mark a round that was never run as cancelled." % (
+                            len(empty), "" if len(empty) == 1 else "s", names(empty))})
+        no_win = [r for r in live if r["results"] and not r["winners"]]
+        if no_win:
+            out.append({"level": "warn", "text": "No winner recorded in %s." % names(no_win)})
+    shared = db.execute("""
+        SELECT ra.round_number AS n, rr.finish_position AS pos, COUNT(*) AS c
+        FROM race_result rr JOIN race ra ON ra.id = rr.race_id
+        WHERE ra.season_id = ? AND rr.status = 'classified'
+          AND rr.finish_position IS NOT NULL
+        GROUP BY rr.race_id, rr.finish_position HAVING c > 1
+        ORDER BY ra.round_number, rr.finish_position""", (season_id,)).fetchall()
+    if shared:
+        out.append({"level": "warn", "text": "A finishing place is shared in %s. Both "
+                    "drivers are given its points." % ", ".join(
+                        "round %d (place %d)" % (s["n"], s["pos"]) for s in shared[:8])})
+    lonely = db.execute(
+        "SELECT COUNT(*) FROM team_entry WHERE season_id = ? AND id NOT IN "
+        "(SELECT team_entry_id FROM contract)", (season_id,)).fetchone()[0]
+    if lonely:
+        out.append({"level": "warn", "text": "%d season entr%s no driver signed." % (
+            lonely, "y has" if lonely == 1 else "ies have")})
+    return out
+
+
+def season_end_preview(season_id):
+    """What ending this season would do, found by doing it and taking it
+    back.
+
+    The ending runs for real inside a savepoint, the state is read before
+    and after, and the savepoint is rolled back. So the preview is not a
+    description of the routine kept in step by hand: it is the routine.
+    Returns {"events", "changes", "titles"}.
+    """
+    db = get_flask_db()
+    season = db.execute("SELECT * FROM season WHERE id = ?", (season_id,)).fetchone()
+    before = season_end_state(db)
+    db.execute("SAVEPOINT season_end_preview")
+    try:
+        events = _end_season_core(db, season, money_on())
+        after = season_end_state(db)
+        titles = _season_title_names(db, season_id)
+    finally:
+        db.execute("ROLLBACK TO season_end_preview")
+        db.execute("RELEASE season_end_preview")
+        # Everything memoised during the run described a finished season.
+        invalidate_standings()
+    # Whose season it is. A stored total can also be out of date for a
+    # driver who was never in it - a rule changed since it was last rebuilt
+    # - and the ending rebuilds those too; the page lists them apart, or
+    # "ending season 20 changes Bruno Senna" reads as a fault.
+    in_season = {r[0] for r in db.execute(
+        "SELECT driver_id FROM contract WHERE team_entry_id IN "
+        "(SELECT id FROM team_entry WHERE season_id = ?) "
+        "UNION SELECT rr.driver_id FROM race_result rr JOIN race ra ON ra.id = rr.race_id "
+        "WHERE ra.season_id = ?", (season_id, season_id))}
+    return {"events": events, "changes": season_end_changes(before, after),
+            "titles": titles, "in_season": in_season}
+
+
+def _season_title_names(db, season_id):
+    """Who took the titles of a finished season: {"wdc", "wcc", "crown"},
+    names or None."""
+    won = season_titles().get(season_id) or {}
+    wdc = db.execute("SELECT full_name FROM driver WHERE id = ?",
+                     (won.get("wdc"),)).fetchone() if won.get("wdc") else None
+    wcc = db.execute("SELECT team_name FROM team_entry WHERE id = ?",
+                     (won.get("wcc"),)).fetchone() if won.get("wcc") else None
+    crown = bool(won.get("wcc")) and all(team_entry_titles(won["wcc"], season_id))
+    return {"wdc": wdc["full_name"] if wdc else None,
+            "wcc": wcc["team_name"] if wcc else None, "crown": crown}
 
 
 def take_voluntary_loan(team_entry_id, amount):
@@ -2260,7 +2342,8 @@ def index():
         "manufacturers": db.execute("SELECT COUNT(*) AS c FROM manufacturer").fetchone()["c"],
         "teams":         db.execute("SELECT COUNT(*) AS c FROM team_entry").fetchone()["c"],
         "seasons":       db.execute("SELECT COUNT(*) AS c FROM season").fetchone()["c"],
-        "races_all":     db.execute("SELECT COUNT(*) AS c FROM race").fetchone()["c"],
+        "races_all":     db.execute(
+            "SELECT COUNT(*) AS c FROM race WHERE is_cancelled = 0").fetchone()["c"],
         "races_year":   db.execute(
             "SELECT COUNT(*) AS c FROM race JOIN season ON race.season_id = season.id "
             "WHERE season.year_id = ?", (cur_id,)).fetchone()["c"],
@@ -2291,10 +2374,11 @@ def index():
         JOIN championship ON championship.id = era.championship_id
         JOIN circuit ON circuit.id = race.circuit_id
         WHERE season.is_completed = 0
+          AND race.is_cancelled = 0
           AND NOT EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = race.id)
           AND race.round_number = (
               SELECT MIN(r3.round_number) FROM race r3
-              WHERE r3.season_id = season.id
+              WHERE r3.season_id = season.id AND r3.is_cancelled = 0
                 AND NOT EXISTS (SELECT 1 FROM race_result rr2 WHERE rr2.race_id = r3.id))
         ORDER BY championship.tier, championship.name
     """).fetchall()
@@ -2308,6 +2392,7 @@ def index():
         current_year_i=current_year_i, champ_spans=champ_spans,
         live_season_count=live_season_count,
         seasons_without_rounds=seasons_without_rounds,
+        first_without_rounds=next((r["id"] for r in running if not r["rounds"]), None),
         live_sessions=live_sessions, championships=championships, counts=counts,
         upcoming=upcoming, stand=stand,
         latest_picks=latest_picks, champ_tabs=champ_tabs, worldwide=worldwide,
@@ -3014,6 +3099,18 @@ def health_checks():
     q = lambda sql, *a: db.execute(sql, a).fetchone()[0]
     groups = []
 
+    # Where the fix for two of the loose ends is: the first season each
+    # is about. They used to link the whole Races list, 560 rounds long.
+    row = db.execute(
+        "SELECT id FROM season WHERE is_completed = 0 AND id NOT IN "
+        "(SELECT season_id FROM race) ORDER BY id LIMIT 1").fetchone()
+    no_calendar = row["id"] if row else None
+    row = db.execute(
+        "SELECT race.season_id FROM race JOIN season ON season.id = race.season_id "
+        "WHERE race.is_cancelled = 0 AND race.id NOT IN (SELECT race_id FROM race_result) "
+        "ORDER BY season.is_completed, race.season_id, race.round_number LIMIT 1").fetchone()
+    unraced = row["season_id"] if row else None
+
     # ── Contradictions: a figure that disagrees with its own source ──
     bad_drivers = q("""
         SELECT COUNT(*) FROM driver d WHERE
@@ -3139,9 +3236,9 @@ def health_checks():
          q("SELECT COUNT(*) FROM staff"), url_for("list_staff"),
          "Invented characters are deliberately unset; this is not all backlog."),
         ("Fastest laps recorded",
-         q("SELECT COUNT(DISTINCT race.id) FROM race WHERE NOT EXISTS "
+         q("SELECT COUNT(DISTINCT race.id) FROM race WHERE race.is_cancelled = 0 AND NOT EXISTS "
            "(SELECT 1 FROM race_result rr WHERE rr.race_id = race.id AND rr.fastest_lap = 1)"),
-         q("SELECT COUNT(*) FROM race"), url_for("list_races"),
+         q("SELECT COUNT(*) FROM race WHERE is_cancelled = 0"), url_for("bulk_fastest_laps"),
          "Super wins cannot be counted for a race with no fastest lap."),
         ("Championship rulebooks",
          q("SELECT COUNT(*) FROM championship WHERE rules_text IS NULL OR rules_text = ''"),
@@ -3158,10 +3255,16 @@ def health_checks():
         "Rows that exist but connect to nothing, and rows that should connect and do not.", [
         ("Running seasons with no calendar",
          q("SELECT COUNT(*) FROM season WHERE is_completed = 0 AND id NOT IN "
-           "(SELECT season_id FROM race)"), None, url_for("list_races"), ""),
+           "(SELECT season_id FROM race)"), None,
+         (url_for("season_manage", sid=no_calendar) + "#calendar") if no_calendar
+         else url_for("bulk_index"), ""),
+        # A cancelled round was never run and never will be: it is not a
+        # gap. Without that, one of them kept this at 1 for good.
         ("Rounds with no result",
-         q("SELECT COUNT(*) FROM race WHERE id NOT IN (SELECT race_id FROM race_result)"),
-         q("SELECT COUNT(*) FROM race"), url_for("list_races"), ""),
+         q("SELECT COUNT(*) FROM race WHERE is_cancelled = 0 "
+           "AND id NOT IN (SELECT race_id FROM race_result)"),
+         q("SELECT COUNT(*) FROM race WHERE is_cancelled = 0"),
+         url_for("season_results", sid=unraced) if unraced else url_for("bulk_index"), ""),
         ("Season entries with no drivers",
          q("SELECT COUNT(*) FROM team_entry WHERE id NOT IN (SELECT team_entry_id FROM contract)"),
          q("SELECT COUNT(*) FROM team_entry"), url_for("list_contracts"), ""),
@@ -4979,7 +5082,8 @@ def season_by_address(champ, n):
 
 
 # Every page under a season takes the same two segments.
-SEASON_ENDPOINTS = ("season_detail", "season_results", "carry_grid")
+SEASON_ENDPOINTS = ("season_detail", "season_results", "carry_grid",
+                    "season_manage", "season_end_page")
 
 
 @app.url_defaults
@@ -5686,6 +5790,7 @@ def season_board(sid):
     rounds = []
     for r in db.execute("""
         SELECT race.id, race.round_number, race.weather_tag, race.time_of_day,
+               race.is_cancelled,
                circuit.id AS circuit_id, circuit.name AS circuit_name,
                circuit.gp_tag
         FROM race JOIN circuit ON race.circuit_id = circuit.id
@@ -5701,6 +5806,9 @@ def season_board(sid):
             # heading is worse than a long one.
             "tag": r["gp_tag"] or r["circuit_name"],
             "tagged": bool(r["gp_tag"]),
+            # On the calendar and never run. Its column stays, because it
+            # is part of what the season was; it is not a round to score.
+            "cancelled": bool(r["is_cancelled"]),
             "weather": {"key": wk, "label": wlabel, "icon": wicon},
             "time": {"key": tk, "label": tlabel, "icon": ticon},
         })
@@ -5840,8 +5948,11 @@ def season_board(sid):
     # -- the progressive leaderboards --
     splits = []
     prev_rank, prev_pts = {}, {}
-    for si, (label, upto) in enumerate(season_splits(len(rounds))):
-        ids = {r["id"] for r in rounds[:upto]}
+    # Over the rounds that were run: a cancelled one is not a quarter
+    # of anything.
+    run = [r for r in rounds if not r["cancelled"]]
+    for si, (label, upto) in enumerate(season_splits(len(run))):
+        ids = {r["id"] for r in run[:upto]}
         rows_out = []
         for row in drivers:
             got = sum(p for rid, p in by_round.get(row["id"], {}).items()
@@ -6090,16 +6201,24 @@ def delete_season(sid):
     # transaction as the season, so a season that still has races or
     # entries keeps its rules when its delete is refused.
     db = get_flask_db()
+    # Says what is in the way, by name and number, before trying.
+    blockers = _season_blockers(db, sid)
+    if blockers:
+        flash("Cannot delete this season while it still has %s. Nothing was "
+              "deleted." % ", ".join(blockers), "warn")
+        return redirect(url_for("season_manage", sid=sid))
     try:
         db.execute("DELETE FROM season_rule_value WHERE season_id = ?", (sid,))
         db.execute("DELETE FROM season_rule_state WHERE season_id = ?", (sid,))
+        db.execute("DELETE FROM season_close WHERE season_id = ?", (sid,))
         db.execute("DELETE FROM season WHERE id = ?", (sid,))
         db.commit()
         flash("Season deleted.", "ok")
     except sqlite3.IntegrityError:
         db.rollback()
-        flash("Cannot delete this season: it still has races, entries or "
-              "results. Remove those first.", "warn")
+        flash("Cannot delete this season: other records still point at it. "
+              "Nothing was deleted.", "warn")
+        return redirect(url_for("season_manage", sid=sid))
     return redirect(url_for("championship_hub", cid=row["cid"]))
 
 
@@ -6339,14 +6458,249 @@ def save_season_scoring(sid):
 
 @app.route("/seasons/<int:sid>/end", methods=["POST"])
 def end_season(sid):
-    """Trigger end-of-season processing."""
-    result = process_season_end(sid)
-    if "error" in result:
-        flash(f"Error: {result['error']}", "alert")
-    else:
-        for evt in result["events"]:
-            flash(evt, "ok")
+    """End a season: snapshot, apply, record what changed.
+
+    The page that leads here has already shown what will change
+    (season_end_page). A season with no calendar or no result is refused
+    unless the form says END in words - posting to this address used to
+    close season 20 with no rounds in it, and nothing could undo it.
+    """
+    db = get_flask_db()
+    season = db.execute("SELECT * FROM season WHERE id = ?", (sid,)).fetchone()
+    if season is None:
+        abort(404)
+    if season["is_completed"]:
+        flash("That season is already finished. Nothing was changed.", "warn")
+        return redirect(url_for("season_manage", sid=sid))
+    stops = [m for m in season_end_missing(db, sid) if m["level"] == "stop"]
+    if stops and (request.form.get("confirm") or "").strip() != "END":
+        flash("%s Type END to end it anyway. Nothing was changed." % stops[0]["text"],
+              "warn")
+        return redirect(url_for("season_end_page", sid=sid))
+
+    slug, n = season_address(sid)
+    snap = snapshot_database(label="before-ending-%s-season-%s" % (slug, n))
+    before = season_end_state(db)
+    _end_season_core(db, season, money_on())
+    ch = season_end_changes(before, season_end_state(db))
+    # What "Re-open season" puts back: every stored value this changed,
+    # as it stood. Totals that are rebuilt from results are not in it -
+    # re-opening rebuilds them again.
+    record = {
+        "budgets": {str(i): was for i, _n, was, _now in ch["budgets"]},
+        "values": {str(i): was for i, _n, was, _now in ch["values"]},
+        "loans_repaid": ch["loans_repaid"], "loans_made": ch["loans_made"],
+    }
+    db.execute(
+        "INSERT INTO season_close (season_id, closed_at, money_on, record, snapshot) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (sid, datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+         1 if money_on() else 0, json.dumps(record),
+         os.path.basename(snap) if snap else None))
+    db.commit()
+    flash("Season %d is finished. If that was a mistake, Manage season can "
+          "re-open it and put back what this changed." % season["season_number"], "ok")
     return redirect(url_for("season_detail", sid=sid))
+
+
+@app.route("/seasons/<int:sid>/reopen", methods=["POST"])
+def reopen_season(sid):
+    """Undo the ending of a season: put back what it changed, clear the
+    mark, rebuild the totals.
+
+    A season the import marked complete was never ended here, so there is
+    nothing to put back and only the mark is cleared.
+    """
+    db = get_flask_db()
+    season = db.execute("SELECT * FROM season WHERE id = ?", (sid,)).fetchone()
+    if season is None:
+        abort(404)
+    if not season["is_completed"]:
+        flash("That season is still running. Nothing was changed.", "warn")
+        return redirect(url_for("season_manage", sid=sid))
+    close = db.execute(
+        "SELECT * FROM season_close WHERE season_id = ? AND reopened_at IS NULL "
+        "ORDER BY id DESC LIMIT 1", (sid,)).fetchone()
+    record = json.loads(close["record"]) if close else {}
+    # A loan the ending made cannot be unmade once it has been repaid:
+    # the money went somewhere after that.
+    for lid in record.get("loans_made", []):
+        row = db.execute("SELECT is_paid FROM loan WHERE id = ?", (lid,)).fetchone()
+        if row is not None and row["is_paid"]:
+            flash("Not re-opened: the emergency loan this season's ending made "
+                  "(#%d) has since been repaid, so its money cannot be put back. "
+                  "Nothing was changed." % lid, "warn")
+            return redirect(url_for("season_manage", sid=sid))
+
+    slug, n = season_address(sid)
+    snapshot_database(label="before-reopening-%s-season-%s" % (slug, n))
+    for te_id, was in record.get("budgets", {}).items():
+        db.execute("UPDATE team_entry SET current_budget = ? WHERE id = ?", (was, int(te_id)))
+    for did, was in record.get("values", {}).items():
+        db.execute("UPDATE driver SET base_value = ? WHERE id = ?", (was, int(did)))
+    for lid in record.get("loans_repaid", []):
+        db.execute("UPDATE loan SET is_paid = 0 WHERE id = ?", (lid,))
+    for lid in record.get("loans_made", []):
+        db.execute("DELETE FROM loan WHERE id = ?", (lid,))
+    if close:
+        db.execute("UPDATE season_close SET reopened_at = ? WHERE id = ?",
+                   (datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), close["id"]))
+    db.execute("UPDATE season SET is_completed = 0 WHERE id = ?", (sid,))
+    invalidate_standings()
+    # It has no champions any more: the title counts and the licence
+    # bonus that came with finishing go with the mark.
+    recompute_constructor_stats(
+        [r["franchise_id"] for r in db.execute(
+            "SELECT DISTINCT franchise_id FROM team_entry WHERE season_id = ?", (sid,))],
+        [r["manufacturer_id"] for r in db.execute(
+            "SELECT DISTINCT manufacturer_id FROM team_entry WHERE season_id = ?", (sid,))])
+    recompute_slp()
+    db.commit()
+    flash("Season %d is running again.%s" % (
+        season["season_number"],
+        " What its ending changed has been put back." if close else
+        " It was marked finished by the import, so there was nothing else to undo."), "ok")
+    return redirect(url_for("season_manage", sid=sid))
+
+
+def _season_blockers(db, sid):
+    """What a season still holds, in words - which is what stands in the
+    way of deleting it. Empty when nothing does."""
+    def count(sql):
+        return db.execute(sql, (sid,)).fetchone()[0]
+    found = [
+        (count("SELECT COUNT(*) FROM race WHERE season_id = ?"), "round", "rounds"),
+        (count("SELECT COUNT(*) FROM race_result WHERE race_id IN "
+               "(SELECT id FROM race WHERE season_id = ?)"), "result", "results"),
+        (count("SELECT COUNT(*) FROM team_entry WHERE season_id = ?"),
+         "season entry", "season entries"),
+        (count("SELECT COUNT(*) FROM news_log WHERE season_id = ?"), "story", "stories"),
+        (count("SELECT COUNT(*) FROM gallery_image WHERE season_id = ?"),
+         "picture", "pictures"),
+    ]
+    return ["%d %s" % (n, one if n == 1 else many) for n, one, many in found if n]
+
+
+@app.route("/<champ>/season<int:n>/manage")
+def season_manage(champ, n):
+    """The tools that change a season, on one page: its calendar, ending
+    it or re-opening it, deleting it. The season's own page is for
+    reading (the user's decision, 2026-11-16)."""
+    sid = season_by_address(champ, n)
+    if sid is None:
+        abort(404)
+    db = get_flask_db()
+    season = _season_brief(db, sid)
+    rounds = db.execute("""
+        SELECT race.id, race.round_number AS n, race.is_cancelled, race.circuit_id,
+               circuit.name AS circuit,
+               (SELECT COUNT(*) FROM race_result rr WHERE rr.race_id = race.id) AS results
+        FROM race JOIN circuit ON circuit.id = race.circuit_id
+        WHERE race.season_id = ? ORDER BY race.round_number""", (sid,)).fetchall()
+    by_n = {r["n"]: r for r in rounds}
+    highest = max(by_n) if by_n else 0
+    # One row per round, up to the number asked for. A running season
+    # opens with room for six more; a finished one with what it has.
+    asked = request.args.get("rounds", type=int)
+    span = max(highest, min(asked, 99)) if asked else (
+        highest + (0 if season["is_completed"] else 6))
+    close = db.execute(
+        "SELECT * FROM season_close WHERE season_id = ? AND reopened_at IS NULL "
+        "ORDER BY id DESC LIMIT 1", (sid,)).fetchone()
+    undo = json.loads(close["record"]) if close else None
+    live = [r for r in rounds if not r["is_cancelled"]]
+    return render_template(
+        "season_manage.html", season=season, rounds=rounds, by_n=by_n, span=span,
+        highest=highest, close=close, undo=undo,
+        raced=sum(1 for r in live if r["results"]), live=len(live),
+        entries=db.execute("SELECT COUNT(*) FROM team_entry WHERE season_id = ?",
+                           (sid,)).fetchone()[0],
+        missing=[] if season["is_completed"] else season_end_missing(db, sid),
+        blockers=_season_blockers(db, sid), money=money_on(),
+        circuits=db.execute("SELECT id, name FROM circuit ORDER BY name").fetchall())
+
+
+@app.route("/<champ>/season<int:n>/end")
+def season_end_page(champ, n):
+    """Before a season is ended: what it still lacks, and every stored
+    value the ending will change. The button is at the bottom of this."""
+    sid = season_by_address(champ, n)
+    if sid is None:
+        abort(404)
+    db = get_flask_db()
+    season = _season_brief(db, sid)
+    if season["is_completed"]:
+        return redirect(url_for("season_manage", sid=sid))
+    missing = season_end_missing(db, sid)
+    return render_template(
+        "season_end.html", season=season, missing=missing,
+        stop=any(m["level"] == "stop" for m in missing),
+        plan=season_end_preview(sid), money=money_on())
+
+
+@app.route("/seasons/<int:sid>/calendar/save", methods=["POST"])
+def save_season_calendar(sid):
+    """The whole calendar from one form: one row per round.
+
+    A row with a circuit and no round yet makes the round. A round whose
+    circuit was changed is moved. A round whose box was emptied is
+    removed - unless it has results, which are a record and stay. The
+    cancelled mark is for a round that was scheduled and never run.
+    Rows nobody touched change nothing.
+    """
+    db = get_flask_db()
+    if db.execute("SELECT 1 FROM season WHERE id = ?", (sid,)).fetchone() is None:
+        abort(404)
+    known = {r["id"] for r in db.execute("SELECT id FROM circuit")}
+    have = {r["round_number"]: r for r in db.execute(
+        "SELECT race.*, (SELECT COUNT(*) FROM race_result rr WHERE rr.race_id = race.id) "
+        "AS results FROM race WHERE season_id = ?", (sid,))}
+    span = min(request.form.get("span", 0, type=int) or 0, 99)
+    made = moved = removed = marked = 0
+    kept = []
+    for n in range(1, span + 1):
+        if "circuit_%d" % n not in request.form:
+            continue
+        circuit = request.form.get("circuit_%d" % n, type=int)
+        circuit = circuit if circuit in known else None
+        cancelled = 1 if request.form.get("cancel_%d" % n) else 0
+        row = have.get(n)
+        if row is None:
+            if circuit:
+                db.execute("INSERT INTO race (season_id, circuit_id, round_number, "
+                           "is_cancelled) VALUES (?, ?, ?, ?)", (sid, circuit, n, cancelled))
+                made += 1
+            continue
+        if not circuit:
+            if row["results"]:
+                kept.append(n)
+            else:
+                db.execute("DELETE FROM race WHERE id = ?", (row["id"],))
+                removed += 1
+            continue
+        if circuit != row["circuit_id"]:
+            db.execute("UPDATE race SET circuit_id = ? WHERE id = ?", (circuit, row["id"]))
+            moved += 1
+        if cancelled != row["is_cancelled"]:
+            if cancelled and row["results"]:
+                kept.append(n)
+            else:
+                db.execute("UPDATE race SET is_cancelled = ? WHERE id = ?",
+                           (cancelled, row["id"]))
+                marked += 1
+    db.commit()
+    invalidate_standings()
+    bits = [text % n for n, text in ((made, "%d added"), (moved, "%d moved to another circuit"),
+                                      (removed, "%d removed"),
+                                      (marked, "%d marked or unmarked as cancelled")) if n]
+    if kept:
+        flash("Round%s %s left as %s: a round with results is a record. Clear its "
+              "results first if it really was not run." % (
+                  "" if len(kept) == 1 else "s", ", ".join(str(k) for k in sorted(set(kept))),
+                  "it was" if len(kept) == 1 else "they were"), "warn")
+    flash("Calendar saved - %s." % ", ".join(bits) if bits
+          else "Nothing changed - the calendar is as it was.", "ok" if bits else "info")
+    return redirect(url_for("season_manage", sid=sid) + "#calendar")
 
 
 # ===========================================================================
@@ -8796,6 +9150,18 @@ def list_races():
     # button there is "the rounds of THIS season", and dropping the
     # customer into every round ever run is not that.
     only = request.args.get("season_id", type=int)
+    if only is None:
+        # One season at a time. Unscoped, this page drew all 560 rounds
+        # and 6,698 results: 4.4 MB, 52,000 elements, 300,000 pixels tall -
+        # and it was where the app sent you when a season had no calendar.
+        # It opens on the season that is running, else the latest one;
+        # the switcher on the page reaches every other.
+        latest = db.execute("""
+            SELECT season.id FROM season JOIN year ON year.id = season.year_id
+            ORDER BY season.is_completed, year.year_number DESC, season.id DESC
+            LIMIT 1""").fetchone()
+        if latest is not None:
+            return redirect(url_for("list_races", season_id=latest["id"]))
     rows = db.execute("""
         SELECT race.*, circuit.name AS circuit_name,
                season.season_number, year.name AS year_name,
@@ -8829,13 +9195,23 @@ def list_races():
     for r in db.execute("""
         SELECT rr.*, driver.full_name AS driver_name, te.team_name, te.color_primary
         FROM race_result rr
+        JOIN race ON race.id = rr.race_id
         JOIN driver ON rr.driver_id = driver.id
         JOIN team_entry te ON rr.team_entry_id = te.id
+        WHERE (? IS NULL OR race.season_id = ?)
         ORDER BY (rr.finish_position IS NULL), rr.finish_position
-    """).fetchall():
+    """, (only, only)).fetchall():
         results_by_race.setdefault(r["race_id"], []).append(r)
+    every_season = db.execute("""
+        SELECT season.id, season.season_number, season.is_completed,
+               championship.name AS champ_name
+        FROM season JOIN era ON era.id = season.era_id
+        JOIN championship ON championship.id = era.championship_id
+        ORDER BY championship.tier, championship.name, season.season_number DESC
+    """).fetchall()
     return render_template("races.html", races=rows, circuits=circuits, scope=scope,
-                           seasons=seasons, results_by_race=results_by_race)
+                           seasons=seasons, results_by_race=results_by_race,
+                           every_season=every_season)
 
 
 @app.route("/races/add", methods=["POST"])
@@ -9718,6 +10094,7 @@ def settings():
         set_setting("dash_motion",
                     motion if motion in {k for k, _l, _d in DASH_MOTION} else "drift")
         set_setting("dash_borders", "1" if request.form.get("dash_borders") else "0")
+        set_setting("money_on", "1" if request.form.get("money_on") else "0")
         nw = (request.form.get("news_wallpaper", "") or "").strip()
         set_setting("news_wallpaper",
                     nw if any(w["file"] == nw for w in wallpapers()) else "")
@@ -9783,8 +10160,12 @@ def backup_dir():
                         BACKUP_DIRNAME)
 
 
-def snapshot_database(stamp=None, keep=BACKUP_KEEP):
+def snapshot_database(stamp=None, keep=BACKUP_KEEP, label=None):
     """Copy the database aside before the app touches it, and prune.
+
+    `label` names the snapshot for what it precedes - "before-ending-
+    formula-x-season-20". A labelled snapshot is not one of the app's
+    twenty rolling ones: the clean-up never counts or deletes it.
 
     Taken through SQLite's backup API rather than by copying the file, so
     a snapshot is consistent even if something else holds the database
@@ -9802,7 +10183,8 @@ def snapshot_database(stamp=None, keep=BACKUP_KEEP):
         os.makedirs(out, exist_ok=True)
         if stamp is None:
             stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-        path = os.path.join(out, "ifma-%s.db" % stamp)
+        tail = re.sub(r"[^a-z0-9]+", "-", (label or "").lower()).strip("-")
+        path = os.path.join(out, "ifma-%s%s.db" % (stamp, "-" + tail if tail else ""))
         src = sqlite3.connect(DATABASE_PATH)
         try:
             dst = sqlite3.connect(path)

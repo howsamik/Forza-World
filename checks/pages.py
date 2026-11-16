@@ -37,7 +37,8 @@ REDIRECTS = (301, 302, 303, 307, 308)
 # A POST form is "a save of what is on screen" when it goes to one of
 # these. Adding, deleting, ending and granting are meant to change things.
 SAVE_PREFIXES = ("edit_", "bulk_")
-SAVE_ENDPOINTS = ("settings", "save_season_results", "save_season_scoring")
+SAVE_ENDPOINTS = ("settings", "save_season_results", "save_season_scoring",
+                  "save_season_calendar")
 
 
 class _Reader(HTMLParser):

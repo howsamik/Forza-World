@@ -506,6 +506,26 @@ def init_db():
         )
     """)
 
+    # -- SEASON CLOSE ------------------------------------------------------
+    # One row each time a season is ended from the app: when, whether the
+    # money rules ran, and `record` - a JSON list of every stored value
+    # the ending changed, as it stood BEFORE. "Re-open season" reads the
+    # newest row that has not been re-opened and puts exactly those values
+    # back. A season the import marked complete has no row here, and
+    # re-opening it only clears the mark, because nothing else was done.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS season_close (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            season_id   INTEGER NOT NULL,
+            closed_at   TEXT NOT NULL,
+            money_on    INTEGER NOT NULL DEFAULT 0,
+            record      TEXT NOT NULL,
+            snapshot    TEXT,
+            reopened_at TEXT,
+            FOREIGN KEY (season_id) REFERENCES season(id)
+        )
+    """)
+
     # -- DATA NOTES --------------------------------------------------------
     # Which values were not typed by the user. Placeholder data looks
     # exactly like real data six months later, so it is recorded rather
@@ -649,6 +669,7 @@ def init_db():
     _seed_defaults(cur)
     _seed_rules(cur)
     _carry_scoring_into_rules(cur)
+    _carry_cancelled_rounds(cur)
 
     conn.commit()
     conn.close()
@@ -870,6 +891,12 @@ def _migrate(conn, cur):
         # about how an era's seasons follow one another, so it is the era's
         # and a season cannot change it. Off is how it always worked.
         ("era",        "penalty_rolling",  "INTEGER NOT NULL DEFAULT 0"),
+        # A round that was on the calendar and never run. It holds no
+        # results and never will, so it is left out of every "rounds still
+        # to fill" count. It used to be recorded by writing "Canceled" in
+        # the weather, which no count could read: the dashboard said
+        # "1 to fill" about Formula X season 6 round 25 for good.
+        ("race",       "is_cancelled",     "INTEGER NOT NULL DEFAULT 0"),
         ("era",        "track_qualifying", "INTEGER NOT NULL DEFAULT 0"),
         ("era",        "track_poles",      "INTEGER NOT NULL DEFAULT 0"),
         ("season",     "spec_induction",   "TEXT"),
@@ -1001,6 +1028,22 @@ def _migrate(conn, cur):
         cur.execute("CREATE INDEX IF NOT EXISTS idx_contract_driver ON contract(driver_id)")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_contract_team_entry ON contract(team_entry_id)")
         cur.execute("PRAGMA foreign_keys = ON")
+
+
+def _carry_cancelled_rounds(cur):
+    """Once: a round whose weather says it was cancelled, and that holds
+    no result, becomes a cancelled round. The weather text is left as it
+    was written. Done once and marked, like the rule seed, so a round the
+    user later restores is not cancelled again by the next start."""
+    if cur.execute("SELECT 1 FROM app_setting WHERE key = 'cancelled_carried'").fetchone():
+        return
+    cur.execute("""
+        UPDATE race SET is_cancelled = 1
+        WHERE LOWER(TRIM(COALESCE(weather_tag, ''))) IN ('canceled', 'cancelled')
+          AND id NOT IN (SELECT race_id FROM race_result)
+    """)
+    cur.execute("INSERT OR REPLACE INTO app_setting (key, value) "
+                "VALUES ('cancelled_carried', '1')")
 
 
 def _seed_defaults(cur):
