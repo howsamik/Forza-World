@@ -45,6 +45,19 @@ the exception worth remembering: its tabbed panels are built from their
 own groupings, so a search must hide them or it appears to match
 stories it did not.
 
+**The new look arrives page by page, behind a developer switch** (plan 4B,
+the user's ruling of 2026-11-19; it goes after 2.0). `/dev/look/2?next=<path>`
+sets a cookie and `/dev/look/1` clears it; `new_look()` reads it, and a page
+that has a new version renders it instead: so far only the constructor page,
+`franchise_profile2.html`. A new-look page sets `{% block bodyclass %}look2`,
+loads `static/look2.css` through `{% block head %}`, and puts its content in a
+`.l2` wrapper: every rule in `look2.css` is scoped to it, so nothing reaches a
+1.6 page. Its custom properties are `DESIGN.md`'s token block, value for value
+(`TestLook2Tokens`). The constructor page's data is `constructor_strip()` (one
+section per championship, a column per season with its CEO and Technical
+Director) and `constructor_between()` (posts held only in years the lineage
+raced no season).
+
 **Every list and profile page is a widget grid.** The `.wgrid` / `.widget`
 machinery in `static/ifma.js` is generic and keyed by `data-wgrid="<name>"`, with
 the layout kept per grid in `localStorage`. Use the `layout_bar`, `shelf`,

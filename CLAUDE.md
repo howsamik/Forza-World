@@ -35,7 +35,7 @@ data as that, not as test rows.
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
 - `templates/` — 58 Jinja2 templates; the pages extend `base.html`. The stylesheet
   is `static/ifma.css` and the script `static/ifma.js`, served files since 4A.
-- `test_rules.py` — the unittest suite, 606 tests. Despite its name it covers
+- `test_rules.py` — the unittest suite, 614 tests. Despite its name it covers
   far more than the money rules: standings, titles, timelines, the season
   page, forms, and the three whole-app checks below.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.

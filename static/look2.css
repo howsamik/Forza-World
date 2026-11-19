@@ -1,0 +1,167 @@
+/* The new look (DESIGN.md), loaded only by a page that has moved to it,
+   while the rollout runs behind the developer switch. Everything is scoped
+   to .l2, so nothing here reaches a 1.6 page. The custom properties below
+   are DESIGN.md's token block; TestLook2Tokens keeps the two equal. */
+
+body.look2 { background: #121212; }
+body.look2 .bg-fx { display: none; }
+
+.l2 {
+  --ground: #121212;
+  --surface-1: #1b1b1c;
+  --surface-2: #232325;
+  --surface-3: #2d2d30;
+  --line: #333336;
+  --glass-fill: rgba(51, 51, 54, 0.70);
+  --glass-edge: rgba(255, 255, 255, 0.10);
+  --ink-1: #f1eee9;
+  --ink-2: #c2beb6;
+  --ink-3: #a19c94;
+  --ink-disabled: #6f6b65;
+  --ink-dark: #141211;
+  --sand: #d8b48c;
+  --sand-ink: #e8cba8;
+  --sand-soft: rgba(216, 180, 140, 0.16);
+  --gold: #f2c14e;
+  --silver: #c8ccd3;
+  --bronze: #cc7a45;
+  --ok: #5ccb8f;
+  --warn: #f39c32;
+  --error: #f2685d;
+  --info: #7ab0f2;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 56px;
+  --space-10: 72px;
+  --radius-xl: 28px;
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  --radius-sm: 12px;
+  --radius-xs: 8px;
+  --radius-pill: 999px;
+  --corner: squircle;
+  --dur-press: 90ms;
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+  --dur-slow: 300ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --shadow-float: 0 16px 48px -16px rgba(0,0,0,0.70), 0 2px 6px rgba(0,0,0,0.35);
+  --glow-hover: 0 0 24px -10px rgba(216, 180, 140, 0.45);
+  --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--sand);
+  --tint-max: 20%;
+
+  max-width: 1360px;
+  color: var(--ink-1);
+  font: 400 15px/22px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.l2 a { color: inherit; text-decoration: none; }
+.l2 a:hover { color: var(--sand-ink); }
+.l2 :focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
+
+/* ── Page head ─────────────────────────────────────────────────────── */
+.l2-path { font: 500 12px/16px var(--font); color: var(--ink-3); margin-bottom: var(--space-2); }
+.l2-head { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+.l2-title { font: 600 28px/34px var(--font); letter-spacing: -0.01em; margin: 0; flex: 1; min-width: 260px;
+            display: flex; align-items: center; gap: var(--space-3); }
+.l2-facts { font: 400 14px/20px var(--font); color: var(--ink-2); margin-top: var(--space-2); }
+.l2-facts a { color: var(--ink-1); }
+.l2-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.l2-counts { font: 500 12px/16px var(--font); color: var(--ink-2); margin: var(--space-6) 0 var(--space-7); }
+.l2-counts b { color: var(--ink-1); font-weight: 600; }
+
+/* ── Buttons ───────────────────────────────────────────────────────── */
+.l2-btn { display: inline-flex; align-items: center; gap: var(--space-2); height: 40px; padding: 0 var(--space-4);
+          border: 0; border-radius: var(--radius-pill); font: 500 14px/20px var(--font); cursor: pointer;
+          transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.l2-btn svg { width: 18px; height: 18px; }
+.l2-btn:active { transform: scale(.97); }
+.l2 .l2-btn.primary { background: var(--sand); color: var(--ink-dark); }
+.l2 .l2-btn.primary:hover { background: color-mix(in srgb, var(--sand) 92%, white); box-shadow: var(--glow-hover); color: var(--ink-dark); }
+.l2 .l2-btn.secondary { background: var(--surface-3); color: var(--ink-1); }
+.l2 .l2-btn.secondary:hover { background: color-mix(in srgb, var(--surface-3) 85%, white); color: var(--ink-1); }
+.l2 .l2-btn.quiet { background: none; color: var(--ink-2); }
+.l2 .l2-btn.quiet:hover { background: var(--surface-2); color: var(--ink-1); }
+
+/* ── A championship's section ──────────────────────────────────────── */
+.l2-champ { margin-bottom: var(--space-9); }
+.l2-champ-head { display: flex; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-2); }
+.l2-champ-head h2 { font: 600 20px/26px var(--font); margin: 0; display: flex; align-items: center; gap: var(--space-2); }
+.l2-champ-head h2::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--champ); }
+.l2-champ-head .l2-tier { font: 500 12px/16px var(--font); color: var(--ink-3); }
+.l2-achieve { font: 400 14px/20px var(--font); color: var(--ink-2); margin-bottom: var(--space-4); }
+.l2-achieve b { color: var(--ink-1); font-weight: 600; }
+
+/* The trophy display: one of the four glass cards. Over the ground. */
+.l2-trophies { position: relative; border-radius: var(--radius-xl); padding: var(--space-4) var(--space-5);
+               background: var(--glass-fill); backdrop-filter: blur(24px) saturate(140%);
+               box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow-float),
+                           0 0 48px -20px color-mix(in srgb, var(--team) 40%, transparent);
+               display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; margin-bottom: var(--space-4); }
+.l2-trophy { display: inline-flex; align-items: center; gap: var(--space-2); height: 32px;
+             padding: 0 var(--space-3) 0 var(--space-1); border-radius: var(--radius-pill);
+             background: var(--surface-2); font: 500 13px/18px var(--font); color: var(--ink-1); }
+.l2-trophy .l2-pos { width: 24px; height: 24px; font-size: 12px; }
+.l2-trophy .l2-k { color: var(--ink-2); }
+.l2-trophies-none { color: var(--ink-3); font: 400 14px/20px var(--font); }
+
+/* ── Position discs ────────────────────────────────────────────────── */
+.l2-pos { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+          font: 600 13px/1 var(--font); color: var(--ink-2); corner-shape: round; flex: none; }
+.l2-pos.p1 { background: var(--gold); color: var(--ink-dark); }
+.l2-pos.p2 { background: var(--silver); color: var(--ink-dark); }
+.l2-pos.p3 { background: var(--bronze); color: var(--ink-dark); }
+
+/* ── The strip: seasons across, facts down, each column in its livery ─ */
+.l2-strip-wrap { width: fit-content; max-width: 100%; overflow-x: auto; border-radius: var(--radius-lg); background: var(--surface-1);
+                 padding-bottom: var(--space-2); }
+.l2-strip { display: grid; grid-template-columns: 148px; grid-auto-flow: column; grid-auto-columns: 168px;
+            min-width: max-content; }
+.l2-labels, .l2-col { display: grid; grid-template-rows: 6px 72px repeat(var(--rows), 32px); }
+.l2-labels { position: sticky; left: 0; z-index: 2; background: var(--surface-1);
+             box-shadow: 1px 0 0 var(--line); }
+.l2-labels span { font: 500 12px/32px var(--font); color: var(--ink-3); padding: 0 var(--space-4); }
+.l2-col { border-left: 1px solid var(--surface-1); transition: background-color var(--dur-fast) var(--ease-out); }
+.l2-col:hover { background: var(--surface-2); }
+.l2-band { background: linear-gradient(90deg, var(--cp) 0 60%, var(--cs) 60% 85%, var(--ca) 85%); }
+.l2-plate { padding: var(--space-2) var(--space-3);
+            background: color-mix(in srgb, var(--cp) var(--tint-max), var(--surface-2));
+            display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.l2-plate b { font: 600 16px/22px var(--font); display: flex; align-items: center; gap: var(--space-2); }
+.l2-plate span { font: 400 12px/16px var(--font); color: var(--ink-2);
+                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l2-cell { font: 400 14px/32px var(--font); color: var(--ink-1); padding: 0 var(--space-3);
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l2-cell.n { text-align: right; }
+.l2-cell.dim { color: var(--ink-3); }
+.l2-cell.fin { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); }
+.l2-col.crown { box-shadow: inset 0 0 0 2px var(--gold); border-radius: var(--radius-xs); }
+.l2-col.crown .l2-plate b { color: var(--gold); }
+.l2-col.running .l2-plate b::after { content: "running"; font: 500 12px/16px var(--font); color: var(--ok); }
+
+/* ── People ────────────────────────────────────────────────────────── */
+.l2-people { margin-top: var(--space-4); display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+             gap: var(--space-2) var(--space-6); }
+.l2-person { font: 400 14px/20px var(--font); color: var(--ink-2); padding: var(--space-1) 0; }
+.l2-person b { color: var(--ink-1); font-weight: 500; }
+.l2-subhead { font: 600 16px/22px var(--font); margin: var(--space-6) 0 var(--space-2); }
+
+/* ── Written history, a flat panel ─────────────────────────────────── */
+.l2-panel { background: var(--surface-1); border-radius: var(--radius-lg); padding: var(--space-5) var(--space-6);
+            margin-bottom: var(--space-6); }
+.l2-panel h2 { font: 600 20px/26px var(--font); margin: 0 0 var(--space-3); }
+.l2-prose p { margin: 0 0 var(--space-3); color: var(--ink-1); max-width: 760px; }
+
+/* ── The developer switch ──────────────────────────────────────────── */
+.l2-dev { font: 500 12px/16px var(--font); color: var(--ink-3); margin-bottom: var(--space-4); }
+.l2-dev a { color: var(--sand-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .l2 * { transition: none !important; }
+}

@@ -4468,6 +4468,84 @@ class TestLineageProfileListsItsSeasons(SeasonEntryWorld):
         self.assertIn("else tmpl[i - 1].after(w);", js)
 
 
+class TestTheNewLookPilot(SeasonEntryWorld):
+    """Plan 4B: the constructor page in the new look, behind the developer
+    switch (the user, 2026-11-19)."""
+
+    def test_the_switch_turns_the_new_page_on_and_off(self):
+        old = self._html("/franchises/1")
+        self.assertNotIn('class="l2-strip"', old)
+        self.assertIn("/dev/look/2?next=/franchises/1", old)
+        r = self.client.get("/dev/look/2?next=/franchises/1")
+        self.assertEqual((r.status_code, r.headers["Location"]), (302, "/franchises/1"))
+        new = self._html("/franchises/1")
+        self.assertIn('class="l2-strip"', new)
+        self.assertIn("/static/look2.css", new)
+        self.client.get("/dev/look/1?next=/franchises/1")
+        self.assertNotIn('class="l2-strip"', self._html("/franchises/1"))
+
+    def test_the_switch_only_sends_you_back_inside_the_app(self):
+        for nxt in ("//evil.example/x", "https://evil.example/", ""):
+            r = self.client.get("/dev/look/2", query_string={"next": nxt})
+            self.assertEqual(r.headers["Location"], "/", nxt)
+
+    def test_a_column_per_season_and_one_line_per_person(self):
+        db = self.db
+        db.execute("INSERT INTO year (id, name, year_number) VALUES (2, 'Year 7', 7)")
+        db.execute("INSERT INTO staff (id, full_name, role) VALUES (1, 'Ross', 'ceo')")
+        db.execute("INSERT INTO staff (id, full_name, role) VALUES (2, 'Toto', 'ceo')")
+        for role, q in (("ceo", 1), ("engineer", 1), ("ceo", 2)):
+            db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, "
+                       "start_quarter, end_year_id, end_quarter) VALUES (1, 1, ?, 1, ?, 1, 4)", (role, q))
+        db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, "
+                   "start_quarter, end_year_id, end_quarter) VALUES (2, 1, 'ceo', 2, 1, 2, 4)")
+        db.commit()
+        with ifma_app.app.test_request_context():
+            timeline = ifma_app.lineage_seasons(1)
+            secs = ifma_app.constructor_strip(1, timeline)
+            between = ifma_app.constructor_between(1, timeline)
+        self.assertEqual([(s["name"], len(s["cols"])) for s in secs], [("Formula X", 3), ("Formula S", 1)])
+        self.assertEqual([p["full_name"] for p in secs[0]["cols"][0]["ceo"]], ["Ross", "Ross"])
+        ross = secs[0]["staff"]
+        self.assertEqual([(p["name"], p["roles"], p["spans"]) for p in ross],
+                         [("Ross", ["CEO", "Technical Director"], ["Year 1 Q1 to Year 1 Q4"])],
+                         "both roles and the overlapping posts on one line")
+        self.assertEqual([(p["name"], p["spans"]) for p in between], [("Toto", ["Year 7 Q1 to Year 7 Q4"])],
+                         "a post in a year the team raced no season is listed apart")
+        self.client.get("/dev/look/2")
+        html = self._html("/franchises/1")
+        self.assertIn("CEO and Technical Director", html)
+        self.assertIn("Between seasons", html)
+        self.assertEqual(html.count('class="l2-col'), 4)
+
+    def test_the_trophies_say_what_was_won(self):
+        self.client.get("/dev/look/2")
+        self.assertIn("Second place", self._html("/franchises/1"), "Alpha behind Beta's recorded first")
+        self.assertIn("Constructors' title", self._html("/franchises/2"))
+
+    def test_a_lineage_takes_its_colours_from_a_combination_its_seasons_wore(self):
+        self.assertIn('data-livery="#112233,,"', self._html("/franchises/2/edit"))
+        self.client.post("/franchises/2/edit", data={
+            "original_name": "Beta", "status": "active", "color_primary": "#112233"})
+        row = self.db.execute("SELECT color_primary, color_secondary FROM franchise WHERE id = 2").fetchone()
+        self.assertEqual(tuple(row), ("#112233", None))
+
+
+class TestLook2Tokens(unittest.TestCase):
+    """The new look's stylesheet holds DESIGN.md's tokens, value for value:
+    the document is the source, and the two must not drift (plan 4C)."""
+
+    def test_every_token_is_in_the_stylesheet(self):
+        from checks import design_sheet
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "static", "look2.css"), encoding="utf-8") as f:
+            css = f.read()
+        g = design_sheet.read_tokens()
+        for group in ("color", "ink", "control", "result", "signal", "space", "radius"):
+            for name, (value, _c) in g[group].items():
+                self.assertTrue("--%s: %s;" % (name, value) in css, "%s.%s is not --%s: %s;" % (group, name, name, value))
+
+
 class TestSeasonEntryPage(SeasonEntryWorld):
 
     def test_it_opens_on_whose_season_it_is(self):

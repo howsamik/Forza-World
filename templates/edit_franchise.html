@@ -54,6 +54,32 @@
       </div>
     {% endcall %}
 
+    {% call ui.section('Colours', 'The lineage\'s own colours, on its page. Pick a combination one of its seasons wore, or set them by hand. Left empty, a colour is drawn from the name.', 3) %}
+      {% if worn %}
+      <div class="field wide">
+        <span class="hint">Worn by its seasons:</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px">
+          {% for w in worn %}
+          <button type="button" class="btn btn-ghost btn-sm" title="Use {{ w.team_name }}'s colours"
+                  data-livery="{{ w.color_primary }},{{ w.color_secondary or '' }},{{ w.color_accent or '' }}">
+            {% for c in [w.color_primary, w.color_secondary, w.color_accent] %}<span class="swatch{{ '' if c else ' is-unset' }}"{% if c %} style="background:{{ c }}"{% endif %}></span>{% endfor %}
+            {{ w.team_name }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      {% for key, label in [('color_primary', 'Primary'), ('color_secondary', 'Secondary'), ('color_accent', 'Accent')] %}
+      <div class="field">
+        <label for="f-{{ key }}">{{ label }}</label>
+        <div class="color-pair">
+          <input type="color" value="{{ franchise[key] if franchise[key] and franchise[key].startswith('#') and franchise[key] | length == 7 else '#5d6378' }}"
+                 aria-label="{{ label }} colour picker">
+          <input id="f-{{ key }}" type="text" name="{{ key }}" placeholder="not set" value="{{ franchise[key] or '' }}">
+        </div>
+      </div>
+      {% endfor %}
+    {% endcall %}
+
     {% call ui.section('Written history', 'The team\'s story, shown on its profile. A blank line starts a new paragraph.', 1) %}
       <div class="field">
         <label for="f-history" class="visually-hidden">Written history</label>

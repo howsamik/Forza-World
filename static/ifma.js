@@ -405,6 +405,17 @@ document.querySelectorAll('.color-pair').forEach(function (pair) {
   });
 });
 
+/* A worn colour combination fills the three colour boxes of its form. */
+document.querySelectorAll('[data-livery]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var vals = btn.getAttribute('data-livery').split(',');
+    ['color_primary', 'color_secondary', 'color_accent'].forEach(function (name, i) {
+      var box = btn.form && btn.form.querySelector('input[name=' + name + ']');
+      if (box) { box.value = vals[i] || ''; box.dispatchEvent(new Event('input')); }
+    });
+  });
+});
+
 /* Drag-and-drop custom order with memory (localStorage).
    Active only when the view is not explicitly sorted. */
 document.querySelectorAll('[data-reorder]').forEach(function (container) {

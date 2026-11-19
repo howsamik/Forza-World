@@ -986,6 +986,12 @@ def _migrate(conn, cur):
         # wordmark from the name, so nothing renders blank.
         ("championship", "logo_image",     "TEXT"),
         ("franchise",    "logo_image",     "TEXT"),
+        # The lineage's own colours, picked from the combinations its
+        # seasons wore (the user's list of 6 October; plan 4B). Unset, the
+        # page draws one from the name, as livery() does for a season.
+        ("franchise",    "color_primary",   "TEXT"),
+        ("franchise",    "color_secondary", "TEXT"),
+        ("franchise",    "color_accent",    "TEXT"),
         # What a championship shows on its dashboard card: one line of
         # flavour, the car its regulations are built around, and an accent
         # that overrides the league colour where a series wants its own.

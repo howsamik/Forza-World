@@ -25,6 +25,8 @@
        title="Register this constructor's entry in a season"><svg><use href="#i-plus"/></svg>Enter a season</a>
     <a class="btn btn-ghost" href="{{ url_for('compare', kind='constructors', id=franchise.id) }}"><svg><use href="#i-result"/></svg>Compare</a>
     <a class="btn btn-ghost" href="{{ url_for('edit_franchise', fid=franchise.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
+    {# The developer switch to the new look's version of this page (plan 4B). #}
+    <a class="btn btn-ghost" href="{{ url_for('dev_look', v='2', next=request.path) }}" title="A preview of the new look">New look</a>
   </div>
 </div>
 

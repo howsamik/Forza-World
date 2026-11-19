@@ -6738,7 +6738,7 @@ def lineage_seasons(fid):
     db = get_flask_db()
     rows = db.execute("""
         SELECT te.*, season.season_number, season.is_completed,
-               year.name AS year_name,
+               year.name AS year_name, year.year_number,
                championship.name AS champ_name, championship.id AS champ_id,
                championship.tier AS champ_tier,
                manufacturer.name AS manufacturer_name,
@@ -7265,6 +7265,12 @@ def franchise_profile(fid):
     prestige = franchise_prestige(franchise, len(timeline))
     rank_label, rank_color = prestige_rank(prestige)
     staff_timeline = franchise_appointments(franchise_lineage_ids(fid))
+    if new_look():
+        return render_template("franchise_profile2.html", franchise=franchise,
+                               prestige=prestige, rank_label=rank_label,
+                               children=children, chain=franchise_chain(fid),
+                               sections=constructor_strip(fid, timeline),
+                               between=constructor_between(fid, timeline))
     return render_template("franchise_profile.html", franchise=franchise,
                            timeline=timeline, children=children,
                            prestige=prestige, rank_label=rank_label,
@@ -7273,6 +7279,116 @@ def franchise_profile(fid):
                            chain=franchise_chain(fid),
                            entries=entries, champ_totals=champ_totals,
                            entry_lanes=timeline_lanes(timeline, entry_key))
+
+
+def new_look():
+    """The developer switch between the 1.6 look and the new one, while the
+    new look arrives page by page (the user, 2026-11-19). It goes after 2.0."""
+    return request.cookies.get("look") == "2"
+
+
+@app.route("/dev/look/<v>")
+def dev_look(v):
+    nxt = request.args.get("next") or "/"
+    if not nxt.startswith("/") or nxt.startswith("//"):
+        nxt = "/"
+    resp = redirect(nxt)
+    if v == "2":
+        resp.set_cookie("look", "2", max_age=3600 * 24 * 365, samesite="Lax")
+    else:
+        resp.delete_cookie("look")
+    return resp
+
+
+def _lineage_posts(fid):
+    """This lineage's own posts, with year numbers to place them by."""
+    return [dict(r) for r in get_flask_db().execute("""
+        SELECT a.staff_id, s.full_name, s.nationality, COALESCE(a.role, s.role) AS role,
+               sy.year_number AS y0, a.start_quarter AS q0, sy.name AS y0_name,
+               ey.year_number AS y1, a.end_quarter AS q1, ey.name AS y1_name
+        FROM appointment a JOIN staff s ON s.id = a.staff_id
+        LEFT JOIN year sy ON sy.id = a.start_year_id
+        LEFT JOIN year ey ON ey.id = a.end_year_id
+        WHERE a.franchise_id = ?
+        ORDER BY sy.year_number, a.start_quarter, s.full_name""", (fid,))]
+
+
+def _holds(post, year):
+    """A post covers a season when it is held at any point of its year."""
+    return (post["y0"] is not None and post["y0"] <= year
+            and (post["y1"] is None or year <= post["y1"]))
+
+
+def _span(post):
+    start = "%s Q%d" % (post["y0_name"], post["q0"] or 1) if post["y0_name"] else "unknown start"
+    end = "%s Q%d" % (post["y1_name"], post["q1"] or 4) if post["y1_name"] else "present"
+    return "%s to %s" % (start, end)
+
+
+def _people(posts):
+    """One line per person, both roles on it (the user, 6 October), and
+    posts that overlap written as the one stretch they cover."""
+    def key(p, end=False):
+        if (p["y1"] if end else p["y0"]) is None:
+            return 10 ** 9 if end else -1
+        return (p["y1"] * 4 + (p["q1"] or 4)) if end else (p["y0"] * 4 + (p["q0"] or 1))
+    out = {}
+    for p in sorted(posts, key=key):
+        person = out.setdefault(p["staff_id"], {
+            "staff_id": p["staff_id"], "name": p["full_name"],
+            "nationality": p["nationality"], "roles": [], "runs": []})
+        label = role_label(p["role"])
+        if label not in person["roles"]:
+            person["roles"].append(label)
+        runs = person["runs"]
+        if runs and key(p) <= key(runs[-1][1], end=True) + 1:
+            if key(p, end=True) > key(runs[-1][1], end=True):
+                runs[-1][1] = p
+        else:
+            runs.append([p, p])
+    for person in out.values():
+        person["spans"] = [_span(dict(a, y1=b["y1"], q1=b["q1"], y1_name=b["y1_name"]))
+                           for a, b in person.pop("runs")]
+    return list(out.values())
+
+
+def constructor_strip(fid, timeline):
+    """The new look's constructor page (plan 4B), one section per
+    championship: its seasons as the strip's columns, oldest first, with
+    what each came to and who ran the team, then the people who did."""
+    accents = {r["id"]: r["accent_color"] for r in
+               get_flask_db().execute("SELECT id, accent_color FROM championship")}
+    posts = _lineage_posts(fid)
+    sections, by_champ = [], {}
+    for t in timeline:
+        sec = by_champ.get(t["champ_id"])
+        if sec is None:
+            sec = by_champ[t["champ_id"]] = {
+                "id": t["champ_id"], "name": t["champ_name"], "tier": t["champ_tier"],
+                "colour": livery(accents.get(t["champ_id"]), t["champ_name"]),
+                "cols": [], "posts": []}
+            sections.append(sec)
+        teams = compute_standings(t["season_id"])[1]
+        done = bool(t["is_completed"])
+        here = [p for p in posts if _holds(p, t["year_number"])]
+        sec["cols"].append(dict(
+            t, points=next((x["points"] for x in teams if x["id"] == t["id"]), None),
+            wcc=done and t["pos"] == 1,
+            wdc=done and team_entry_titles(t["id"], t["season_id"])[1],
+            ceo=[p for p in here if (p["role"] or "").lower() == "ceo"],
+            td=[p for p in here if (p["role"] or "").lower() == "engineer"]))
+        sec["posts"] += [p for p in here if p not in sec["posts"]]
+    for sec in sections:
+        sec["staff"] = _people(sec.pop("posts"))
+    return sorted(sections, key=lambda sec: (sec["tier"], sec["id"]))
+
+
+def constructor_between(fid, timeline):
+    """Posts held only in years this lineage raced no season: they have no
+    column in the strip, so they are listed under it (the user, 2026-11-19)."""
+    raced = {t["year_number"] for t in timeline}
+    return _people([p for p in _lineage_posts(fid)
+                    if not any(_holds(p, y) for y in raced)])
 
 
 @app.route("/franchises/<int:fid>/edit", methods=["GET", "POST"])
@@ -7291,7 +7407,8 @@ def edit_franchise(fid):
             logo = None
         db.execute(
             "UPDATE franchise SET original_name=?, parent_franchise_id=?, "
-            "status=?, country=?, history=?, logo_image=? WHERE id=?",
+            "status=?, country=?, history=?, logo_image=?, "
+            "color_primary=?, color_secondary=?, color_accent=? WHERE id=?",
             (
                 request.form.get("original_name", "").strip(),
                 request.form.get("parent_franchise_id", type=int) or None,
@@ -7299,6 +7416,9 @@ def edit_franchise(fid):
                 request.form.get("country", "").strip() or None,
                 request.form.get("history", "").strip() or None,
                 logo,
+                request.form.get("color_primary", "").strip() or None,
+                request.form.get("color_secondary", "").strip() or None,
+                request.form.get("color_accent", "").strip() or None,
                 fid,
             ),
         )
@@ -7313,7 +7433,14 @@ def edit_franchise(fid):
         "SELECT id, original_name FROM franchise WHERE id != ? ORDER BY original_name",
         (fid,),
     ).fetchall()
-    return render_template("edit_franchise.html", franchise=row, franchises=all_franchises)
+    # The colour combinations its seasons wore, each once, oldest first.
+    worn = db.execute("""
+        SELECT color_primary, color_secondary, color_accent, MIN(team_name) AS team_name
+        FROM team_entry WHERE franchise_id = ? AND COALESCE(color_primary, '') != ''
+        GROUP BY color_primary, color_secondary, color_accent ORDER BY MIN(season_id)""",
+        (fid,)).fetchall()
+    return render_template("edit_franchise.html", franchise=row, franchises=all_franchises,
+                           worn=worn)
 
 
 @app.route("/franchises/<int:fid>/delete", methods=["POST"])

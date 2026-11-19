@@ -48,6 +48,7 @@
     2026-11-16 (plan 4A). Only the two @font-face rules stay inline,
     because they name the font route through url_for.  #}
 <link rel="stylesheet" href="{{ url_for('static', filename='ifma.css') }}">
+{% block head %}{% endblock %}
 <script>
 /* A return trip to a row (?row=<id>) skips the entrance animations.
    They start every card 16px low and ease it up over about a second,
