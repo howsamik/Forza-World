@@ -129,7 +129,7 @@
             <td class="t-strong"><a href="{{ url_for('driver_profile', did=c.driver_id) }}" style="color:inherit;text-decoration:none">{{ flag_svg(c.nationality, 17) }} {{ c.full_name }}</a>
               {% if c.driver_status == 'benched' %}<span class="pill pill-amber" style="margin-left:6px">Benched</span>{% elif c.driver_status == 'retired' %}<span class="pill pill-grey" style="margin-left:6px">Retired</span>{% endif %}</td>
             <td>{{ c.role or '—' }}</td>
-            <td>{% if c.priority_order %}<span class="pos" style="width:24px;height:24px;font-size:11px">{{ c.priority_order }}</span>{% else %}<span class="pill pill-grey">Reserve</span>{% endif %}</td>
+            <td>{% if c.priority_order %}<span class="pos" style="width:24px;height:24px;font-size:12px">{{ c.priority_order }}</span>{% else %}<span class="pill pill-grey">Reserve</span>{% endif %}</td>
             <td class="t-right"><span class="money">{{ c.salary | money }}</span></td>
           </tr>
           {% endfor %}
@@ -149,7 +149,7 @@
           <tr>
             <td class="t-num">R{{ r.round_number }}</td><td>{{ r.circuit_name }}</td>
             <td class="t-strong">{{ r.driver_name }}</td>
-            <td>{% if r.finish_position %}<span class="pos {{ 'pos-' ~ r.finish_position if r.finish_position <= 3 }}" style="width:26px;height:26px;font-size:11px">{{ r.finish_position }}</span>{% else %}–{% endif %}{{ ' ⏱' if r.fastest_lap }}</td>
+            <td>{% if r.finish_position %}<span class="pos {{ 'pos-' ~ r.finish_position if r.finish_position <= 3 }}" style="width:26px;height:26px;font-size:12px">{{ r.finish_position }}</span>{% else %}–{% endif %}{{ ' ⏱' if r.fastest_lap }}</td>
             <td>{% if r.status == 'classified' %}<span class="pill pill-green">CL</span>{% else %}<span class="pill pill-red">{{ r.status }}</span>{% endif %}</td>
             <td class="t-right t-num">{{ '%g' % r.slp_gained if r.slp_gained is not none else '·' }}</td>
           </tr>
@@ -190,7 +190,7 @@
           <span class="league-badge" style="color:{{ tcol }}; border-color:{{ tcol }}66; background:{{ tcol }}1a">{{ s.tier }}</span>
           <div style="flex:1">
             <div class="t-strong">{{ s.name }}{% if s.status != 'active' %} <span class="pill pill-grey">{{ s.status }}</span>{% endif %}</div>
-            <div style="font-size:11.5px; color:var(--text-3)">
+            <div style="font-size:12px; color:var(--text-3)">
               {{ s.amount_per_season | money }}/yr · {{ s.duration_years }}y
               {% if s.driver_name %} · {{ s.driver_name }}{% endif %}{% if s.condition %} · {{ s.condition }}{% endif %}
             </div>
