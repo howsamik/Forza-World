@@ -5667,6 +5667,33 @@ class TestAnEmptyWorldWorks(IsolatedDBTestCase):
         self.assertGreater(len(pages), 20)
 
 
+class TestDrawnBadges(unittest.TestCase):
+
+    def test_a_badge_id_follows_what_it_draws(self):
+        """The gradient id was salted by hash() per start, and two marks on
+        one page could share it while drawing different colours."""
+        import re
+        ids = lambda **kw: re.findall(r'id="(wm\w+)"', str(ifma_app.wordmark_svg("Formula X", **kw)))
+        self.assertRegex(ids()[0], r"^wm[0-9a-f]{8}$")
+        self.assertEqual(ids(), ids())
+        self.assertNotEqual(ids(), ids(color="#069d78"))
+
+
+class TestASecondCopy(unittest.TestCase):
+
+    def test_it_sees_a_port_already_answered(self):
+        import socket
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        s.listen(1)
+        try:
+            self.assertTrue(ifma_app.already_running(s.getsockname()[1]))
+        finally:
+            port = s.getsockname()[1]
+            s.close()
+        self.assertFalse(ifma_app.already_running(port))
+
+
 class TestTheServedFiles(IsolatedDBTestCase):
     """The stylesheet and the script are files since plan 4A. The page walk
     follows links, not <link> and <script> tags, so a file that went missing
@@ -7273,6 +7300,11 @@ class TestRecordedFigures(IsolatedDBTestCase):
         self.db.commit()
         self.assertEqual(self._health()["Overlapping posts"], 2,
                          "the third overlaps both: one line per pair")
+        self.db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, "
+                        "start_quarter) VALUES (1, 1, 'engineer', 1, 1)")
+        self.db.commit()
+        self.assertEqual(self._health()["Overlapping posts"], 2,
+                         "CEO and Technical Director at once is allowed")
 
     def test_the_fastest_lap_gap_leaves_out_seasons_known_by_their_totals(self):
         self.assertEqual(self._health()["Rounds with no fastest lap recorded"], 7)

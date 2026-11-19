@@ -393,6 +393,39 @@
    {% call ui.section('Season', 'When it ran.', 3) %} fields {% endcall %}
    A heading and one line of explanation on the left, the fields on the
    right in `cols` columns. A field with class "wide" takes the full row. #}
+{# A round's weather and time of day, picked from the lists the app reads
+   (WEATHER, TIMES). The save keeps the stored text when the reading is
+   unchanged: see _keep_conditions in app.py. #}
+{% macro weather_field(race, fid) %}
+  <div class="field">
+    <label for="{{ fid }}">Weather</label>
+    <select id="{{ fid }}" name="weather_tag">
+      <option value="">— Not recorded —</option>
+      {% set wnow = read_weather(race.weather_tag)[0] %}
+      {% for key, label, icon in WEATHER %}{% if key != 'unknown' %}
+      <option value="{{ label }}" {{ 'selected' if key == wnow }}>{{ label }}</option>
+      {% endif %}{% endfor %}
+    </select>
+    {% if race.weather_tag and read_weather(race.weather_tag)[1] != race.weather_tag %}
+    <div class="hint">Recorded as “{{ race.weather_tag }}”, read as
+      {{ read_weather(race.weather_tag)[1] }}. It is rewritten only if you choose another.</div>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro time_field(race, fid) %}
+  <div class="field">
+    <label for="{{ fid }}">Time of day</label>
+    <select id="{{ fid }}" name="time_of_day">
+      <option value="">— Not recorded —</option>
+      {% set tnow = read_time(race.time_of_day, race.weather_tag)[0] %}
+      {% for key, label, icon in TIMES %}{% if key != 'unknown' %}
+      <option value="{{ label }}" {{ 'selected' if key == tnow }}>{{ label }}</option>
+      {% endif %}{% endfor %}
+    </select>
+  </div>
+{% endmacro %}
+
 {% macro section(title, text='', cols=2) %}
 <section class="fsec">
   <header class="fsec-h"><h2>{{ title }}</h2>{% if text %}<p>{{ text | safe }}</p>{% endif %}</header>

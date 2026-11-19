@@ -35,14 +35,8 @@
     {% endcall %}
 
     {% call ui.section('Conditions', 'The weather and the time of day it ran in.', 2) %}
-      <div class="field">
-        <label for="r-weather">Weather</label>
-        <input id="r-weather" type="text" name="weather_tag" value="{{ race.weather_tag or '' }}">
-      </div>
-      <div class="field">
-        <label for="r-tod">Time of day</label>
-        <input id="r-tod" type="text" name="time_of_day" value="{{ race.time_of_day or '' }}">
-      </div>
+      {{ ui.weather_field(race, 'r-weather') }}
+      {{ ui.time_field(race, 'r-tod') }}
     {% endcall %}
 
     <div class="form-actions">

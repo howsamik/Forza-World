@@ -51,6 +51,13 @@ unless `IFMA_NEW_DB=1` is set. A copy of the exe anywhere else would otherwise
 open on an empty database and look as if every season had been lost. So a
 clean copy of a release ships with an initialised empty database.
 
+**A second copy refuses to start** (2026-11-19). The port is fixed, 8080,
+so a second copy used to open the browser onto the FIRST one, which may be
+an older version, and to snapshot and migrate the database that one was
+serving. `already_running()` is the first thing the launch path asks; the
+second copy says so and waits for Enter. `IFMA_PORT` starts a copy on
+another port: it is how a new build is tried while the user's own is open.
+
 **A start must not change the file.** `init_db()` runs on every launch, so
 anything it writes unconditionally changes the database every time the app
 opens. It re-inserted the ten default news categories on each start and moved

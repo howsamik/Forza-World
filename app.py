@@ -740,7 +740,10 @@ def wordmark_svg(name, size=44, color=None, radius=None):
     # stored value like any other.
     c1 = escape(color) if color else "hsl(%d 72%% 58%%)" % hue
     c2 = escape(color) if color else "hsl(%d 68%% 38%%)" % ((hue + 34) % 360)
-    uid = "wm%d%d" % (hue, abs(hash(label)) % 9973)
+    # From what the gradient draws, so it is the same on every start (hash()
+    # is salted per process) and two marks share an id only if identical.
+    import zlib
+    uid = "wm%08x" % zlib.crc32(("%s|%s|%s" % (label, c1, c2)).encode())
     r = radius if radius is not None else round(size * 0.26)
     fs = size * (0.44 if len(label) > 1 else 0.56)
 
@@ -2447,6 +2450,22 @@ def read_time(raw_time, raw_weather=None):
     return ("unknown",) + TIMES_BY_KEY["unknown"]
 
 
+def _keep_conditions(race):
+    """(weather_tag, time_of_day) from the posted pickers. A picker posted
+    back on the reading it opened with keeps the stored text: it opens on
+    how "L. Rain" or "Clear - Dawn" READS, and saving it untouched must not
+    rewrite the text or file a time nobody chose."""
+    weather = request.form.get("weather_tag", "").strip() or None
+    when = request.form.get("time_of_day", "").strip() or None
+    if race is None:
+        return weather, when
+    if read_weather(weather)[0] == read_weather(race["weather_tag"])[0]:
+        weather = race["weather_tag"]
+    if read_time(when)[0] == read_time(race["time_of_day"], race["weather_tag"])[0]:
+        when = race["time_of_day"]
+    return weather, when
+
+
 app.jinja_env.globals.update(read_weather=read_weather, read_time=read_time,
                              WEATHER=WEATHER, TIMES=TIMES)
 
@@ -2807,6 +2826,10 @@ def health_checks():
     overlap = q("""
         SELECT COUNT(*) FROM appointment a JOIN appointment b
           ON b.staff_id = a.staff_id AND b.franchise_id = a.franchise_id AND b.id > a.id
+        -- Same role only: one person may run a team and be its Technical
+        -- Director at once. A post with no role of its own has the person's.
+        JOIN staff s ON s.id = a.staff_id
+         AND LOWER(COALESCE(b.role, s.role)) = LOWER(COALESCE(a.role, s.role))
         LEFT JOIN year as_ ON as_.id = a.start_year_id
         LEFT JOIN year ae  ON ae.id  = a.end_year_id
         LEFT JOIN year bs  ON bs.id  = b.start_year_id
@@ -2876,7 +2899,8 @@ def health_checks():
          "season started."),
         ("Overlapping posts", overlap, None,
          url_for("list_staff"),
-         "One person appointed twice to one team for quarters that overlap."),
+         "One person appointed twice to one team, in the same role, for "
+         "quarters that overlap."),
     ]))
 
     # Seasons whose fastest-lap points the codex's totals decide: their
@@ -8514,8 +8538,8 @@ def edit_race(rid):
                     request.form.get("circuit_id", type=int),
                     request.form.get("round_number", type=int),
                     request.form.get("laps_count", type=int),
-                    request.form.get("weather_tag", "").strip() or None,
-                    request.form.get("time_of_day", "").strip() or None,
+                    *_keep_conditions(db.execute(
+                        "SELECT weather_tag, time_of_day FROM race WHERE id = ?", (rid,)).fetchone()),
                     rid,
                 ),
             )
@@ -8683,12 +8707,7 @@ def save_season_results(sid):
     # rain, a time found inside "Clear - Dawn"), so posting them back
     # untouched used to rewrite the text - and file a time nobody typed.
     circuit_id = request.form.get("circuit_id", type=int) or race["circuit_id"]
-    weather = request.form.get("weather_tag", "").strip() or None
-    if read_weather(weather)[0] == read_weather(race["weather_tag"])[0]:
-        weather = race["weather_tag"]
-    when = request.form.get("time_of_day", "").strip() or None
-    if read_time(when)[0] == read_time(race["time_of_day"], race["weather_tag"])[0]:
-        when = race["time_of_day"]
+    weather, when = _keep_conditions(race)
     db.execute(
         "UPDATE race SET circuit_id = ?, laps_count = ?, weather_tag = ?, "
         "time_of_day = ?, dead_heat = ? WHERE id = ?",
@@ -9490,8 +9509,24 @@ def settings():
 import webbrowser
 from threading import Timer
 
+# IFMA_PORT is for trying a new build while the user's own copy is open.
+PORT = int(os.environ.get("IFMA_PORT") or 8080)
+
+
 def open_browser():
-    webbrowser.open_new("http://127.0.0.1:8080/")
+    webbrowser.open_new("http://127.0.0.1:%d/" % PORT)
+
+
+def already_running(port=None):
+    """True when something already answers on our port: a second copy
+    would otherwise open the browser onto the FIRST one, which may be an
+    older version, and nobody could tell."""
+    import socket
+    try:
+        socket.create_connection(("127.0.0.1", port or PORT), timeout=0.5).close()
+        return True
+    except OSError:
+        return False
 
 # ---------------------------------------------------------------------------
 # Launch guards
@@ -9627,6 +9662,16 @@ def refuse_empty_database():
 
 
 if __name__ == "__main__":
+    # First of all: a second copy must not snapshot or migrate the database
+    # the first one is serving. The reloader's child skips it (its parent ran it).
+    if not os.environ.get("WERKZEUG_RUN_MAIN") and already_running():
+        print("\nIFMA is already running at http://127.0.0.1:%d/ - this copy will not start.\n"
+              "Use the one that is open, or close its window first.\n" % PORT)
+        try:
+            input("Press Enter to close.")
+        except EOFError:
+            pass
+        sys.exit(1)
     # Refuse before init_db(), which would otherwise create the very
     # empty database this guard exists to prevent.
     if not refuse_empty_database():
@@ -9642,4 +9687,4 @@ if __name__ == "__main__":
     if not os.environ.get("WERKZEUG_RUN_MAIN") and not os.environ.get("IFMA_NO_BROWSER"):
         Timer(1.5, open_browser).start()
         
-    app.run(debug=debug_mode, port=8080)
+    app.run(debug=debug_mode, port=PORT)

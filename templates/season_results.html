@@ -115,30 +115,8 @@
           <label for="rr-laps">Laps</label>
           <input id="rr-laps" type="number" name="laps_count" min="1" value="{{ race.laps_count or '' }}">
         </div>
-        <div class="field">
-          <label for="rr-wx">Weather</label>
-          <select id="rr-wx" name="weather_tag">
-            <option value="">— Not recorded —</option>
-            {% set wnow = read_weather(race.weather_tag)[0] %}
-            {% for key, label, icon in WEATHER %}{% if key != 'unknown' %}
-            <option value="{{ label }}" {{ 'selected' if key == wnow }}>{{ label }}</option>
-            {% endif %}{% endfor %}
-          </select>
-          {% if race.weather_tag and read_weather(race.weather_tag)[1] != race.weather_tag %}
-          <div class="hint">Recorded as “{{ race.weather_tag }}”, read as
-            {{ read_weather(race.weather_tag)[1] }}. It is rewritten only if you choose another.</div>
-          {% endif %}
-        </div>
-        <div class="field">
-          <label for="rr-td">Time of day</label>
-          <select id="rr-td" name="time_of_day">
-            <option value="">— Not recorded —</option>
-            {% set tnow = read_time(race.time_of_day, race.weather_tag)[0] %}
-            {% for key, label, icon in TIMES %}{% if key != 'unknown' %}
-            <option value="{{ label }}" {{ 'selected' if key == tnow }}>{{ label }}</option>
-            {% endif %}{% endfor %}
-          </select>
-        </div>
+        {{ ui.weather_field(race, 'rr-wx') }}
+        {{ ui.time_field(race, 'rr-td') }}
       </div>
     </div>
   </div>
