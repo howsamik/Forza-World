@@ -242,7 +242,7 @@ Every component lists every state it can be in. A state not listed here is not d
 | primary | sand fill, ink-dark label | sand 8% lighter, glow-hover | scale 0.97, sand 8% darker | focus ring | surface-3 fill, ink-disabled |
 | secondary | surface-3 fill, ink-1 | surface 1 step lighter | scale 0.97 | focus ring | ink-disabled |
 | quiet | no fill, ink-2 | ink-1, surface-2 fill | scale 0.97 | focus ring | ink-disabled |
-| danger | surface-3 fill, error label | error-tinted fill | scale 0.97 | focus ring | ink-disabled |
+| danger | surface-3 fill, error label | error at 18% over surface-3, ink-1 label (the error label would fall to 3.5 on it) | scale 0.97 | focus ring | ink-disabled |
 | icon | 36 px circle, quiet rules; a tooltip names it | | | | |
 A filled red button exists only inside the confirm sheet. *Busy* (saving): not designed, section 11.
 

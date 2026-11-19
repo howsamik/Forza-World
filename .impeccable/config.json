@@ -1,0 +1,41 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-11-19T16:34:56.722Z",
+        "reason": "Sam: kept Inter, plan question 27 answered 'go' on 2026-11-16"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "docs/design-sheet.html"
+        ],
+        "createdAt": "2026-11-19T16:35:04.527Z",
+        "reason": "Sam's taste note (Preferences, Design taste) welcomes a subtle glow; DESIGN.md rule 9 limits it to hover and the four cards; the other hit is the focus ring (spread, no blur)"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "docs/design-sheet.html"
+        ],
+        "createdAt": "2026-11-19T16:35:04.988Z",
+        "reason": "Agent: the detector does not resolve font: var(--title); rendered sizes are 28/20/12 px (docs/design-sheet.png)"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "docs/design-sheet.html"
+        ],
+        "createdAt": "2026-11-19T16:35:05.242Z",
+        "reason": "Agent: specimen sheet, each section frames its samples; not an app page"
+      }
+    ]
+  }
+}

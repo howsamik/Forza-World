@@ -102,11 +102,11 @@ def build():
 
     add('<section><h2>Ink on every surface</h2><div class="surfaces">')
     for s in ("ground", "surface-1", "surface-2", "surface-3"):
-        add('<div class="surf" style="background:var(--%s)"><h4>%s</h4>' % (s, s))
+        add('<div class="surf" style="background:var(--%s)"><h3>%s</h3>' % (s, s))
         for ink in ("ink-1", "ink-2", "ink-3", "sand-ink", "warn", "error"):
             add('<p style="color:var(--%s)">%s · 15 px · Formula X season 6</p>' % (ink, ink))
         add('<p class="small" style="color:var(--ink-3)">ink-3 at 12 px, the floor</p></div>')
-    add('<div class="surf glassy"><div class="band"></div><div class="glass"><h4>glass</h4>')
+    add('<div class="surf glassy"><div class="band"></div><div class="glass"><h3>glass</h3>')
     for ink in ("ink-1", "ink-2", "sand-ink", "warn"):
         add('<p style="color:var(--%s)">%s on glass</p>' % (ink, ink))
     add('<p class="small" style="color:var(--ink-2)">over a picture, ink-3 and error are not used</p></div></div>')
@@ -203,7 +203,7 @@ body { background: var(--ground); color: var(--ink-1); font: var(--body); paddin
 h1 { font: var(--title); margin-bottom: var(--space-2); }
 .lede { color: var(--ink-2); max-width: 760px; margin-bottom: var(--space-8); }
 h2 { font: var(--heading); margin: 0 0 var(--space-4); }
-h4 { font: var(--caption); color: var(--ink-3); margin-bottom: var(--space-2); }
+h3 { font: var(--caption); color: var(--ink-3); margin-bottom: var(--space-2); }
 section { background: var(--surface-1); border-radius: var(--radius-lg); padding: var(--space-6);
           margin-bottom: var(--space-6); max-width: var(--content-max); }
 code { font-size: 12px; color: var(--ink-3); }
@@ -231,7 +231,7 @@ code { font-size: 12px; color: var(--ink-3); }
 .btn.secondary, .btn.danger { background: var(--surface-3); color: var(--ink-1); }
 .btn.danger { color: var(--error); }
 .btn.secondary.hover, .btn.danger.hover { background: color-mix(in srgb, var(--surface-3) 85%%, white); }
-.btn.danger.hover { background: color-mix(in srgb, var(--error) 18%%, var(--surface-3)); }
+.btn.danger.hover { background: color-mix(in srgb, var(--error) 18%%, var(--surface-3)); color: var(--ink-1); }
 .btn.quiet { background: none; color: var(--ink-2); }
 .btn.quiet.hover { background: var(--surface-2); color: var(--ink-1); }
 .btn.pressed { transform: scale(.97); }
