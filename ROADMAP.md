@@ -37,18 +37,7 @@ Steps 1 and 4 to 10 are the plan's order, which you answered with "go". Steps 2 
 
 ## 3. What waits for your answers
 
-**A. `DESIGN.md`, section 11**, eleven points. Three want a plain yes or no:
-- Brushed steel and grain retire from the controls (point 10). Claude Code's own call, not yours yet.
-- No bounce in everyday motion (point 10). The same.
-- Sand, gold, bronze and amber: do they read apart at a glance (point 1)? On the sheet the gold "1" and the amber "!" are both small filled discs, told apart by hue alone.
-
-The other points are settled on the pilot page in use.
-
-**B. The app's name.** The bar says Forza World. The browser tab says IFMA Motorsport. `DESIGN.md` section 9 writes IFMA as if it were decided. You have not ruled. 4C needs it.
-
-**C. The crown.** In the app today 👑 marks a Crown Championship: both titles in one season. `DESIGN.md` section 6 gives it the meaning "a title", and the sheet prints it beside "Champion". By your own vocabulary rule that claims a double for a single title. One meaning has to go.
-
-**D. Three points for the 4B brief.** The row label "Technical Director" against the role the app calls Engineer. Where to list a person whose post overlaps none of the team's seasons. How the two looks are switched: in Settings, on the page, or both.
+**Answered 2026-11-19.** A to D: `DESIGN.md` section 11 as proposed (steel, grain and the bounce retire; the warm hues judged again on the pilot); the app's name stays **Forza World**; 👑 keeps its meaning in the app, a Crown Championship; "Technical Director" is the role's name (an engineer is someone else); the looks switch by a developer switch, removed after 2.0. A post held only in a year the team did not race is listed in the staff timeline under the strip. Done the same day: the answers written in (`dfb593f`), four fixes (`f1ecff3`), and the behaviour parts of 4C and 4D in today's look (`c4b236a`); see section 4.
 
 **E. A copy off the laptop.** You said "no GitHub copy yet". Today the code, `ifma.db`, its snapshots and `IFMA-backups/` sit on one disk. Also yours, from the plan's own to-do list: archive `release/IFMA-v1.5-archive.zip`.
 
@@ -59,16 +48,12 @@ The other points are settled on the pilot page in use.
 - Which record is canon when two differ. The app shows its own count and marks the difference.
 - Money: parked behind one switch in Settings, off. The team academy waits on it, and on its four open questions in `FEATURES.md` section 8.
 
-## 4. Small loose ends from 4A
+## 4. Done on 2026-11-19, before the pilot
 
-For Claude Code's next sitting. None blocks anything.
-
-- `CLAUDE.md`, Decisions: the line "Still open (plan, round 3): everything about the new look" contradicts the entry above it, which records round 3 as answered.
-- The last two commits (`d9acc75`, `667203f`) state no full run of `python check.py`. The commit hook runs only its fast part. Run the full check once before 4B starts.
-- `checks/design_sheet.py`, line 40, opens `DESIGN.md` and never closes it. A warning, not a fault.
-- `dist/IFMA.exe` is newer than the `IFMA.exe` in this folder. It holds 4A and was built to test the bundle. It is not a release. The one to run is the `IFMA.exe` in this folder.
-- `CLAUDE.md` is 298 lines against its own cap of 300.
-- This file is not in git yet, and `CLAUDE.md`'s table "Where the detail is" does not name it. Add the row and commit both with the next package.
+- The loose ends of 4A: the stale "round 3 still open" line, the full check, the file the sheet left open, this file in git.
+- Four fixes: the round's edit form picks weather and time from the lists; Data health counts overlapping posts in the same role only (15 to 10); a second copy of the app says it is already running and does not start; drawn badges keep their gradient id.
+- The behaviour parts of the new look, in today's look: one short entrance and no counting numbers; sentence case; a podium line per round on Races; "—" for a budget nobody entered; the drivers list counts drivers; delete on the edit pages of nine lists, not on every row.
+- Left for 4D, because the panel grid they live in is being replaced: empty panels folding to one line, and tables as tall as their rows.
 
 ## 5. Later, not in the order
 
