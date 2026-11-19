@@ -705,9 +705,11 @@ def unset_label(value, word="Not entered"):
 
 @app.template_filter("role")
 def role_label(value):
-    """A staff role as written. `capitalize` turns "ceo" into "Ceo"."""
+    """A staff role as written. `capitalize` turns "ceo" into "Ceo".
+    The stored `engineer` is the team's Technical Director (the user,
+    2026-11-19: an engineer is someone else)."""
     v = (value or "").strip()
-    return "CEO" if v.lower() == "ceo" else v.capitalize()
+    return {"ceo": "CEO", "engineer": "Technical Director"}.get(v.lower(), v.capitalize())
 
 
 def livery(color, name):
@@ -2005,7 +2007,7 @@ def world():
         ("Constructors", "Lineages, every season they entered, and how "
                          "they passed on", "i-shield",
          "list_franchises", "SELECT COUNT(*) FROM franchise"),
-        ("Staff", "CEOs and engineers, and where they served", "i-shield",
+        ("Staff", "CEOs and technical directors, and where they served", "i-shield",
          "list_staff", "SELECT COUNT(*) FROM staff"),
         ("Circuits", "Tracks, layouts and lap records", "i-circuit",
          "list_circuits", "SELECT COUNT(*) FROM circuit"),

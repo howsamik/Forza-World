@@ -213,7 +213,7 @@ machine are out of scope unless the user has said yes to that thing.
 | `docs/data.md` | correcting stored data, importing, inventing a value, the newsroom's stories |
 | `docs/build.md` | rebuilding the exe, what happens at launch, snapshots, adding a column or an index |
 | `FEATURES.md` | planning any work: every feature, marked Built, Partial or Missing |
-| `specs/plan-2026-11-16.md` | what is being built now, in which order, and why |
+| `specs/plan-2026-11-16.md`, `ROADMAP.md` | what is being built now, in which order, and why; the one-page view for the user |
 | `specs/review-2026-11-15.md` | the 90 findings the plan answers |
 
 Each topic file records why, which the code never does. When a rule in one
@@ -223,6 +223,9 @@ stops being true, correct it there the same day.
 
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
+
+**2026-11-19, the user:** the main technical role is **Technical Director** (an engineer is someone else); the app's face is
+**Forza World**; the two looks switch by a developer switch, removed after 2.0; the rest of `DESIGN.md` and `ROADMAP.md`: go.
 
 **2026-11-16, the user, evening:** the content is there to see the systems work; its truth is not a priority.
 **No corrections to it now: build and polish the app.** 1.6 called done; round 3 answered "go" (the plan's recommendations). Earlier
@@ -268,8 +271,6 @@ no GitHub copy yet"):**
 - **A super win is a win with the fastest lap** by default. Built as the
   system rule `super_win` (`docs/rules.md`): win and fastest lap, pole and
   win, or pole and win and fastest lap, set per era and season.
-
-**Still open** (plan, round 3): everything about the new look.
 
 **2026-10-05 and earlier:** recorded in the topic files, with their dates.
 

@@ -7,7 +7,7 @@
   <div>
     <div class="eyebrow"><i class="tone-dot"></i> World</div>
     <h1 class="page-title">Staff</h1>
-    <p class="page-sub">CEOs and engineers — who runs each team, and what they have won while in post. Click anyone for their full record.</p>
+    <p class="page-sub">CEOs and technical directors — who runs each team, and what they have won while in post. Click anyone for their full record.</p>
   </div>
   <div class="head-actions">
     <span class="count-chip">{{ staff | length }} on the books</span>
@@ -26,7 +26,7 @@
   {{ ui.layout_bar('staff') }}
 </div>
 
-{{ ui.shelf('staff', [('stat-total','On the books'), ('stat-ceo','CEOs'), ('stat-eng','Engineers'),
+{{ ui.shelf('staff', [('stat-total','On the books'), ('stat-ceo','CEOs'), ('stat-eng','Technical directors'),
     ('stat-active','Active'), ('countries','Nationalities'), ('table','Staff table')]) }}
 
 <div class="tabs reveal">
@@ -70,7 +70,7 @@
           <div class="field" data-exp-box>
             <label for="s-exp">Experience rating</label>
             <input id="s-exp" type="number" name="experience_rating" min="1" max="10" placeholder="1–10">
-            <div class="hint">Used for engineers. Leave blank for CEOs.</div>
+            <div class="hint">Used for technical directors. Leave blank for CEOs.</div>
           </div>
           <div class="field">
             <label for="s-founded">Founded team</label>
@@ -108,7 +108,7 @@
 
 {{ ui.stat_tile('stat-total', 'On the books', staff | length, 'i-shield') }}
 {{ ui.stat_tile('stat-ceo', 'Team CEOs', ceos | length, 'i-trophy') }}
-{{ ui.stat_tile('stat-eng', 'Engineers', engs | length, 'i-gear') }}
+{{ ui.stat_tile('stat-eng', 'Technical directors', engs | length, 'i-gear') }}
 {{ ui.stat_tile('stat-active', 'Active', act | length, 'i-flag', sub=(staff | length - act | length) ~ ' retired') }}
 
 {{ ui.country_panel(countries, 'staff', 'Nationalities',

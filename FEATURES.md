@@ -388,7 +388,11 @@ Bind a driver to a team entry:
 
 ---
 
-## 7. Staff — CEOs and Engineers
+## 7. Staff — CEOs and Technical Directors
+
+*2026-11-19, the user:* the main technical role is shown as **Technical
+Director**; "engineer" is someone else's job. It is still stored as
+`engineer`.
 
 **Built.** Implemented 2026-09-02 from `specs/staff.md`, which can now be
 retired. "Head of Engineering" is another name for Engineer, not a separate

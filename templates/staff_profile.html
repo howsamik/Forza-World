@@ -16,7 +16,7 @@
         <span class="pill pill-violet">{{ person.role | role }}</span>
         {% set other = appointments | selectattr('role') | rejectattr('role', 'equalto', person.role) | list %}
         {% if other %}
-        <span class="pill pill-amber" title="This person has held a post under a different role — an engineer made team principal, say. The post's own role is what counts for that season.">
+        <span class="pill pill-amber" title="This person has held a post under a different role — a technical director made CEO, say. The post's own role is what counts for that season.">
           also served as {{ other | map(attribute='role') | unique | map('role') | join(', ') }}</span>
         {% endif %}
         {% if person.status == 'active' %}<span class="pill pill-green"><span class="dot"></span>Active</span>

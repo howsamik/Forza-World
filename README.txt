@@ -128,7 +128,7 @@ Also
 WHAT'S NEW IN 1.4
 -----------------
 - Staff: CEOs, engineers and custom roles. Each carries a nationality,
-  an experience rating (1-10, for engineers), achievements and an optional
+  an experience rating (1-10, for technical directors), achievements and an optional
   founded team. Appointments record a spell at one team as a cycle-plus-
   quarter range; leaving the end open means "still in post", and the post
   then covers every future season with nothing to re-enter.

@@ -1448,7 +1448,8 @@ class TestPureHelpers(unittest.TestCase):
 
     def test_role_label_keeps_ceo_upper(self):
         self.assertEqual(ifma_app.role_label("ceo"), "CEO")
-        self.assertEqual(ifma_app.role_label("engineer"), "Engineer")
+        self.assertEqual(ifma_app.role_label("engineer"), "Technical Director")
+        self.assertEqual(ifma_app.role_label("Team principal"), "Team principal")
         self.assertEqual(ifma_app.role_label(""), "")
 
     def test_livery_falls_back_to_a_stable_hue(self):

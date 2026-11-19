@@ -13,7 +13,7 @@ The design document for Stage 4, the look that becomes 2.0. It says what IFMA sh
 - **Quieter chrome, richer content.** The frame of every page (bar, panels, buttons, labels) goes calm and neutral. Colour and shine are spent on the record itself: results tables, the finishing grid, the timeline card, the trophy display, and the team and championship colours.
 - **Charcoal and sand.** A charcoal ground with pale, slightly warm ink. One warm neutral, *sand* (your near-beige orange), marks everything you can press or have selected. The violet accent and the per-section colours (blue World, green Paddock, pink Newsroom) go.
 - **Gold means first.** Gold, silver and bronze appear only for first, second and third, for titles, and for a Crown Championship. Nothing decorative is gold.
-- **Glass where it matters.** Frosted glass stays on what floats (the bar, menus, tooltips, the save bar, messages) and on four important cards: the season table, the hub's finishing grid, the timeline's season card and the trophy display. Every other panel is flat. Brushed steel and grain would retire too (my proposal; section 11).
+- **Glass where it matters.** Frosted glass stays on what floats (the bar, menus, tooltips, the save bar, messages) and on four important cards: the season table, the hub's finishing grid, the timeline's season card and the trophy display. Every other panel is flat. Brushed steel and grain retire.
 - **Easier to read.** No text below 12 px. Grey text is lifted until every pairing measures at least 4.5 to 1 (section 5 lists them). Buttons take dark ink on light fills.
 - **Less on top of every page.** The pill above each title goes. The grey sentence under it stays only on the few pages that need explaining (Eras, Bulk entry, Data health). Rows of stat tiles become one line of counts.
 - **Calmer motion.** One short entrance, 140 ms, the whole page at once, the same everywhere. Numbers no longer count up. Nothing loops.
@@ -214,7 +214,7 @@ The four warm hues, apart (CIE76 colour difference; above 10 is easy to tell): s
 
 **Shape.** Continuous corners (`corner-shape: squircle`) on panels, cards, fields and popovers; buttons, chips and the bar are full pills. A circle stays a circle and a capsule stays a capsule. The nested-radius rule (rule 22) means a tile inside a 22 px panel with 12 px padding has a 10 px corner.
 
-**Icons.** One drawn set (the `#i-*` sprite in `base.html`), 20 px, one stroke width (1.8, which half the set uses already; the 1.7 and 1.9 ones are brought to it), for every action and every place in the bar. Emoji only where the drawn set has no meaning to offer, one meaning each: 👑 a title. Flags are drawn (`flag_svg`), never emoji. A coloured dot never stands for a number (the circuit complexity dots go).
+**Icons.** One drawn set (the `#i-*` sprite in `base.html`), 20 px, one stroke width (1.8, which half the set uses already; the 1.7 and 1.9 ones are brought to it), for every action and every place in the bar. Emoji only where the drawn set has no meaning to offer, one meaning each: 👑 a Crown Championship (both titles in one season), as the app already uses it. Flags are drawn (`flag_svg`), never emoji. A coloured dot never stands for a number (the circuit complexity dots go).
 
 ---
 
@@ -260,7 +260,7 @@ A filled red button exists only inside the confirm sheet. *Busy* (saving): not d
 - *position*: P1, P2 and P3 as a filled disc (gold, silver, bronze, ink-dark); other places in ink-2; DNF and DSQ as words in ink-3.
 - *empty table*: one line, as the folded panel.
 
-**The strip** (4B). Seasons across, facts down, each column in that season's livery: a 6 px livery band at the top (primary, secondary, accent), the nameplate under it, then rows (season, name, chief, technical lead, engine maker, engine, car, wins, podiums, points, drivers, finish).
+**The strip** (4B). Seasons across, facts down, each column in that season's livery: a 6 px livery band at the top (primary, secondary, accent), the nameplate under it, then rows (season, name, CEO, Technical Director, engine maker, engine, car, wins, podiums, points, drivers, finish).
 - *rest*. *column hover*: the column steps to surface-2. *current season*: the sand bar on top of the column. *Crown Championship*: nameplate, frame and finish in gold. *podium finish*: only the finish cell takes its medal. *missing value*: "—".
 - Column width, overflow past the screen and the order of the rows are settled in 4B (section 11).
 
@@ -294,7 +294,7 @@ How often a move is seen decides how long it may be.
 - **Arrivals** (menu, popover, tooltip): dur-base from 0.96 at the trigger. **Sheets**: dur-slow. **Exits**: 80% of the entrance.
 - **Moves** of something on screen to a new place: ease-in-out.
 - **Never**: counting numbers, staggered lists, loops. Only transform, opacity and colour are animated, never width, height or position.
-- **No bounce in everyday use**, as the motion checklist advises; One UI itself is springier, so this is my proposal (section 11).
+- **No bounce in everyday use**, as the motion checklist advises.
 - **Rare and long, kept**: the timeline's lens and its card's tether, seen a few times a session.
 - Everything respects the system's *reduce motion* setting: the entrance and arrivals become instant.
 
@@ -303,7 +303,7 @@ How often a move is seen decides how long it may be.
 ## 9. Words on the page
 
 - Sentence case for every label, button, heading and title: "New driver", not "New Driver".
-- One name for the app's face (IFMA, question 9), in the bar, the tab and the README.
+- One name for the app's face: **Forza World** (Sam, 2026-11-19), in the bar, the tab and the README's title. IFMA stays the project's and the exe's name.
 - No grey sentence under an element that explains itself. A hint under a field only where the field is not obvious.
 - No em dash as punctuation (rule 13); a colon or a new sentence instead.
 - Numbers in one format across the app: points with `%g` (no ".0"), large figures grouped the same way on every page, money only where money is switched on.
@@ -328,16 +328,18 @@ How often a move is seen decides how long it may be.
 
 For Sam to judge, mostly on the pilot page in use.
 
-1. **The four warm hues together.** Sand, gold, bronze and amber are measurably apart (section 5), but whether they read apart at a glance in a busy table is for your eye. The sheet shows them side by side.
-2. **How the two looks are switched** while the rollout runs: a switch in Settings, a link on the page, or both. Settled in 4B.
-3. **The strip's measures**: column width, what happens past twenty seasons, the order of its rows, and the label "Technical Director" against the role the app calls Engineer. Settled in 4B.
+*Answered 2026-11-19 ("the rest is a go"): the four warm hues as proposed, judged again on the pilot; the switch between looks; "Technical Director"; steel, grain and the bounce retire; the app's name.*
+
+1. **The four warm hues together.** Accepted as proposed; judged again on the pilot page in use.
+2. **How the two looks are switched:** a developer switch, removed when the rollout ends (Sam, 2026-11-19).
+3. **The strip's measures**: column width, what happens past twenty seasons, the order of its rows. Settled in 4B. **Answered:** the main technical role is called **Technical Director** everywhere (an engineer is someone else; the role is stored as `engineer`). A post held only in a year the team did not race has no column in the strip; it is listed in the staff timeline under the strip.
 4. **The bar below 1080 px** (review D14): icons alone need names on hover at least.
 5. **A button's busy state** while a save runs.
 6. **Which emoji stay as icons** beyond the crown. Your note welcomes them; one meaning each.
 7. **The dashboard's picture**: the art is a placeholder today (review F10); the band is 240 px whatever fills it.
 8. **Charts.** None is designed; the races page's bar chart goes (review D10).
 9. **Light theme, print, phone layouts beyond the stacked table.** Not planned.
-10. **Two calls of mine that no answer of yours covers:** brushed steel and grain retire from the controls (they are part of the 1.6 look's identity, and the review counts them in the generated kit); and no bounce in everyday motion (the 1.6 spring overshoots on arrival).
+10. **Answered:** brushed steel and grain retire from the controls, and there is no bounce in everyday motion.
 11. **The values themselves.** Every number in section 5 is a first proposal, measured but not yet seen by you in use.
 
 ---

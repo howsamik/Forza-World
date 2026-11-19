@@ -37,7 +37,8 @@ def read_tokens(path=DESIGN):
 
     A small reader on purpose: the block is two levels deep, every value is
     quoted, and the app does not need a YAML library for it."""
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
     m = re.search(r"```yaml\n(.*?)\n```", text, re.S)
     if not m:
         raise ValueError("DESIGN.md has no ```yaml token block")
@@ -118,7 +119,7 @@ def build():
         '<span class="fig">412 <span class="mark warn-mark" title="disputed">!</span></span>'
         '<span class="chipx sel">Formula X</span>'
         '<span style="color:var(--warn)">Warning: two records disagree</span>'
-        '<span class="crown">👑 Champion</span>'
+        '<span class="crown">👑 Crown Championship</span>'
         "</div></section>")
 
     add('<section><h2>Buttons</h2><table class="states"><tr><th></th>'
