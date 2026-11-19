@@ -188,7 +188,7 @@
               <td class="t-right t-num t-strong">{{ ui.disputed('team_entry', t.id, 'wins') }}{{ t.wins }}</td>
               <td class="t-right t-num">{{ ui.disputed('team_entry', t.id, 'podiums') }}{{ t.podiums }}</td>
               <td class="se-drv">{% if t.drivers %}{{ t.drivers }}{% else %}<span class="fade">Nobody signed</span>{% endif %}</td>
-              <td class="t-right"><span class="money {{ 'neg-val' if t.current_budget < 0 else 'pos-val' }}">{{ t.current_budget | money }}</span></td>
+              <td class="t-right">{% if t.current_budget %}<span class="money {{ 'neg-val' if t.current_budget < 0 else 'pos-val' }}">{{ t.current_budget | money }}</span>{% else %}<span class="fade" title="No budget entered">—</span>{% endif %}</td>
               <td><span class="swatch-row" title="{{ 'Livery this season' if t.color_primary else 'No livery set - the row colour is drawn from the name' }}">
                 {% for c in [t.color_primary, t.color_secondary, t.color_accent] %}<span class="swatch{{ '' if c else ' is-unset' }}"{% if c %} style="background:{{ c }}"{% endif %}></span>{% endfor %}</span></td>
               <td class="fade"><div class="t-actions">
@@ -279,7 +279,7 @@
   {# ── Staff ── #}
   <div class="widget" data-id="staff" style="--w:4; --h:5">
     <div class="card reveal" style="height:100%">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Staff Timeline</div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-shield"/></svg>Staff timeline</div>
         <span class="sort-note">Across the whole lineage</span></div>
       <div class="wbody card-pad">
         {% if staff_timeline %}

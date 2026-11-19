@@ -1,8 +1,3 @@
-/* Staggered reveal */
-document.querySelectorAll('.reveal').forEach(function (el, i) {
-  setTimeout(function () { el.classList.add('in'); }, 60 + Math.min(i * 45, 640));
-});
-
 /* The page title folds into the bar once it scrolls under it. */
 (function () {
   var t = document.querySelector('.main .page-title'),
@@ -39,24 +34,6 @@ document.querySelectorAll('[data-toggle]').forEach(function (btn) {
       setTimeout(function () { if (first) first.focus(); }, 380);
     }
   });
-});
-
-/* Count-up numbers (with fallback if rAF is throttled) */
-document.querySelectorAll('[data-count]').forEach(function (el) {
-  var target = parseFloat(el.getAttribute('data-count')) || 0;
-  var t0 = null, dur = 900, done = false;
-  function step(ts) {
-    if (done) return;
-    if (!t0) t0 = ts;
-    var p = Math.min((ts - t0) / dur, 1);
-    p = 1 - Math.pow(1 - p, 3);
-    el.textContent = Math.round(target * p).toLocaleString('en-US');
-    if (p < 1) requestAnimationFrame(step); else done = true;
-  }
-  requestAnimationFrame(step);
-  setTimeout(function () {
-    if (!done) { done = true; el.textContent = target.toLocaleString('en-US'); }
-  }, dur + 400);
 });
 
 /* ═══ Forza World bar: the glow behind the glass ═══

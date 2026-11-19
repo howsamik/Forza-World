@@ -60,7 +60,7 @@
       </div>
     </div>
     <div style="display:flex; gap:22px; flex-wrap:wrap">
-      <div style="text-align:center"><div class="stat-num {{ 'neg-val' if team.current_budget < 0 else '' }}" style="font-size:24px">{{ team.current_budget | compact }}</div><div class="stat-label">Budget</div></div>
+      <div style="text-align:center"><div class="stat-num {{ 'neg-val' if team.current_budget < 0 else '' }}" style="font-size:24px">{{ team.current_budget | compact if team.current_budget else '—' }}</div><div class="stat-label">Budget</div></div>
       <div style="text-align:center"><div class="stat-num" style="font-size:24px; color:{{ ca }}">{{ sponsor_income | compact }}</div><div class="stat-label">Sponsor / yr</div></div>
     </div>
     {#  The walk along the lineage: the season before and the season after

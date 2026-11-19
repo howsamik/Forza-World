@@ -51,6 +51,16 @@ app.secret_key = "ifma-dev-secret-key"
 # ---------------------------------------------------------------------------
 # Template filters
 # ---------------------------------------------------------------------------
+@app.template_filter("count")
+def fmt_count(value):
+    """A count as it once finished counting up: whole, with thousands
+    grouped. Anything that is not a number is printed as it is."""
+    try:
+        return f"{round(float(value)):,}"
+    except (TypeError, ValueError):
+        return value
+
+
 @app.template_filter("money")
 def fmt_money(value):
     """Format a numeric value as a thousands-separated credit amount."""

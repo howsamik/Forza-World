@@ -191,7 +191,7 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
           <svg><use href="#i-dash"/></svg><span class="lbl">Dashboard</span></a>
         <div class="subgraph">
           <a class="sub-node" href="{{ url_for('index') }}"><svg><use href="#i-dash"/></svg>Command</a>
-          <a class="sub-node" href="{{ url_for('entry') }}"><svg><use href="#i-bolt"/></svg>Quick Entry</a>
+          <a class="sub-node" href="{{ url_for('entry') }}"><svg><use href="#i-bolt"/></svg>Quick entry</a>
         </div>
       </div>
       <div class="island-item">
@@ -250,7 +250,7 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
       <a class="nav-link {{ 'active' if path == '/' }}" href="{{ url_for('index') }}">
         <svg><use href="#i-dash"/></svg>Dashboard</a>
       <a class="nav-link {{ 'active' if path.startswith('/entry') }}" href="{{ url_for('entry') }}">
-        <svg><use href="#i-bolt"/></svg>Quick Entry</a>
+        <svg><use href="#i-bolt"/></svg>Quick entry</a>
 
       <div class="nav-label">Competition</div>
       <a class="nav-link {{ 'active' if path.startswith('/timeline') }}" href="{{ url_for('timeline') }}">

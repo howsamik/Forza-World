@@ -58,4 +58,10 @@
   </form>
 </div>
 
+{#  Delete lives here, not on every row of the list (review D11).  #}
+<form method="post" action="{{ url_for('delete_driver', did=driver.id) }}" style="margin-top:14px"
+      data-confirm="Delete driver '{{ driver.full_name }}'?">
+  <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg>Delete this driver</button>
+</form>
+
 {% endblock %}

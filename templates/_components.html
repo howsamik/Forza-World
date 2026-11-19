@@ -57,7 +57,7 @@
     <div class="st-in">
       <div class="stat-icon"{% if accent %} style="color:{{ accent }}"{% endif %}><svg><use href="#{{ icon }}"/></svg></div>
       <div class="st-txt">
-        <div class="stat-num" data-count="{{ value }}">0</div>
+        <div class="stat-num" data-count="{{ value }}">{{ value | count }}</div>
         {#  The mark first: a long label ends in an ellipsis, which would
             otherwise cut the mark off with it.  #}
         <div class="stat-label">{% if mark %}{{ mark }} {% endif %}{{ label }}</div>
@@ -168,7 +168,7 @@
     <div class="quickstats">
       {% for label, value, href in stats %}
       <a class="qs" href="{{ href }}">
-        <span class="qs-n" data-count="{{ value }}">0</span>
+        <span class="qs-n" data-count="{{ value }}">{{ value | count }}</span>
         <span class="qs-l">{{ label }}</span>
       </a>
       {% endfor %}

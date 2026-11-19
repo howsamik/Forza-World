@@ -33,7 +33,7 @@
           ('Drivers',       counts.drivers,       'list_drivers'),
           ('Races raced',   counts.races_run,     'list_races') ] %}
       <a class="qs" href="{{ url_for(endpoint) }}">
-        <span class="qs-n" data-count="{{ value }}">0</span>
+        <span class="qs-n" data-count="{{ value }}">{{ value | count }}</span>
         <span class="qs-l">{{ label }}</span>
       </a>
       {% endfor %}
@@ -51,11 +51,11 @@
 </div>
 
 <div class="widget-shelf" data-wgrid-shelf="dashboard">
-  {% for wid, wname in [('timeline','Championship Timeline'), ('live','Live Sessions'),
+  {% for wid, wname in [('timeline','Championship timeline'), ('live','Live sessions'),
       ('champs','Championships'), ('comingup','Coming up'), ('news','Newsroom'),
       ('circuits','Circuits'),
       ('drivers','Drivers'), ('races','Races'), ('franchises','Constructors'),
-      ('manufacturers','Manufacturers'), ('quick','Quick Links')] %}
+      ('manufacturers','Manufacturers'), ('quick','Quick links')] %}
   <div class="shelf-chip" data-id="{{ wid }}">{{ wname }}</div>
   {% endfor %}
 </div>
@@ -216,7 +216,7 @@
   {# ── Live sessions ── #}
   <div class="widget" data-id="live" style="--w:4; --h:4">
     <div class="card reveal">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-flag"/></svg>Live Sessions</div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-flag"/></svg>Live sessions</div>
         <span class="pill pill-green"><span class="dot"></span>{{ live_sessions|length }} live</span></div>
       <div class="wbody">
       {% if live_sessions %}
@@ -248,7 +248,7 @@
       <div class="card-pad" style="display:flex;flex-direction:column;height:100%;justify-content:space-between">
         <div class="stat-icon"><svg><use href="#{{ icon }}"/></svg></div>
         <div>
-          <div class="stat-num" data-count="{{ value }}">0</div>
+          <div class="stat-num" data-count="{{ value }}">{{ value | count }}</div>
           <div class="stat-label">{{ label }}</div>
           {% if sub %}<div style="font-size:11px;color:var(--text-3);margin-top:4px">{{ sub }}</div>{% endif %}
         </div>
@@ -285,7 +285,7 @@
   {# ── Quick links ── #}
   <div class="widget hidden" data-id="quick" style="--w:4; --h:2; display:none">
     <div class="card reveal" style="height:100%">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-bolt"/></svg>Quick Links</div></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-bolt"/></svg>Quick links</div></div>
       <div class="wbody card-pad" style="display:flex;gap:8px;flex-wrap:wrap">
         {% for label, ep in [('Timeline','timeline'),('Championships','list_championships'),('Races','list_races'),
             ('Constructors','list_franchises'),('Drivers','list_drivers'),('Newsroom','list_news'),('Settings','settings')] %}

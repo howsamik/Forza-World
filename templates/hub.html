@@ -17,7 +17,7 @@
     <div class="card-pad">
       <div class="hub-top">
         <div class="stat-icon"><svg><use href="#{{ c.icon }}"/></svg></div>
-        <div class="hub-count" data-count="{{ c.count }}">0</div>
+        <div class="hub-count" data-count="{{ c.count }}">{{ c.count | count }}</div>
       </div>
       <div class="hub-name">{{ c.label }}</div>
       <div class="hub-blurb">{{ c.blurb }}</div>

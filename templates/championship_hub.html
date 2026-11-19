@@ -34,7 +34,7 @@
 <div class="quickstats cx-stats reveal">
   {% for label, value, href in quick %}
   <a class="qs" href="{{ href }}">
-    <span class="qs-n" data-count="{{ value }}">0</span>
+    <span class="qs-n" data-count="{{ value }}">{{ value | count }}</span>
     <span class="qs-l">{{ label }}</span>
   </a>
   {% endfor %}

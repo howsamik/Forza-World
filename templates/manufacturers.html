@@ -11,7 +11,7 @@
   </div>
   <div class="head-actions">
     <span class="count-chip">{{ manufacturers | length }} suppliers</span>
-    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Manufacturer</button>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New manufacturer</button>
   </div>
 </div>
 
@@ -28,7 +28,7 @@
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
     <div class="card">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Register Manufacturer</div></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Register manufacturer</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_manufacturer') }}">
         <div class="fgrid" style="--cols: 4">
           <div class="field">
@@ -79,7 +79,7 @@
   <div class="table-wrap wbody">
     <table class="tbl">
       <thead><tr>
-        <th>Manufacturer</th><th class="t-right">Base Fee</th><th>Status</th><th>Prestige</th>
+        <th>Manufacturer</th><th class="t-right">Base fee</th><th>Status</th><th>Prestige</th>
         <th class="t-right">Wins</th><th class="t-right">Podiums</th><th class="t-right">Points</th><th class="t-right">Actions</th>
       </tr></thead>
       <tbody data-reorder="manufacturers">
@@ -100,9 +100,6 @@
             <div class="t-actions">
               <a class="btn btn-ghost btn-sm" href="{{ url_for('manufacturer_profile', mid=m.id) }}" title="Manufacturer profile" aria-label="Manufacturer profile"><svg><use href="#i-factory"/></svg></a>
               <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_manufacturer', mid=m.id) }}" title="Edit" aria-label="Edit"><svg><use href="#i-edit"/></svg></a>
-              <form method="post" action="{{ url_for('delete_manufacturer', mid=m.id) }}" data-confirm="Delete manufacturer '{{ m.name }}'?">
-                <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
-              </form>
             </div>
           </td>
         </tr>

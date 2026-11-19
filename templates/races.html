@@ -7,11 +7,11 @@
   <div>
     <div class="eyebrow"><i class="tone-dot"></i> Competition</div>
     <h1 class="page-title">Races</h1>
-    <p class="page-sub">Rounds on the calendar with circuit, distance and conditions. Each round carries its full result chart.</p>
+    <p class="page-sub">Rounds on the calendar with circuit, distance and conditions. Each round shows its podium.</p>
   </div>
   <div class="head-actions">
     <span class="count-chip">{{ races | length }} rounds</span>
-    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Race</button>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New race</button>
   </div>
 </div>
 
@@ -45,7 +45,7 @@
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
     <div class="card">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Schedule Race</div></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Schedule race</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_race') }}">
         <div class="fgrid" style="--cols: 3">
           <div class="field">
@@ -121,32 +121,18 @@
         {% if r.time_of_day %}<span class="pill pill-amber">{{ r.time_of_day }}</span>{% endif %}
         <a class="btn btn-primary btn-sm" href="{{ url_for('season_results', sid=r.season_id, race_id=r.id) }}"><svg><use href="#i-result"/></svg>Grid</a>
         <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_race', rid=r.id) }}" title="Edit" aria-label="Edit"><svg><use href="#i-edit"/></svg></a>
-        <form method="post" action="{{ url_for('delete_race', rid=r.id) }}" data-confirm="Delete round {{ r.round_number }} at {{ r.circuit_name }}?">
-          <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
-        </form>
       </div>
     </div>
     {% if rr %}
-    <div class="card-pad" style="padding-top:2px">
-      <div class="chart">
-        {% set maxslp = (rr | map(attribute='slp_gained') | map('float') | list | max) or 1 %}
-        {% for res in rr %}
-        <div class="chart-row">
-          <span class="pos {{ 'pos-' ~ res.finish_position if res.finish_position and res.finish_position <= 3 }}" style="width:28px;height:28px;font-size:12px">{{ res.finish_position or '–' }}</span>
-          <span class="chart-name">{{ res.driver_name }}</span>
-          <div class="chart-track">
-            <div class="chart-bar" style="width: {{ [(res.slp_gained / maxslp * 100) if maxslp else 0, 12] | max }}%;
-                 background: linear-gradient(90deg, {{ res.color_primary or '#5d6378' }}dd, {{ res.color_primary or '#5d6378' }}55)">
-              {{ res.team_name }}{{ ' · ⏱ FL' if res.fastest_lap }}
-            </div>
-          </div>
-          <span class="chart-meta">
-            {% if res.status != 'classified' %}<span class="pill pill-red" style="padding:1px 8px">{{ res.status }}</span>{% endif %}
-            {{ '%g' % res.slp_gained if res.slp_gained is not none else 0 }} SLP{{ ' · ' ~ res.penalty if res.penalty }}
-          </span>
-        </div>
-        {% endfor %}
-      </div>
+    {# One line per round, its podium (review D10): the bar per driver
+       drew the SLP gained, which is 0 for nine of twelve. #}
+    <div class="card-pad" style="padding-top:2px; display:flex; gap:16px; flex-wrap:wrap; align-items:center">
+      {% for res in rr | selectattr('finish_position') | sort(attribute='finish_position') if res.status == 'classified' and res.finish_position and res.finish_position <= 3 %}
+      <span style="display:inline-flex; gap:8px; align-items:center">
+        <span class="pos pos-{{ res.finish_position }}" style="width:24px;height:24px;font-size:12px">{{ res.finish_position }}</span>
+        {{ res.driver_name }} <span class="fade">{{ res.team_name }}{{ ' · fastest lap' if res.fastest_lap }}</span></span>
+      {% endfor %}
+      <span class="fade">{{ rr | length }} results</span>
     </div>
     {% else %}
     <div class="card-pad" style="padding-top:0"><div class="empty" style="padding:18px">No results yet — <a href="{{ url_for('season_results', sid=r.season_id, race_id=r.id) }}" style="color:var(--a3)">fill in the grid</a>.</div></div>

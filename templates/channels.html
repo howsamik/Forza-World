@@ -96,10 +96,6 @@
           {% if c.remit %}<p class="ch-remit">{{ c.remit }}</p>{% endif %}
           <div class="ch-actions">
             <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_channel', chid=c.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
-            <form method="post" action="{{ url_for('delete_channel', chid=c.id) }}"
-                  data-confirm="Delete '{{ c.name }}'? Its {{ c.stories }} stories stay, but become unfiled.">
-              <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
-            </form>
           </div>
         </div>
         {% endfor %}

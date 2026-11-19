@@ -11,7 +11,7 @@
   </div>
   <div class="head-actions">
     <span class="count-chip">{{ circuits | length }} tracks</span>
-    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Circuit</button>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New circuit</button>
   </div>
 </div>
 
@@ -27,7 +27,7 @@
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
     <div class="card">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create Circuit</div></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Create circuit</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_circuit') }}" enctype="multipart/form-data">
         <div class="fgrid" style="--cols: 4">
           <div class="field">
@@ -132,7 +132,7 @@
     <table class="tbl">
       <thead><tr>
         <th>Circuit</th><th>Layout</th><th class="t-right">Length</th><th>Type</th><th>Pitlane</th>
-        <th>Complexity</th><th>Difficulty</th><th>Lap Record</th><th>Prestige</th><th class="t-right">Actions</th>
+        <th>Complexity</th><th>Difficulty</th><th>Lap record</th><th>Prestige</th><th class="t-right">Actions</th>
       </tr></thead>
       <tbody data-reorder="circuits">
         {% for c in circuits %}
@@ -153,9 +153,6 @@
           <td>
             <div class="t-actions">
               <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_circuit', cid=c.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
-              <form method="post" action="{{ url_for('delete_circuit', cid=c.id) }}" data-confirm="Delete circuit '{{ c.name }}'?">
-                <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
-              </form>
             </div>
           </td>
         </tr>

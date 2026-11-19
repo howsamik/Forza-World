@@ -10,9 +10,9 @@
     <p class="page-sub">The grid roster — numbers, market values, career stats. Click any driver for their full profile.</p>
   </div>
   <div class="head-actions">
-    <span class="count-chip">{{ drivers | length }} on the grid</span>
+    <span class="count-chip">{{ drivers | length }} drivers</span>
     <a class="btn btn-ghost" href="{{ url_for('compare', kind='drivers') }}"><svg><use href="#i-result"/></svg>Compare</a>
-    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Driver</button>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New driver</button>
   </div>
 </div>
 
@@ -29,13 +29,13 @@
 </div>
 
 {{ ui.shelf('drivers', [
-    ('stat-total','On the grid'), ('stat-active','Active'), ('stat-wins','Wins'),
+    ('stat-total','Drivers'), ('stat-active','Active'), ('stat-wins','Wins'),
     ('stat-value','Market value'), ('countries','Nationalities'), ('table','Driver roster')]) }}
 
 <div class="collapse" id="add-panel">
   <div class="collapse-inner">
     <div class="card">
-      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Sign Driver</div></div>
+      <div class="card-head"><div class="card-title"><svg><use href="#i-plus"/></svg>Sign driver</div></div>
       <form class="card-pad" style="padding-top:6px" method="post" action="{{ url_for('add_driver') }}">
         <div class="fgrid" style="--cols: 3">
           <div class="field">
@@ -96,9 +96,6 @@
     <div class="t-actions">
       <a class="btn btn-ghost btn-sm" href="{{ url_for('driver_profile', did=d.id, back=here) }}" title="Driver profile" aria-label="Driver profile"><svg><use href="#i-helmet"/></svg></a>
       <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_driver', did=d.id, back=here) }}" title="Edit" aria-label="Edit"><svg><use href="#i-edit"/></svg></a>
-      <form method="post" action="{{ url_for('delete_driver', did=d.id) }}" data-confirm="Delete driver '{{ d.full_name }}'?">
-        <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
-      </form>
     </div>
   </td>
 </tr>
@@ -115,7 +112,7 @@
 
 <div class="wgrid" data-wgrid="drivers">
 
-{{ ui.stat_tile('stat-total', 'On the grid', drivers | length, 'i-helmet') }}
+{{ ui.stat_tile('stat-total', 'Drivers', drivers | length, 'i-helmet') }}
 {{ ui.stat_tile('stat-active', 'Active', act | length, 'i-flag',
                 sub=(drivers | length - act | length) ~ ' retired or benched') }}
 {{ ui.stat_tile('stat-wins', 'Wins', drivers | sum(attribute='stat_wins'), 'i-trophy') }}

@@ -11,7 +11,7 @@
   </div>
   <div class="head-actions">
     <span class="count-chip">{{ contracts | length }} signed</span>
-    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New Contract</button>
+    <button class="btn btn-primary" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New contract</button>
   </div>
 </div>
 
@@ -124,9 +124,6 @@
           <td>
             <div class="t-actions">
               <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_contract', cid=c.id) }}"><svg><use href="#i-edit"/></svg>Edit</a>
-              <form method="post" action="{{ url_for('delete_contract', cid=c.id) }}" data-confirm="Terminate {{ c.driver_name }}'s contract with {{ c.team_name }}?">
-                <button class="btn btn-danger btn-sm" type="submit" title="Delete" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
-              </form>
             </div>
           </td>
         </tr>

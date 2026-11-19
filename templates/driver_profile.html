@@ -58,7 +58,7 @@
 
 <div class="widget" data-id="career" style="--w:4; --h:6">
   <div class="card reveal" style="height:100%">
-    <div class="card-head"><div class="card-title"><svg><use href="#i-contract"/></svg>Career Timeline</div></div>
+    <div class="card-head"><div class="card-title"><svg><use href="#i-contract"/></svg>Career timeline</div></div>
     <div class="card-pad wbody">
       {% if career_lanes %}
       {{ ui.lane_open(career_lanes) }}
@@ -98,7 +98,7 @@
 
 <div class="widget" data-id="number" style="--w:4; --h:6">
   <div class="card reveal" style="height:100%">
-    <div class="card-head"><div class="card-title"><svg><use href="#i-helmet"/></svg>Number #{{ driver.preferred_number if driver.preferred_number is not none else '—' }} Timeline</div></div>
+    <div class="card-head"><div class="card-title"><svg><use href="#i-helmet"/></svg>Number #{{ driver.preferred_number if driver.preferred_number is not none else '—' }} timeline</div></div>
     <div class="card-pad wbody">
       {% if number_lanes %}
       {{ ui.lane_open(number_lanes) }}
