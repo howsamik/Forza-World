@@ -106,4 +106,10 @@
   </form>
 </div>
 
+{#  Delete lives here, not on the hub's head (review D11).  #}
+<form method="post" action="{{ url_for('delete_championship', cid=championship.id) }}" style="margin-top:14px"
+      data-confirm="Delete the championship '{{ championship.name }}'?">
+  <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg>Delete this championship</button>
+</form>
+
 {% endblock %}

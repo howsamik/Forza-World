@@ -4601,13 +4601,15 @@ class TestListsInTheNewLook(SeasonEntryWorld):
         self.db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, start_quarter) "
                         "VALUES (1, 1, 'ceo', 1, 1)")
         self.db.commit()
-        for url in ("/drivers/1", "/staff/1", "/teams/1", "/teams/5", "/manufacturers/1"):
+        for url in ("/drivers/1", "/staff/1", "/teams/1", "/teams/5", "/manufacturers/1", "/championships/1"):
             html = self.client.get(url, follow_redirects=True).get_data(as_text=True)
             self._has(html, 'class="l2 reveal"', 'l2-headblock')
             self.assertFalse('class="wgrid"' in html, url + " still has the panel grid")
         self.assertFalse("delete_appointment" in self._html("/staff/1") or "/delete" in self._html("/staff/1"),
                          "a post's delete is on its edit page")
         self.assertIn("/appointments/1/delete", self._html("/appointments/1/edit"))
+        self.assertFalse("/championships/1/delete" in self._html("/championships/1"), "delete is on the edit page")
+        self.assertIn("/championships/1/delete", self._html("/championships/1/edit"))
 
     def test_the_league_board_keeps_what_its_script_needs(self):
         html = self._html("/championships")

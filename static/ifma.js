@@ -427,6 +427,13 @@ document.querySelectorAll('.color-pair').forEach(function (pair) {
   });
 });
 
+/* An address ending in #<id> of a folded new-look section opens it, so a
+   link can land on a form ("Start the next season" -> the hub's #add-season). */
+if (location.hash.length > 1) {
+  var opened = document.getElementById(location.hash.slice(1));
+  if (opened && opened.classList.contains('l2-collapse')) opened.classList.add('open');
+}
+
 /* A worn colour combination fills the three colour boxes of its form. */
 document.querySelectorAll('[data-livery]').forEach(function (btn) {
   btn.addEventListener('click', function () {

@@ -248,6 +248,13 @@ td.l2-gt-name { background-image: linear-gradient(90deg, color-mix(in srgb, var(
 .l2-key.fl { box-shadow: inset 0 -2px 0 var(--info); }
 .l2-key.pen { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); corner-shape: round; }
 
+/* ── The hub ──────────────────────────────────────────────────────── */
+.l2-gt-c a { color: inherit; }
+.l2-gt-c.crown .l2-pos { box-shadow: 0 0 0 2px #262628, 0 0 0 4px var(--gold); }
+.l2-gt tr.l2-out td, .l2-gt tr.l2-out td a { color: var(--ink-3); }
+.l2-showcar { display: grid; grid-template-columns: minmax(260px, 2fr) 3fr; gap: var(--space-6); align-items: start; }
+@media (max-width: 900px) { .l2-showcar { grid-template-columns: 1fr; } }
+
 /* ── Profiles ─────────────────────────────────────────────────────── */
 .l2-bignum { display: inline-grid; place-items: center; min-width: 48px; height: 48px; padding: 0 var(--space-2);
              border-radius: var(--radius-sm); background: var(--surface-2); font: 700 24px/1 var(--font); }

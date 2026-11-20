@@ -4291,7 +4291,7 @@ def championship_hub(cid):
     last_year = db.execute(
         "SELECT MAX(year_number) AS n FROM year").fetchone()["n"]
     return render_template(
-        "championship_hub.html", ch=ch, lg=lg, quick=quick,
+        "championship_hub2.html" if new_look() else "championship_hub.html", ch=ch, lg=lg, quick=quick,
         champ_slug=by_id.get(cid, ""),
         latest_year=last_year,
         tl=timeline_model(only_championship=cid),

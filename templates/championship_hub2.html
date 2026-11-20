@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% import "_l2.html" as l2 with context %}
+{#  A championship's hub in the new look (plan 4C+4D). championship_hub.html
+    is the 1.6 page. Order: the head; the finishing grid (one of the four
+    glass cards), constructors and drivers as two tabs; the timeline; the
+    circuits; the points records; the showcar; pictures; the rulebook.
+    Deleting the championship is on its edit page.  #}
+{% block title %}{{ ch.name }}{% endblock %}
+{% block bodyclass %}look2{% endblock %}
+{% block page %}
+
+{% macro pos_cells(posmap) %}
+  {% for s in seasons %}{% set p = posmap.get(s.id) %}
+  <td class="l2-gt-c{{ ' crown' if p and p.super }}"{% if p %} title="Season {{ s.season_number }}: {{ p.pos }}{{ ', Crown Championship' if p.super }}{{ ', running' if p.live }}"{% endif %}>
+    {% if p %}<a href="{{ url_for('season_detail', sid=s.id) }}">{{ l2.pos(p.pos, not p.live) if p.pos <= 3 and not p.live else p.pos }}</a>{% endif %}</td>
+  {% endfor %}
+{% endmacro %}
+
+{% macro season_heads() %}
+  {% for s in seasons %}<th class="l2-gt-r"><a href="{{ url_for('season_detail', sid=s.id) }}" title="{{ s.era_name }} · {{ s.year_name }}">S{{ s.season_number }}</a></th>{% endfor %}
+{% endmacro %}
+
+<div class="l2 reveal" style="--team: {{ ch.accent_color or livery(None, ch.name) }}">
+
+  <header class="l2-headblock">
+    {{ l2.dev_switch() }}
+    <div class="l2-path"><a href="{{ url_for('list_championships') }}">Championships</a></div>
+    <div class="l2-titlerow">
+      <h1 class="l2-title">{{ badge(ch, 'name', 36, ch.accent_color or livery(None, ch.name)) }} {{ ch.name }}
+        <span class="l2-state{{ ' live' if ch.live_seasons }}">{{ 'Running a season' if ch.live_seasons else 'Between seasons' }}</span></h1>
+      <div class="l2-actions">
+        <button class="l2-btn primary" type="button" data-toggle="#add-season"><svg><use href="#i-plus"/></svg>New season</button>
+        <a class="l2-btn quiet" href="{{ url_for('edit_championship', cid=ch.id) }}">Edit</a>
+      </div>
+    </div>
+    <p class="l2-facts">{{ lg[0] }} · {{ ch.flavour_text or ('%d seasons across %d eras, %d constructors and %d races.' % (ch.season_count, ch.era_count, ch.team_count, ch.race_count)) }}</p>
+    <p class="l2-counts">{% for label, value, href in quick %}<span><a href="{{ href }}"><b>{{ value | count }}</b> {{ label | lower }}</a></span>{% endfor %}</p>
+  </header>
+
+  {#  A season belongs to a championship, so its form is here; the era list
+      is this series' own.  #}
+  <section class="l2-section l2-collapse" id="add-season" aria-label="New season">
+    <div class="l2-section-head"><h2>New season of {{ ch.name }}</h2></div>
+    <form method="post" action="{{ url_for('add_season') }}">
+      <input type="hidden" name="back" value="{{ url_for('championship_hub', cid=ch.id) }}">
+      <div class="l2-form">
+        <div class="l2-field"><label for="s-era">Era, whose car, scoring and rules it plays by</label>
+          <select id="s-era" name="era_id" required>{% for e in eras %}<option value="{{ e.id }}" {{ 'selected' if loop.last }}>{{ e.name }}</option>{% endfor %}</select></div>
+        <div class="l2-field"><label for="s-num">Season number</label>
+          <input id="s-num" type="number" name="season_number" min="1" required value="{{ (seasons | map(attribute='season_number') | max) + 1 if seasons else 1 }}"></div>
+        <div class="l2-field"><label for="s-year">Starts in year</label>
+          <input id="s-year" type="number" name="year_number" min="0" required value="{{ latest_year or 1 }}"></div>
+        <div class="l2-field"><label for="s-sq">Start quarter</label>
+          <select id="s-sq" name="start_quarter">{% for q in QUARTERS %}<option value="{{ q }}">Q{{ q }}</option>{% endfor %}</select></div>
+        <div class="l2-field"><label for="s-ec">Ends in year</label>
+          <input id="s-ec" type="number" name="end_year_number" min="0" placeholder="The same year"></div>
+        <div class="l2-field"><label for="s-eq">End quarter</label>
+          <select id="s-eq" name="end_quarter">{% for q in QUARTERS %}<option value="{{ q }}" {{ 'selected' if q == 4 }}>Q{{ q }}</option>{% endfor %}</select></div>
+        <div class="l2-field" style="grid-column: 1 / -1"><label for="s-rules">A note, for what the era's rules do not cover</label>
+          <textarea id="s-rules" name="extra_rules" rows="2"></textarea></div>
+      </div>
+      <p class="l2-dim" style="margin:var(--space-3) 0 0">Its address will be /{{ champ_slug }}/season&lt;n&gt;. Anything it changes from its era is set on its own edit page once it exists.</p>
+      <div class="l2-form-actions">
+        <button class="l2-btn primary" type="submit">Add season</button>
+        <button class="l2-btn quiet" type="button" data-toggle="#add-season">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  {#  The finishing grid: every season's places in one table. One of the
+      four glass cards, on the ground.  #}
+  <section class="l2-glass" data-tabs aria-label="Finishing grid">
+    <div class="l2-section-head"><h2>Finishing grid</h2>
+      <nav class="l2-tabs" aria-label="Show">
+        <button type="button" class="active" data-tab="cons">Constructors</button>
+        <button type="button" data-tab="drv">Drivers</button>
+      </nav></div>
+    <div class="tab-panel active" data-panel="cons">
+      {% if constructors %}
+      <div class="l2-gt-wrap"><table class="l2-gt">
+        <thead><tr><th class="l2-gt-name" style="left:0">Constructor</th>
+          <th class="n" title="Both titles in one season">Crowns</th><th class="n" title="By each season's own rule">Super wins</th>
+          <th class="n">Wins</th><th class="n">Podiums</th><th class="n" title="One-two finishes">1–2</th><th class="n" title="Two cars in the top three">Doubles</th>
+          {{ season_heads() }}</tr></thead>
+        <tbody>
+          {% for c in constructors %}
+          <tr{% if not c.active %} class="l2-out"{% endif %}>
+            <td class="l2-gt-name" style="left:0; --cp: {{ c.cp }}"><a href="{{ url_for('franchise_profile', fid=c.id) }}">{{ c.name }}</a></td>
+            <td class="n">{{ c.crowns or '' }}</td>
+            <td class="n">{{ c.super or '' }}{{ ui.not_counted(c.super_unknown) }}</td>
+            <td class="n l2-gt-pts">{{ c.p1 or '' }}</td>
+            <td class="n" title="{{ c.p1 }} first, {{ c.p2 }} second, {{ c.p3 }} third">{{ (c.p1 + c.p2 + c.p3) or '' }}</td>
+            <td class="n">{{ c.one_two or '' }}</td>
+            <td class="n">{{ c.dbl or '' }}</td>
+            {{ pos_cells(c.pos) }}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      <p class="l2-legend">A gold ring: a Crown Championship, both titles in one season. Faded rows are off the current grid.</p>
+      {% else %}<p class="l2-empty">No constructor has entered this championship yet.</p>{% endif %}
+    </div>
+    <div class="tab-panel" data-panel="drv">
+      {% if drivers %}
+      <div class="l2-gt-wrap"><table class="l2-gt">
+        <thead><tr><th class="l2-gt-name" style="left:0">Driver</th><th class="n">No.</th>
+          <th class="n" title="Best drivers' championship finish">Best title finish</th><th class="n" title="By each season's own rule">Super wins</th>
+          <th class="n" title="Best race finish">Best finish</th><th class="n">Podiums</th><th class="n" title="Fastest laps">FL</th><th class="n">DNF</th>
+          {{ season_heads() }}</tr></thead>
+        <tbody>
+          {% for d in drivers %}
+          <tr{% if not d.active %} class="l2-out"{% endif %}>
+            <td class="l2-gt-name" style="left:0">{{ flag_svg(d.nat, 16) }} <a href="{{ url_for('driver_profile', did=d.id) }}">{{ d.name }}</a></td>
+            <td class="n">{{ d.num if d.num is not none else '' }}</td>
+            <td class="n">{% if d.wdc %}{{ l2.pos(d.wdc) if d.wdc <= 3 else d.wdc }}{% if d.wdc_n > 1 %} <span class="l2-dim">×{{ d.wdc_n }}</span>{% endif %}{% endif %}</td>
+            <td class="n">{{ d.super or '' }}{{ ui.not_counted(d.super_unknown) }}</td>
+            <td class="n">{% if d.best %}{{ l2.pos(d.best) if d.best <= 3 else d.best }}{% if d.best_n > 1 %} <span class="l2-dim">×{{ d.best_n }}</span>{% endif %}{% endif %}</td>
+            <td class="n" title="{{ d.p1 }} first, {{ d.p2 }} second, {{ d.p3 }} third">{{ (d.p1 + d.p2 + d.p3) or '' }}{% if d.in_roster %}{{ ui.disputed('driver', d.id, ['wins', 'podiums']) }}{% endif %}</td>
+            <td class="n">{{ d.fl or '' }}{% if d.in_roster %}{{ ui.disputed('driver', d.id, 'fastest_laps') }}{% endif %}</td>
+            <td class="n">{{ d.dnf or '' }}{% if d.in_roster %}{{ ui.disputed('driver', d.id, 'retirements') }}{% endif %}</td>
+            {{ pos_cells(d.pos) }}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<p class="l2-empty">No results yet.</p>{% endif %}
+    </div>
+  </section>
+
+  {% if tl and tl.lanes %}
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>Seasons over time</h2>{{ l2.counts([(eras | length, 'eras')]) }}</div>
+    {{ ui.mini_timeline(tl, 'seasons') }}
+  </section>
+  {% endif %}
+
+  {% if circuits %}
+  {% set has_rating = circuits | selectattr('rating') | list %}
+  {% set has_laps = circuits | selectattr('laps') | list %}
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>Circuits</h2>{{ l2.counts([(circuits | length, 'raced')]) }}</div>
+    <div class="l2-table-wrap"><table class="l2-table">
+      <thead><tr><th>Circuit</th><th>Seasons</th><th class="n">Length</th>{% if has_laps %}<th class="n">Laps</th>{% endif %}
+        {% if has_rating %}<th class="n">Rating</th>{% endif %}<th>Lap record</th><th>Most wins</th></tr></thead>
+      <tbody>
+        {% for c in circuits %}
+        <tr>
+          <td class="name"><a href="{{ url_for('edit_circuit', cid=c.id) }}">{{ c.name }}</a>{% if c.iteration and c.iteration > 1 %} <span class="l2-dim">v{{ c.iteration }}</span>{% endif %}</td>
+          <td title="{{ c.visits }} visits">{{ c.seasons }}</td>
+          <td class="n">{{ ('%g km' % c.length_km) if c.length_km else '—' }}</td>
+          {% if has_laps %}<td class="n">{{ c.laps or '—' }}</td>{% endif %}
+          {% if has_rating %}<td class="n">{{ ('%g / 5' % c.rating) if c.rating else '—' }}</td>{% endif %}
+          <td>{% if c.lap_record_time %}{{ c.lap_record_time }}{% if c.rec_driver %} <a class="l2-dim" href="{{ url_for('driver_profile', did=c.lap_record_driver_id) }}">{{ c.rec_driver }}</a>{% endif %}{% else %}<span class="l2-dim">—</span>{% endif %}</td>
+          <td>{% if c.most_wins %}<a href="{{ url_for('driver_profile', did=c.most_wins.id) }}">{{ c.most_wins.name }}</a> <span class="l2-dim">{{ c.most_wins.n }}</span>{% else %}<span class="l2-dim">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>Points records</h2><span class="l2-dim">The most points in one season</span></div>
+    <div class="l2-dash-cols">
+      <div>
+        <h3 class="l2-sub" style="margin-top:0">Drivers</h3>
+        <table class="l2-table l2-compact"><tbody>
+          {% for r in pb_drivers %}<tr{% if not r.points %} class="dim"{% endif %}><td class="name"><a href="{{ url_for('driver_profile', did=r.id) }}">{{ r.name }}</a></td>
+            <td class="n">{{ r.points }}</td><td class="n">{% if r.sid %}<a href="{{ url_for('season_detail', sid=r.sid) }}">S{{ r.snum }}</a>{% endif %}</td></tr>
+          {% else %}<tr><td class="l2-dim">No points scored yet.</td></tr>{% endfor %}
+        </tbody></table>
+      </div>
+      <div>
+        <h3 class="l2-sub" style="margin-top:0">Constructors</h3>
+        <table class="l2-table l2-compact"><tbody>
+          {% for r in pb_teams %}<tr{% if not r.points %} class="dim"{% endif %}><td class="name l2-livery" style="--cp: {{ r.cp }}"><a href="{{ url_for('franchise_profile', fid=r.id) }}">{{ r.name }}</a></td>
+            <td class="n">{{ r.points }}</td><td class="n">{% if r.sid %}<a href="{{ url_for('season_detail', sid=r.sid) }}">S{{ r.snum }}</a>{% endif %}</td></tr>
+          {% else %}<tr><td class="l2-dim">No points scored yet.</td></tr>{% endfor %}
+        </tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="l2-section" id="showcar">
+    <div class="l2-section-head"><h2>Showcar</h2>
+      <button class="l2-btn quiet" type="button" data-toggle="#sc-add">Add a showcar</button></div>
+    <div class="l2-showcar">
+      <div class="l2-card-media" style="--champ: {{ ch.accent_color or livery(None, ch.name) }}; border-radius: var(--radius-md)">
+        {% if current_showcar and current_showcar.image %}<img src="{{ url_for('uploaded_file', filename=current_showcar.image) }}" alt="">
+        {% elif current_showcar and current_showcar.showcar %}{{ showcar_svg(current_showcar.showcar, ch.accent_color or livery(None, ch.name), 360) }}
+        {% elif ch.showcar_image %}<img src="{{ url_for('uploaded_file', filename=ch.showcar_image) }}" alt="">
+        {% else %}{{ showcar_svg(ch.showcar or 'f1', ch.accent_color or livery(None, ch.name), 360) }}{% endif %}
+      </div>
+      <div>
+        <p style="margin:0 0 var(--space-3)"><b>{{ current_showcar.label or 'Current showcar' if current_showcar else 'The championship showcar' }}</b><br>
+          <span class="l2-dim">{% if current_showcar %}{% if current_showcar.season_number %}Season {{ current_showcar.season_number }}{% elif current_showcar.era_name %}{{ current_showcar.era_name }}{% else %}The whole championship{% endif %}{% else %}Set on the championship; add one to tie a car to an era or a season.{% endif %}</span></p>
+        {% for s in showcars %}
+        <div class="l2-staffrow">
+          <span>{{ s.label or (s.showcar or 'Photo') }}{% if current_showcar and s.id == current_showcar.id %} <span class="l2-dim">shown</span>{% endif %}</span>
+          <span class="l2-inline" style="justify-content:space-between; width:100%">
+            <span class="l2-dim">{% if s.season_number %}<a href="{{ url_for('season_detail', sid=s.season_id) }}">Season {{ s.season_number }}</a>{% elif s.era_name %}{{ s.era_name }}{% else %}The whole championship{% endif %}</span>
+            {#  A showcar has no edit page of its own, so it is removed here.  #}
+            <form method="post" action="{{ url_for('delete_champ_showcar', cid=ch.id, sid=s.id) }}" data-confirm="Remove this showcar?">
+              <button class="l2-btn quiet" type="submit" style="height:32px">Remove</button></form>
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="l2-collapse" id="sc-add">
+      <form method="post" action="{{ url_for('add_champ_showcar', cid=ch.id) }}" enctype="multipart/form-data" style="margin-top:var(--space-5)">
+        <div class="l2-form">
+          <div class="l2-field"><label for="sc-label">Label</label><input id="sc-label" type="text" name="label" maxlength="80" placeholder="e.g. GEN 5 spec car"></div>
+          <div class="l2-field"><label for="sc-key">Blueprint</label>
+            <select id="sc-key" name="showcar"><option value="">None</option>{% for key, label in SHOWCAR_CHOICES %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+          <div class="l2-field"><label for="sc-era">Era</label>
+            <select id="sc-era" name="era_id"><option value="">The whole championship</option>{% for e in eras %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}</select></div>
+          <div class="l2-field"><label for="sc-season">Season</label>
+            <select id="sc-season" name="season_id"><option value="">Any season</option>{% for s in seasons %}<option value="{{ s.id }}">Season {{ s.season_number }}</option>{% endfor %}</select></div>
+          <div class="l2-field" style="grid-column: 1 / -1"><span class="l2-label">Photo, side-on, facing left</span>
+            {{ ui.uploader('image', None, contain=True, label='Drop a photo or click to browse') }}</div>
+        </div>
+        <div class="l2-form-actions"><button class="l2-btn primary" type="submit">Save</button>
+          <button class="l2-btn quiet" type="button" data-toggle="#sc-add">Cancel</button></div>
+      </form>
+    </div>
+  </section>
+
+  {% if champ_images %}
+  <section class="l2-section" id="gallery">
+    <div class="l2-section-head"><h2>Pictures</h2>{{ l2.counts([(champ_images | length, 'pictures')]) }}</div>
+    {{ ui.gallery(champ_images, url_for('add_champ_image', cid=ch.id), 'this championship') }}
+  </section>
+  {% else %}
+  <p class="l2-folded"><b>Pictures</b> None yet. <button class="l2-btn quiet" type="button" data-toggle="#pics-add" style="height:28px">Add pictures</button></p>
+  <section class="l2-section l2-collapse" id="pics-add">{{ ui.gallery(champ_images, url_for('add_champ_image', cid=ch.id), 'this championship') }}</section>
+  {% endif %}
+
+  {% if ch.rules_text %}
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>The rulebook</h2></div>
+    <div class="l2-prose">{% for para in ch.rules_text.split('\n\n') %}<p>{{ para }}</p>{% endfor %}</div>
+  </section>
+  {% else %}
+  <p class="l2-folded"><b>The rulebook</b> Not written yet. It is set on the championship's <a href="{{ url_for('edit_championship', cid=ch.id) }}">edit page</a>.</p>
+  {% endif %}
+
+</div>
+{% endblock %}
