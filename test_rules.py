@@ -4568,6 +4568,18 @@ class TestListsInTheNewLook(SeasonEntryWorld):
         self.client.post("/drivers/add", data={"full_name": "Cy", "status": "active"})
         self.assertIn("Cy</a>", self._html("/drivers?q=Cy"))
 
+    def test_every_moved_list_answers_in_the_new_look(self):
+        for url in ("/staff", "/franchises", "/franchises?grid=1", "/manufacturers",
+                    "/circuits", "/contracts", "/contracts?q=Ada"):
+            html = self._html(url)
+            self._has(html, 'class="l2 reveal"', 'class="l2-toolbar"')
+            self.assertFalse('class="wgrid"' in html, url + " still has the panel grid")
+
+    def test_a_seat_is_a_word_not_a_medal(self):
+        html = self._html("/contracts")
+        self.assertFalse("l2-pos p1" in html, "gold is for first places only")
+        self._has(html, "<td>First</td>")
+
 
 class TestLook2Tokens(unittest.TestCase):
     """The new look's stylesheet holds DESIGN.md's tokens, value for value:

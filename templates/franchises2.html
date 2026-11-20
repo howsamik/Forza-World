@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% import "_l2.html" as l2 with context %}
+{#  The constructors list in the new look (plan 4C+4D). franchises.html is
+    the 1.6 page. A season's team is one season of a lineage, so this is
+    the only list of teams there is.  #}
+{% block title %}Constructors{% endblock %}
+{% block bodyclass %}look2{% endblock %}
+{% block page %}
+{% set active = franchises | selectattr('status', 'equalto', 'active') | list %}
+<div class="l2 reveal">
+
+  <header class="l2-headblock">
+    {{ l2.dev_switch() }}
+    <div class="l2-path">World</div>
+    <div class="l2-titlerow">
+      <h1 class="l2-title">Constructors</h1>
+      <div class="l2-actions">
+        <button class="l2-btn primary" type="button" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New lineage</button>
+      </div>
+    </div>
+    {{ l2.counts([(franchises | length, 'lineages'), (active | length, 'active'),
+                  (franchises | sum(attribute='stat_total_wins'), 'wins between them')]) }}
+  </header>
+
+  {% call l2.toolbar(q, 'Search constructors, names, engines', {'grid': '1' if grid else ''}, countries, 'constructors') %}
+    <nav class="l2-tabs" aria-label="Show">
+      <a href="{{ url_for('list_franchises', q=q or none, nat=nat) }}"{% if not grid %} class="on" aria-current="true"{% endif %}>Every lineage</a>
+      <a href="{{ url_for('list_franchises', q=q or none, nat=nat, grid=1) }}"{% if grid %} class="on" aria-current="true"{% endif %}>On the grid now</a>
+    </nav>
+  {% endcall %}
+
+  <section class="l2-section l2-collapse" id="add-panel" aria-label="New lineage">
+    <div class="l2-section-head"><h2>New lineage</h2></div>
+    <form method="post" action="{{ url_for('add_franchise') }}">
+      <div class="l2-form">
+        <div class="l2-field"><label for="f-name">Original name</label>
+          <input id="f-name" type="text" name="original_name" placeholder="e.g. Apex Racing Org" required></div>
+        <div class="l2-field"><label for="f-parent">Took over</label>
+          <select id="f-parent" name="parent_franchise_id"><option value="">Nobody: an original</option>
+            {% for f in franchises %}<option value="{{ f.id }}">{{ f.original_name }}</option>{% endfor %}
+          </select></div>
+        <div class="l2-field"><label for="f-country">Country</label>
+          <select id="f-country" name="country"><option value="">Not set</option>
+            {% for code, name in COUNTRIES | dictsort(by='value') %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+          </select></div>
+        <div class="l2-field"><label for="f-status">Status</label>
+          <select id="f-status" name="status">
+            <option value="active">Active</option><option value="dormant">Dormant</option><option value="defunct">Defunct</option>
+          </select></div>
+      </div>
+      <div class="l2-form-actions">
+        <button class="l2-btn primary" type="submit">Add lineage</button>
+        <button class="l2-btn quiet" type="button" data-toggle="#add-panel">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  {% if franchises %}
+  <section class="l2-section" data-return-rows>
+    <div class="l2-table-wrap"><table class="l2-table">
+      <thead><tr><th>Lineage</th><th>Raced in</th><th>Took over</th><th>Status</th><th>Prestige</th>
+        <th class="n">Wins</th><th class="n">Podiums</th><th class="n">Titles</th><th class="n"><span class="visually-hidden">Edit</span></th></tr></thead>
+      <tbody data-reorder="franchises">
+        {% for f in franchises %}{% set rc = raced.get(f.id, {}) %}
+        <tr data-id="{{ f.id }}"{% if f.status != 'active' %} class="dim"{% endif %}>
+          <td class="name">{{ flag_svg(f.country, 18) }} <a href="{{ url_for('franchise_profile', fid=f.id) }}">{{ f.original_name }}</a>
+            {% if via.get(f.id) %}<span class="l2-dim"> · {{ via[f.id] }}</span>{% endif %}</td>
+          {#  Where it raced; a run that reaches a running season opens that
+              season entry and carries the live dot.  #}
+          <td>{% for sp in rc.get('spans', []) %}{% set span = sp.champ ~ ' S' ~ sp.first ~ (('–S' ~ sp.last) if sp.last != sp.first else '') %}{% if not loop.first %}<span class="l2-dim"> · </span>{% endif %}{% if sp.running %}<a class="l2-live" href="{{ url_for('team_profile', tid=sp.running.te_id) }}" title="On the grid now: {{ sp.running.name }}, {{ sp.champ }} season {{ sp.running.n }}">{{ span }}</a>{% else %}<a href="{{ url_for('franchise_profile', fid=f.id) }}">{{ span }}</a>{% endif %}{% else %}<span class="l2-dim">Never entered</span>{% endfor %}</td>
+          <td>{{ f.parent_name or '—' }}</td>
+          <td>{{ l2.state(f.status) }}</td>
+          {% set pres = franchise_prestige(f, f.entries) %}{% set rk = prestige_rank(pres) %}
+          <td>{{ rk[0] }} <span class="l2-dim">{{ pres }}</span></td>
+          <td class="n">{{ f.stat_total_wins }}</td>
+          <td class="n">{{ f.stat_total_podiums }}</td>
+          <td class="n">{{ f.stat_championships }}</td>
+          <td class="n"><a class="l2-icon-btn" href="{{ url_for('edit_franchise', fid=f.id) }}" title="Edit {{ f.original_name }}" aria-label="Edit {{ f.original_name }}"><svg><use href="#i-edit"/></svg></a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% else %}
+  <section class="l2-section"><p class="l2-empty">
+    {% if nat or q or grid %}No constructor matches this filter.{% else %}No lineages yet. Add the first with “New lineage”.{% endif %}</p></section>
+  {% endif %}
+
+</div>
+{% endblock %}

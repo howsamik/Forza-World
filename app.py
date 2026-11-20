@@ -5990,7 +5990,7 @@ def list_circuits():
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "name", "circuit_type", "pitlane_type")
     return render_template(
-        "circuits.html", circuits=rows, drivers=drivers, q=q,
+        "circuits2.html" if new_look() else "circuits.html", circuits=rows, drivers=drivers, q=q,
         years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall())
 
 
@@ -6874,7 +6874,7 @@ def list_staff():
     rows = search_rows(rows, q, "full_name", "role", "nationality", "status")
     rows, countries = country_filter(rows, "nationality", "list_staff", sort=sort,
                                      role=role_filter, status=status_filter, q=q)
-    return render_template("staff.html", staff=rows, meta=meta, sort=sort, q=q,
+    return render_template("staff2.html" if new_look() else "staff.html", staff=rows, meta=meta, sort=sort, q=q,
                            roles=roles, role_filter=role_filter,
                            status_filter=status_filter,
                            countries=countries, nat=countries.chosen,
@@ -7220,7 +7220,7 @@ def list_franchises():
         rows = [r for r in rows if raced.get(r["id"], {}).get("running")]
     rows, countries = country_filter(rows, "country", "list_franchises", q=q,
                                      grid="1" if grid else None)
-    return render_template("franchises.html", franchises=rows, q=q,
+    return render_template("franchises2.html" if new_look() else "franchises.html", franchises=rows, q=q,
                            countries=countries, nat=countries.chosen,
                            raced=raced, via=via, grid=grid)
 
@@ -7466,7 +7466,7 @@ def list_manufacturers():
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "name", "country", "status")
     rows, countries = country_filter(rows, "country", "list_manufacturers", q=q)
-    return render_template("manufacturers.html", manufacturers=rows, q=q,
+    return render_template("manufacturers2.html" if new_look() else "manufacturers.html", manufacturers=rows, q=q,
                            countries=countries, nat=countries.chosen)
 
 
@@ -8434,7 +8434,7 @@ def list_contracts():
         pick = None
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "driver_name", "team_name", "role", "champ_name")
-    return render_template("contracts.html", contracts=rows, drivers=drivers,
+    return render_template("contracts2.html" if new_look() else "contracts.html", contracts=rows, drivers=drivers,
                            teams=teams, q=q, pick=pick,
                            back=local_path(request.args.get("back")))
 

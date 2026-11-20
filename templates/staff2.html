@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% import "_l2.html" as l2 with context %}
+{#  The staff list in the new look (plan 4C+4D), on the drivers list's
+    model. staff.html is the 1.6 page.  #}
+{% block title %}Staff{% endblock %}
+{% block bodyclass %}look2{% endblock %}
+{% block page %}
+{% set ceos = staff | selectattr('role', 'equalto', 'ceo') | list %}
+{% set tds = staff | selectattr('role', 'equalto', 'engineer') | list %}
+{% set act = staff | selectattr('status', 'equalto', 'active') | list %}
+<div class="l2 reveal">
+
+  <header class="l2-headblock">
+    {{ l2.dev_switch() }}
+    <div class="l2-path">World</div>
+    <div class="l2-titlerow">
+      <h1 class="l2-title">Staff</h1>
+      <div class="l2-actions">
+        <button class="l2-btn primary" type="button" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New staff</button>
+      </div>
+    </div>
+    {{ l2.counts([(staff | length, 'people'), (act | length, 'active'),
+                  (ceos | length, 'CEOs'), (tds | length, 'technical directors')]) }}
+  </header>
+
+  {% call l2.toolbar(q, 'Search staff', {'sort': sort, 'role': role_filter, 'status': status_filter}, countries, 'staff') %}
+    <form method="get" class="l2-filter" style="display:flex; gap:var(--space-3)">
+      {% for k, v in {'sort': sort, 'nat': nat, 'q': q}.items() %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+      <select class="l2-select" name="role" aria-label="Role" onchange="this.form.submit()">
+        <option value="">Every role</option>
+        {% for r in roles %}<option value="{{ r }}" {{ 'selected' if role_filter == r }}>{{ r | role }}</option>{% endfor %}
+      </select>
+      <select class="l2-select" name="status" aria-label="Status" onchange="this.form.submit()">
+        <option value="">Any status</option>
+        {% for s in STAFF_STATUSES %}<option value="{{ s }}" {{ 'selected' if status_filter == s }}>{{ s | capitalize }}</option>{% endfor %}
+      </select>
+    </form>
+    <nav class="l2-tabs" aria-label="Sort">
+      {% for key, label in [('custom','Custom'), ('name','Name'), ('role','Role'), ('exp','Experience'), ('nat','Nationality')] %}<a href="{{ url_for('list_staff', sort=key, role=role_filter, status=status_filter, nat=nat, q=q or None) }}"{% if sort == key %} class="on" aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+  {% endcall %}
+
+  <section class="l2-section l2-collapse" id="add-panel" aria-label="New staff">
+    <div class="l2-section-head"><h2>New staff</h2></div>
+    <form method="post" action="{{ url_for('add_staff') }}">
+      <div class="l2-form">
+        <div class="l2-field"><label for="s-name">Full name</label>
+          <input id="s-name" type="text" name="full_name" placeholder="e.g. Jean Todt" required></div>
+        <div class="l2-field"><label for="s-role">Role</label>
+          <select id="s-role" name="role_select" data-role-select>
+            {% for r in STAFF_ROLES %}<option value="{{ r }}">{{ r | role }}</option>{% endfor %}
+            <option value="__custom">Custom…</option>
+          </select></div>
+        <div class="l2-field" data-role-custom style="display:none"><label for="s-role-custom">Custom role</label>
+          <input id="s-role-custom" type="text" name="role_custom" placeholder="e.g. Head of Aerodynamics"></div>
+        <div class="l2-field"><label for="s-nat">Nationality</label>
+          <select id="s-nat" name="nationality"><option value="">Not set</option>
+            {% for code, name in COUNTRIES | dictsort(by='value') %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+          </select></div>
+        <div class="l2-field" data-exp-box><label for="s-exp">Experience, 1 to 10</label>
+          <input id="s-exp" type="number" name="experience_rating" min="1" max="10" placeholder="For a technical director"></div>
+        <div class="l2-field"><label for="s-founded">Founded a team</label>
+          <select id="s-founded" name="founded_franchise_id"><option value="">None</option>
+            {% for f in franchises %}<option value="{{ f.id }}">{{ f.original_name }}</option>{% endfor %}
+          </select></div>
+        <div class="l2-field"><label for="s-status">Status</label>
+          <select id="s-status" name="status">
+            {% for s in STAFF_STATUSES %}<option value="{{ s }}">{{ s | capitalize }}</option>{% endfor %}
+          </select></div>
+        <div class="l2-field" style="grid-column: 1 / -1"><label for="s-ach">Achievements, one per line</label>
+          <textarea id="s-ach" name="achievements" rows="3"></textarea></div>
+      </div>
+      <div class="l2-form-actions">
+        <button class="l2-btn primary" type="submit">Add</button>
+        <button class="l2-btn quiet" type="button" data-toggle="#add-panel">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  {% if staff %}
+  <section class="l2-section" data-return-rows>
+    <div class="l2-table-wrap"><table class="l2-table">
+      <thead><tr><th>Name</th><th>Role</th><th>Nation</th><th>Now at</th><th>Prestige</th>
+        <th class="n">Experience</th><th>Status</th><th class="n"><span class="visually-hidden">Edit</span></th></tr></thead>
+      <tbody {{ 'data-reorder=staff' if sort == 'custom' }}>
+        {% for s in staff %}{% set m = meta[s.id] %}
+        <tr data-id="{{ s.id }}"{% if s.status != 'active' %} class="dim"{% endif %}>
+          <td class="name"><a href="{{ url_for('staff_profile', sid=s.id) }}">{{ s.full_name }}</a></td>
+          <td>{{ s.role | role }}</td>
+          <td>{{ flag_svg(s.nationality, 18) }} {{ COUNTRIES.get(s.nationality, s.nationality or 'Not set') }}</td>
+          <td>{% if m.current %}<a href="{{ url_for('franchise_profile', fid=m.current.franchise_id) }}">{{ m.current.franchise_name }}</a>{% else %}<span class="l2-dim">—</span>{% endif %}</td>
+          <td>{{ m.tier }} <span class="l2-dim">{{ 'set by hand' if m.overridden else m.score }}</span></td>
+          <td class="n">{{ s.experience_rating if s.experience_rating is not none else '—' }}</td>
+          <td>{{ l2.state(s.status) }}</td>
+          <td class="n"><a class="l2-icon-btn" href="{{ url_for('edit_staff', sid=s.id) }}" title="Edit {{ s.full_name }}" aria-label="Edit {{ s.full_name }}"><svg><use href="#i-edit"/></svg></a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% else %}
+  <section class="l2-section"><p class="l2-empty">
+    {% if role_filter or status_filter or nat or q %}No staff match this filter.{% else %}No staff yet. Add the first with “New staff”.{% endif %}</p></section>
+  {% endif %}
+
+</div>
+{% endblock %}
