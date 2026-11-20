@@ -4587,6 +4587,15 @@ class TestListsInTheNewLook(SeasonEntryWorld):
                   'action="/seasons/1/scoring"')
         self.assertFalse('class="wgrid"' in html, "the season page left the panel grid")
 
+    def test_the_dashboard_opens_on_the_running_season(self):
+        html = self._html("/")
+        self._has(html, 'class="l2-band"', "Formula X · Season 5", 'class="l2-state live"')
+        self.assertFalse('class="wgrid"' in html)
+        self.db.execute("UPDATE season SET is_completed = 1")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        self._has(self._html("/"), "Start the next season", "Finished")
+
     def test_the_league_board_keeps_what_its_script_needs(self):
         html = self._html("/championships")
         self._has(html, 'id="leagueCols"', 'class="league-col" data-tier="1"', 'class="lp" draggable="true"')

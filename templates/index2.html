@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% import "_l2.html" as l2 with context %}
+{#  The dashboard in the new look (plan 4C+4D; review D02; round 3, question
+    6: "the dashboard shows the running season"). index.html is the 1.6
+    page. Order: the picture as a band; each running season with what to
+    do next, its top five and its last podium (or, with none running, the
+    last finished season); the timeline; the newsstand.  #}
+{% block title %}Forza World{% endblock %}
+{% block bodyclass %}look2{% endblock %}
+{% block page %}
+
+{% macro season_block(s, running) %}
+{% set se = s.season %}
+<section class="l2-section">
+  <div class="l2-section-head">
+    <h2><a href="{{ url_for('season_detail', sid=se.id) }}">{{ se.champ_name }} · Season {{ se.season_number }}</a>
+      <span class="l2-state{{ ' live' if running }}">{{ 'Running' if running else 'Finished' }}</span></h2>
+    <div class="l2-actions">
+      {% if running %}
+        {% if not se.rounds %}
+        <a class="l2-btn primary" href="{{ url_for('season_manage', sid=se.id) }}#calendar">Build the calendar</a>
+        {% elif s.next %}
+        <a class="l2-btn primary" href="{{ url_for('season_results', sid=se.id, race_id=s.next.id) }}">Enter round {{ s.next.round_number }}</a>
+        {% else %}
+        <a class="l2-btn primary" href="{{ url_for('season_manage', sid=se.id) }}">End the season</a>
+        {% endif %}
+      {% else %}
+        <a class="l2-btn primary" href="{{ url_for('championship_hub', cid=se.champ_id) }}#add-season">Start the next season</a>
+      {% endif %}
+    </div>
+  </div>
+  <p class="l2-facts" style="margin:0 0 var(--space-5)">
+    {% if running %}
+      {% if not se.rounds %}No calendar yet: the season cannot be raced until it has rounds.
+      {% elif s.next %}Round {{ s.next.round_number }} of {{ se.rounds }} is next, at {{ s.next.circuit_name }}. {{ s.scored }} raced so far.
+      {% else %}Every round is raced: the season is ready to be ended.{% endif %}
+    {% else %}{{ se.year_name }}. Nothing is running now.{% endif %}
+  </p>
+
+  {% if s.drivers %}
+  <div class="l2-dash-cols">
+    <div>
+      <h3 class="l2-sub" style="margin-top:0">{{ 'Drivers' if running else "Drivers' championship" }}</h3>
+      <table class="l2-table l2-compact"><tbody>
+        {% for d in s.drivers %}
+        <tr><td class="n" style="width:40px">{{ l2.pos(d.rank, not running and s.scored) if not running else d.rank }}</td>
+          <td class="name l2-livery" style="--cp: {{ livery(d.color, d.team) }}"><a href="{{ url_for('driver_profile', did=d.id) }}">{{ d.name }}</a> <span class="l2-dim">{{ d.team }}</span></td>
+          <td class="n">{{ d.points }}</td></tr>
+        {% endfor %}
+      </tbody></table>
+    </div>
+    <div>
+      <h3 class="l2-sub" style="margin-top:0">{{ 'Constructors' if running else "Constructors' championship" }}</h3>
+      <table class="l2-table l2-compact"><tbody>
+        {% for t in s.teams %}
+        <tr><td class="n" style="width:40px">{{ l2.pos(t.rank) if not running else t.rank }}</td>
+          <td class="name l2-livery" style="--cp: {{ livery(t.color, t.name) }}"><a href="{{ url_for('team_profile', tid=t.id) }}">{{ t.name }}</a></td>
+          <td class="n">{{ t.points }}</td></tr>
+        {% endfor %}
+      </tbody></table>
+    </div>
+    {% if s.podium %}
+    <div>
+      <h3 class="l2-sub" style="margin-top:0">Last round: R{{ s.last.round_number }}, {{ s.last.circuit }}</h3>
+      <table class="l2-table l2-compact"><tbody>
+        {% for p in s.podium %}
+        <tr><td class="n" style="width:40px">{{ l2.pos(p.pos) }}</td>
+          <td class="name"><a href="{{ url_for('driver_profile', did=p.id) }}">{{ p.name }}</a> <span class="l2-dim">{{ p.team }}</span></td></tr>
+        {% endfor %}
+      </tbody></table>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="l2-empty">Nothing scored yet.</p>
+  {% endif %}
+</section>
+{% endmacro %}
+
+<div class="l2 reveal">
+
+  {#  The picture as a band, 240 px (review D02); the wordmark on it.  #}
+  <header class="l2-band" {% if dash_wallpaper %}style="background-image:url('{{ url_for('uploaded_file', filename=dash_wallpaper) }}')"{% endif %}>
+    <h1 class="l2-wordmark">Forza World</h1>
+    {{ l2.dev_switch() }}
+  </header>
+
+  {% for s in dash.running %}
+  {{ season_block(s, true) }}
+  {% else %}
+    {% if dash.finished %}{{ season_block(dash.finished, false) }}
+    {% else %}
+    <section class="l2-section"><p class="l2-empty">No season yet. <a href="{{ url_for('list_championships') }}">Start with a championship</a>.</p></section>
+    {% endif %}
+  {% endfor %}
+
+  {% if tl and tl.years %}
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>Timeline</h2><a href="{{ url_for('timeline') }}">The whole timeline</a></div>
+    {{ ui.mini_timeline(tl, 'compact') }}
+  </section>
+  {% endif %}
+
+  {% if stand %}
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>Newsroom</h2><a href="{{ url_for('list_news') }}">The desk</a></div>
+    <div class="l2-stand">
+      {% for m in stand %}
+      <div>
+        <h3 class="l2-stand-name"><span class="l2-story-dot" style="background: {{ m.ch.color or 'var(--ink-3)' }}; margin:0"></span>{{ m.ch.name }} <span class="l2-dim">{{ m.total }}</span></h3>
+        {% for n in m.stories %}
+        <p class="l2-stand-story">{{ n.description }}<span class="l2-story-meta" style="display:block">{{ [n.champ_name, ('Season ' ~ n.season_number) if n.season_number, n.year_name] | select | join(' · ') }}</span></p>
+        {% else %}
+        <p class="l2-dim" style="margin:0">Nothing filed here yet.</p>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}
