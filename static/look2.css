@@ -112,7 +112,7 @@ body.look2 .bg-fx { display: none; }
 .l2-dim2 { color: var(--ink-2); }
 
 /* ── The trophy cabinet: one of the four glass cards, on the ground ── */
-.l2-cabinet { position: relative; border-radius: var(--radius-xl); padding: var(--pad-section);
+.l2-cabinet, .l2-glass { position: relative; border-radius: var(--radius-xl); padding: var(--pad-section);
               background: var(--glass-fill); backdrop-filter: blur(24px) saturate(140%);
               box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow-float),
                           0 0 48px -20px color-mix(in srgb, var(--team) 40%, transparent); }
@@ -195,6 +195,58 @@ body.look2 .bg-fx { display: none; }
                  background: none; color: var(--ink-2); cursor: pointer; }
 .l2-tabs button:hover { color: var(--ink-1); }
 .l2-tabs button.active { background: var(--surface-1); color: var(--ink-1); }
+
+/* ── The season page ──────────────────────────────────────────────── */
+.l2-warn { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+           background: color-mix(in srgb, var(--warn) 14%, var(--surface-1)); color: var(--ink-1); }
+.l2-awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4) var(--space-6); }
+.l2-awards a { font-weight: 600; color: var(--ink-1); }
+.l2-award-k { display: block; font: 500 12px/16px var(--font); color: var(--ink-3); margin-bottom: var(--space-1); }
+.l2-facts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-4) var(--space-6);
+                 font: 400 14px/20px var(--font); }
+.l2-folded { margin: 0; padding: var(--space-3) var(--pad-section); border-radius: var(--radius-lg);
+             background: var(--surface-1); color: var(--ink-3); font: 400 14px/20px var(--font); }
+.l2-folded b { color: var(--ink-1); font-weight: 600; margin-right: var(--space-3); }
+.l2-livery { background: linear-gradient(90deg, color-mix(in srgb, var(--cp) 15%, transparent), transparent); }
+.l2-gt-pts { font-weight: 600; }
+.l2-table tr.l2-over td { color: var(--warn); }
+.l2-check { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; font: 400 14px/20px var(--font); }
+.l2-check input { width: 18px; height: 18px; accent-color: var(--sand); }
+.l2-staffrow { display: grid; grid-template-columns: minmax(180px, 1fr) 3fr; gap: var(--space-4); align-items: center;
+               padding: var(--space-2) 0; border-top: 1px solid var(--surface-2); font: 400 14px/20px var(--font); }
+.l2-staffrow:first-of-type { border-top: 0; }
+
+/* The season table: drivers down, rounds across, inside the glass card.
+   Its first two columns stay put and are opaque, its head sits above. */
+.l2-gt-wrap { overflow-x: auto; margin: 0 calc(-1 * var(--pad-section)); padding: 0 var(--pad-section); }
+.l2-gt { border-collapse: separate; border-spacing: 0; font: 400 13px/18px var(--font); width: max-content; min-width: 100%; }
+.l2-gt th { font: 500 12px/16px var(--font); color: var(--ink-3); background: var(--surface-2); padding: var(--space-2) 6px;
+            position: sticky; top: 0; z-index: 3; text-align: center; white-space: nowrap; }
+.l2-gt th.n, .l2-gt td.n { text-align: right; padding: 0 var(--space-3); }
+.l2-gt th.off, .l2-gt td.dim { color: var(--ink-3); }
+.l2-gt-r a { display: grid; color: var(--ink-2); }
+.l2-gt-r a span { color: var(--ink-3); max-width: 48px; overflow: hidden; text-overflow: ellipsis; }
+.l2-gt-r a:hover, .l2-gt-r a:hover span { color: var(--sand-ink); }
+.l2-gt-r.off a { text-decoration: line-through; }
+.l2-gt td { height: 34px; border-bottom: 1px solid var(--surface-2); text-align: center; }
+.l2-gt tbody tr:hover td { background: var(--surface-2); }
+.l2-gt-rank, .l2-gt-name { position: sticky; z-index: 2; background: #262628; }
+.l2-gt th.l2-gt-rank, .l2-gt th.l2-gt-name { z-index: 4; background: var(--surface-2); }
+.l2-gt-rank { left: 0; width: 44px; min-width: 44px; }
+.l2-gt-name { left: 44px; text-align: left !important; padding: 0 var(--space-3) !important; min-width: 200px;
+              box-shadow: 1px 0 0 var(--surface-3); }
+td.l2-gt-name { background-image: linear-gradient(90deg, color-mix(in srgb, var(--cp) 15%, transparent), transparent 70%); }
+.l2-gt-name a { color: var(--ink-1); font-weight: 500; }
+.l2-gt-name .l2-num { min-width: 24px; color: var(--ink-3); font-weight: 500; }
+.l2-gt-c { min-width: 40px; padding: 0 2px; color: var(--ink-2); position: relative; }
+.l2-gt-c .l2-pos { width: 22px; height: 22px; font-size: 12px; }
+.l2-gt-c.fl { box-shadow: inset 0 -2px 0 var(--info); }
+.l2-gt-c.pen::after { content: ""; position: absolute; top: 5px; right: 4px; width: 6px; height: 6px; border-radius: 50%;
+                      background: var(--warn); corner-shape: round; }
+.l2-legend { margin: var(--space-3) 0 0; font: 400 12px/16px var(--font); color: var(--ink-3); display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.l2-key { display: inline-block; width: 16px; height: 12px; margin-left: var(--space-2); }
+.l2-key.fl { box-shadow: inset 0 -2px 0 var(--info); }
+.l2-key.pen { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); corner-shape: round; }
 
 /* ── Cards: one per thing, its picture first, on the ground ───────── */
 .l2-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--gap-section); }

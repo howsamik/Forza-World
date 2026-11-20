@@ -4580,6 +4580,13 @@ class TestListsInTheNewLook(SeasonEntryWorld):
             self._has(html, 'class="l2 reveal"', 'l2-headblock')
             self.assertFalse('class="wgrid"' in html, url + " still has the panel grid")
 
+    def test_the_season_page(self):
+        html = self.client.get("/seasons/1", follow_redirects=True).get_data(as_text=True)
+        self._has(html, 'class="l2-gt"', 'class="l2-glass"', "Constructors", "What it plays by",
+                  'class="l2-folded"><b>Penalties</b>', 'id="tool-scoring"',
+                  'action="/seasons/1/scoring"')
+        self.assertFalse('class="wgrid"' in html, "the season page left the panel grid")
+
     def test_the_league_board_keeps_what_its_script_needs(self):
         html = self._html("/championships")
         self._has(html, 'id="leagueCols"', 'class="league-col" data-tier="1"', 'class="lp" draggable="true"')

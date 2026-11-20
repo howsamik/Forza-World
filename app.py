@@ -5615,7 +5615,7 @@ def season_detail(champ, n):
             "WHERE season_id = ?)", (neighbours[0]["id"], sid)).fetchone()[0]
 
     board = season_board(sid)
-    return render_template("season_detail.html", season=season, races=races,
+    return render_template("season_detail2.html" if new_look() else "season_detail.html", season=season, races=races,
                            # Places mean something once a round is scored,
                            # or the season is over and its order recorded.
                            placed=bool(board["scored"] or season["is_completed"]),
