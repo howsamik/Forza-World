@@ -65,15 +65,25 @@ body.look2 .bg-fx { display: none; }
 .l2 a:hover { color: var(--sand-ink); }
 .l2 :focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
 
-/* ── Page head ─────────────────────────────────────────────────────── */
-.l2-path { font: 500 12px/16px var(--font); color: var(--ink-3); margin-bottom: var(--space-2); }
-.l2-head { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+/* ── Layout: one column, one left edge, an order (DESIGN.md, Layout) ──
+   Every block spans the column; groups are separated by space, a page's
+   sections by --gap-section. Nothing sizes itself to its content. */
+.l2 { --gap-section: var(--space-6); --pad-section: var(--space-6); }
+.l2 > * + * { margin-top: var(--gap-section); }
+
+/* ── The head: one group ───────────────────────────────────────────── */
+.l2-headblock { display: grid; gap: var(--space-2); padding-bottom: var(--space-2); }
+.l2-dev { font: 500 12px/16px var(--font); color: var(--ink-3); margin: 0 0 var(--space-2); }
+.l2-dev a { color: var(--sand-ink); }
+.l2-path { font: 500 12px/16px var(--font); color: var(--ink-3); }
+.l2-titlerow { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
 .l2-title { font: 600 28px/34px var(--font); letter-spacing: -0.01em; margin: 0; flex: 1; min-width: 260px;
             display: flex; align-items: center; gap: var(--space-3); }
-.l2-facts { font: 400 14px/20px var(--font); color: var(--ink-2); margin-top: var(--space-2); }
-.l2-facts a { color: var(--ink-1); }
 .l2-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.l2-counts { font: 500 12px/16px var(--font); color: var(--ink-2); margin: var(--space-6) 0 var(--space-7); }
+.l2-facts { font: 400 14px/20px var(--font); color: var(--ink-2); margin: 0; }
+.l2-facts a { color: var(--ink-1); }
+.l2-counts { font: 500 12px/16px var(--font); color: var(--ink-2); margin: 0;
+             display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
 .l2-counts b { color: var(--ink-1); font-weight: 600; }
 
 /* ── Buttons ───────────────────────────────────────────────────────── */
@@ -89,27 +99,35 @@ body.look2 .bg-fx { display: none; }
 .l2 .l2-btn.quiet { background: none; color: var(--ink-2); }
 .l2 .l2-btn.quiet:hover { background: var(--surface-2); color: var(--ink-1); }
 
-/* ── A championship's section ──────────────────────────────────────── */
-.l2-champ { margin-bottom: var(--space-9); }
-.l2-champ-head { display: flex; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-2); }
-.l2-champ-head h2 { font: 600 20px/26px var(--font); margin: 0; display: flex; align-items: center; gap: var(--space-2); }
-.l2-champ-head h2::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--champ); }
-.l2-champ-head .l2-tier { font: 500 12px/16px var(--font); color: var(--ink-3); }
-.l2-achieve { font: 400 14px/20px var(--font); color: var(--ink-2); margin-bottom: var(--space-4); }
-.l2-achieve b { color: var(--ink-1); font-weight: 600; }
+/* ── A section: one flat panel, a head row, then its content ───────── */
+.l2-section { background: var(--surface-1); border-radius: var(--radius-lg); padding: var(--pad-section); }
+.l2-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4);
+                   flex-wrap: wrap; margin-bottom: var(--space-4); }
+.l2-section-head h2 { font: 600 20px/26px var(--font); margin: 0; display: flex; align-items: baseline; gap: var(--space-3); }
+.l2-champ-name::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--champ);
+                         align-self: center; corner-shape: round; }
+.l2-tier { font: 500 12px/16px var(--font); color: var(--ink-3); }
+.l2-sub { font: 600 16px/22px var(--font); margin: var(--space-6) 0 var(--space-3); }
+.l2-dim { color: var(--ink-3); }
+.l2-dim2 { color: var(--ink-2); }
 
-/* The trophy display: one of the four glass cards. Over the ground. */
-.l2-trophies { position: relative; border-radius: var(--radius-xl); padding: var(--space-4) var(--space-5);
-               background: var(--glass-fill); backdrop-filter: blur(24px) saturate(140%);
-               box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow-float),
-                           0 0 48px -20px color-mix(in srgb, var(--team) 40%, transparent);
-               display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; margin-bottom: var(--space-4); }
+/* ── The trophy cabinet: one of the four glass cards, on the ground ── */
+.l2-cabinet { position: relative; border-radius: var(--radius-xl); padding: var(--pad-section);
+              background: var(--glass-fill); backdrop-filter: blur(24px) saturate(140%);
+              box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow-float),
+                          0 0 48px -20px color-mix(in srgb, var(--team) 40%, transparent); }
+.l2-cabinet-title { font: 600 20px/26px var(--font); margin: 0 0 var(--space-4); }
+.l2-cabinet-row { display: grid; grid-template-columns: 148px 1fr; gap: var(--space-4); align-items: start; }
+.l2-cabinet-row + .l2-cabinet-row { margin-top: var(--space-3); }
+.l2-cabinet-champ { font: 500 14px/32px var(--font); color: var(--ink-2); display: flex; align-items: center; gap: var(--space-2); }
+.l2-cabinet-champ::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--champ); corner-shape: round; }
+.l2-trophy-list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.l2-trophy-list > .l2-dim { font: 400 14px/32px var(--font); }
 .l2-trophy { display: inline-flex; align-items: center; gap: var(--space-2); height: 32px;
              padding: 0 var(--space-3) 0 var(--space-1); border-radius: var(--radius-pill);
              background: var(--surface-2); font: 500 13px/18px var(--font); color: var(--ink-1); }
 .l2-trophy .l2-pos { width: 24px; height: 24px; font-size: 12px; }
-.l2-trophy .l2-k { color: var(--ink-2); }
-.l2-trophies-none { color: var(--ink-3); font: 400 14px/20px var(--font); }
+.l2-k { color: var(--ink-2); }
 
 /* ── Position discs ────────────────────────────────────────────────── */
 .l2-pos { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
@@ -118,17 +136,16 @@ body.look2 .bg-fx { display: none; }
 .l2-pos.p2 { background: var(--silver); color: var(--ink-dark); }
 .l2-pos.p3 { background: var(--bronze); color: var(--ink-dark); }
 
-/* ── The strip: seasons across, facts down, each column in its livery ─ */
-.l2-strip-wrap { width: fit-content; max-width: 100%; overflow-x: auto; border-radius: var(--radius-lg); background: var(--surface-1);
-                 padding-bottom: var(--space-2); }
+/* ── The strip: seasons across, facts down, inside its section ─────── */
+.l2-strip-wrap { overflow-x: auto; margin: 0 calc(-1 * var(--pad-section)); padding: 0 var(--pad-section) var(--space-2); }
 .l2-strip { display: grid; grid-template-columns: 148px; grid-auto-flow: column; grid-auto-columns: 168px;
-            min-width: max-content; }
-.l2-labels, .l2-col { display: grid; grid-template-rows: 6px 72px repeat(var(--rows), 32px); }
-.l2-labels { position: sticky; left: 0; z-index: 2; background: var(--surface-1);
-             box-shadow: 1px 0 0 var(--line); }
-.l2-labels span { font: 500 12px/32px var(--font); color: var(--ink-3); padding: 0 var(--space-4); }
-.l2-col { border-left: 1px solid var(--surface-1); transition: background-color var(--dur-fast) var(--ease-out); }
-.l2-col:hover { background: var(--surface-2); }
+            width: max-content; border-radius: var(--radius-md); overflow: hidden; }
+.l2-labels, .l2-col { display: grid; grid-template-rows: 6px 64px repeat(var(--rows), 32px); }
+.l2-labels { position: sticky; left: 0; z-index: 2; background: var(--surface-1); }
+.l2-labels span { font: 500 12px/32px var(--font); color: var(--ink-3); padding-right: var(--space-4); }
+.l2-col { background: var(--surface-2); border-left: 2px solid var(--surface-1);
+          transition: background-color var(--dur-fast) var(--ease-out); }
+.l2-col:hover { background: var(--surface-3); }
 .l2-band { background: linear-gradient(90deg, var(--cp) 0 60%, var(--cs) 60% 85%, var(--ca) 85%); }
 .l2-plate { padding: var(--space-2) var(--space-3);
             background: color-mix(in srgb, var(--cp) var(--tint-max), var(--surface-2));
@@ -138,29 +155,31 @@ body.look2 .bg-fx { display: none; }
                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .l2-cell { font: 400 14px/32px var(--font); color: var(--ink-1); padding: 0 var(--space-3);
            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.l2-cell.n { text-align: right; }
+.l2-cell.n { text-align: right; display: flex; justify-content: flex-end; align-items: center; gap: var(--space-1); }
 .l2-cell.dim { color: var(--ink-3); }
-.l2-cell.fin { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); }
-.l2-col.crown { box-shadow: inset 0 0 0 2px var(--gold); border-radius: var(--radius-xs); }
+.l2-col.crown { box-shadow: inset 0 0 0 2px var(--gold); }
 .l2-col.crown .l2-plate b { color: var(--gold); }
 .l2-col.running .l2-plate b::after { content: "running"; font: 500 12px/16px var(--font); color: var(--ok); }
 
-/* ── People ────────────────────────────────────────────────────────── */
-.l2-people { margin-top: var(--space-4); display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-             gap: var(--space-2) var(--space-6); }
-.l2-person { font: 400 14px/20px var(--font); color: var(--ink-2); padding: var(--space-1) 0; }
-.l2-person b { color: var(--ink-1); font-weight: 500; }
-.l2-subhead { font: 600 16px/22px var(--font); margin: var(--space-6) 0 var(--space-2); }
+/* ── People: aligned columns, one row each ─────────────────────────── */
+.l2-people { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(160px, 1fr) minmax(220px, 2fr);
+             column-gap: var(--space-6); font: 400 14px/20px var(--font); }
+.l2-person { display: contents; }
+.l2-person > span { padding: var(--space-2) 0; border-top: 1px solid var(--surface-2); }
+.l2-person:first-child > span { border-top: 0; }
+.l2-person a { color: var(--ink-1); font-weight: 500; }
 
-/* ── Written history, a flat panel ─────────────────────────────────── */
-.l2-panel { background: var(--surface-1); border-radius: var(--radius-lg); padding: var(--space-5) var(--space-6);
-            margin-bottom: var(--space-6); }
-.l2-panel h2 { font: 600 20px/26px var(--font); margin: 0 0 var(--space-3); }
+/* ── Running text ──────────────────────────────────────────────────── */
 .l2-prose p { margin: 0 0 var(--space-3); color: var(--ink-1); max-width: 760px; }
+.l2-prose p:last-child { margin-bottom: 0; }
 
-/* ── The developer switch ──────────────────────────────────────────── */
-.l2-dev { font: 500 12px/16px var(--font); color: var(--ink-3); margin-bottom: var(--space-4); }
-.l2-dev a { color: var(--sand-ink); }
+@media (max-width: 720px) {
+  .l2 { --pad-section: var(--space-4); }
+  .l2-cabinet-row { grid-template-columns: 1fr; gap: var(--space-2); }
+  .l2-people { grid-template-columns: 1fr; }
+  .l2-person > span { border-top: 0; padding: 0; }
+  .l2-person > span:first-child { padding-top: var(--space-3); border-top: 1px solid var(--surface-2); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .l2 * { transition: none !important; }

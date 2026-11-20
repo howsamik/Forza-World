@@ -212,6 +212,16 @@ The four warm hues, apart (CIE76 colour difference; above 10 is easy to tell): s
 
 **Space.** The 4 px grid. Typical rhythm: 8 inside a control, 12 to 16 inside a panel, 24 between panels, 32 to 40 between sections, 56 above a page's first panel when it has no toolbar.
 
+**Layout: order, separation, alignment** (Sam, 2026-11-20, on the pilot: "stuff just all over the place with no separation, order nor alignment"). Every page in the new look follows these; the constructor page is the model.
+
+- **One column.** A page's content is one column, at most `content-max` wide. Every block in it spans the column, so all blocks share one left and one right edge. Nothing sizes itself to its content; a table narrower than its panel simply ends inside it.
+- **An order.** Top to bottom: the head; the page's important card, if it has one (the trophy cabinet, the season table); its sections, most used first; reference last (history, notes). Inside a section: its head row, then the main thing (a table, the strip), then what supports it (who ran it).
+- **The head is one group:** path, the title with the page's actions on the same row, facts, the counts line, 8 px apart, before the first section.
+- **A section is one flat panel** (surface-1, `radius-lg`, 24 px inside), 24 px from the next. Its head row carries the title on the left and its own counts or actions on the right, on one baseline, 16 px above its content. Parts inside a section are separated by 24 px and a subhead, never by a box inside the box; the four glass cards sit on the ground, never inside a panel.
+- **One left edge inside a panel:** headings, text, a table's first column and a strip's labels all start at the panel's padding. Numbers align right in their column. A list of people or things with the same facts is a grid of fixed columns (name, role, when), one row each, not flowing text.
+
+The shared pieces are in `templates/_l2.html` (the switch, places, the counts line, the people grid) and `static/look2.css` (`.l2-headblock`, `.l2-section`, `.l2-section-head`, `.l2-cabinet`, `.l2-strip`).
+
 **Shape.** Continuous corners (`corner-shape: squircle`) on panels, cards, fields and popovers; buttons, chips and the bar are full pills. A circle stays a circle and a capsule stays a capsule. The nested-radius rule (rule 22) means a tile inside a 22 px panel with 12 px padding has a 10 px corner.
 
 **Icons.** One drawn set (the `#i-*` sprite in `base.html`), 20 px, one stroke width (1.8, which half the set uses already; the 1.7 and 1.9 ones are brought to it), for every action and every place in the bar. Emoji only where the drawn set has no meaning to offer, one meaning each: 👑 a Crown Championship (both titles in one season), as the app already uses it. Flags are drawn (`flag_svg`), never emoji. A coloured dot never stands for a number (the circuit complexity dots go).
