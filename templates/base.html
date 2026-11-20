@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{% block title %}IFMA{% endblock %} · IFMA Motorsport</title>
+<title>{% block title %}Forza World{% endblock %}{% if self.title() != 'Forza World' %} · Forza World{% endif %}</title>
 {#  The tab's icon, in the page itself: no file, no request, and no
     "404 /favicon.ico" in the log for every page opened.  #}
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2314171f'/%3E%3Cpath d='M7 20V5.4c2.4-1.6 4.7 1.6 7.1 0s3.9 0 3.9 0v7.9c-2.4 1.6-4.7-1.6-7.1 0s-3.9 0-3.9 0' fill='none' stroke='%23ffd166' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -48,6 +48,10 @@
     2026-11-16 (plan 4A). Only the two @font-face rules stay inline,
     because they name the font route through url_for.  #}
 <link rel="stylesheet" href="{{ url_for('static', filename='ifma.css') }}">
+{#  The new look's sheet, on every page: its rules are scoped to .l2 and
+    body.look2, so a 1.6 page only uses it for the shared pieces (the
+    confirm sheet).  #}
+<link rel="stylesheet" href="{{ url_for('static', filename='look2.css') }}">
 {% block head %}{% endblock %}
 <script>
 /* A return trip to a row (?row=<id>) skips the entrance animations.
@@ -291,7 +295,7 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
     </nav>
 
     <div class="sidebar-foot">
-      <span>IFMA&nbsp;{{ APP_VERSION }}</span>
+      <span>Forza World&nbsp;{{ APP_VERSION }}</span>
       <div class="checker"></div>
     </div>
   </aside>
@@ -319,6 +323,15 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
   {% endwith %}
 </div>
 
+{#  The confirm sheet: every form[data-confirm] asks here, not in the
+    browser's own grey box ("127.0.0.1:8080 says", review D09).  #}
+<dialog class="l2 l2-sheet" id="confirmSheet" aria-labelledby="confirmQ">
+  <p class="l2-sheet-q" id="confirmQ"></p>
+  <div class="l2-sheet-actions">
+    <button type="button" class="l2-btn secondary" data-sheet="cancel">Cancel</button>
+    <button type="button" class="l2-btn" data-sheet="go"></button>
+  </div>
+</dialog>
 <script src="{{ url_for('static', filename='ifma.js') }}"></script>
 </body>
 </html>

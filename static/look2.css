@@ -169,6 +169,21 @@ body.look2 .bg-fx { display: none; }
 .l2-person:first-child > span { border-top: 0; }
 .l2-person a { color: var(--ink-1); font-weight: 500; }
 
+/* ── The confirm sheet: glass, centred, over a dimmed page ─────────── */
+.l2.l2-sheet { border: 0; padding: var(--space-6); max-width: 440px; width: calc(100% - 32px);
+               margin: auto;  /* the app's reset zeroes the margin that centres a dialog */
+               border-radius: var(--radius-xl); color: var(--ink-1);
+               background: var(--glass-fill); backdrop-filter: blur(24px) saturate(140%);
+               box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow-float); }
+.l2.l2-sheet[open] { animation: l2-sheet-in var(--dur-slow) var(--ease-out); }
+.l2.l2-sheet::backdrop { background: rgba(0, 0, 0, 0.55); }
+@keyframes l2-sheet-in { from { opacity: 0; transform: scale(.96); } }
+.l2.l2-sheet > * + * { margin-top: var(--space-5); }
+.l2-sheet-q { font: 500 16px/22px var(--font); margin: 0; }
+.l2-sheet-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.l2 .l2-btn.danger-fill { background: var(--error); color: var(--ink-dark); }
+.l2 .l2-btn.danger-fill:hover { background: color-mix(in srgb, var(--error) 90%, white); color: var(--ink-dark); }
+
 /* ── Running text ──────────────────────────────────────────────────── */
 .l2-prose p { margin: 0 0 var(--space-3); color: var(--ink-1); max-width: 760px; }
 .l2-prose p:last-child { margin-bottom: 0; }

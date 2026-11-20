@@ -8,7 +8,6 @@
     one panel per championship; between seasons; the history.  #}
 {% block title %}{{ franchise.original_name }}{% endblock %}
 {% block bodyclass %}look2{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='look2.css') }}">{% endblock %}
 {% block page %}
 {% set all_cols = sections | map(attribute='cols') | sum(start=[]) %}
 <div class="l2 reveal" style="--team: {{ franchise.color_primary or livery(None, franchise.original_name) }}">

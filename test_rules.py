@@ -4531,6 +4531,21 @@ class TestTheNewLookPilot(SeasonEntryWorld):
         self.assertEqual(tuple(row), ("#112233", None))
 
 
+class TestTheSharedPieces(SeasonEntryWorld):
+    """Built once, in the new look, for every page (plan 4C, merged)."""
+
+    def test_a_delete_asks_in_the_apps_own_sheet(self):
+        html = self._html("/drivers/1/edit")
+        self.assertIn('<dialog class="l2 l2-sheet" id="confirmSheet"', html)
+        self.assertIn('data-confirm="Delete driver', html)
+        js = _front_end()
+        self.assertIn("sheet.showModal()", js)
+        self.assertNotIn("if (!window.confirm(f.getAttribute('data-confirm'))) e.preventDefault();", js)
+
+    def test_the_tab_says_forza_world(self):
+        self.assertIn("<title>Drivers · Forza World</title>", self._html("/drivers"))
+
+
 class TestLook2Tokens(unittest.TestCase):
     """The new look's stylesheet holds DESIGN.md's tokens, value for value:
     the document is the source, and the two must not drift (plan 4C)."""

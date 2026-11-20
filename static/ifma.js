@@ -314,11 +314,33 @@ if (menuBtn) menuBtn.addEventListener('click', function () {
   });
 })();
 
-document.querySelectorAll('form[data-confirm]').forEach(function (f) {
-  f.addEventListener('submit', function (e) {
-    if (!window.confirm(f.getAttribute('data-confirm'))) e.preventDefault();
+/* The confirm sheet (DESIGN.md, Components). The form's own question, and
+   its own button's words on the act; red only for what destroys. */
+(function () {
+  var sheet = document.getElementById('confirmSheet');
+  document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      if (f.dataset.confirmed) return;
+      e.preventDefault();
+      if (!sheet || !sheet.showModal) {
+        if (window.confirm(f.getAttribute('data-confirm'))) { f.dataset.confirmed = '1'; f.submit(); }
+        return;
+      }
+      var btn = f.querySelector('[type=submit]');
+      var words = (btn && btn.textContent.trim()) || '';
+      var act = sheet.querySelector('[data-sheet=go]');
+      var destroys = /\/(delete|remove)\b/.test(f.getAttribute('action') || '') ||
+                     /^(delete|remove|terminate)\b/i.test(words);
+      sheet.querySelector('#confirmQ').textContent = f.getAttribute('data-confirm');
+      act.textContent = words || (destroys ? 'Delete' : 'Confirm');
+      act.className = 'l2-btn ' + (destroys ? 'danger-fill' : 'primary');
+      act.onclick = function () { sheet.close(); f.dataset.confirmed = '1'; f.submit(); };
+      sheet.showModal();
+      sheet.querySelector('[data-sheet=cancel]').focus();
+    });
   });
-});
+  if (sheet) sheet.querySelector('[data-sheet=cancel]').addEventListener('click', function () { sheet.close(); });
+})();
 
 /* Tabs */
 document.querySelectorAll('[data-tabs]').forEach(function (scope) {
