@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% import "_l2.html" as l2 with context %}
+{#  The eras in the new look (plan 4C+4D). eras.html is the 1.6 page. The
+    timeline of eras keeps its own drawing (.erax) until the timeline
+    family moves together.  #}
+{% block title %}Eras{% endblock %}
+{% block bodyclass %}look2{% endblock %}
+{% block page %}
+<div class="l2 reveal">
+
+  <header class="l2-headblock">
+    {{ l2.dev_switch() }}
+    <div class="l2-path">Championships</div>
+    <div class="l2-titlerow">
+      <h1 class="l2-title">Eras</h1>
+      <div class="l2-actions">
+        <button class="l2-btn primary" type="button" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New era</button>
+      </div>
+    </div>
+    <p class="l2-facts">An era is a preset: the car, the scoring and the rules its seasons play by. Each championship is a row, its eras laid along the years they ran; open one to change what it sets.</p>
+    {{ l2.counts([(era_count, 'eras'), (seasons_covered, 'seasons')]) }}
+  </header>
+
+  <section class="l2-section l2-collapse" id="add-panel" aria-label="New era">
+    <div class="l2-section-head"><h2>New era</h2></div>
+    {% if championships %}
+    <form method="post" action="{{ url_for('add_era') }}">
+      <div class="l2-form">
+        <div class="l2-field"><label for="e-name">Name</label>
+          <input id="e-name" type="text" name="name" placeholder="e.g. GEN 6, the hybrid era" required></div>
+        <div class="l2-field"><label for="e-champ">Championship</label>
+          <select id="e-champ" name="championship_id" required>{% for c in championships %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+      </div>
+      <p class="l2-dim" style="margin:var(--space-3) 0 0">No dates to enter: an era runs from its first season to its last. Its car, scoring and rules are set on the next page.</p>
+      <div class="l2-form-actions">
+        <button class="l2-btn primary" type="submit">Add and set up</button>
+        <button class="l2-btn quiet" type="button" data-toggle="#add-panel">Cancel</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="l2-empty">An era belongs to a championship, and there are none yet. <a href="{{ url_for('list_championships') }}">Add a championship</a> first: it starts with an era of its own.</p>
+    {% endif %}
+  </section>
+
+{% if rows %}
+{#  One row per championship across the years. An era's bar runs from its
+    first season's start to its last season's end - nothing here is a
+    date anyone typed. An era no season uses yet has no place on the line,
+    so it is listed under its row instead.  #}
+<section class="l2-section"><div class="erax" style="--span: {{ span }}">
+  <div class="erax-frame" tabindex="0" aria-label="Eras by championship, scrolls sideways">
+    <div class="erax-track">
+      <div class="erax-ruler">
+        <div class="erax-head"></div>
+        <div class="erax-yrs">
+          {% for y in years %}<span style="--i: {{ loop.index0 }}">{{ year_label(y.year_number) }}</span>{% endfor %}
+        </div>
+      </div>
+      {% for r in rows %}
+      <div class="erax-row" style="--acc: {{ r.accent }}">
+        <div class="erax-head">
+          <a class="erax-champ" href="{{ url_for('championship_hub', cid=r.champ.id) }}">{{ r.champ.name }}</a>
+          <button class="erax-add" type="button" data-toggle="#add-panel" data-new-era="{{ r.champ.id }}"
+                  title="New era for {{ r.champ.name }}" aria-label="New era for {{ r.champ.name }}">+</button>
+        </div>
+        <div class="erax-lane">
+          {% for b in r.bars %}{% set sp = b.span %}
+          <a class="erax-bar" href="{{ url_for('edit_era', eid=b.era.id) }}"
+             style="--x: {{ b.x }}; --w: {{ b.w }}; --ec: {{ b.color }}"
+             title="{{ b.era.name }} · Year {{ sp.first }}{{ '–' ~ sp.last if sp.last != sp.first }} · {{ sp.n }} season{{ '' if sp.n == 1 else 's' }} — open to edit">
+            <b>{{ b.era.name }}</b>
+            <small>Y{{ sp.first }}{{ '–' ~ sp.last if sp.last != sp.first }} · S{{ sp.numbers[0] }}{{ '–' ~ sp.numbers[-1] if sp.n > 1 }}</small>
+          </a>
+          {% endfor %}
+          {% if not r.bars %}<span class="erax-none">No seasons yet</span>{% endif %}
+        </div>
+      </div>
+      {% if r.unused %}
+      <div class="erax-unused">
+        <span>Not used by a season yet</span>
+        {% for u in r.unused %}
+        <a class="erax-chip" href="{{ url_for('edit_era', eid=u.era.id) }}" style="--ec: {{ u.color }}">{{ u.era.name }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</div></section>
+{% else %}
+<section class="l2-section"><p class="l2-empty">No championships yet. <a href="{{ url_for('list_championships') }}">Add one</a>: it starts with its first era.</p></section>
+{% endif %}
+
+<script>
+/* The + on a row opens the form with that championship already chosen. */
+document.querySelectorAll('[data-new-era]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var sel = document.getElementById('e-champ');
+    if (sel) sel.value = b.getAttribute('data-new-era');
+    var name = document.getElementById('e-name');
+    if (name) setTimeout(function () { name.focus(); }, 250);
+  });
+});
+</script>
+
+</div>
+{% endblock %}

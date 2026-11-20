@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% import "_l2.html" as l2 with context %}
+{#  The newsroom in the new look (plan 4C+4D). news.html is the 1.6 page.
+    One section with the desks as tabs; each story is listed once per desk,
+    and the archive is one of the desks rather than a second copy of
+    everything under the first (review D11).  #}
+{% block title %}Newsroom{% endblock %}
+{% block bodyclass %}look2{% endblock %}
+{% block page %}
+{% set tagged = news | selectattr('season_id') | list %}
+
+{% macro story(n, reorder=false) %}
+<article class="l2-story"{% if reorder %} data-id="{{ n.id }}"{% endif %}>
+  <span class="l2-story-dot" style="background: {{ n.cat_color or 'var(--ink-3)' }}"></span>
+  <div>
+    <p class="l2-story-text">{{ n.description }}</p>
+    <p class="l2-story-meta">{{ [n.category_tag, n.champ_name, ('Season ' ~ n.season_number) if n.season_number, n.year_name] | select | join(' · ') }}</p>
+  </div>
+  <a class="l2-icon-btn" href="{{ url_for('edit_news', nid=n.id) }}" title="Edit this story" aria-label="Edit this story"><svg><use href="#i-edit"/></svg></a>
+</article>
+{% endmacro %}
+
+<div class="l2 reveal">
+
+  <header class="l2-headblock">
+    {{ l2.dev_switch() }}
+    <div class="l2-path">Newsroom</div>
+    <div class="l2-titlerow">
+      <h1 class="l2-title">Newsroom</h1>
+      <div class="l2-actions">
+        <button class="l2-btn secondary" type="button" data-toggle="#cat-panel">New category</button>
+        <button class="l2-btn primary" type="button" data-toggle="#add-panel"><svg><use href="#i-plus"/></svg>New story</button>
+      </div>
+    </div>
+    {{ l2.counts([(news | length, 'stories'), (tagged | length, 'tagged to a season'), (categories | length, 'categories')]) }}
+  </header>
+
+  {% call l2.toolbar(q, 'Search the newsroom', {}) %}{% endcall %}
+
+  <section class="l2-section l2-collapse" id="cat-panel" aria-label="New category">
+    <div class="l2-section-head"><h2>New category</h2></div>
+    <form method="post" action="{{ url_for('add_news_category') }}">
+      <div class="l2-form">
+        <div class="l2-field"><label for="cat-name">Name</label>
+          <input id="cat-name" type="text" name="name" placeholder="e.g. scandal" required></div>
+        <div class="l2-field"><label for="cat-col">Colour</label>
+          <div class="color-pair"><input type="color" value="#7ab0f2" aria-label="Colour picker"><input id="cat-col" type="text" name="color" value="#7ab0f2"></div></div>
+      </div>
+      <div class="l2-form-actions">
+        <button class="l2-btn primary" type="submit">Add category</button>
+        <button class="l2-btn quiet" type="button" data-toggle="#cat-panel">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="l2-section l2-collapse" id="add-panel" aria-label="New story">
+    <div class="l2-section-head"><h2>New story</h2></div>
+    <form method="post" action="{{ url_for('add_news') }}">
+      <div class="l2-form">
+        <div class="l2-field" style="grid-column: 1 / -1"><label for="n-desc">Story</label>
+          <textarea id="n-desc" name="description" rows="4" required></textarea></div>
+        <div class="l2-field"><label for="n-cat">Category</label>
+          <select id="n-cat" name="category_tag"><option value="">None</option>
+            {% for cat in categories %}<option value="{{ cat.name }}">{{ cat.name }}</option>{% endfor %}</select></div>
+        <div class="l2-field"><label for="n-year">Year</label>
+          <select id="n-year" name="year_id" required><option value="">Choose a year</option>
+            {% for c in years %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+        <div class="l2-field"><label for="n-champ">Championship</label>
+          <select id="n-champ" name="championship_id"><option value="">Worldwide</option>
+            {% for ch in championships %}<option value="{{ ch.id }}">{{ ch.name }}</option>{% endfor %}</select></div>
+        <div class="l2-field"><label for="n-season">Season</label>
+          <select id="n-season" name="season_id"><option value="">None</option>
+            {% for s in seasons %}<option value="{{ s.id }}">{{ s.champ_name }} S{{ s.season_number }} · {{ s.year_name }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="l2-form-actions">
+        <button class="l2-btn primary" type="submit">Publish</button>
+        <button class="l2-btn quiet" type="button" data-toggle="#add-panel">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  {% if q %}
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>Search results</h2>{{ l2.counts([(news | length, 'matching “' ~ q ~ '”')]) }}</div>
+    {% for n in news %}{{ story(n) }}{% else %}<p class="l2-empty">No story matches “{{ q }}”.</p>{% endfor %}
+  </section>
+  {% else %}
+  <section class="l2-section" data-tabs>
+    <div class="l2-section-head">
+      <nav class="l2-tabs" aria-label="Desks">
+        <button type="button" class="active" data-tab="latest">Latest picks</button>
+        {% for t in champ_tabs %}<button type="button" data-tab="champ-{{ t.id }}">{{ t.name }}</button>{% endfor %}
+        <button type="button" data-tab="world">Worldwide</button>
+        <button type="button" data-tab="archive">Archive</button>
+      </nav>
+    </div>
+    <div class="tab-panel active" data-panel="latest">
+      {% for n in latest_picks %}{{ story(n) }}{% else %}<p class="l2-empty">No stories yet.</p>{% endfor %}
+    </div>
+    {% for t in champ_tabs %}
+    <div class="tab-panel" data-panel="champ-{{ t.id }}">
+      {% for season_num, items in t.groups %}
+      <h3 class="l2-sub">{{ 'Season ' ~ season_num if season_num else 'No season' }}</h3>
+      {% for n in items %}{{ story(n) }}{% endfor %}
+      {% endfor %}
+    </div>
+    {% endfor %}
+    <div class="tab-panel" data-panel="world">
+      {% for year_name, items in worldwide %}
+      <h3 class="l2-sub">{{ year_name }}</h3>
+      {% for n in items %}{{ story(n) }}{% endfor %}
+      {% else %}<p class="l2-empty">Every story so far belongs to a championship.</p>{% endfor %}
+    </div>
+    <div class="tab-panel" data-panel="archive">
+      <p class="l2-dim" style="margin:0 0 var(--space-3)">Every story, in your own order: drag one to move it.</p>
+      <div data-reorder="news">{% for n in news %}{{ story(n, reorder=true) }}{% endfor %}</div>
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}

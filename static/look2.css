@@ -191,6 +191,47 @@ body.look2 .bg-fx { display: none; }
 .l2-tabs a:hover { color: var(--ink-1); }
 .l2-tabs a.on { background: var(--surface-1); color: var(--ink-1); }
 
+.l2-tabs button { font: 500 12px/16px var(--font); padding: 7px var(--space-3); border: 0; border-radius: 9px;
+                 background: none; color: var(--ink-2); cursor: pointer; }
+.l2-tabs button:hover { color: var(--ink-1); }
+.l2-tabs button.active { background: var(--surface-1); color: var(--ink-1); }
+
+/* ── Cards: one per thing, its picture first, on the ground ───────── */
+.l2-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--gap-section); }
+.l2-card { display: grid; grid-template-rows: auto 1fr; background: var(--surface-1); border-radius: var(--radius-lg);
+           overflow: hidden; color: var(--ink-1); transition: background-color var(--dur-fast) var(--ease-out); }
+.l2 a.l2-card:hover { background: var(--surface-2); box-shadow: var(--glow-hover); color: var(--ink-1); }
+.l2-card-media { display: grid; place-items: center; aspect-ratio: 16 / 7; overflow: hidden;
+                 background: color-mix(in srgb, var(--champ) 14%, var(--surface-2)); }
+.l2-card-media img, .l2-card-media svg { width: 100%; height: 100%; object-fit: cover; }
+.l2-card-body { display: grid; gap: var(--space-2); padding: var(--space-5) var(--space-6) var(--space-6); align-content: start; }
+.l2-card-title { font: 600 20px/26px var(--font); display: flex; align-items: center; gap: var(--space-3); }
+.l2-card-sub { font: 500 12px/16px var(--font); color: var(--ink-2); }
+.l2-card-text { font: 400 14px/20px var(--font); color: var(--ink-2); }
+
+/* ── The league board, in the new look (the 1.6 script drives it) ──── */
+.l2 .l2-leagues { display: grid; grid-template-columns: repeat(5, minmax(160px, 1fr)); gap: var(--space-3); }
+.l2 .l2-leagues .league-col { background: var(--surface-2); border-radius: var(--radius-md); padding: var(--space-3);
+                              display: flex; flex-direction: column; box-shadow: none; border: 0; }
+.l2 .l2-leagues .league-col.over { background: var(--sand-soft); }
+.l2 .l2-leagues .lc-head { padding: 0 0 var(--space-3); cursor: default; }
+.l2 .l2-leagues .lc-name { font: 600 14px/20px var(--font); color: var(--ink-1); }
+.l2 .l2-leagues .lc-name::before { display: none; }
+.l2 .l2-leagues .lc-rules { font: 400 12px/16px var(--font); color: var(--ink-3); }
+.l2 .l2-leagues .lp { background: var(--surface-3); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+                      color: var(--ink-1); font: 500 14px/20px var(--font); box-shadow: none; border: 0; }
+.l2 .l2-leagues .lp:hover { transform: none; box-shadow: var(--glow-hover); }
+.l2 .l2-leagues .lc-empty { font: 400 12px/16px var(--font); color: var(--ink-3); }
+@media (max-width: 1080px) { .l2 .l2-leagues { grid-template-columns: repeat(2, 1fr); } }
+
+/* ── A story: its words first, then where it belongs ───────────────── */
+.l2-story { display: grid; grid-template-columns: 8px 1fr 32px; gap: var(--space-3); align-items: start;
+            padding: var(--space-3) 0; border-top: 1px solid var(--surface-2); }
+.l2-story:first-child, .l2-sub + .l2-story { border-top: 0; }
+.l2-story-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; corner-shape: round; }
+.l2-story-text { margin: 0; font: 400 15px/22px var(--font); color: var(--ink-1); }
+.l2-story-meta { margin: var(--space-1) 0 0; font: 500 12px/16px var(--font); color: var(--ink-3); }
+
 /* ── Fields, in a form section ─────────────────────────────────────── */
 .l2-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-4); }
 .l2-field { display: grid; gap: var(--space-1); }

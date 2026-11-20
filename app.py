@@ -3800,7 +3800,7 @@ def list_championships():
     columns = {t: [] for t in LEAGUES}
     for r in rows:
         columns[r["tier"] if r["tier"] in LEAGUES else 3].append(r)
-    return render_template("championships.html", championships=rows,
+    return render_template("championships2.html" if new_look() else "championships.html", championships=rows,
                            columns=columns, league_rules=league_rules(),
                            counts=hero_counts(db))
 
@@ -4497,7 +4497,7 @@ def list_eras():
         tier = c["tier"] if c["tier"] in LEAGUES else 3
         rows.append({"champ": c, "bars": bars, "unused": unused,
                      "accent": c["accent_color"] or LEAGUES[tier][1]})
-    return render_template("eras.html", rows=rows, years=m["years"],
+    return render_template("eras2.html" if new_look() else "eras.html", rows=rows, years=m["years"],
                            span=m["span"], now=m["now"], championships=champs,
                            era_count=len(eras),
                            seasons_covered=sum(s["n"] for s in spans.values()))
@@ -8628,7 +8628,7 @@ def list_races():
         JOIN championship ON championship.id = era.championship_id
         ORDER BY championship.tier, championship.name, season.season_number DESC
     """).fetchall()
-    return render_template("races.html", races=rows, circuits=circuits, scope=scope,
+    return render_template("races2.html" if new_look() else "races.html", races=rows, circuits=circuits, scope=scope,
                            seasons=seasons, results_by_race=results_by_race,
                            every_season=every_season)
 
@@ -8994,7 +8994,7 @@ def list_loans():
         WHERE season.is_completed = 0
         ORDER BY championship.tier, championship.name, te.team_name COLLATE NOCASE
     """).fetchall()
-    return render_template("loans.html", loans=rows, borrowers=borrowers)
+    return render_template("loans2.html" if new_look() else "loans.html", loans=rows, borrowers=borrowers)
 
 
 @app.route("/loans/grant", methods=["POST"])
@@ -9191,7 +9191,7 @@ def list_channels():
     """).fetchall()
     unfiled = db.execute(
         "SELECT COUNT(*) FROM news_log WHERE channel_id IS NULL").fetchone()[0]
-    return render_template("channels.html", channels=rows, unfiled=unfiled)
+    return render_template("channels2.html" if new_look() else "channels.html", channels=rows, unfiled=unfiled)
 
 
 @app.route("/channels/add", methods=["POST"])
@@ -9282,7 +9282,7 @@ def list_news():
 
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "description", "champ_name", "year_name", "category_tag")
-    return render_template("news.html", news=rows, latest_picks=latest_picks,
+    return render_template("news2.html" if new_look() else "news.html", news=rows, latest_picks=latest_picks,
                            champ_tabs=champ_tabs, worldwide=worldwide,
                            years=years, championships=championships,
                            seasons=seasons, categories=categories, q=q)

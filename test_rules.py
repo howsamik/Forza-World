@@ -4570,10 +4570,19 @@ class TestListsInTheNewLook(SeasonEntryWorld):
 
     def test_every_moved_list_answers_in_the_new_look(self):
         for url in ("/staff", "/franchises", "/franchises?grid=1", "/manufacturers",
-                    "/circuits", "/contracts", "/contracts?q=Ada"):
+                    "/circuits", "/contracts", "/contracts?q=Ada", "/news", "/news?q=x"):
             html = self._html(url)
             self._has(html, 'class="l2 reveal"', 'class="l2-toolbar"')
             self.assertFalse('class="wgrid"' in html, url + " still has the panel grid")
+        for url in ("/loans", "/channels", "/races?season_id=1",
+                    "/championships", "/eras"):
+            html = self._html(url)
+            self._has(html, 'class="l2 reveal"', 'l2-headblock')
+            self.assertFalse('class="wgrid"' in html, url + " still has the panel grid")
+
+    def test_the_league_board_keeps_what_its_script_needs(self):
+        html = self._html("/championships")
+        self._has(html, 'id="leagueCols"', 'class="league-col" data-tier="1"', 'class="lp" draggable="true"')
 
     def test_a_seat_is_a_word_not_a_medal(self):
         html = self._html("/contracts")
