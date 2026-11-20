@@ -41,7 +41,7 @@ IFMA is two kinds of page. The words *desk* and *gallery* are for this document 
 
 | | Desk | Gallery |
 |---|---|---|
-| Pages | results entry, bulk pages, every edit form, Manage season, season end, Data health, Settings | dashboard, championship hub, season page, profiles (driver, staff, constructor, season entry, manufacturer, circuit), timeline, compare, newsroom |
+| Pages | results entry, bulk pages, every edit form, Manage season, season end, Data health, Settings | championship hub, season page, profiles (driver, staff, constructor, season entry, manufacturer, circuit), timeline, compare, newsroom |
 | Job | typing and checking, fast | reading and browsing |
 | Surfaces | flat only; no glass, no glow | flat panels, plus the four glass cards where they occur |
 | Density | rows 32 px, text 14 px (13 in grids) | rows 40 px, text 15 px |
@@ -75,7 +75,7 @@ Each colour, material and effect has a short list of places it may appear, and n
 12. Sentence case everywhere. The only uppercase is the league tier badge (X, S2).
 13. No em dash as punctuation in visible text. The dash "—" means one thing: *not known* or *not set*, in a cell or a value.
 14. Every number that lines up with others uses tabular figures.
-15. `ink-3` and error text sit on glass only where the glass is over the ground or a flat panel (5.1 and more), never on glass over a picture (the bar over the dashboard's band, the timeline's card over its wallpaper). Cells under a livery tint carry `ink-1` or `ink-2` only.
+15. `ink-3` and error text sit on glass only where the glass is over the ground or a flat panel (5.1 and more), never on glass over a picture (the bar over the homepage's picture, the timeline's card over its wallpaper). Cells under a livery tint carry `ink-1` or `ink-2` only.
 
 **Layout and behaviour**
 16. One primary button per view.
@@ -127,7 +127,6 @@ livery:
   fallback:      "hsl(name-hue, 58%, 56%)"   # livery() when a team has none
 type:
   family:        "Inter"     # served from fonts/, preloaded, no swap
-  display:       "40px/44px 600"   # the dashboard band only
   title:         "28px/34px 600"   # one per page, one line, tracking -0.01em
   heading:       "20px/26px 600"   # a panel's name
   subheading:    "16px/22px 600"
@@ -181,7 +180,6 @@ layout:
   form-max:      "760px"     # forms sit centred
   row-desk:      "32px"
   row-gallery:   "40px"
-  band-height:   "240px"     # the dashboard's picture
   stack-below:   "720px"     # tables become cards below this width
 ```
 
@@ -348,7 +346,7 @@ For Sam to judge, mostly on the pilot page in use.
 4. **The bar below 1080 px** (review D14): icons alone need names on hover at least.
 5. **A button's busy state** while a save runs.
 6. **Which emoji stay as icons** beyond the crown. Your note welcomes them; one meaning each.
-7. **The dashboard's picture**: the art is a placeholder today (review F10); the band is 240 px whatever fills it.
+7. **The homepage.** **Answered (Sam, 2026-11-21):** it stays the 1.6 homepage, in both looks and after 2.0: its picture, its counts, its panels you arrange. The new look does not redraw it.
 8. **Charts.** None is designed; the races page's bar chart goes (review D10).
 9. **Light theme, print, phone layouts beyond the stacked table.** Not planned.
 10. **Answered:** brushed steel and grain retire from the controls, and there is no bounce in everyday motion.

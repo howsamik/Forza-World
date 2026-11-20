@@ -1974,9 +1974,7 @@ def index():
     _, latest_picks, champ_tabs, worldwide = build_newsroom(db, pick_limit=6)
     stand = newsstand(db)
 
-    if new_look():
-        return render_template("index2.html", tl=timeline_model(), stand=stand,
-                               dash=dashboard_seasons(db, upcoming), counts=counts)
+    # The homepage stays the 1.6 one in both looks (Sam, 2026-11-21).
     return render_template(
         "index.html", tl=timeline_model(),
         years=years, current_year=current_year,
@@ -7305,44 +7303,6 @@ def franchise_profile(fid):
                            chain=franchise_chain(fid),
                            entries=entries, champ_totals=champ_totals,
                            entry_lanes=timeline_lanes(timeline, entry_key))
-
-
-def dashboard_seasons(db, upcoming):
-    """The new look's dashboard (round 3: "the dashboard shows the running
-    season"): every running season with its next round, its top five
-    drivers and constructors and its last round's podium. With none
-    running, the last finished season, for its podium and the next one."""
-    def brief(row):
-        sid = row["id"]
-        drivers, teams, _u, _n = compute_standings(sid)
-        last = db.execute("""
-            SELECT race.id, race.round_number, circuit.name AS circuit
-            FROM race JOIN circuit ON circuit.id = race.circuit_id
-            WHERE race.season_id = ? AND EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = race.id)
-            ORDER BY race.round_number DESC LIMIT 1""", (sid,)).fetchone()
-        podium = db.execute("""
-            SELECT rr.finish_position AS pos, d.id, d.full_name AS name, te.team_name AS team
-            FROM race_result rr JOIN driver d ON d.id = rr.driver_id
-            JOIN team_entry te ON te.id = rr.team_entry_id
-            WHERE rr.race_id = ? AND rr.status = 'classified' AND rr.finish_position <= 3
-            ORDER BY rr.finish_position""", (last["id"],)).fetchall() if last else []
-        return {"season": row, "next": next((u for u in upcoming if u["season_id"] == sid), None),
-                "drivers": drivers[:5], "teams": teams[:5], "last": last, "podium": podium,
-                "scored": db.execute("SELECT COUNT(DISTINCT race_id) FROM race_result rr JOIN race ON race.id = rr.race_id "
-                                     "WHERE race.season_id = ?", (sid,)).fetchone()[0]}
-    pick = """
-        SELECT season.*, championship.id AS champ_id, championship.name AS champ_name,
-               championship.tier AS champ_tier, year.name AS year_name,
-               (SELECT COUNT(*) FROM race WHERE race.season_id = season.id AND race.is_cancelled = 0) AS rounds
-        FROM season JOIN era ON era.id = season.era_id
-        JOIN championship ON championship.id = era.championship_id
-        JOIN year ON year.id = season.year_id
-        WHERE season.is_completed = %d ORDER BY %s"""
-    running = db.execute(pick % (0, "championship.tier, championship.name")).fetchall()
-    if running:
-        return {"running": [brief(r) for r in running], "finished": None}
-    last = db.execute(pick % (1, "year.year_number DESC, championship.tier LIMIT 1")).fetchone()
-    return {"running": [], "finished": brief(last) if last else None}
 
 
 def new_look():

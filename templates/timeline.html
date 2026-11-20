@@ -119,10 +119,10 @@
   {% for label, value, href in stats %}
   {% if href %}
   <a class="qs" href="{{ href }}">
-    <span class="qs-n" data-count="{{ value }}">0</span><span class="qs-l">{{ label }}</span></a>
+    <span class="qs-n" data-count="{{ value }}">{{ value | count }}</span><span class="qs-l">{{ label }}</span></a>
   {% else %}
   <div class="qs">
-    <span class="qs-n" data-count="{{ value }}">0</span><span class="qs-l">{{ label }}</span></div>
+    <span class="qs-n" data-count="{{ value }}">{{ value | count }}</span><span class="qs-l">{{ label }}</span></div>
   {% endif %}
   {% endfor %}
 </div>

@@ -135,7 +135,7 @@
     <div class="st-in">
       <div class="stat-icon"><svg><use href="#i-loan"/></svg></div>
       <div class="st-txt">
-        <div class="stat-num" data-count="{{ teams | sum(attribute='current_budget') | round | int }}">0</div>
+        {% set grid_budget = teams | sum(attribute='current_budget') | round | int %}<div class="stat-num" data-count="{{ grid_budget }}">{{ grid_budget | count }}</div>
         <div class="stat-label">Grid budget</div>
         <div class="st-sub">euros across {{ teams | length }} entries</div>
       </div>

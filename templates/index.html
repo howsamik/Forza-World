@@ -266,12 +266,12 @@
       <div class="card-pad" style="display:flex;flex-direction:column;height:100%;gap:14px;justify-content:center">
         <div class="stat-icon"><svg><use href="#i-flag"/></svg></div>
         <div>
-          <div class="stat-num" data-count="{{ counts.races_year }}" style="font-size:26px">0</div>
+          <div class="stat-num" data-count="{{ counts.races_year }}" style="font-size:26px">{{ counts.races_year | count }}</div>
           <div class="stat-label">Races this year</div>
         </div>
         <div class="divider" style="margin:2px 0"></div>
         <div>
-          <div class="stat-num" data-count="{{ counts.races_all }}" style="font-size:26px">0</div>
+          <div class="stat-num" data-count="{{ counts.races_all }}" style="font-size:26px">{{ counts.races_all | count }}</div>
           <div class="stat-label">Rounds scheduled</div>
           <div style="font-size:12px;color:var(--text-3);margin-top:3px">{{ counts.races_run }} with a result{% if counts.races_all > counts.races_run %} · {{ counts.races_all - counts.races_run }} to fill{% endif %}</div>
         </div>
