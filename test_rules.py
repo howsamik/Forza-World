@@ -4613,7 +4613,8 @@ class TestListsInTheNewLook(SeasonEntryWorld):
 
     def test_every_form_takes_the_desk_layer(self):
         for url in ("/drivers/1/edit", "/teams/1/edit", "/franchises/1/edit", "/seasons/1/edit",
-                    "/championships/1/edit", "/settings"):
+                    "/championships/1/edit", "/settings", "/health", "/health/records", "/bulk",
+                    "/export", "/glossary", "/compare", "/world", "/paddock"):
             html = self._html(url)
             self.assertTrue('look2 l2-desk"' in html, url + " is not on the desk layer")
         self.client.get("/dev/look/1")

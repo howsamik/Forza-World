@@ -2490,6 +2490,15 @@ DESK_PAGES = {
     "edit_contract", "edit_driver", "edit_era", "edit_franchise", "edit_loan",
     "edit_manufacturer", "edit_news", "edit_race", "edit_season", "edit_staff",
     "edit_team", "new_team", "settings",
+    # The working pages, the same parts: tables, cards, forms.
+    "data_health", "health_records", "bulk_index", "bulk_circuits", "bulk_fastest_laps",
+    "bulk_laps", "bulk_liveries", "season_manage", "season_results", "season_end_page",
+    "carry_grid", "export_index", "entry",
+    # Gallery pages with drawings of their own (compare, the glossary, World
+    # and Paddock): the layer gives them the new inks, panels and controls
+    # until each is redrawn. Not the timeline: a full-width drawing, it
+    # keeps the 1.6 look until the timeline family is redrawn together.
+    "glossary", "compare", "world", "paddock",
 }
 app.jinja_env.globals["desk_page"] = lambda: new_look() and request.endpoint in DESK_PAGES
 

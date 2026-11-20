@@ -396,7 +396,8 @@ td.l2-gt-name { background-image: linear-gradient(90deg, color-mix(in srgb, var(
    form-actions); here it takes the new look. Flat panels, readable
    labels, the app's own fields, sand on Save, no pill above the title. */
 body.l2-desk { --accent: var(--sand); --accent-soft: var(--sand-soft); --on-accent: var(--ink-dark);
-               --text-1: var(--ink-1); --text-2: var(--ink-2); --text-3: var(--ink-3); --a3: var(--sand-ink); }
+               --text-1: var(--ink-1); --text-2: var(--ink-2); --text-3: var(--ink-3); --a3: var(--sand-ink);
+               --tone: var(--sand); --tone-2: var(--sand); }
 body.l2-desk .main { color: var(--ink-1); }
 body.l2-desk .main > * { max-width: 1040px; margin-left: auto; margin-right: auto; }
 body.l2-desk .eyebrow { display: none; }
@@ -425,7 +426,7 @@ body.l2-desk .field input:not([type=checkbox]):not([type=radio]):not([type=color
 body.l2-desk .field select, body.l2-desk .field textarea, body.l2-desk .row-input {
   min-height: 36px; border: 0; border-radius: var(--radius-sm); background: var(--surface-3); box-shadow: none;
   color: var(--ink-1); font: 400 14px/20px var(--font); padding: var(--space-2) var(--space-3); }
-body.l2-desk .field select { appearance: none; padding-right: 32px;
+body.l2-desk .field select, body.l2-desk select.row-input, body.l2-desk .tbl select { appearance: none; padding-right: 32px;
   background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
   background-position: calc(100% - 17px) 16px, calc(100% - 12px) 16px; background-size: 5px 5px; background-repeat: no-repeat; }
 body.l2-desk .field input:hover, body.l2-desk .field select:hover, body.l2-desk .field textarea:hover {
@@ -433,6 +434,10 @@ body.l2-desk .field input:hover, body.l2-desk .field select:hover, body.l2-desk 
 body.l2-desk .field input:focus, body.l2-desk .field select:focus, body.l2-desk .field textarea:focus {
   outline: none; box-shadow: var(--focus-ring); }
 body.l2-desk .field select option { background: var(--surface-2); color: var(--ink-1); }
+body.l2-desk .tbl select, body.l2-desk .tbl input:not([type=checkbox]):not([type=radio]) {
+  min-height: 32px; border: 0; border-radius: var(--radius-xs); background-color: var(--surface-3); color: var(--ink-1);
+  font: 400 13px/18px var(--font); padding: 0 var(--space-2); box-shadow: none; }
+body.l2-desk .tbl select { padding-right: 28px; }
 body.l2-desk .field input::placeholder, body.l2-desk .field textarea::placeholder { color: var(--ink-3); }
 body.l2-desk input[type=checkbox], body.l2-desk input[type=radio] { accent-color: var(--sand); }
 body.l2-desk .hint { font: 400 12px/16px var(--font); color: var(--ink-3); }
@@ -451,6 +456,22 @@ body.l2-desk .btn-ghost:hover { background: var(--surface-2); color: var(--ink-1
 body.l2-desk .btn-danger { background: var(--surface-3); color: var(--error); }
 body.l2-desk .btn-danger:hover { background: color-mix(in srgb, var(--error) 18%, var(--surface-3)); color: var(--ink-1); }
 body.l2-desk .pill { background: var(--surface-2); color: var(--ink-2); border: 0; box-shadow: none; }
+body.l2-desk .tbl { font: 400 14px/20px var(--font); }
+body.l2-desk .tbl thead th { font: 500 12px/16px var(--font); color: var(--ink-3); background: var(--surface-2);
+                             text-transform: none; letter-spacing: 0; padding: var(--space-2) var(--space-3); border: 0; }
+body.l2-desk .tbl tbody td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--surface-2); color: var(--ink-1); }
+body.l2-desk .tbl tbody tr:hover { background: var(--surface-2); }
+body.l2-desk .tbl .t-strong { font-weight: 600; }
+body.l2-desk .sort-note, body.l2-desk .count-chip { font: 500 12px/16px var(--font); color: var(--ink-3); background: none; border: 0; box-shadow: none; }
+body.l2-desk .empty { color: var(--ink-3); }
+body.l2-desk .empty svg { display: none; }
+body.l2-desk .toolbar .layout-bar, body.l2-desk .layout-bar { display: none; }
+body.l2-desk .stat-num { font-weight: 700; color: var(--ink-1); }
+body.l2-desk .stat-label { font: 500 12px/16px var(--font); color: var(--ink-3); text-transform: none; letter-spacing: 0; }
+body.l2-desk .stat-icon { display: none; }
+body.l2-desk .tabs { background: var(--surface-3); border-radius: var(--radius-sm); padding: 3px; box-shadow: none; }
+body.l2-desk .tab-btn { font: 500 12px/16px var(--font); color: var(--ink-2); background: none; border-radius: 9px; box-shadow: none; }
+body.l2-desk .tab-btn.active { background: var(--surface-1); color: var(--ink-1); }
 
 @media (prefers-reduced-motion: reduce) {
   .l2 * { transition: none !important; }
