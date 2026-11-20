@@ -323,6 +323,8 @@ How often a move is seen decides how long it may be.
 
 ## 10. How Claude Code works with this file
 
+**How the new look is built into the app, while the rollout runs.** A page with a drawing of its own gets a new-look template beside the old (`<page>2.html`; the route picks it when `new_look()`), built from `templates/_l2.html` and `static/look2.css`, scoped to `.l2`. The desk pages and the pages that share the same parts (forms, Settings, Data health, bulk, Manage season, results, season end, carry the grid, export, quick entry, compare, the glossary, World, Paddock) take the new look as one layer, `body.l2-desk`, on their 1.6 markup: the list is `DESK_PAGES` in `app.py`. When the new look becomes the default, the old templates and the switch go.
+
 1. Read sections 4 and 5 before any visual change; read the component you are touching in section 7.
 2. The new look arrives one page at a time, and each new page can be switched against the old until Sam accepts it (proposal G). The constructor page is first.
 3. Values come from the token block only. A value that is not there is a question for Sam, not a new token.
