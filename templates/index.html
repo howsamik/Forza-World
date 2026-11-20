@@ -227,7 +227,7 @@
           {% set lg = LEAGUES.get(s.champ_tier, LEAGUES[3]) %}
           <tr>
             <td class="t-strong"><a href="{{ url_for('season_detail', sid=s.id) }}" style="color:inherit;text-decoration:none">{{ s.champ_name }}</a>
-              <div style="font-size:10px;color:{{ lg[1] }};font-weight:700">{{ lg[0] }}</div></td>
+              <div style="font-size:12px;color:{{ lg[1] }};font-weight:700">{{ lg[0] }}</div></td>
             <td><span class="pill pill-violet">S{{ s.season_number }}</span></td>
             <td class="t-right t-num">{{ s.team_count }}</td>
             <td class="t-right t-num">{{ s.race_count }}</td>
@@ -250,7 +250,7 @@
         <div>
           <div class="stat-num" data-count="{{ value }}">{{ value | count }}</div>
           <div class="stat-label">{{ label }}</div>
-          {% if sub %}<div style="font-size:11px;color:var(--text-3);margin-top:4px">{{ sub }}</div>{% endif %}
+          {% if sub %}<div style="font-size:12px;color:var(--text-3);margin-top:4px">{{ sub }}</div>{% endif %}
         </div>
       </div>
     </a>
@@ -273,7 +273,7 @@
         <div>
           <div class="stat-num" data-count="{{ counts.races_all }}" style="font-size:26px">0</div>
           <div class="stat-label">Rounds scheduled</div>
-          <div style="font-size:11px;color:var(--text-3);margin-top:3px">{{ counts.races_run }} with a result{% if counts.races_all > counts.races_run %} · {{ counts.races_all - counts.races_run }} to fill{% endif %}</div>
+          <div style="font-size:12px;color:var(--text-3);margin-top:3px">{{ counts.races_run }} with a result{% if counts.races_all > counts.races_run %} · {{ counts.races_all - counts.races_run }} to fill{% endif %}</div>
         </div>
       </div>
     </div>

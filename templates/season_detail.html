@@ -784,7 +784,7 @@
         <div class="chart">
           {% for res in rr[:3] %}
           <div class="chart-row">
-            <span class="pos {{ 'pos-' ~ res.finish_position if res.finish_position and res.finish_position <= 3 }}" style="width:26px;height:26px;font-size:11px">{{ res.finish_position or '–' }}</span>
+            <span class="pos {{ 'pos-' ~ res.finish_position if res.finish_position and res.finish_position <= 3 }}" style="width:26px;height:26px;font-size:12px">{{ res.finish_position or '–' }}</span>
             <div class="chart-track">
               <div class="chart-bar" style="width: {{ [100 - (loop.index0 * 22), 34] | max }}%;
                    background: linear-gradient(90deg, {{ res.color_primary or '#5d6378' }}cc, {{ res.color_primary or '#5d6378' }}55)">
