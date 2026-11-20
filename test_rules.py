@@ -4611,6 +4611,14 @@ class TestListsInTheNewLook(SeasonEntryWorld):
         self.assertFalse("/championships/1/delete" in self._html("/championships/1"), "delete is on the edit page")
         self.assertIn("/championships/1/delete", self._html("/championships/1/edit"))
 
+    def test_every_form_takes_the_desk_layer(self):
+        for url in ("/drivers/1/edit", "/teams/1/edit", "/franchises/1/edit", "/seasons/1/edit",
+                    "/championships/1/edit", "/settings"):
+            html = self._html(url)
+            self.assertTrue('look2 l2-desk"' in html, url + " is not on the desk layer")
+        self.client.get("/dev/look/1")
+        self.assertFalse("l2-desk" in self._html("/drivers/1/edit"), "the old look is untouched")
+
     def test_the_league_board_keeps_what_its_script_needs(self):
         html = self._html("/championships")
         self._has(html, 'id="leagueCols"', 'class="league-col" data-tier="1"', 'class="lp" draggable="true"')

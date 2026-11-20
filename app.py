@@ -2482,6 +2482,17 @@ def _keep_conditions(race):
 # The new look shows money only while money is switched on (DESIGN.md).
 app.jinja_env.globals["money_on"] = money_on
 
+# The desk pages (DESIGN.md, Two registers): every edit form and Settings
+# share one shape, so the new look reaches them as one layer of style
+# (body.l2-desk in look2.css) rather than a second copy of each template.
+DESK_PAGES = {
+    "edit_appointment", "edit_championship", "edit_channel", "edit_circuit",
+    "edit_contract", "edit_driver", "edit_era", "edit_franchise", "edit_loan",
+    "edit_manufacturer", "edit_news", "edit_race", "edit_season", "edit_staff",
+    "edit_team", "new_team", "settings",
+}
+app.jinja_env.globals["desk_page"] = lambda: new_look() and request.endpoint in DESK_PAGES
+
 app.jinja_env.globals.update(read_weather=read_weather, read_time=read_time,
                              WEATHER=WEATHER, TIMES=TIMES)
 

@@ -6,7 +6,7 @@
 body.look2 { background: #121212; }
 body.look2 .bg-fx { display: none; }
 
-.l2 {
+.l2, body.l2-desk {
   --ground: #121212;
   --surface-1: #1b1b1c;
   --surface-2: #232325;
@@ -55,7 +55,8 @@ body.look2 .bg-fx { display: none; }
   --glow-hover: 0 0 24px -10px rgba(216, 180, 140, 0.45);
   --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--sand);
   --tint-max: 20%;
-
+}
+.l2 {
   max-width: 1360px;
   color: var(--ink-1);
   font: 400 15px/22px var(--font);
@@ -74,7 +75,7 @@ body.look2 .bg-fx { display: none; }
 /* ── The head: one group ───────────────────────────────────────────── */
 .l2-headblock { display: grid; gap: var(--space-2); padding-bottom: var(--space-2); }
 .l2-dev { font: 500 12px/16px var(--font); color: var(--ink-3); margin: 0 0 var(--space-2); }
-.l2-dev a { color: var(--sand-ink); }
+.l2-dev a { color: var(--sand-ink); text-decoration: none; }
 .l2-path { font: 500 12px/16px var(--font); color: var(--ink-3); }
 .l2-titlerow { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
 .l2-title { font: 600 28px/34px var(--font); letter-spacing: -0.01em; margin: 0; flex: 1; min-width: 260px;
@@ -389,6 +390,67 @@ td.l2-gt-name { background-image: linear-gradient(90deg, color-mix(in srgb, var(
   .l2-person > span { border-top: 0; padding: 0; }
   .l2-person > span:first-child { padding-top: var(--space-3); border-top: 1px solid var(--surface-2); }
 }
+
+/* ── The desk: every edit form and Settings, as one layer ───────────
+   The pages keep their 1.6 markup (page-head, card fcard, fsec, field,
+   form-actions); here it takes the new look. Flat panels, readable
+   labels, the app's own fields, sand on Save, no pill above the title. */
+body.l2-desk { --accent: var(--sand); --accent-soft: var(--sand-soft); --on-accent: var(--ink-dark);
+               --text-1: var(--ink-1); --text-2: var(--ink-2); --text-3: var(--ink-3); --a3: var(--sand-ink); }
+body.l2-desk .main { color: var(--ink-1); }
+body.l2-desk .main > * { max-width: 1040px; margin-left: auto; margin-right: auto; }
+body.l2-desk .eyebrow { display: none; }
+body.l2-desk .back-link { display: flex; font: 500 12px/16px var(--font); color: var(--ink-3); transform: none; margin-bottom: var(--space-2); }
+body.l2-desk .back-link:hover { color: var(--sand-ink); }
+body.l2-desk .page-head { padding: 0; margin-bottom: var(--space-6); }
+body.l2-desk .page-head::before, body.l2-desk .page-head::after { display: none; }
+body.l2-desk .page-title { font: 600 28px/34px var(--font); letter-spacing: -0.01em; color: var(--ink-1);
+                           background: none; -webkit-text-fill-color: currentColor; }
+body.l2-desk .page-sub { font: 400 14px/20px var(--font); color: var(--ink-2); margin-top: var(--space-2); }
+body.l2-desk .card { background: var(--surface-1); backdrop-filter: none; -webkit-backdrop-filter: none;
+                     border: 0; border-radius: var(--radius-lg); box-shadow: none; }
+body.l2-desk .card::before, body.l2-desk .card::after { display: none; }
+body.l2-desk .card-pad { padding: var(--space-6); }
+body.l2-desk .card-head { padding: var(--space-5) var(--space-6) 0; border: 0; }
+body.l2-desk .card-title { font: 600 20px/26px var(--font); color: var(--ink-1); }
+body.l2-desk .card-title svg { display: none; }
+body.l2-desk .fsec { border-top: 1px solid var(--surface-2); gap: var(--space-4) var(--space-7); padding: var(--space-6) 0; }
+body.l2-desk .fsec:first-child { border-top: 0; padding-top: 0; }
+body.l2-desk .fsec-h h2 { font: 600 16px/22px var(--font); color: var(--ink-1); margin: 0 0 var(--space-1); }
+body.l2-desk .fsec-h p { font: 400 13px/18px var(--font); color: var(--ink-3); }
+body.l2-desk .fsec-h p a, body.l2-desk .hint a { color: var(--sand-ink); }
+body.l2-desk .field { gap: var(--space-1); }
+body.l2-desk .field label, body.l2-desk .field > .lbl { font: 500 12px/16px var(--font); color: var(--ink-2); }
+body.l2-desk .field input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]),
+body.l2-desk .field select, body.l2-desk .field textarea, body.l2-desk .row-input {
+  min-height: 36px; border: 0; border-radius: var(--radius-sm); background: var(--surface-3); box-shadow: none;
+  color: var(--ink-1); font: 400 14px/20px var(--font); padding: var(--space-2) var(--space-3); }
+body.l2-desk .field select { appearance: none; padding-right: 32px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 16px, calc(100% - 12px) 16px; background-size: 5px 5px; background-repeat: no-repeat; }
+body.l2-desk .field input:hover, body.l2-desk .field select:hover, body.l2-desk .field textarea:hover {
+  background-color: color-mix(in srgb, var(--surface-3) 88%, white); }
+body.l2-desk .field input:focus, body.l2-desk .field select:focus, body.l2-desk .field textarea:focus {
+  outline: none; box-shadow: var(--focus-ring); }
+body.l2-desk .field select option { background: var(--surface-2); color: var(--ink-1); }
+body.l2-desk .field input::placeholder, body.l2-desk .field textarea::placeholder { color: var(--ink-3); }
+body.l2-desk input[type=checkbox], body.l2-desk input[type=radio] { accent-color: var(--sand); }
+body.l2-desk .hint { font: 400 12px/16px var(--font); color: var(--ink-3); }
+body.l2-desk .form-actions, body.l2-desk .fcard .form-actions { margin-top: var(--space-6); gap: var(--space-2); background: var(--surface-1); border: 0; box-shadow: none;
+                              backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.l2-desk .btn { height: 40px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill);
+  font: 500 14px/20px var(--font); background-image: none; box-shadow: none; filter: none; transform: none;
+  text-transform: none; letter-spacing: 0; }
+body.l2-desk .btn svg { width: 16px; height: 16px; }
+body.l2-desk .btn:active { transform: scale(.97); }
+body.l2-desk .btn-sm { height: 32px; padding: 0 var(--space-3); font-size: 13px; }
+body.l2-desk .btn-primary { background: var(--sand); color: var(--ink-dark); }
+body.l2-desk .btn-primary:hover { background: color-mix(in srgb, var(--sand) 92%, white); box-shadow: var(--glow-hover); filter: none; transform: none; }
+body.l2-desk .btn-ghost { background: none; color: var(--ink-2); }
+body.l2-desk .btn-ghost:hover { background: var(--surface-2); color: var(--ink-1); }
+body.l2-desk .btn-danger { background: var(--surface-3); color: var(--error); }
+body.l2-desk .btn-danger:hover { background: color-mix(in srgb, var(--error) 18%, var(--surface-3)); color: var(--ink-1); }
+body.l2-desk .pill { background: var(--surface-2); color: var(--ink-2); border: 0; box-shadow: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .l2 * { transition: none !important; }

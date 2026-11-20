@@ -82,7 +82,7 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
 {% set tone = namespace(v='') %}
 {% for endpoint, icon, label, paths in hubs %}{% if request.path.startswith(paths) %}{% set tone.v = label | lower %}{% endif %}{% endfor %}
 {% if request.path.startswith(('/settings', '/glossary')) %}{% set tone.v = 'system' %}{% endif %}
-<body class="fw {{ 'nav-top' if nav_position == 'top' }} {% block bodyclass %}{% endblock %}" data-tone="{{ tone.v }}">
+<body class="fw {{ 'nav-top' if nav_position == 'top' }} {% block bodyclass %}{% endblock %}{{ ' look2 l2-desk' if desk_page() }}" data-tone="{{ tone.v }}">
 
 {# ══ SVG icon sprite ══════════════════════════════════════════════ #}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -301,6 +301,7 @@ if (/[?&]row=\d+/.test(location.search)) document.documentElement.classList.add(
   </aside>
 
   <main class="main">
+    {% if desk_page() %}<p class="l2-dev">New look, a preview · <a href="{{ url_for('dev_look', v='1', next=request.path) }}">back to the old look</a></p>{% endif %}
     {% block page %}{% endblock %}
   </main>
 </div>
