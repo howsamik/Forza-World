@@ -2476,6 +2476,9 @@ def _keep_conditions(race):
     return weather, when
 
 
+# The new look shows money only while money is switched on (DESIGN.md).
+app.jinja_env.globals["money_on"] = money_on
+
 app.jinja_env.globals.update(read_weather=read_weather, read_time=read_time,
                              WEATHER=WEATHER, TIMES=TIMES)
 
@@ -6241,7 +6244,7 @@ def list_drivers():
 
     # Where this list is, exactly, for a row's links to come back to.
     here = url_for("list_drivers", sort=sort, nat=nat, q=q or None)
-    return render_template("drivers.html", drivers=rows, sort=sort,
+    return render_template("drivers2.html" if new_look() else "drivers.html", drivers=rows, sort=sort,
                            groups=groups, conflicts=_number_conflicts(), q=q,
                            nat=nat, countries=countries, here=here)
 

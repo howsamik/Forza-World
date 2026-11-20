@@ -19,6 +19,40 @@
 <p class="l2-counts">{% for n, label in items %}<span>{% if label.endswith(':') %}{{ label }} <b>{{ n }}</b>{% else %}<b>{{ n }}</b> {{ label }}{% endif %}</span>{% endfor %}</p>
 {%- endmacro %}
 
+{# A list's toolbar, one row: search, the country filter as one dropdown
+   (it was a panel of chips, review D01), then the page's own controls.
+   `keep` is the rest of the list's state, carried by both forms. #}
+{% macro toolbar(q, placeholder, keep, cf=None, noun='') %}
+<div class="l2-toolbar">
+  <form class="l2-search" method="get" role="search">
+    {% for k, v in keep.items() %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+    {% if cf and cf.chosen %}<input type="hidden" name="nat" value="{{ cf.chosen }}">{% endif %}
+    <svg aria-hidden="true"><use href="#i-search"/></svg>
+    <input type="search" name="q" value="{{ q or '' }}" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}">
+  </form>
+  {% if cf and (cf.counts or cf.chosen) %}
+  <form method="get" class="l2-filter">
+    {% for k, v in keep.items() %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+    <select class="l2-select" name="nat" aria-label="Country" onchange="this.form.submit()">
+      <option value="">Every country</option>
+      {% for code, n in cf.counts | dictsort(by='value', reverse=True) %}
+      <option value="{{ code }}" {{ 'selected' if cf.chosen == code }}>{{ COUNTRIES.get(code, code) }} ({{ n }})</option>
+      {% endfor %}
+    </select>
+    <noscript><button class="l2-btn secondary" type="submit">Show</button></noscript>
+  </form>
+  {% endif %}
+  {{ caller() if caller }}
+</div>
+{% endmacro %}
+
+{# A person's or a thing's state, written out (DESIGN.md, Marks). #}
+{% macro state(status) -%}
+{%- if status == 'active' -%}<span class="l2-state live">Active</span>
+{%- else -%}<span class="l2-state">{{ (status or 'not set') | capitalize }}</span>{%- endif -%}
+{%- endmacro %}
+
 {# People in aligned columns: name, role(s), when. One row per person. #}
 {% macro people(rows, flagged) %}
 <div class="l2-people" role="table">

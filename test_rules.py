@@ -4546,6 +4546,29 @@ class TestTheSharedPieces(SeasonEntryWorld):
         self.assertIn("<title>Drivers · Forza World</title>", self._html("/drivers"))
 
 
+class TestListsInTheNewLook(SeasonEntryWorld):
+    """Plan 4C+4D: each list moves to the new look behind the switch."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.get("/dev/look/2")
+
+    def _has(self, html, *needles):
+        for n in needles:
+            self.assertTrue(n in html, "missing: %r" % n)
+
+    def test_the_drivers_list(self):
+        self.db.execute("UPDATE driver SET nationality = 'GB' WHERE id = 1")
+        self.db.commit()
+        html = self._html("/drivers")
+        self._has(html, 'class="l2-table"', 'name="nat"', 'action="/drivers/add"',
+                  'class="on" aria-current="true"')
+        self.assertFalse("stat-total" in html, "no stat tiles")
+        self.assertFalse("Value</th>" in html, "money is parked, so no value column")
+        self.client.post("/drivers/add", data={"full_name": "Cy", "status": "active"})
+        self.assertIn("Cy</a>", self._html("/drivers?q=Cy"))
+
+
 class TestLook2Tokens(unittest.TestCase):
     """The new look's stylesheet holds DESIGN.md's tokens, value for value:
     the document is the source, and the two must not drift (plan 4C)."""
