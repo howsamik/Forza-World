@@ -75,4 +75,10 @@
   </form>
 </div>
 
+{#  Delete lives here, not in the post's row on the profile (review D11). #}
+<form method="post" action="{{ url_for('delete_appointment', aid=appt.id) }}" style="margin-top:14px"
+      data-confirm="Remove this post? It is deleted, not ended: use End on the profile to close a post that happened.">
+  <button class="btn btn-danger btn-sm" type="submit"><svg><use href="#i-trash"/></svg>Delete this post</button>
+</form>
+
 {% endblock %}

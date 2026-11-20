@@ -4596,6 +4596,19 @@ class TestListsInTheNewLook(SeasonEntryWorld):
         ifma_app.invalidate_standings()
         self._has(self._html("/"), "Start the next season", "Finished")
 
+    def test_the_profiles(self):
+        self.db.execute("INSERT INTO staff (id, full_name, role) VALUES (1, 'Ross', 'ceo')")
+        self.db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, start_quarter) "
+                        "VALUES (1, 1, 'ceo', 1, 1)")
+        self.db.commit()
+        for url in ("/drivers/1", "/staff/1", "/teams/1", "/teams/5", "/manufacturers/1"):
+            html = self.client.get(url, follow_redirects=True).get_data(as_text=True)
+            self._has(html, 'class="l2 reveal"', 'l2-headblock')
+            self.assertFalse('class="wgrid"' in html, url + " still has the panel grid")
+        self.assertFalse("delete_appointment" in self._html("/staff/1") or "/delete" in self._html("/staff/1"),
+                         "a post's delete is on its edit page")
+        self.assertIn("/appointments/1/delete", self._html("/appointments/1/edit"))
+
     def test_the_league_board_keeps_what_its_script_needs(self):
         html = self._html("/championships")
         self._has(html, 'id="leagueCols"', 'class="league-col" data-tier="1"', 'class="lp" draggable="true"')

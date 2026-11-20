@@ -6338,7 +6338,7 @@ def driver_profile(did):
 
     career_lanes = timeline_lanes(career, entry_key)
     number_lanes = timeline_lanes(number_history, lambda r: r["driver_id"])
-    return render_template("driver_profile.html", driver=driver, career=career,
+    return render_template("driver_profile2.html" if new_look() else "driver_profile.html", driver=driver, career=career,
                            career_lanes=career_lanes, number_lanes=number_lanes,
                            season_stats=season_stats, number_history=number_history,
                            conflicts=_number_conflicts().get(did, set()),
@@ -6960,7 +6960,7 @@ def _staff_profile_page(sid, appt_form=None, status=200):
                                 c["entry"]["season_number"]))
 
     return render_template(
-        "staff_profile.html", person=person, appointments=_appointment_rows(sid),
+        "staff_profile2.html" if new_look() else "staff_profile.html", person=person, appointments=_appointment_rows(sid),
         covered=covered, tier_label=label, tier_color=color,
         tier_overridden=overridden, score=staff_prestige(sid), founded=founded,
         record=staff_record(sid), appt_form=appt_form,
@@ -7566,7 +7566,7 @@ def manufacturer_profile(mid):
 
     prestige = manufacturer_prestige(manufacturer, len(timeline))
     rank_label, rank_color = prestige_rank(prestige)
-    return render_template("manufacturer_profile.html", manufacturer=manufacturer,
+    return render_template("manufacturer_profile2.html" if new_look() else "manufacturer_profile.html", manufacturer=manufacturer,
                            timeline=timeline, prestige=prestige,
                            supply_lanes=timeline_lanes(timeline, lambda r: r["franchise_id"]),
                            rank_label=rank_label, rank_color=rank_color)
@@ -7961,7 +7961,7 @@ def team_profile(tid):
     staff_current = [a for a in all_staff if a["end_year_id"] is None]
     staff_past = [a for a in all_staff if a["end_year_id"] is not None]
 
-    return render_template("team_profile.html", team=team, roster=roster,
+    return render_template("team_profile2.html" if new_look() else "team_profile.html", team=team, roster=roster,
                            results=results,
                            lineage_lanes=timeline_lanes(seasons, entry_key),
                            lineage_count=len(seasons),

@@ -248,6 +248,20 @@ td.l2-gt-name { background-image: linear-gradient(90deg, color-mix(in srgb, var(
 .l2-key.fl { box-shadow: inset 0 -2px 0 var(--info); }
 .l2-key.pen { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); corner-shape: round; }
 
+/* ── Profiles ─────────────────────────────────────────────────────── */
+.l2-bignum { display: inline-grid; place-items: center; min-width: 48px; height: 48px; padding: 0 var(--space-2);
+             border-radius: var(--radius-sm); background: var(--surface-2); font: 700 24px/1 var(--font); }
+
+.l2-inline { display: inline-flex; gap: var(--space-2); align-items: center; }
+.l2-table td.l2-group { font: 600 14px/20px var(--font); color: var(--ink-1); padding-top: var(--space-4); border-bottom: 0; }
+
+.l2-crown { font: 600 14px/20px var(--font); color: var(--gold); }
+.l2-season-chip { display: inline-flex; align-items: center; gap: var(--space-1); height: 32px; padding: 0 var(--space-3);
+                  border-radius: var(--radius-pill); background: var(--surface-2); color: var(--ink-2); font: 500 13px/18px var(--font); }
+.l2 a.l2-season-chip:hover { background: var(--surface-3); color: var(--ink-1); }
+.l2-season-chip.on { background: var(--sand-soft); color: var(--sand-ink); }
+.l2-season-chip .l2-pos { width: 20px; height: 20px; font-size: 11px; }
+
 /* ── The dashboard ───────────────────────────────────────────────── */
 .l2-band { height: 240px; border-radius: var(--radius-xl); background: var(--surface-1) center / cover no-repeat;
            display: flex; flex-direction: column; justify-content: flex-end; padding: var(--space-6); position: relative;

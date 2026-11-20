@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% import "_l2.html" as l2 with context %}
+{#  A season entry's page in the new look (plan 4C+4D). team_profile.html is
+    the 1.6 page. One season of a lineage: whose season it is first, then
+    its line-up and results, its people, and where it sits in the lineage.
+    Sponsors and credit are the money layer, shown while money is on.  #}
+{% block title %}{{ team.team_name }} · {{ team.champ_name }} S{{ team.season_number }}{% endblock %}
+{% block bodyclass %}look2{% endblock %}
+{% block page %}
+{% set cp = livery(team.color_primary, team.team_name) %}
+{% set logo = team.logo_image or team.fr_logo %}
+{% set money = money_on() %}
+<div class="l2 reveal" style="--team: {{ cp }}">
+
+  <header class="l2-headblock">
+    {{ l2.dev_switch() }}
+    <div class="l2-path"><a href="{{ url_for('franchise_profile', fid=team.fr_id, row=team.id) }}">{{ team.franchise_name }}</a>
+      · <a href="{{ url_for('season_detail', sid=team.season_id) }}">{{ team.champ_name }} season {{ team.season_number }}</a></div>
+    <div class="l2-titlerow">
+      <h1 class="l2-title" data-crumb="{{ team.franchise_name }} · {{ team.champ_name }} S{{ team.season_number }}">
+        {% if logo %}<img src="{{ url_for('uploaded_file', filename=logo) }}" alt="" style="height:36px; width:auto">{% endif %}
+        {{ team.team_name }}
+        {% if pos %}{{ l2.pos(pos, team.is_completed) }}{% endif %}{{ ui.disputed('team_entry', team.id, ['place', 'points']) }}
+        {% if crown %}<span class="l2-crown" title="Both titles this season: the drivers' and the constructors'">👑 Crown Championship</span>{% endif %}</h1>
+      <div class="l2-actions">
+        {% if before %}<a class="l2-btn quiet" href="{{ url_for('team_profile', tid=before.id) }}" title="{{ before.team_name }}, season {{ before.season_number }}">← S{{ before.season_number }}</a>{% endif %}
+        {% if after %}<a class="l2-btn quiet" href="{{ url_for('team_profile', tid=after.id) }}" title="{{ after.team_name }}, season {{ after.season_number }}">S{{ after.season_number }} →</a>{% endif %}
+        <a class="l2-btn quiet" href="{{ url_for('edit_team', tid=team.id) }}">Edit</a>
+      </div>
+    </div>
+    <p class="l2-facts">{{ team.year_name }} · {{ 'Running' if not team.is_completed else 'Finished' }}
+      · {{ team.manufacturer_name }} engines
+      · {{ ('car ' ~ team.car_model) if team.car_model else 'car not named' }}, {{ ('engine ' ~ team.engine_model) if team.engine_model else 'engine not named' }}
+      {% if team.strikes %} · {{ team.strikes }} strike{{ '' if team.strikes == 1 else 's' }}{% endif %}</p>
+    <p class="l2-counts">
+      <span><b>{{ stats.wins }}</b> wins{{ ui.disputed('team_entry', team.id, 'wins') }}</span>
+      <span><b>{{ stats.podiums }}</b> podiums{{ ui.disputed('team_entry', team.id, 'podiums') }} <span class="l2-dim">({{ stats.p1 }}, {{ stats.p2 }}, {{ stats.p3 }})</span></span>
+      <span><b>{{ stats.one_two }}</b> one-two finishes</span>
+      <span><b>{{ stats.double_podium }}</b> double podiums</span>
+      <span title="{% if stats.super_wins is none %}Not known: this season's races do not all record who set the fastest lap{% else %}This season's rule: {{ super_win_label(team.season_id) | lower }}{% endif %}"><b>{{ '—' if stats.super_wins is none else stats.super_wins }}</b> super wins</span>
+    </p>
+  </header>
+
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>Line-up</h2>
+      <a class="l2-btn quiet" href="{{ url_for('list_contracts', team_entry_id=team.id, back=request.path) }}">Sign a driver</a></div>
+    {% if roster %}
+    <div class="l2-table-wrap"><table class="l2-table">
+      <thead><tr><th class="n">No.</th><th>Driver</th><th>Role</th><th>Seat</th>{% if money %}<th class="n">Salary</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for c in roster %}
+        {#  No current status here: "retired" today says nothing about this season.  #}
+        <tr>
+          <td class="n"><span class="l2-num">{{ c.race_number if c.race_number is not none else (c.preferred_number if c.preferred_number is not none else '—') }}</span></td>
+          <td class="name">{{ flag_svg(c.nationality, 16) }} <a href="{{ url_for('driver_profile', did=c.driver_id) }}">{{ c.full_name }}</a></td>
+          <td>{{ c.role or '—' }}</td>
+          <td>{{ {1: 'First', 2: 'Second'}.get(c.priority_order, 'Reserve') if c.priority_order else 'Reserve' }}</td>
+          {% if money %}<td class="n">{{ c.salary | money }}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="l2-empty">No drivers under contract this season.</p>
+    {% endif %}
+  </section>
+
+  {% if results %}
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>Results</h2><a href="{{ url_for('season_detail', sid=team.season_id) }}">The whole season</a></div>
+    <div class="l2-table-wrap"><table class="l2-table">
+      <thead><tr><th class="n">Round</th><th>Circuit</th><th>Driver</th><th class="n">Place</th><th class="n">Licence points</th></tr></thead>
+      <tbody>
+        {% for r in results %}
+        <tr>
+          <td class="n">{{ r.round_number }}</td><td>{{ r.circuit_name }}</td>
+          <td class="name">{{ r.driver_name }}</td>
+          <td class="n">{% if r.status == 'classified' and r.finish_position %}{{ l2.pos(r.finish_position) if r.finish_position <= 3 else r.finish_position }}{% else %}<span class="l2-dim">{{ r.status }}</span>{% endif %}{% if r.fastest_lap %} <span class="l2-dim" title="Fastest lap">fastest lap</span>{% endif %}</td>
+          <td class="n">{{ '%g' % r.slp_gained if r.slp_gained is not none else '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% else %}
+  <p class="l2-folded"><b>Results</b> None recorded for this season entry.</p>
+  {% endif %}
+
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>Who ran it</h2><span class="l2-dim">Posts follow the lineage, not the season</span></div>
+    {% if staff_current or staff_past %}
+    <div class="l2-people" role="table">
+      {% for a in staff_current %}
+      <div class="l2-person" role="row">
+        <span role="cell"><a href="{{ url_for('staff_profile', sid=a.staff_id) }}">{{ flag_svg(a.nationality, 16) }} {{ a.full_name }}</a></span>
+        <span role="cell" class="l2-dim2">{{ (a.role or a.staff_role) | role }}</span>
+        <span role="cell"><span class="l2-live">In post</span> <span class="l2-dim">since {{ a.start_year_name or 'unknown' }}{% if a.start_year_name %} Q{{ a.start_quarter }}{% endif %}</span></span>
+      </div>
+      {% endfor %}
+      {% for a in staff_past %}
+      <div class="l2-person" role="row">
+        <span role="cell"><a href="{{ url_for('staff_profile', sid=a.staff_id) }}">{{ flag_svg(a.nationality, 16) }} {{ a.full_name }}</a></span>
+        <span role="cell" class="l2-dim2">{{ (a.role or a.staff_role) | role }}</span>
+        <span role="cell" class="l2-dim">{{ a.start_year_name or 'unknown' }}{% if a.start_year_name %} Q{{ a.start_quarter }}{% endif %} to {{ a.end_year_name }} Q{{ a.end_quarter or 4 }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="l2-empty">Nobody in post at {{ team.franchise_name }}.</p>
+    {% endif %}
+  </section>
+
+  {#  Where this season sits in its lineage: every season, this one marked.  #}
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>{{ team.franchise_name }}, every season</h2>
+      <a href="{{ url_for('franchise_profile', fid=team.fr_id, row=team.id) }}">The lineage's page</a></div>
+    {% for lane in lineage_lanes %}
+    <div class="l2-cabinet-row" style="--champ: {{ livery(None, lane.champ) }}">
+      <span class="l2-cabinet-champ">{{ lane.champ }}</span>
+      <div class="l2-trophy-list">
+        {% for it in lane.stints %}{% for r in it.rows %}
+        <a class="l2-season-chip{{ ' on' if r.id == team.id }}" href="{{ url_for('team_profile', tid=r.id) }}"
+           {% if r.id == team.id %}aria-current="page"{% endif %}
+           title="{{ r.team_name }}, season {{ r.season_number }}{% if r.pos %}: {{ 'finished' if r.is_completed else 'running' }} {{ r.pos }}{% endif %}">S{{ r.season_number }}{% if r.pos and r.is_completed and r.pos <= 3 %} {{ l2.pos(r.pos) }}{% endif %}</a>
+        {% endfor %}{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  {% if money %}
+  <section class="l2-section">
+    <div class="l2-section-head"><h2>Sponsors</h2>
+      <button class="l2-btn quiet" type="button" data-toggle="#sp-panel">Sign a sponsor</button></div>
+    {{ l2.counts([(sponsor_income | compact, 'a year')]) }}
+    <div class="l2-collapse" id="sp-panel">
+      <form method="post" action="{{ url_for('add_sponsor', tid=team.id) }}" style="margin-top:var(--space-4)">
+        <div class="l2-form">
+          <div class="l2-field"><label for="sp-name">Sponsor</label><input id="sp-name" type="text" name="name" required></div>
+          <div class="l2-field"><label for="sp-tier">Tier</label>
+            <select id="sp-tier" name="tier">{% for t in SPONSOR_TIERS %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>
+          <div class="l2-field"><label for="sp-amt">A season</label><input id="sp-amt" type="number" step="1000" name="amount_per_season" value="0"></div>
+          <div class="l2-field"><label for="sp-dur">Years</label><input id="sp-dur" type="number" min="1" name="duration_years" value="1"></div>
+          <div class="l2-field"><label for="sp-drv">Driver, for a driver sponsor</label>
+            <select id="sp-drv" name="driver_id"><option value="">None</option>{% for d in drivers %}<option value="{{ d.id }}">{{ d.full_name }}</option>{% endfor %}</select></div>
+          <div class="l2-field"><label for="sp-cond">Condition</label><input id="sp-cond" type="text" name="condition" placeholder="e.g. a bonus on every podium"></div>
+        </div>
+        <div class="l2-form-actions"><button class="l2-btn primary" type="submit">Sign</button>
+          <button class="l2-btn quiet" type="button" data-toggle="#sp-panel">Cancel</button></div>
+      </form>
+    </div>
+    {% if sponsors %}
+    <div class="l2-table-wrap" style="margin-top:var(--space-4)"><table class="l2-table">
+      <thead><tr><th>Sponsor</th><th>Tier</th><th class="n">A season</th><th class="n">Years</th><th>Terms</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for s in sponsors %}
+        <tr{% if s.status != 'active' %} class="dim"{% endif %}>
+          <td class="name">{{ s.name }}</td><td>{{ s.tier }}</td>
+          <td class="n">{{ s.amount_per_season | money }}</td><td class="n">{{ s.duration_years }}</td>
+          <td>{{ [s.driver_name, s.condition, s.status if s.status != 'active'] | select | join(' · ') or '—' }}</td>
+          <td class="n">{% if s.status == 'active' %}<form method="post" action="{{ url_for('terminate_sponsor', sid=s.id) }}" data-confirm="End the {{ s.tier }} sponsorship with {{ s.name }}?" class="l2-inline"><button class="l2-btn quiet" type="submit" style="height:32px">Terminate</button></form>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    {% endif %}
+  </section>
+
+  <section class="l2-section" id="credit">
+    <div class="l2-section-head"><h2>Credit</h2><a href="{{ url_for('list_loans') }}">The ledger</a></div>
+    {% if team.is_completed %}
+    <p class="l2-dim" style="margin:0">This season is finished, so its credit is closed.</p>
+    {% else %}
+    <form class="l2-inline" method="post" action="{{ url_for('team_loan', tid=team.id) }}" data-confirm="Grant this voluntary loan to {{ team.team_name }} at 10% interest?">
+      <div class="l2-field" style="min-width:200px"><label for="loan-amt">A voluntary loan, at 10%</label>
+        <input id="loan-amt" type="number" name="amount" step="0.01" min="1" required></div>
+      <button class="l2-btn secondary" type="submit" style="align-self:end">Grant</button>
+    </form>
+    {% endif %}
+    {% if loans %}
+    <div class="l2-table-wrap" style="margin-top:var(--space-4)"><table class="l2-table">
+      <thead><tr><th class="n">No.</th><th class="n">Principal</th><th class="n">Due</th><th>State</th></tr></thead>
+      <tbody>{% for l in loans %}<tr{% if l.is_paid %} class="dim"{% endif %}><td class="n">{{ l.id }}</td>
+        <td class="n">{{ l.principal_amount | money }}</td><td class="n">{{ (l.principal_amount * (1 + l.interest_rate)) | money }}</td>
+        <td>{% if l.is_paid %}Repaid{% else %}<span class="l2-live">Open</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}
