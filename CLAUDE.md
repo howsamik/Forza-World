@@ -225,7 +225,7 @@ Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
 **2026-11-19, the user:** the main technical role is **Technical Director** (an engineer is someone else); the app's face is
-**Forza World**; the two looks switch by a developer switch, removed after 2.0; the rest of `DESIGN.md` and `ROADMAP.md`: go.
+**Forza World**; a developer switch between the looks, removed after 2.0. **2026-11-20:** 4C and 4D merged: pages move to the new look one by one.
 
 **2026-11-16, the user, evening:** the content is there to see the systems work; its truth is not a priority.
 **No corrections to it now: build and polish the app.** 1.6 called done; round 3 answered "go" (the plan's recommendations). Earlier
