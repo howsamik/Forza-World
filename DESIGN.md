@@ -332,7 +332,7 @@ For Sam to judge, mostly on the pilot page in use.
 
 1. **The four warm hues together.** Accepted as proposed; judged again on the pilot page in use.
 2. **How the two looks are switched:** a developer switch, removed when the rollout ends (Sam, 2026-11-19).
-3. **The strip's measures**, settled in 4B: columns 168 px beside a 148 px label column that stays put; past the screen's width the strip scrolls sideways; the rows in your order of 6 October. **Answered:** the main technical role is called **Technical Director** everywhere (an engineer is someone else; the role is stored as `engineer`). A post held only in a year the team did not race has no column in the strip; it is listed in the staff timeline under the strip.
+3. **The strip's measures**, settled in 4B: columns 168 px beside a 148 px label column that stays put; past the screen's width the strip scrolls sideways; the rows in your order of 6 October. **Answered:** the main technical role is called **Technical Director** everywhere (an engineer is someone else; the role is stored as `engineer`). A post held only in a year the team did not race has no column in the strip; it is listed under the strips, in "Between seasons" (approved by Sam, 2026-11-20).
 4. **The bar below 1080 px** (review D14): icons alone need names on hover at least.
 5. **A button's busy state** while a save runs.
 6. **Which emoji stay as icons** beyond the crown. Your note welcomes them; one meaning each.
