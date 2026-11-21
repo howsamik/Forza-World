@@ -2636,6 +2636,22 @@ body.w-resizing .widget > .card { pointer-events: none; }
 .wgrid > .widget { animation: page-in 140ms var(--ease-out) backwards; }
 .wgrid.editing > .widget { animation: jiggle 1.4s ease-in-out infinite; }
 
+/* The homepage keeps the arrival it had in 1.6 (Sam, 2026-11-21): its panels
+   one after another, its parts staggered by ifma.js, its numbers counting up.
+   Every other page arrives at once. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.returning) body.home .wgrid:not(.editing) > .widget { animation: w-in .45s cubic-bezier(.2,.7,.3,1) backwards; }
+  html:not(.returning) body.home .wgrid:not(.editing) > .widget:nth-child(1) { animation-delay: .02s; }
+  html:not(.returning) body.home .wgrid:not(.editing) > .widget:nth-child(2) { animation-delay: .06s; }
+  html:not(.returning) body.home .wgrid:not(.editing) > .widget:nth-child(3) { animation-delay: .10s; }
+  html:not(.returning) body.home .wgrid:not(.editing) > .widget:nth-child(4) { animation-delay: .14s; }
+  html:not(.returning) body.home .wgrid:not(.editing) > .widget:nth-child(5) { animation-delay: .18s; }
+  html:not(.returning) body.home .wgrid:not(.editing) > .widget:nth-child(n+6) { animation-delay: .22s; }
+  html:not(.returning) body.home .reveal { animation: home-in var(--dur-slow) var(--ease-out) backwards; }
+}
+@keyframes w-in { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+@keyframes home-in { from { opacity: 0; transform: translateY(16px); } }
+
 /* A slow sheen that crosses a card on hover. Pointer-events off so it
    never eats a click meant for the content underneath. */
 /* The old hover sheen lived on .card.lift::after, which outranks

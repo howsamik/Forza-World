@@ -1,3 +1,32 @@
+/* The homepage keeps the arrival it had in 1.6 (Sam, 2026-11-21): its parts
+   one after another (the delays; the movement is in ifma.css) and its
+   numbers counting up from 0. The printed number stays if this never runs. */
+if (document.body.classList.contains('home') &&
+    !document.documentElement.classList.contains('returning') &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.querySelectorAll('.reveal').forEach(function (el, i) {
+    el.style.animationDelay = (60 + Math.min(i * 45, 640)) + 'ms';
+  });
+  document.querySelectorAll('[data-count]').forEach(function (el) {
+    var target = parseFloat(el.getAttribute('data-count')) || 0;
+    var t0 = null, dur = 900, done = false;
+    el.textContent = '0';
+    function step(ts) {
+      if (done) return;
+      if (!t0) t0 = ts;
+      var p = Math.min((ts - t0) / dur, 1);
+      p = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(target * p).toLocaleString('en-US');
+      if (p < 1) requestAnimationFrame(step); else done = true;
+    }
+    requestAnimationFrame(step);
+    /* rAF is throttled in a background tab: land on the number anyway. */
+    setTimeout(function () {
+      if (!done) { done = true; el.textContent = target.toLocaleString('en-US'); }
+    }, dur + 400);
+  });
+}
+
 /* The page title folds into the bar once it scrolls under it. */
 (function () {
   var t = document.querySelector('.main .page-title'),

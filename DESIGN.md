@@ -16,7 +16,7 @@ The design document for Stage 4, the look that becomes 2.0. It says what IFMA sh
 - **Glass where it matters.** Frosted glass stays on what floats (the bar, menus, tooltips, the save bar, messages) and on four important cards: the season table, the hub's finishing grid, the timeline's season card and the trophy display. Every other panel is flat. Brushed steel and grain retire.
 - **Easier to read.** No text below 12 px. Grey text is lifted until every pairing measures at least 4.5 to 1 (section 5 lists them). Buttons take dark ink on light fills.
 - **Less on top of every page.** The pill above each title goes. The grey sentence under it stays only on the few pages that need explaining (Eras, Bulk entry, Data health). Rows of stat tiles become one line of counts.
-- **Calmer motion.** One short entrance, 140 ms, the whole page at once, the same everywhere. Numbers no longer count up. Nothing loops.
+- **Calmer motion.** One short entrance, 140 ms, the whole page at once, the same everywhere. Numbers no longer count up. Nothing loops. The homepage alone keeps the arrival it had in 1.6 (Sam, 2026-11-21).
 - **Fixed layouts.** Pages keep one arrangement; only the dashboard can be rearranged. Tables are as tall as their rows, so the page scrolls, not a box inside it. Empty panels fold to one line.
 
 What you are asked to judge is in section 11, *Not decided*. The sheet `docs/design-sheet.html` shows the tokens rendered; open it in a browser.
@@ -85,7 +85,7 @@ Each colour, material and effect has a short list of places it may appear, and n
 20. No stat tile for a number that never changes between visits. Counts go in one line in the toolbar ("99 drivers · 45 racing").
 21. Every space is a multiple of 4 px. Space inside a group is smaller than space between groups.
 22. A nested corner's radius is the outer radius minus the padding between them.
-23. No entrance stagger, no counting numbers, no loop that runs without a reason.
+23. No entrance stagger, no counting numbers, no loop that runs without a reason. The one exception is the homepage, which keeps 1.6's (Sam, 2026-11-21).
 
 ---
 
@@ -301,7 +301,7 @@ How often a move is seen decides how long it may be.
 - **Responses** (hover, colour, a chip selected): dur-fast, ease-out. **Press**: scale 0.97 in dur-press.
 - **Arrivals** (menu, popover, tooltip): dur-base from 0.96 at the trigger. **Sheets**: dur-slow. **Exits**: 80% of the entrance.
 - **Moves** of something on screen to a new place: ease-in-out.
-- **Never**: counting numbers, staggered lists, loops. Only transform, opacity and colour are animated, never width, height or position.
+- **Never**, except on the homepage, which keeps 1.6's arrival (Sam, 2026-11-21): counting numbers, staggered lists, loops. Only transform, opacity and colour are animated, never width, height or position.
 - **No bounce in everyday use**, as the motion checklist advises.
 - **Rare and long, kept**: the timeline's lens and its card's tether, seen a few times a session.
 - Everything respects the system's *reduce motion* setting: the entrance and arrivals become instant.
@@ -346,7 +346,7 @@ For Sam to judge, mostly on the pilot page in use.
 4. **The bar below 1080 px** (review D14): icons alone need names on hover at least.
 5. **A button's busy state** while a save runs.
 6. **Which emoji stay as icons** beyond the crown. Your note welcomes them; one meaning each.
-7. **The homepage.** **Answered (Sam, 2026-11-21):** it stays the 1.6 homepage, in both looks and after 2.0: its picture, its counts, its panels you arrange. The new look does not redraw it.
+7. **The homepage.** **Answered (Sam, 2026-11-21):** it stays the 1.6 homepage, in both looks and after 2.0: its picture, its counts counting up, its panels arriving one after another, its panels you arrange. The new look does not redraw it.
 8. **Charts.** None is designed; the races page's bar chart goes (review D10).
 9. **Light theme, print, phone layouts beyond the stacked table.** Not planned.
 10. **Answered:** brushed steel and grain retire from the controls, and there is no bounce in everyday motion.

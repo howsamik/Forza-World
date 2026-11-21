@@ -4589,7 +4589,7 @@ class TestListsInTheNewLook(SeasonEntryWorld):
 
     def test_the_homepage_stays_the_one_from_1_6(self):
         # Sam, 2026-11-21: the homepage was right as it was, in both looks.
-        self._has(self._html("/"), 'data-wgrid="dashboard"', 'data-id="timeline"')
+        self._has(self._html("/"), 'data-wgrid="dashboard"', 'data-id="timeline"', 'has-hero home')
 
     def test_no_number_waits_for_the_count_up(self):
         # The count-up script went on 2026-11-19; a number printed as 0 for
