@@ -1,0 +1,35 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}health{% endblock %}
+{% block title %}Your own records · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head('Your own records', url_for('data_health'), 'Data health', 'Where a figure from your own histories and the count of the results here disagree. Every page shows the count, with a mark beside it; this page gives both.') }}
+<p class="acts" style="margin-bottom:var(--s5)">
+  <span class="state{% if not total %} live{% endif %}">{% if total %}{{ m.plural(total, 'disagreement') }}{% else %}Nothing disagrees{% endif %}</span>
+  {% for s in sources %}<span class="dim">{{ source_names.get(s.source, s.source)|capitalize }}: {{ m.plural(s.n, 'figure') }}</span>{% else %}<span class="dim">Nothing is on record yet.</span>{% endfor %}
+</p>
+{% for kind, title, blurb, rows in kinds %}
+<section class="panel" aria-labelledby="h-k{{ loop.index }}">
+  <div class="panel-head"><h2 id="h-k{{ loop.index }}">{{ title }}</h2><span class="dim">{{ blurb }}</span></div>
+  {% if rows %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Whose</th><th>Figure</th><th class="num">The results give</th><th class="num">Your record</th><th>In words</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><a class="row-a" href="{{ r.href }}">{{ r.name }}</a></td>
+        <td class="sub">{{ r.figure|replace('_', ' ') }}</td>
+        <td class="pts">{{ '%g' % r.app }}</td>
+        <td class="num">{{ '%g' % r.record }}</td>
+        <td class="sub wrap-ok">{{ r.text }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">Nothing here disagrees.</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

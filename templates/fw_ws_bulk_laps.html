@@ -1,0 +1,28 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}bulk{% endblock %}
+{% block title %}Lap counts · Bulk entry · Forza World{% endblock %}
+{% block main %}
+{{ f.head('Lap counts', url_for('bulk_index'), 'Bulk entry', 'One season at a time. It opens on the first season with a round that has no lap count; the number beside a season is how many it still lacks.') }}
+{{ f.seasonpick(seasons, season_id, 'bulk_laps') }}
+{% if races %}
+<form class="form" method="post" action="{{ url_for('bulk_laps', season_id=season_id) }}" data-guard>
+  <input type="hidden" name="season_id" value="{{ season_id }}">
+  <section class="panel" aria-labelledby="h-l">
+    <div class="panel-head"><h2 id="h-l">{{ current.champ_name }}, season {{ current.season_number }}</h2></div>
+    <table class="t">
+      <thead><tr><th class="pos">Round</th><th>Circuit</th><th>Laps</th></tr></thead>
+      <tbody>
+        {% for r in races %}
+        <tr><td class="pos">{{ r.round_number }}</td><td class="who">{{ r.circuit_name }}</td>
+          <td><input class="in" type="number" min="1" name="laps_{{ r.id }}" value="{{ r.laps_count or '' }}" aria-label="Laps of round {{ r.round_number }}" style="width:100px"></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {{ f.bar('Save the lap counts', url_for('bulk_index'), 'Back to bulk entry') }}
+</form>
+{% else %}
+<section class="panel"><p class="empty">{% if seasons %}This season has no round.{% else %}No season has a round yet.{% endif %}</p></section>
+{% endif %}
+{% endblock %}

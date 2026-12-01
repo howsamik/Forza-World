@@ -8,13 +8,21 @@ in fw_data.py; how it looks is static/fw/fw.css.
 The reading pages here write nothing. The Workshop pages (fw_work.py) hold
 the forms; what a form saves is still decided by the handlers in app.py.
 """
-from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for, g
 
 import fw_data as data
 
 bp = Blueprint("fw", __name__)
 
 SORTS = ("debut", "titles", "wins", "name")
+
+
+@bp.before_app_request
+def _fresh_lookups():
+    """The lookups of fw_data are built once per request and kept on g. A
+    request normally has a g of its own; under one long-lived app context
+    (the tests, a script) it does not, so each request starts them afresh."""
+    g.pop("_fw", None)
 
 
 @bp.app_context_processor

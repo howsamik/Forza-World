@@ -11,8 +11,8 @@ moved to a new page, the note says which new test covers it.
 - `TestPenalties.test_the_season_page_shows_the_tally_and_the_ban`: markup of the 1.6 season page; covered by TestForzaWorld2.test_penalty_points_and_bans_show_on_the_season
 - `TestPenalties.test_the_next_season_warns_that_a_banned_driver_is_racing`: markup of the 1.6 season page; covered by TestForzaWorld2.test_penalty_points_and_bans_show_on_the_season
 - `TestPenalties.test_an_empty_cell_reads_as_a_dns`: markup of the 1.6 season page
-- `TestPenalties.test_the_scoring_widget_is_on_the_season_page`: the scoring form is on the season desk
-- `TestPenalties.test_the_builder_only_shows_on_a_season_with_no_rounds`: the builder sat on the 1.6 season page; it is on the season desk
+- `TestPenalties.test_the_scoring_widget_is_on_the_season_page`: the quick scoring form sat on the 1.6 season page; the same three settings are rule fields of the season form, and the handler keeps its own tests
+- `TestPenalties.test_the_builder_only_shows_on_a_season_with_no_rounds`: the several-rounds-at-once builder sat on the 1.6 season page; the calendar on the season desk adds rounds row by row and covers it (TestCarryingTheGrid.test_the_desk_has_every_tool_of_the_season)
 - `TestPenalties.test_a_catalogue_penalty_lights_the_badge`: markup of the 1.6 season page
 - `TestPenalties.test_the_bans_chip_and_panel_are_never_out_of_step`: markup of the 1.6 season page; the tally and bans are checked on the new season page (TestForzaWorld2.test_penalty_points_and_bans_show_on_the_season)
 - `TestPenalties.test_every_season_page_has_the_same_facts`: markup of the 1.6 season page
@@ -55,12 +55,12 @@ moved to a new page, the note says which new test covers it.
 - `TestSeasonEntryPage.test_an_unset_livery_is_not_painted_violet`: the 1.6 season entry page is gone; an entry is read on its constructor's page and edited in the Workshop
 - `TestSeasonEntryPage.test_credit_is_open_only_while_the_season_runs`: the 1.6 season entry page is gone; an entry is read on its constructor's page and edited in the Workshop
 - `TestSeasonEntryPage.test_sign_a_driver_opens_contracts_on_this_entry`: the 1.6 season entry page is gone; an entry is read on its constructor's page and edited in the Workshop
-- `TestRegisteringASeasonEntry.test_the_season_page_enters_a_constructor`: the link sat on the 1.6 season page; entering a constructor starts from the season desk
+- `TestRegisteringASeasonEntry.test_the_season_page_enters_a_constructor`: the link sat on the 1.6 season page; entering a constructor starts from the season desk (TestCarryingTheGrid.test_the_desk_has_every_tool_of_the_season)
 - `TestSpansLinkToTheLineage.test_a_drivers_multi_season_spell_links_the_lineage`: markup of the 1.6 driver and engine maker profiles
 - `TestSpansLinkToTheLineage.test_a_manufacturer_counts_constructors_not_seasons`: markup of the 1.6 driver and engine maker profiles
 - `TestCarryingTheGrid.test_an_empty_season_offers_the_whole_grid`: as above
 - `TestCarryingTheGrid.test_once_the_grid_is_in_the_offer_is_gone`: as above
-- `TestCarryingTheGrid.test_a_season_with_no_season_before_it_is_not_offered_one`: the offer sat on the 1.6 season page; it returns on the season desk (TestTheSeasonDesk)
+- `TestCarryingTheGrid.test_a_season_with_no_season_before_it_is_not_offered_one`: the offer sat on the 1.6 season page; it is on the season desk now (TestCarryingTheGrid.test_the_desk_offers_the_grid_until_it_is_in)
 - `TestPenaltyPointsLastAYear.test_but_not_before_it_ends`: as above
 - `TestPenaltyPointsLastAYear.test_a_two_season_ban_is_served_in_both`: as above
 - `TestPenaltyPointsLastAYear.test_a_ban_can_run_past_the_seasons_that_exist`: markup of the 1.6 season page; the engine half of the rule is tested in the same class
@@ -71,7 +71,7 @@ moved to a new page, the note says which new test covers it.
 - `TestTheServedFiles.test_the_stylesheet_and_the_script_answer`: the 1.6 glossary carried the 1.6 stylesheet; TestForzaWorld2 checks the files the new front serves
 - `TestSmallRepairs.test_no_medals_before_a_round_is_scored`: markup of the 1.6 season page
 - `TestSmallRepairs.test_carry_is_offered_until_the_first_result_and_not_after`: as above
-- `TestSmallRepairs.test_a_finished_season_never_offers_it`: the carry offer sat on the 1.6 season page; it returns on the season desk
+- `TestSmallRepairs.test_a_finished_season_never_offers_it`: the carry offer sat on the 1.6 season page; it is on the season desk now (TestCarryingTheGrid.test_the_offer_ends_with_the_first_result_and_a_finished_season_has_none)
 - `TestEndingASeason.test_the_season_page_links_its_tools`: the 1.6 season page is gone; TestForzaWorld2 checks the Manage link of the new one
 - `TestTheSuperWinRule.test_the_hub_counts_by_the_rule`: markup of the 1.6 series hub; the rule itself is tested in the same class
 - `TestTheSuperWinRule.test_the_season_entry_names_its_rule`: markup of the 1.6 season entry page

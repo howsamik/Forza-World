@@ -1,0 +1,122 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}settings{% endblock %}
+{% block title %}Settings · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.listhead('Settings', 'The names of the standings, the money switch, and the two catalogues every era and season chooses from: rules and penalties. Day and Night is the button at the top of every page.') }}
+
+<form class="form" method="post" action="{{ url_for('settings') }}">
+  <section class="panel" id="names" aria-labelledby="h-names">
+    <div class="panel-head"><h2 id="h-names">Names of the standings</h2><span class="dim">Five steps each, highest first. An empty field goes back to the name the app came with.</span></div>
+    <h3 class="sub-h" style="margin-top:0">Constructors</h3>
+    <div class="fgrid">
+      {% for _t, key, fallback, _c in franchise_tiers %}{{ f.text(key, 'Step ' ~ loop.index, values[key], placeholder=fallback) }}{% endfor %}
+    </div>
+    <h3 class="sub-h">Staff</h3>
+    <div class="fgrid">
+      {% for _t, key, fallback, _c in staff_tiers %}{{ f.text(key, 'Step ' ~ loop.index, values[key], placeholder=fallback) }}{% endfor %}
+    </div>
+  </section>
+
+  <section class="panel" id="money" aria-labelledby="h-money">
+    <div class="panel-head"><h2 id="h-money">Money</h2></div>
+    <div class="fgrid">
+      {{ f.check('money_on', 'Use the money rules', values.money_on == '1', 'Off, ending a season touches no budget, salary, loan, prize or driver value, and the forms hide those fields. What is stored is kept either way.', cls='two') }}
+    </div>
+    {% if values.money_on == '1' %}
+    <h3 class="sub-h">Prize for the constructors' champion, by league</h3>
+    <div class="fgrid">
+      {% for tier, pair in LEAGUES.items() %}{{ f.number('tier' ~ tier ~ '_prize', tier ~ '. ' ~ pair[0], values['tier' ~ tier ~ '_prize'], 'The drivers\' title pays ' ~ league_rules[tier].points ~ ' licence points.', attrs='step="1000" min="0"') }}{% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  {{ f.bar('Save the settings', url_for('fw.workshop'), 'Back to the Workshop') }}
+</form>
+
+<section class="panel" id="rules" aria-labelledby="h-rules">
+  <div class="panel-head"><h2 id="h-rules">The rules</h2><span class="dim">Every era sets these, and a season can change any of them for itself.</span></div>
+  <p class="f-h">Choices are written with a slash between them, for example "Yes / No". A rule with no choices is a number. A rule the app scores seasons by can be renamed and reworded, not reshaped or removed.</p>
+  <div class="cat">
+    {% for r in rules %}
+    {% set u = rule_usage.get(r.id, {}) %}
+    <div class="cat-row">
+      <form class="cat-form" method="post" action="{{ url_for('edit_season_rule', rid=r.id) }}">
+        <input type="hidden" name="show_as" value="{{ 'scale' if r.kind == 'scale' else 'choice' }}">
+        <label class="f">{{ f.lab('Rule') }}<input class="in" type="text" name="name" value="{{ r.name }}" required></label>
+        <label class="f">{{ f.lab('Choices') }}<input class="in" type="text" name="options" value="{{ (r.options or '')|replace('|', ' / ') }}" placeholder="None: a number"{% if r.is_system and r.kind == 'number' %} readonly{% endif %}></label>
+        <label class="f cat-wide">{{ f.lab('What it means') }}<input class="in" type="text" name="description" value="{{ r.description or '' }}"></label>
+        <button class="btn btn-quiet btn-sm" type="submit" aria-label="Save the rule {{ r.name }}">Save</button>
+      </form>
+      <div class="cat-side">
+        <span class="dim">{% if u %}Set in {{ m.plural(u.eras or 0, 'era') }}, {{ m.plural(u.seasons or 0, 'season') }}{% else %}Not set anywhere{% endif %}</span>
+        {% if r.is_system %}<span class="state">Used for scoring</span>
+        {% else %}<form method="post" action="{{ url_for('delete_season_rule', rid=r.id) }}" data-confirm="Delete the rule {{ r.name }}? Every era and season loses what it set for it." data-confirm-yes="Delete the rule"><button class="btn btn-quiet btn-sm" type="submit">Delete</button></form>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <h3 class="sub-h">Add a rule</h3>
+  <form class="form" method="post" action="{{ url_for('add_season_rule') }}">
+    <input type="hidden" name="show_as" value="choice">
+    <div class="fgrid">
+      {{ f.text('name', 'Rule', required=True, placeholder='Refuelling') }}
+      {{ f.text('options', 'Choices', hint='With a slash between them. Empty makes it a number.', placeholder='Yes / No') }}
+      {{ f.text('description', 'What it means', cls='two') }}
+    </div>
+    <div class="form-bar plain"><button class="btn btn-quiet" type="submit">Add the rule</button></div>
+  </form>
+</section>
+
+<section class="panel" id="penalties" aria-labelledby="h-pen">
+  <div class="panel-head"><h2 id="h-pen">The penalties</h2><span class="dim">What a driver can be penalised for, and the penalty points each is worth.</span></div>
+  <p class="f-h">Changing the points changes what a penalty is worth from now on. Results already saved keep the number they were given.</p>
+  {% if penalties %}
+  <div class="cat">
+    {% for p in penalties %}
+    <div class="cat-row">
+      <form class="cat-form" method="post" action="{{ url_for('edit_penalty_kind', pid=p.id) }}">
+        <label class="f">{{ f.lab('Penalty') }}<input class="in" type="text" name="name" value="{{ p.name }}" required></label>
+        <label class="f f-narrow">{{ f.lab('Points') }}<input class="in" type="number" name="points" value="{{ p.points }}" min="0"></label>
+        <label class="f cat-wide">{{ f.lab('When it applies') }}<input class="in" type="text" name="description" value="{{ p.description or '' }}"></label>
+        <button class="btn btn-quiet btn-sm" type="submit" aria-label="Save the penalty {{ p.name }}">Save</button>
+      </form>
+      <div class="cat-side">
+        <span class="dim">{{ m.plural(penalty_usage.get(p.id, 0), 'result') }}{% if p.is_archived %}, put away{% endif %}</span>
+        <form method="post" action="{{ url_for('archive_penalty_kind', pid=p.id) }}"><button class="btn btn-quiet btn-sm" type="submit">{{ 'Bring back' if p.is_archived else 'Put away' }}</button></form>
+        {% if not penalty_usage.get(p.id, 0) %}<form method="post" action="{{ url_for('delete_penalty_kind', pid=p.id) }}" data-confirm="Delete the penalty {{ p.name }}? No result uses it." data-confirm-yes="Delete the penalty"><button class="btn btn-quiet btn-sm" type="submit">Delete</button></form>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">No penalty in the list yet.</p>{% endif %}
+  <h3 class="sub-h">Add a penalty</h3>
+  <form class="form" method="post" action="{{ url_for('add_penalty_kind') }}">
+    <div class="fgrid">
+      {{ f.text('name', 'Penalty', required=True, placeholder='Causing a collision') }}
+      {{ f.number('points', 'Points', 1, required=True, attrs='min="0"') }}
+      {{ f.text('description', 'When it applies', cls='two') }}
+    </div>
+    <div class="form-bar plain"><button class="btn btn-quiet" type="submit">Add the penalty</button></div>
+  </form>
+</section>
+
+<section class="panel" id="record" aria-labelledby="h-rec">
+  <div class="panel-head"><h2 id="h-rec">The record itself</h2></div>
+  <ul class="list-plain">
+    <li><a class="who" href="{{ url_for('export_index') }}">Export</a><span class="dim">A copy of the database, or every table as a file</span></li>
+    <li><a class="who" href="{{ url_for('data_health') }}">Data health</a><span class="dim">What is missing, and what contradicts itself</span></li>
+    <li><a class="who" href="{{ url_for('fw.glossary') }}">Glossary</a><span class="dim">What the words on the pages mean</span></li>
+  </ul>
+  {% if seed_rows %}
+  <h3 class="sub-h">Invented rows</h3>
+  <p class="f-h">The database holds {{ seed_rows }} invented rows, made to have something to build against. Removing them deletes everything the test fill wrote and nothing else. <b>This cannot be undone:</b> take a copy from Export first.</p>
+  <form class="mini-form" method="post" action="{{ url_for('remove_test_data') }}">
+    <label class="vh" for="confirm-remove">Type REMOVE to confirm</label>
+    <input class="in" id="confirm-remove" type="text" name="confirm" placeholder="Type REMOVE" autocomplete="off" required>
+    <button class="btn btn-danger btn-sm" type="submit">Remove the invented rows</button>
+  </form>
+  {% endif %}
+  <p class="f-h" style="margin-top:var(--s4)">Forza World {{ APP_VERSION }}.</p>
+</section>
+{% endblock %}

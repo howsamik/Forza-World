@@ -1,0 +1,61 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}seasons{% endblock %}
+{% set label = season.champ_name ~ ', season ' ~ season.season_number %}
+{% set desk = url_for('season_manage', sid=season.id) %}
+{% block title %}Carry the grid, {{ label }} · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head('Carry the grid', desk, 'The season desk',
+   ('The constructors and line-ups of season ' ~ prev.season_number ~ ', ready to enter season ' ~ season.season_number ~ '. Untick who is not coming back and change what changed: one save enters every ticked constructor and signs every ticked driver.') if prev and rows
+   else (('Everybody who raced season ' ~ prev.season_number ~ ' is already in season ' ~ season.season_number ~ '.') if prev
+   else ('Season ' ~ season.season_number ~ ' is the first of ' ~ season.champ_name ~ ', so there is no grid before it to carry.'))) }}
+{% if rows and not prev.is_completed %}
+<p class="note-line warn" style="margin-bottom:var(--s5)">Season {{ prev.season_number }} is still running, so these budgets and line-ups are as they stand today, not as it will finish.</p>
+{% endif %}
+
+{% if rows %}
+<form class="form" method="post" action="{{ url_for('save_carried_grid', sid=season.id) }}">
+  <section class="panel" aria-labelledby="h-from">
+    <div class="panel-head"><h2 id="h-from">From season {{ prev.season_number }}</h2>
+      <span class="dim">{{ m.plural(rows|length, 'constructor') }}{% if rows|selectattr('pos')|list %}, in the order they finished{% endif %}</span></div>
+    {% for r in rows %}
+    {% set v = r.form %}
+    <div class="carry">
+      <label class="check carry-who"><input type="checkbox" name="enter" value="{{ r.fid }}"{% if v.on %} checked{% endif %} aria-label="Enter {{ r.name }}">
+        <span><span class="check-l"><i class="chip" style="--c:{{ fwd.colour(r.src.color_primary) }};--s:{{ fwd.colour(r.src.color_secondary or r.src.color_primary) }}"></i>{{ r.name }}</span>
+          <span class="f-h">{% if r.pos %}{{ m.ord(r.pos) }} in season {{ prev.season_number }}{% else %}No results in season {{ prev.season_number }}{% endif %}{% if r.src.strikes %}, {{ m.plural(r.src.strikes, 'strike') }} carried{% endif %}</span></span></label>
+      <div class="fgrid">
+        {{ f.text('name_' ~ r.fid, 'Raced as', v.name) }}
+        <label class="f">{{ f.lab('Engine maker') }}
+          <select class="in" name="manufacturer_{{ r.fid }}"><option value="">Choose a maker</option>
+            {% for k in manufacturers %}<option value="{{ k.id }}"{% if k.id == v.manufacturer_id %} selected{% endif %}>{{ k.name }}</option>{% endfor %}</select></label>
+        {{ f.text('car_' ~ r.fid, 'Car', v.car, placeholder=('Last: ' ~ r.src.car_model) if r.src.car_model else 'Not named') }}
+        {{ f.text('engine_' ~ r.fid, 'Engine', v.engine, placeholder=('Last: ' ~ r.src.engine_model) if r.src.engine_model else 'Not named') }}
+        {{ f.money('budget_' ~ r.fid, 'Budget', v.budget, attrs='step="0.01"') }}
+      </div>
+      <div class="carry-drv">
+        {% for d in r.drivers %}
+        <label class="check"><input type="checkbox" name="sign" value="{{ d.contract }}"{% if d.on %} checked{% endif %}{% if d.blocked %} disabled{% endif %}>
+          <span><span class="check-l">{{ m.flag(d.nationality, 15) }} {{ d.name }}</span>
+            <span class="f-h">{{ d.role or (('Seat ' ~ d.seat) if d.seat else 'Reserve') }}{% if d.number is not none %}, number {{ d.number }}{% endif %}{% if d.why %}. {{ d.why }}{% endif %}</span></span></label>
+        {% else %}
+        <span class="dim">Nobody was signed in season {{ prev.season_number }}.</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    <p class="f-h" style="margin-top:var(--s5)"><b>Carried as it was:</b> the name it is entered as, the livery, any strikes{% if money_on() %}, the closing budget shown{% endif %}, and each driver's seat, role, number and contract.
+      <b>Asked for:</b> the car and the engine, which are named afresh each season.
+      <b>Not carried:</b> a season's own badge, sponsors and loans. An unticked constructor is left out with its whole line-up.</p>
+    {% if already %}<p class="f-h">Already in season {{ season.season_number }}, so not offered again: {{ already|join(', ') }}.</p>{% endif %}
+  </section>
+  {{ f.bar('Carry the grid', desk) }}
+</form>
+{% else %}
+<section class="panel">
+  <p class="empty">{% if prev %}There is nobody left to carry from season {{ prev.season_number }}{% if already %}: {{ already|join(', ') }} {{ 'is' if already|length == 1 else 'are' }} already entered{% endif %}.{% else %}There is no earlier season of {{ season.champ_name }} to carry from.{% endif %}
+    <a href="{{ url_for('new_team', season_id=season.id, back=desk) }}">Enter a constructor</a> instead.</p>
+</section>
+{% endif %}
+{% endblock %}

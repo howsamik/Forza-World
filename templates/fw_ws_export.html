@@ -1,0 +1,26 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}settings{% endblock %}
+{% block title %}Export · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head('Export', url_for('settings') ~ '#record', 'Settings', 'The whole record lives in one file beside the app. These are the two ways to take a copy of it out.') }}
+<div class="cols even">
+  <section class="panel" aria-labelledby="h-db">
+    <div class="panel-head"><h2 id="h-db">A copy of the database</h2></div>
+    <p class="f-h">One file, taken so that a save in progress cannot leave it half written. It is what you put back to return to today: {{ (db_size / 1024 / 1024)|round(1) }} MB, {{ tables|length }} tables, {{ tables|sum(attribute=1) }} rows.</p>
+    <div class="form-bar plain" style="margin-top:var(--s4)"><a class="btn" href="{{ url_for('export_database') }}">Download the database</a></div>
+  </section>
+  <section class="panel" aria-labelledby="h-csv">
+    <div class="panel-head"><h2 id="h-csv">Every table as a file</h2></div>
+    <p class="f-h">One CSV file to a table, in a zip, with a note on how they join. A CSV opens in any spreadsheet and will still open in thirty years. Reading it back in is not automatic: the database copy is the way back.</p>
+    <div class="form-bar plain" style="margin-top:var(--s4)"><a class="btn btn-quiet" href="{{ url_for('export_csv') }}">Download the tables</a></div>
+  </section>
+</div>
+<section class="panel" aria-labelledby="h-tab">
+  <div class="panel-head"><h2 id="h-tab">What is in it</h2><span class="dim">{{ db_path }}</span></div>
+  <table class="t" style="max-width:520px">
+    <thead><tr><th>Table</th><th class="num">Rows</th></tr></thead>
+    <tbody>{% for name, n in tables|sort(attribute=1, reverse=true) %}<tr><td>{{ name }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endblock %}

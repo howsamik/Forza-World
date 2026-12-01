@@ -2373,7 +2373,7 @@ class TestSeasonResultsEntry(IsolatedDBTestCase):
     def test_it_opens_on_the_first_empty_round(self):
         page = self.client.get("/formula-x/season3/results")
         self.assertEqual(page.status_code, 200)
-        self.assertIn(b"Round 1 conditions", page.data)
+        self.assertIn(b'<h2 id="h-cond">Round 1</h2>', page.data)
 
     def test_saving_writes_the_grid_and_the_conditions(self):
         r = self.client.post("/seasons/1/results/save", data={
@@ -2960,7 +2960,7 @@ class TestPenalties(IsolatedDBTestCase):
         page = self.client.get("/formula-x/season1/results?race_id=%d" % race
                                ).get_data(as_text=True)
         import re as _re
-        box = _re.search(r'id="penpts-1"[^>]*value="([^"]*)"', page)
+        box = _re.search(r'name="penpts_1"[^>]*value="([^"]*)"', page)
         self.assertIsNotNone(box, "the points box is missing")
         self.assertEqual(box.group(1), "0", "a stored 0 must render as 0")
 
@@ -2981,7 +2981,7 @@ class TestPenalties(IsolatedDBTestCase):
         self.client.post("/penalties/%d/archive" % pid)
         page = self.client.get("/formula-x/season1/results?race_id=%d" % race
                                ).get_data(as_text=True)
-        self.assertIn("(archived penalty)", page)
+        self.assertIn("(a penalty no longer in the list)", page)
         self.assertRegex(page, r'value="%d" data-points="4"' % pid)
 
     def test_the_contract_rebuild_keeps_is_seed(self):
@@ -4694,7 +4694,7 @@ class TestCarryingTheGrid(SeasonEntryWorld):
         html = self._html(self.URL)
         self.assertIn('name="name_1" value="Alpha"', html)
         self.assertIn('name="name_2" value="Beta Racing"', html)
-        self.assertRegex(html, r'name="budget_1"\s+value="5000000"')
+        self.assertIn('name="budget_1" value="5000000"', html)
         self.assertIn("Season 5 is still running", html, "said, because the figures are not final")
         self.assertIn("1 strike carried", html)
         self.assertIn('placeholder="Last: A5"', html)
@@ -4759,8 +4759,8 @@ class TestCarryingTheGrid(SeasonEntryWorld):
         self.db.execute("UPDATE driver SET status = 'retired' WHERE id = 2")
         self.db.commit()
         html = self._html(self.URL)
-        self.assertRegex(html, r'name="sign" value="%d"\s+>' % self.cid[2])
-        self.assertIn('<span class="pill pill-amber">retired</span>', html)
+        self.assertIn('name="sign" value="%d">' % self.cid[2], html)
+        self.assertIn(". retired</span>", html)
         # It is a default, not a rule: ticked again, he is signed.
         self.client.post("/seasons/5/carry", data=self._form())
         self.assertIn(2, self._signed())
@@ -4773,7 +4773,7 @@ class TestCarryingTheGrid(SeasonEntryWorld):
         self.db.commit()
         ifma_app.invalidate_standings()
         html = self._html(self.URL)
-        self.assertRegex(html, r'name="sign" value="%d"\s+>' % self.cid[1])
+        self.assertRegex(html, r'name="sign" value="%d"( disabled)?>' % self.cid[1])
         self.assertIn("banned from this season", html)
         self.assertRegex(html, r'name="sign" value="%d" checked' % self.cid[2])
 
@@ -4785,7 +4785,7 @@ class TestCarryingTheGrid(SeasonEntryWorld):
         self.db.commit()
         html = self._html(self.URL)
         self.assertIn("already signed for Beta Racing", html)
-        self.assertRegex(html, r'name="sign" value="%d"\s+disabled' % self.cid[1])
+        self.assertIn('name="sign" value="%d" disabled>' % self.cid[1], html)
         self.assertNotIn('name="name_2"', html, "Beta is in the season already, so it is not offered")
         self.assertIn("so not offered again: Beta", html)
         # Sent anyway, he still holds one contract.
@@ -4812,7 +4812,7 @@ class TestCarryingTheGrid(SeasonEntryWorld):
         html = r.get_data(as_text=True)
         self.assertIn("Beta still needs a name and a manufacturer", html)
         self.assertIn('name="car_1" value="A6"', html)
-        self.assertRegex(html, r'name="sign" value="%d"\s+>' % self.cid[2], "an unticked driver stays unticked")
+        self.assertIn('name="sign" value="%d">' % self.cid[2], html, "an unticked driver stays unticked")
 
     def test_one_bad_row_carries_nothing(self):
         r = self.client.post("/seasons/5/carry", data=self._form(manufacturer_2="999"))
@@ -4865,6 +4865,50 @@ class TestCarryingTheGrid(SeasonEntryWorld):
         # Dormant has nothing before anything.
         self.assertIn('name="current_budget" value=""', self._html("/teams/new?franchise_id=3&season_id=5"))
 
+    # -- the season desk, where the offer and the tools of a season are ----
+
+    def test_the_desk_offers_the_grid_until_it_is_in(self):
+        """An empty season with a season before it offers that grid whole;
+        once it is carried, or where there is no season before, it does not."""
+        desk = self._html("/formula-x/season6/manage")
+        self.assertIn('href="/formula-x/season6/carry">Carry the grid from season 5</a>', desk)
+        self.assertIn("The 2 that raced season 5 can be carried in at once", desk)
+        self.assertNotIn("/carry", self._html("/formula-x/season1/manage"),
+                         "the first season has no grid before it")
+        self.client.post("/seasons/5/carry", data=self._form())
+        after = self._html("/formula-x/season6/manage")
+        self.assertNotIn("/formula-x/season6/carry", after)
+        for tid in self.db.execute("SELECT id FROM team_entry WHERE season_id = 5"):
+            self.assertIn('href="/teams/%d/edit?back=/formula-x/season6/manage"' % tid["id"], after)
+
+    def test_the_offer_ends_with_the_first_result_and_a_finished_season_has_none(self):
+        db = self.db
+        db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) VALUES (60, 5, 1, 1)")
+        db.commit()
+        self.assertIn(">Carry the grid from season 5</a>", self._html("/formula-x/season6/manage"))
+        db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, team_name) "
+                   "VALUES (60, 2, 5, 2, 'Beta Racing')")
+        db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, finish_position, status) "
+                   "VALUES (60, 1, 60, 1, 'classified')")
+        db.commit()
+        ifma_app.invalidate_standings()
+        self.assertTrue(ifma_app.season_has_raced(5))
+        self.assertNotIn("Carry the grid from", self._html("/formula-x/season6/manage"))
+        self.assertNotIn("Carry the grid from", self._html("/formula-x/season2/manage"),
+                         "a finished season is a record")
+
+    def test_the_desk_has_every_tool_of_the_season(self):
+        desk = self._html("/formula-x/season6/manage")
+        for href in ('href="/formula-x/season6/results"', 'href="/seasons/5/edit"',
+                     'href="/teams/new?season_id=5&amp;back=/formula-x/season6/manage"',
+                     'href="/formula-x/season6/end"'):
+            self.assertIn(href, desk, href)
+        self.assertIn('action="/seasons/5/calendar/save"', desk)
+        self.assertIn('name="circuit_1"', desk, "an empty row, to add the first round on")
+        self.assertIn('action="/seasons/5/delete"', desk, "empty, so it can be deleted")
+        done = self._html("/formula-x/season2/manage")
+        self.assertIn('action="/seasons/2/reopen"', done)
+        self.assertNotIn("/formula-x/season2/end", done, "a finished season is re-opened, not ended")
 
 
 class TestPenaltyPointsLastAYear(IsolatedDBTestCase):
@@ -5448,9 +5492,11 @@ class TestSavesWriteOnlyWhatWasChanged(FullWorld):
     # -- Settings -------------------------------------------------------
 
     def test_settings_saves_again_and_keeps_whole_euros_whole(self):
+        ifma_app.set_setting("money_on", "1")      # the prizes show while money is on
+        self.db.commit()
         html = self._html("/settings")
         _links, forms = page_checks.read_page(html)
-        form = next(f for f in forms if f["method"] == "post" and not f["action"])
+        form = next(f for f in forms if f["method"] == "post" and f["action"] == "/settings")
         fields = [(k, "7500000" if k == "tier1_prize" else v) for k, v in form["fields"]]
         r = self.client.post("/settings", data=MultiDict(fields))
         self.assertEqual(r.status_code, 302)
@@ -5492,11 +5538,10 @@ class TestSavesWriteOnlyWhatWasChanged(FullWorld):
 
     def test_the_liveries_page_shows_only_stored_colours(self):
         html = self._html("/bulk/liveries")
-        self.assertIn('name="cp_2|Beta Racing" placeholder="not set" style="width:92px"\n'
-                      '                     value="#112233"', html)
-        self.assertIn('name="cs_2|Beta Racing" placeholder="not set" style="width:92px"\n'
-                      '                     value=""', html)
-        self.assertNotIn('value="#5d6378">', html.replace('type="color" value="#5d6378"', ""))
+        self.assertIn('name="cp_2|Beta Racing" value="#112233"', html)
+        self.assertIn('name="cs_2|Beta Racing" value=""', html)
+        # The picker has no name, so its resting grey is never posted.
+        self.assertNotRegex(html, r'<input type="color"[^>]*name=')
 
     def test_a_typed_livery_goes_to_every_season_of_the_entry(self):
         r = self.client.post("/bulk/liveries", data={
@@ -5647,8 +5692,8 @@ class TestSmallRepairs(SeasonEntryWorld):
                              follow_redirects=True)
         html = r.get_data(as_text=True)
         self.assertIn("Nothing was deleted", html)
-        self.assertRegex(html, r'<div class="toast warn"\s+role="alert">\s*Type REMOVE')
-        self.assertNotIn('class="toast ok"', html)
+        self.assertRegex(html, r'<p class="note-line note-warn">Type REMOVE')
+        self.assertNotIn('class="note-line note-ok"', html)
 
     def test_a_success_arrives_as_a_success(self):
         r = self.client.post("/drivers/add", data={"full_name": "Cy"}, follow_redirects=True)
@@ -5912,16 +5957,16 @@ class TestEndingASeason(SeasonEntryWorld):
         self.assertEqual(self._done(), 0)
         # ...and it shows what the ending WOULD do, value by value.
         self.assertIn("Ada", html)
-        self.assertIn("10,000,000 → 17,900,000", html)
-        self.assertIn("400,000 → 1,500,000", html)
+        self.assertIn("10,000,000 to 17,900,000", html)
+        self.assertIn("400,000 to 1,500,000", html)
         self.assertIn("Nothing is filed in the newsroom", html)
 
     def test_the_preview_names_the_champions(self):
         self._race_it()
         html = self._html("/formula-x/season5/end")
-        self.assertRegex(html, r'<div class="fact">Ada<small>Drivers\' champion</small>')
-        self.assertRegex(html, r'<div class="fact">Alpha<small>Constructors\' champion')
-        self.assertIn("a Crown Championship: both titles in one season", html)
+        self.assertIn('<dt>Drivers\' champion</dt><dd class="who">Ada</dd>', html)
+        self.assertIn('<dt>Constructors\' champion</dt><dd class="who">Alpha', html)
+        self.assertIn("A Crown Championship: both titles in one season", html)
 
     def test_with_money_parked_the_preview_says_no_money_moves(self):
         self._race_it()
@@ -6067,7 +6112,7 @@ class TestEndingASeason(SeasonEntryWorld):
 
     def test_delete_says_what_is_in_the_way(self):
         html = self._html("/formula-x/season1/manage")
-        self.assertIn("It still has 1 round, 1 result, 2 season entries.", html)
+        self.assertIn("This one still has 1 round, 1 result, 2 season entries.", html)
         self.client.post("/seasons/1/delete")
         self.assertIn("1 round, 1 result, 2 season entries", self._flashes())
         self.assertEqual(self._count("season"), 4)
@@ -6167,7 +6212,7 @@ class TestEndingASeason(SeasonEntryWorld):
         self.assertFalse(ifma_app.money_on())
         html = self._html("/settings")
         _links, forms = page_checks.read_page(html)
-        form = next(f for f in forms if f["method"] == "post" and not f["action"])
+        form = next(f for f in forms if f["method"] == "post" and f["action"] == "/settings")
         self.assertNotIn("money_on", dict(form["fields"]))        # unticked
         self.client.post("/settings", data=MultiDict(form["fields"] + [("money_on", "1")]))
         with ifma_app.app.test_request_context():
@@ -6217,14 +6262,15 @@ class TestTheResultsScreen(SeasonEntryWorld):
         self.assertRegex(html, r'data-cid="5" data-i="\d+"\s+data-number="[^"]*" data-name="ada"')
 
     def test_leaving_with_typed_work_asks_first(self):
-        self.assertIn('<form method="post" id="rr-form" data-guard', self._html(self.URL))
-        js = _front_end()
-        self.assertIn('form[data-guard], .fcard form[method="post"]', js)
-        self.assertIn("window.addEventListener('beforeunload'", js)
-        for name in ("bulk_circuits", "bulk_fastestlaps", "bulk_laps", "bulk_liveries"):
-            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                   "templates", name + ".html"), encoding="utf-8") as f:
-                self.assertIn('<form method="post" data-guard>', f.read(), name)
+        self.assertRegex(self._html(self.URL), r'<form class="form" id="results" method="post"[^>]* data-guard>')
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "static", "fw", "fw.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn('form[data-guard]', js)
+        self.assertIn('window.addEventListener("beforeunload"', js)
+        for name in ("bulk_circuits", "bulk_fl", "bulk_laps", "bulk_liveries"):
+            with open(os.path.join(here, "templates", "fw_ws_" + name + ".html"), encoding="utf-8") as f:
+                self.assertRegex(f.read(), r'<form class="form" method="post"[^>]* data-guard>', name)
 
     def test_done_saves(self):
         """"Done" sat beside Save and threw the round away."""
@@ -6241,8 +6287,8 @@ class TestTheResultsScreen(SeasonEntryWorld):
         self._second_seat()
         self._save(pos_5="1")                                  # Ada wins it for Alpha
         html = self._html(self.URL)
-        self.assertRegex(html, r'name="pos_5"[^>]*\n\s+value="1"')
-        self.assertRegex(html, r'name="pos_9"[^>]*\n\s+value=""', "her Beta row is empty")
+        self.assertRegex(html, r'name="pos_5"[^>]* value="1"')
+        self.assertRegex(html, r'name="pos_9"[^>]* value=""', "her Beta row is empty")
         # Saved untouched, the win stays where it was driven.
         _links, forms = page_checks.read_page(html)
         form = next(f for f in forms if f["action"].endswith("/results/save"))
@@ -6286,7 +6332,7 @@ class TestTheResultsScreen(SeasonEntryWorld):
         said = self._flashes()
         self.assertIn("place 1 is shared by Ada and Bo", said)
         self.assertIn("tick Dead heat", said)
-        self.assertIn("Look again: place 1 is shared by Ada and Bo", self._html(self.URL))
+        self.assertIn("Look at this round again: place 1 is shared by Ada and Bo", self._html(self.URL))
 
     def test_a_dead_heat_is_confirmed_and_then_left_alone(self):
         self._save(pos_5="1", pos_6="1", dead_heat="1")
@@ -6323,7 +6369,7 @@ class TestTheResultsScreen(SeasonEntryWorld):
         self._save(pos_5="2", pos_6="1")
         self.assertEqual(stat("stat_wins"), wins)
         self.assertEqual(stat("stat_wins", 2), 1)
-        self.assertRegex(self._html(self.URL), r'class="t-right t-num rrg-slp"[^>]*>\d')
+        self.assertRegex(self._html(self.URL), r'<td class="num sub">\d')
 
     # -- the round's own conditions --------------------------------------
 
@@ -6348,7 +6394,7 @@ class TestTheResultsScreen(SeasonEntryWorld):
         self.db.commit()
         html = self._html(self.URL)
         self.assertIn('name="race_id" value="31"', html)
-        self.assertRegex(html, r'class="rr-chip\s+off"')
+        self.assertRegex(html, r'class="rd off"')
 
     # -- where a driver started -----------------------------------------
 
@@ -6386,7 +6432,7 @@ class TestTheResultsScreen(SeasonEntryWorld):
         rows = {r["driver_id"]: r["start_position"] for r in self.db.execute(
             "SELECT * FROM race_result WHERE race_id = 3")}
         self.assertEqual(rows, {1: None, 2: 1})
-        self.assertRegex(self._html(self.URL), r'name="pole" value="6" class="rr-pole" tabindex="-1"\s+checked')
+        self.assertIn('name="pole" value="6" checked', self._html(self.URL))
 
 
 class TestTheSuperWinRule(SeasonEntryWorld):

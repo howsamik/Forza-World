@@ -226,3 +226,15 @@
   <select class="in" name="time_of_day"><option value="">Not recorded</option>
     {% for key, label, icon in TIMES %}{% if key != 'unknown' %}<option value="{{ label }}"{% if key == tnow %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select></label>
 {%- endmacro %}
+
+{# The seasons to choose between on a page that works one season at a time.
+   A number after a name is how many of its rounds still lack what the page enters. #}
+{% macro seasonpick(seasons, season_id, endpoint) -%}
+<nav class="rounds" aria-label="Seasons">
+  {% for s in seasons %}
+  <a class="rd{% if s.id == season_id %} on{% endif %}{% if not s.missing %} done{% endif %}" href="{{ url_for(endpoint, season_id=s.id) }}"
+     title="{{ s.champ_name }} season {{ s.season_number }}{% if s.missing %}, {{ s.missing }} to do{% endif %}"{% if s.id == season_id %} aria-current="page"{% endif %}>
+    <b>{{ s.season_number }}</b><span>{{ s.champ_name }}{% if s.missing %} · {{ s.missing }}{% endif %}</span></a>
+  {% endfor %}
+</nav>
+{%- endmacro %}

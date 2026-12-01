@@ -1,0 +1,36 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}bulk{% endblock %}
+{% block title %}Liveries · Bulk entry · Forza World{% endblock %}
+{% block main %}
+{{ f.head('Liveries', url_for('bulk_index'), 'Bulk entry', 'One row for each name a constructor raced under. Saving writes the colours to every season that name covers. An empty field stays unset.') }}
+<form class="form" method="post" action="{{ url_for('bulk_liveries') }}" data-guard>
+  <section class="panel" aria-labelledby="h-l">
+    <div class="panel-head"><h2 id="h-l">Every team name</h2>{{ f.find('a team', rows|length) }}</div>
+    {% if rows %}
+    <div class="scroll">
+    <table class="t">
+      <thead><tr><th>Constructor</th><th>Raced as</th><th>Seasons</th><th>Main colour</th><th>Second colour</th><th>Accent</th></tr></thead>
+      <tbody id="rows">
+        {% for r in rows %}
+        <tr>
+          <td><a class="row-a" href="{{ url_for('edit_franchise', fid=r.fid) }}">{{ r.lineage }}</a></td>
+          <td>{{ r.entry }}</td>
+          <td class="sub">{% for sp in r.spans %}{{ sp.champ }} {{ sp.first }}{% if sp.last != sp.first %} to {{ sp.last }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% if r.filled %} <span class="dim">({{ r.filled }} of {{ r.seasons }} set)</span>{% endif %}</td>
+          {% for k, what in (('cp', 'Main colour'), ('cs', 'Second colour'), ('ca', 'Accent')) %}
+          {% set v = r.stored[k] %}
+          <td><span class="swatch-in" data-colour>
+            <input type="color" value="{{ v if v and v.startswith('#') and v|length == 7 else '#8a929c' }}" aria-label="{{ what }} of {{ r.entry }}, picker" tabindex="-1">
+            <input class="in" type="text" name="{{ k }}_{{ r.ident }}" value="{{ v or '' }}" placeholder="Not set" maxlength="7" autocomplete="off" spellcheck="false" aria-label="{{ what }} of {{ r.entry }}" style="width:104px">
+          </span></td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}<p class="empty">No team has been entered in a season yet.</p>{% endif %}
+  </section>
+  {{ f.bar('Save the liveries', url_for('bulk_index'), 'Back to bulk entry') }}
+</form>
+{% endblock %}

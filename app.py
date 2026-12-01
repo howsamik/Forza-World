@@ -1843,8 +1843,8 @@ def index():
 
 @app.route("/entry")
 def entry():
-    """Hub page linking to all entity management pages."""
-    return render_template("entry.html")
+    """The 1.6 quick-entry hub, forwarded: the Workshop is that page now."""
+    return redirect(url_for("fw.workshop"))
 
 
 # ---------------------------------------------------------------------------
@@ -2437,7 +2437,7 @@ def export_index():
     for name in _table_names(db):
         tables.append((name, db.execute("SELECT COUNT(*) FROM %s" % name).fetchone()[0]))
     size = os.path.getsize(DATABASE_PATH) if os.path.exists(DATABASE_PATH) else 0
-    return render_template("export.html", tables=tables, db_size=size,
+    return render_template("fw_ws_export.html", tables=tables, db_size=size,
                            db_path=DATABASE_PATH)
 
 
@@ -2838,7 +2838,7 @@ def health_checks():
 def data_health():
     """What is missing, what contradicts itself, and where to fix it."""
     groups = health_checks()
-    return render_template("health.html", groups=groups,
+    return render_template("fw_ws_health.html", groups=groups,
                            contradictions=sum(c[1] for c in groups[0][3]),
                            rulings=sum(c[1] for c in groups[1][3]))
 
@@ -2891,7 +2891,7 @@ def health_records():
     sources = db.execute("SELECT source, COUNT(*) AS n FROM recorded_figure "
                          "GROUP BY source ORDER BY source").fetchall()
     return render_template(
-        "health_records.html",
+        "fw_ws_records.html",
         kinds=[(k, title, blurb, [r for r in rows if r["kind"] == k])
                for k, title, blurb in RECORD_KINDS],
         total=len(rows), sources=sources, source_names=SOURCE_NAMES)
@@ -3130,7 +3130,7 @@ def _bulk_gaps(db):
 @app.route("/bulk")
 def bulk_index():
     """Where to go to fill something in across the board."""
-    return render_template("bulk.html", gaps=_bulk_gaps(get_flask_db()))
+    return render_template("fw_ws_bulk.html", gaps=_bulk_gaps(get_flask_db()))
 
 
 @app.route("/bulk/fastestlaps", methods=["GET", "POST"])
@@ -3233,7 +3233,7 @@ def bulk_fastest_laps():
                 "invented": bool(holder and holder["invented"]),
             })
     current = next((s for s in seasons if s["id"] == season_id), None)
-    return render_template("bulk_fastestlaps.html", seasons=seasons, rounds=rounds,
+    return render_template("fw_ws_bulk_fl.html", seasons=seasons, rounds=rounds,
                            season_id=season_id, current=current,
                            current_fl_on=season_scoring(season_id)[0] if current else False)
 
@@ -3305,7 +3305,7 @@ def bulk_liveries():
                 "filled": seasons["set_n"] or 0,
                 "cp": e["cp"], "stored": e["stored"],
             })
-    return render_template("bulk_liveries.html", rows=rows)
+    return render_template("fw_ws_bulk_liveries.html", rows=rows)
 
 
 @app.route("/bulk/circuits", methods=["GET", "POST"])
@@ -3338,7 +3338,7 @@ def bulk_circuits():
         flash("Circuit specs saved — %d circuits updated." % n, "ok")
         return redirect(url_for("bulk_circuits"))
     circuits = db.execute("SELECT * FROM circuit ORDER BY name").fetchall()
-    return render_template("bulk_circuits.html", circuits=circuits)
+    return render_template("fw_ws_bulk_circuits.html", circuits=circuits)
 
 
 @app.route("/bulk/laps", methods=["GET", "POST"])
@@ -3378,7 +3378,7 @@ def bulk_laps():
         WHERE race.season_id = ? ORDER BY race.round_number
     """, (season_id,)).fetchall() if season_id else []
     current = next((s for s in seasons if s["id"] == season_id), None)
-    return render_template("bulk_laps.html", seasons=seasons, races=races,
+    return render_template("fw_ws_bulk_laps.html", seasons=seasons, races=races,
                            season_id=season_id, current=current)
 
 
@@ -4957,8 +4957,18 @@ def season_manage(champ, n):
         "ORDER BY id DESC LIMIT 1", (sid,)).fetchone()
     undo = json.loads(close["record"]) if close else None
     live = [r for r in rounds if not r["is_cancelled"]]
+    # The grid of the season before can be carried in until a result is in.
+    carry_left, prev = 0, None
+    if not season_has_raced(sid):
+        prev, _next = season_neighbours(sid, season["champ_id"])
+        if prev is not None:
+            carry_left = db.execute(
+                "SELECT COUNT(*) FROM team_entry WHERE season_id = ? AND franchise_id NOT IN "
+                "(SELECT franchise_id FROM team_entry WHERE season_id = ?)",
+                (prev["id"], sid)).fetchone()[0]
     return render_template(
-        "season_manage.html", season=season, rounds=rounds, by_n=by_n, span=span,
+        "fw_ws_desk.html", carry_left=carry_left, prev=prev,
+        season=season, rounds=rounds, by_n=by_n, span=span,
         highest=highest, close=close, undo=undo,
         raced=sum(1 for r in live if r["results"]), live=len(live),
         entries=db.execute("SELECT COUNT(*) FROM team_entry WHERE season_id = ?",
@@ -4981,7 +4991,7 @@ def season_end_page(champ, n):
         return redirect(url_for("season_manage", sid=sid))
     missing = season_end_missing(db, sid)
     return render_template(
-        "season_end.html", season=season, missing=missing,
+        "fw_ws_season_end.html", season=season, missing=missing,
         stop=any(m["level"] == "stop" for m in missing),
         plan=season_end_preview(sid), money=money_on())
 
@@ -6999,7 +7009,7 @@ def _carry_page(db, season, prev, posted=None):
             for d in r["drivers"]:
                 d["on"] = d["contract"] in signing and not d["blocked"]
     return render_template(
-        "carry_grid.html", season=season, prev=prev, rows=rows, already=already,
+        "fw_ws_carry.html", season=season, prev=prev, rows=rows, already=already,
         manufacturers=db.execute("SELECT id, name FROM manufacturer ORDER BY name").fetchall())
 
 
@@ -7587,7 +7597,7 @@ def season_results(champ, n):
 
     circuits = db.execute(
         "SELECT id, name, gp_tag FROM circuit ORDER BY name COLLATE NOCASE").fetchall()
-    return render_template("season_results.html", season=season, rounds=rounds,
+    return render_template("fw_ws_results.html", season=season, rounds=rounds,
                            race=race, grid=grid, next_round=next_round,
                            circuits=circuits, penalties=penalty_kinds(),
                            threshold=penalty_threshold(sid),
@@ -8420,19 +8430,7 @@ def settings():
         # rather than leaving a tier unlabelled.
         for _t, key, fallback, _c in FRANCHISE_TIERS + STAFF_TIERS:
             set_setting(key, (request.form.get(key, "") or "").strip() or fallback)
-        # Dashboard presentation. The wallpaper must name a file that is
-        # actually there, so a deleted image cannot leave a broken page.
-        wanted = (request.form.get("dash_wallpaper", "") or "").strip()
-        set_setting("dash_wallpaper",
-                    wanted if any(w["file"] == wanted for w in wallpapers()) else "")
-        motion = request.form.get("dash_motion", "drift")
-        set_setting("dash_motion",
-                    motion if motion in {k for k, _l, _d in DASH_MOTION} else "drift")
-        set_setting("dash_borders", "1" if request.form.get("dash_borders") else "0")
         set_setting("money_on", "1" if request.form.get("money_on") else "0")
-        nw = (request.form.get("news_wallpaper", "") or "").strip()
-        set_setting("news_wallpaper",
-                    nw if any(w["file"] == nw for w in wallpapers()) else "")
         db.commit()
         flash("Settings saved.", "ok")
         return redirect(url_for("settings"))
@@ -8453,7 +8451,7 @@ def settings():
         "SELECT penalty_kind_id, COUNT(*) AS c FROM race_result "
         "WHERE penalty_kind_id IS NOT NULL GROUP BY penalty_kind_id").fetchall()}
 
-    return render_template("settings.html", values=get_all_settings(),
+    return render_template("fw_ws_settings.html", values=get_all_settings(),
                            league_rules=league_rules(),
                            franchise_tiers=FRANCHISE_TIERS,
                            staff_tiers=STAFF_TIERS,

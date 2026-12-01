@@ -146,6 +146,13 @@
   });
 
   /* ---- a list's own filter box: hides the rows that do not hold the words ---- */
+  // A long form that has been typed into asks before the page is left.
+  Array.prototype.forEach.call(document.querySelectorAll("form[data-guard]"), function (form) {
+    var dirty = false;
+    form.addEventListener("input", function () { dirty = true; });
+    form.addEventListener("submit", function () { dirty = false; });
+    window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+  });
   // A livery already worn fills the three colour fields of its form.
   document.addEventListener("click", function (ev) {
     var b = ev.target.closest && ev.target.closest("button[data-fill]");

@@ -1,0 +1,119 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}seasons{% endblock %}
+{% set label = season.champ_name ~ ', season ' ~ season.season_number %}
+{% set here = url_for('season_manage', sid=season.id) %}
+{% set grid = fwd.entries_by_season().get(season.id, [])|sort(attribute='name') %}
+{% block title %}{{ label }}, the desk · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head(label, url_for('fw.seasons'), 'Seasons', season.year_name ~ '. ' ~ ('Finished' if season.is_completed else 'Running') ~ ': ' ~ live ~ (' round' if live == 1 else ' rounds') ~ ', ' ~ raced ~ ' with results' ~ ((', ' ~ (rounds|length - live) ~ ' cancelled') if rounds|length > live else '') ~ '; ' ~ entries ~ (' constructor' if entries == 1 else ' constructors') ~ ' entered.') }}
+<p class="acts" style="margin-bottom:var(--s5)">
+  <a class="btn" href="{{ url_for('season_results', sid=season.id) }}">Enter results</a>
+  <a class="btn btn-quiet" href="{{ url_for('edit_season', sid=season.id) }}">Rules, car and dates</a>
+  <a class="btn btn-quiet" href="{{ url_for('season_detail', sid=season.id) }}">Open its page</a>
+</p>
+
+<section class="panel" id="grid" aria-labelledby="h-grid">
+  <div class="panel-head"><h2 id="h-grid">Constructors entered</h2>
+    <span class="acts">
+      {% if carry_left and prev %}<a class="btn btn-sm" href="{{ url_for('carry_grid', sid=season.id) }}">Carry the grid from season {{ prev.season_number }}</a>{% endif %}
+      <a class="btn btn-quiet btn-sm" href="{{ url_for('new_team', season_id=season.id, back=here) }}">Enter a constructor</a></span></div>
+  {% if grid %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Team</th><th>Engine</th><th>Car</th><th>Drivers</th><th><span class="vh">Change</span></th></tr></thead>
+    <tbody>
+      {% for te in grid %}
+      <tr>
+        <td>{{ m.chip(te) }}<a class="row-a" href="{{ url_for('edit_team', tid=te.id, back=here) }}">{{ te.name }}</a></td>
+        <td class="sub">{{ te.maker or '' }}{% if te.engine %} {{ te.engine }}{% endif %}</td>
+        <td class="sub">{{ te.car or '' }}</td>
+        <td class="sub">{% for c in fwd.lineup_of(te.id) %}{{ c.full_name }}{% if not loop.last %}, {% endif %}{% else %}Nobody signed{% endfor %}</td>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('list_contracts', team_entry_id=te.id, back=here) }}">Sign a driver</a>
+          <a class="btn btn-quiet btn-sm" href="{{ url_for('edit_team', tid=te.id, back=here) }}">Edit</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">No constructor is entered yet.{% if carry_left and prev %} The {{ carry_left }} that raced season {{ prev.season_number }} can be carried in at once, with their drivers.{% endif %}</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="calendar" aria-labelledby="h-cal">
+  <div class="panel-head"><h2 id="h-cal">Calendar</h2>
+    <form class="inline-form" method="get" action="{{ here }}#calendar">
+      <label class="dim" for="cal-n">Rows to show</label>
+      <input class="in" id="cal-n" type="number" name="rounds" min="{{ highest or 1 }}" max="99" value="{{ span }}" style="width:80px">
+      <button class="btn btn-quiet btn-sm" type="submit">Show</button>
+    </form></div>
+  <p class="f-h">One row to a round. Choose a circuit on an empty row to add that round, change one to move it, empty one to remove a round with no result. A round that was on the calendar and never run is marked cancelled.</p>
+  <form class="form" method="post" action="{{ url_for('save_season_calendar', sid=season.id) }}" style="margin-top:var(--s4)">
+    <input type="hidden" name="span" value="{{ span }}">
+    {% if span %}
+    <div class="scroll">
+    <table class="t">
+      <thead><tr><th class="pos">Round</th><th>Circuit</th><th class="num">Results</th><th>Never run</th><th><span class="vh">Change</span></th></tr></thead>
+      <tbody>
+        {% for n in range(1, span + 1) %}
+        {% set r = by_n.get(n) %}
+        <tr>
+          <td class="pos">{{ n }}</td>
+          <td><select class="in" name="circuit_{{ n }}" aria-label="Circuit of round {{ n }}" style="min-width:260px">
+              <option value="">{{ 'Remove this round' if r else 'No round' }}</option>
+              {% for c in circuits %}<option value="{{ c.id }}"{% if r and r.circuit_id == c.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></td>
+          <td class="num">{{ r.results if r and r.results else '' }}</td>
+          <td>{% if r %}<label class="check"><input type="checkbox" name="cancel_{{ n }}" value="1"{% if r.is_cancelled %} checked{% endif %}{% if r.results %} disabled{% endif %} aria-label="Round {{ n }} was cancelled"><span><span class="check-l">Cancelled</span></span></label>{% endif %}</td>
+          <td class="acts-cell">{% if r %}<a class="btn btn-quiet btn-sm" href="{{ url_for('edit_race', rid=r.id) }}">Laps and weather</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="empty">No round yet. Raise "Rows to show" and choose a circuit for each.</p>
+    {% endif %}
+    <div class="form-bar plain"><button class="btn" type="submit">Save the calendar</button><span class="dim">Rows you do not touch change nothing.</span></div>
+  </form>
+</section>
+
+{% if not season.is_completed %}
+<section class="panel" id="end" aria-labelledby="h-end">
+  <div class="panel-head"><h2 id="h-end">End the season</h2></div>
+  <p class="f-h">Ending marks it finished, which is what gives it champions, and rebuilds every total that depends on it. You see each value it will change before anything changes.</p>
+  {% for mi in missing %}
+  <p class="note-line{% if mi.level == 'stop' %} warn{% endif %}"><b>{{ 'Not ready.' if mi.level == 'stop' else 'Worth a look.' }}</b> {{ mi.text }}</p>
+  {% else %}
+  <p class="note-line">Nothing is missing: every round on the calendar has results, and each has a winner.</p>
+  {% endfor %}
+  <div class="form-bar plain" style="margin-top:var(--s4)"><a class="btn" href="{{ url_for('season_end_page', sid=season.id) }}">See what ending it will change</a></div>
+</section>
+{% else %}
+<section class="panel" id="end" aria-labelledby="h-end">
+  <div class="panel-head"><h2 id="h-end">Re-open the season</h2></div>
+  <p class="f-h">It becomes a running season again: its results can change the standings and it can be ended once more. Until then it has no champions.</p>
+  {% if close %}
+  <p class="note-line">Ended here on {{ close.closed_at[:16] }}{% if close.money_on %}, with the money rules on{% endif %}. Re-opening puts back what that changed:
+    {{ m.plural(undo.budgets|length, 'budget') }}, {{ m.plural(undo['values']|length, 'driver value') }}, {{ m.plural(undo.loans_repaid|length, 'repaid loan') }}, {{ m.plural(undo.loans_made|length, 'emergency loan') }}.
+    Career totals, title counts and licence points are rebuilt from the results.{% if close.snapshot %} A snapshot from just before it ended is kept as {{ close.snapshot }}.{% endif %}</p>
+  {% else %}
+  <p class="note-line">This season was marked finished by the import and never ended here, so there is nothing to put back: re-opening only clears the mark.</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('reopen_season', sid=season.id) }}" style="margin-top:var(--s4)"
+        data-confirm="Re-open {{ label }}? It will have no champions until it is ended again." data-confirm-yes="Re-open it">
+    <button class="btn btn-quiet" type="submit">Re-open season {{ season.season_number }}</button>
+  </form>
+</section>
+{% endif %}
+
+{% if blockers %}
+<section class="panel danger" aria-label="Delete this season">
+  <div><h2>Delete this season</h2>
+    <p class="f-h">Only an empty season can be deleted. This one still has {{ blockers|join(', ') }}.</p></div>
+</section>
+{% else %}
+{{ f.remove(url_for('delete_season', sid=season.id), 'Delete this season', 'Delete ' ~ label ~ '? It is empty, and this cannot be undone.', 'It is empty: no rounds, entries, results or stories. This is for a season made by mistake.') }}
+{% endif %}
+{% endblock %}

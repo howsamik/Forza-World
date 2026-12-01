@@ -1,0 +1,71 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}seasons{% endblock %}
+{% set label = season.champ_name ~ ', season ' ~ season.season_number %}
+{% set ch = plan.changes %}
+{% macro moves(rows, kind='plain') %}<ul class="moves">{% for _i, name, was, now in rows %}<li>{{ name }} <b>{% if kind == 'career' %}{{ was[1] }} to {{ now[1] }} wins, {{ was[2] }} to {{ now[2] }} podiums{% elif kind == 'lineage' %}{{ was[0] }} to {{ now[0] }} wins, {{ was[2] }} to {{ m.plural(now[2], 'title') }}{% elif kind == 'money' %}{{ was|money }} to {{ now|money }}{% else %}{{ was }} to {{ now }}{% endif %}</b></li>{% endfor %}</ul>{% endmacro %}
+{% block title %}End {{ label }} · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head('End season ' ~ season.season_number, url_for('season_manage', sid=season.id), 'The season desk', label ~ ', ' ~ season.year_name ~ '. Nothing has been changed yet: this page lists what the button at the bottom does.') }}
+
+<section class="panel" aria-labelledby="h-miss">
+  <div class="panel-head"><h2 id="h-miss">What is missing</h2><span class="dim">A season can be ended with gaps. It cannot be ended by accident.</span></div>
+  {% for mi in missing %}
+  <p class="note-line{% if mi.level == 'stop' %} warn{% endif %}"><b>{{ 'Not ready.' if mi.level == 'stop' else 'Worth a look.' }}</b> {{ mi.text }}</p>
+  {% else %}
+  <p class="note-line">Nothing: every round on the calendar has results, and each has a winner.</p>
+  {% endfor %}
+</section>
+
+<section class="panel" aria-labelledby="h-champ">
+  <div class="panel-head"><h2 id="h-champ">Champions</h2><span class="dim">As the tables stand.</span></div>
+  <dl class="kv">
+    <dt>Drivers' champion</dt><dd class="who">{{ plan.titles.wdc or 'Nobody' }}</dd>
+    <dt>Constructors' champion</dt><dd class="who">{{ plan.titles.wcc or 'Nobody' }}{% if plan.titles.crown %} <span class="sub">A Crown Championship: both titles in one season.</span>{% endif %}</dd>
+  </dl>
+</section>
+
+<section class="panel" aria-labelledby="h-change">
+  <div class="panel-head"><h2 id="h-change">What ending it will change</h2><span class="dim">Every stored value that moves, as it is now and as it will be.</span></div>
+  {% set own = ch.licence|selectattr(0, 'in', plan.in_season)|list %}
+  {% set stale = ch.licence|rejectattr(0, 'in', plan.in_season)|list %}
+  <dl class="changes">
+    <div><dt>The season is marked finished</dt><dd>From then on it has champions, and its final places pay their licence points.</dd></div>
+    <div><dt>Licence points: {{ m.plural(own|length, 'driver') }} of this season</dt>
+      <dd>{% if own %}What their final places pay.{{ moves(own) }}{% else %}Nobody's total moves.{% endif %}</dd></div>
+    {% if stale %}
+    <div><dt>Also brought up to date: {{ m.plural(stale|length, 'licence total') }}</dt>
+      <dd>Drivers outside this season whose stored total no longer matched their results. Every licence is rebuilt from the results when a season ends.{{ moves(stale) }}</dd></div>
+    {% endif %}
+    <div><dt>Career totals: {{ m.plural(ch.career|length, 'driver') }}</dt>
+      <dd>{% if ch.career %}Rebuilt from their results: starts, wins, podiums, retirements.{{ moves(ch.career, 'career') }}{% else %}They already agree with the results.{% endif %}</dd></div>
+    <div><dt>Constructors' totals: {{ m.plural(ch.lineages|length, 'constructor') }}</dt>
+      <dd>{% if ch.lineages %}{{ moves(ch.lineages, 'lineage') }}{% else %}They already agree with the results.{% endif %}</dd></div>
+    {% if money %}
+    <div><dt>Budgets: {{ m.plural(ch.budgets|length, 'season entry', 'season entries') }}</dt>
+      <dd>{% if ch.budgets %}Sponsor income in; earlier loans, salaries and value shortfalls out; the prize to the champion.{{ moves(ch.budgets, 'money') }}{% else %}No budget moves.{% endif %}</dd></div>
+    <div><dt>Driver values: {{ ch['values']|length }}</dt>
+      <dd>{% if ch['values'] %}Raised to the 1.5M floor, paid for by the team.{{ moves(ch['values'], 'money') }}{% else %}Nobody is below the floor.{% endif %}</dd></div>
+    <div><dt>Loans: {{ ch.loans_repaid|length }} repaid, {{ m.plural(ch.loans_made|length, 'emergency loan') }} made</dt>
+      <dd>An emergency loan clears a budget left below zero.</dd></div>
+    {% else %}
+    <div><dt>No money moves</dt><dd>The money rules are switched off, so no budget, salary, loan, prize or driver value is touched. <a href="{{ url_for('settings') }}#money">That is a switch in Settings</a>.</dd></div>
+    {% endif %}
+    <div><dt>Nothing is filed in the newsroom</dt><dd>The stories are yours to write.</dd></div>
+  </dl>
+</section>
+
+<section class="panel" aria-labelledby="h-do">
+  <div class="panel-head"><h2 id="h-do">End it</h2><span class="dim">A snapshot of the database is taken first. The desk can re-open the season afterwards.</span></div>
+  <form class="form" method="post" action="{{ url_for('end_season', sid=season.id) }}">
+    {% if stop %}
+    <div class="fgrid">{{ f.text('confirm', 'Type END to end it as it is', hint='It is not ready (see the top of this page), so the app asks in words.', placeholder='END', attrs='autocomplete="off"') }}</div>
+    {% endif %}
+    <div class="form-bar plain">
+      <button class="btn" type="submit">End season {{ season.season_number }}</button>
+      <a class="btn btn-quiet" href="{{ url_for('season_manage', sid=season.id) }}">Not yet</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

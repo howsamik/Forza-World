@@ -1,0 +1,43 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}bulk{% endblock %}
+{% block title %}Fastest laps · Bulk entry · Forza World{% endblock %}
+{% block main %}
+{{ f.head('Fastest laps', url_for('bulk_index'), 'Bulk entry', 'One choice to a round, one save to a season. Each list holds the drivers who were classified in that round, in the order they finished.') }}
+{{ f.seasonpick(seasons, season_id, 'bulk_fastest_laps') }}
+{% if rounds %}
+<form class="form" method="post" action="{{ url_for('bulk_fastest_laps', season_id=season_id) }}" data-guard>
+  <input type="hidden" name="season_id" value="{{ season_id }}">
+  <section class="panel" aria-labelledby="h-fl">
+    <div class="panel-head"><h2 id="h-fl">{{ current.champ_name }}, season {{ current.season_number }}</h2>
+      <span class="dim">{{ current.missing }} of {{ current.rounds }} without one{% if not current_fl_on %}. This season gives no point for it{% endif %}</span></div>
+    {% if current.invented %}
+    <p class="note-line warn">{{ current.invented }} of these {{ 'was' if current.invented == 1 else 'were' }} invented as a stand-in, not taken from a result. Choosing a driver for the round, even the same one, makes it a real entry.</p>
+    {% endif %}
+    <div class="scroll">
+    <table class="t">
+      <thead><tr><th class="pos">Round</th><th>Circuit</th><th>Fastest lap</th></tr></thead>
+      <tbody>
+        {% for r in rounds %}
+        <tr>
+          <td class="pos">{{ r.n }}</td>
+          <td class="who">{{ r.circuit }}{% if r.invented %} <span class="state">Invented</span>{% endif %}</td>
+          <td>{% if r.finishers %}
+            <select class="in" name="fl_{{ r.id }}" aria-label="Fastest lap of round {{ r.n }}" style="min-width:300px">
+              <option value="">None recorded</option>
+              {% for d in r.finishers %}<option value="{{ d.driver_id }}"{% if d.driver_id == r.holder %} selected{% endif %}>{{ d.finish_position }}. {{ d.full_name }} ({{ d.entry_name or d.team_name }})</option>{% endfor %}
+            </select>
+            {% else %}<span class="dim">Nobody is classified in this round.</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="f-h">Choosing a driver takes the lap from whoever held it: a round has one fastest lap.</p>
+  </section>
+  {{ f.bar('Save season ' ~ current.season_number, url_for('bulk_index'), 'Back to bulk entry') }}
+</form>
+{% else %}
+<section class="panel"><p class="empty">{% if seasons %}This season has no round with a result.{% else %}No season has a result yet.{% endif %}</p></section>
+{% endif %}
+{% endblock %}
