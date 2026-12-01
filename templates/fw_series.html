@@ -1,0 +1,95 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}{{ series.name }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  <h1>{{ series.name }}</h1>
+  <p class="lede">{{ series.blurb }}
+    <b>{{ m.plural(facts.seasons, 'season') }}</b>, <b>{{ m.plural(facts.rounds, 'round') }}</b> on {{ m.plural(facts.circuits, 'circuit') }},
+    {{ m.plural(facts.drivers, 'driver') }} and {{ m.plural(facts.constructors, 'constructor') }}.</p>
+  {% set done = roll|selectattr('wdc')|list %}
+  {% set running = roll|rejectattr('season.done')|list %}
+  <div class="champs">
+    {% if done %}{% set r = done[-1] %}
+    <div><span class="label">Champion, season {{ r.season.n }}</span>{{ m.plate(r.wdc_te, r.no) }}{{ m.who(r.wdc, series.slug) }}</div>
+    {% if r.wcc %}<div><span class="label">Constructors</span>{{ m.nameplate(r.wcc, r.wcc.name, url_for('fw.constructor', slug=series.slug, fid=r.wcc.franchise_id)) }}</div>{% endif %}
+    {% endif %}
+    {% if running %}{% set o = running[-1].season %}
+    <div><span class="label">Running</span><a class="who" href="{{ url_for('fw.season', slug=series.slug, n=o.n) }}">Season {{ o.n }}</a>
+      <span class="dim">{% if o.rounds %}{{ m.plural(o.rounds, 'round') }} on the calendar{% else %}no round on the calendar yet{% endif %}</span></div>
+    {% endif %}
+  </div>
+</header>
+
+<section class="panel" aria-labelledby="h-grid">
+  <div class="panel-head">
+    <h2 id="h-grid">Every constructor, every season</h2>
+    {{ m.sortbar(sort, 'fw.series', series.slug) }}
+  </div>
+  {{ m.hgrid(grid, series, 'c', (('titles', 'Titles'), ('wins', 'Wins'))) }}
+  <div class="key">
+    <span><i class="hc" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>4</b></i> Place in the constructors' championship, in that season's colours</span>
+    <span><i class="hc champ" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>1</b></i> Champion</span>
+    <span><i class="hc champ crown" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>1</b></i> Both titles in one season</span>
+    <span><i>Italic</i> no longer racing</span>
+  </div>
+</section>
+
+<div class="cols">
+  <section class="panel" aria-labelledby="h-roll">
+    <div class="panel-head"><h2 id="h-roll">Champions</h2></div>
+    <div class="scroll">
+    <table class="t">
+      <thead><tr><th class="pos">Season</th><th>Year</th><th colspan="2">Drivers' champion</th><th>Team</th><th class="num">Won by</th><th>Constructors' champion</th></tr></thead>
+      <tbody>
+        {% for r in roll|reverse %}
+        <tr>
+          <td class="pos"><a href="{{ url_for('fw.season', slug=series.slug, n=r.season.n) }}">{{ r.season.n }}</a></td>
+          <td class="sub">{{ r.season.year or '' }}</td>
+          {% if r.wdc %}
+          <td style="width:44px">{{ m.plate(r.wdc_te, r.no) }}</td>
+          <td>{{ m.who(r.wdc, series.slug) }}</td>
+          <td>{{ m.team(r.wdc_te, series.slug) }}</td>
+          <td class="num">{% if r.margin is not none %}{{ r.margin }}{% endif %}</td>
+          <td>{% if r.wcc %}{{ m.team(r.wcc, series.slug) }}{% endif %}</td>
+          {% elif r.leader %}
+          <td colspan="5" class="sub">Running. {{ m.who(r.leader, series.slug) }} leads.</td>
+          {% else %}
+          <td colspan="5" class="sub">{% if r.season.rounds %}Running.{% else %}Entered, no round run yet.{% endif %}</td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="note">Won by: the champion's lead in points over second place.</p>
+  </section>
+
+  <div class="stack">
+    <section class="panel" aria-labelledby="h-dw">
+      <div class="panel-head"><h2 id="h-dw">Most wins</h2><a class="crumb" href="{{ url_for('fw.records', slug=series.slug) }}">All records</a></div>
+      <table class="t">
+        <thead><tr><th>Driver</th><th class="num">Titles</th><th class="num">Wins</th><th class="num">Podiums</th><th class="num">Starts</th></tr></thead>
+        <tbody>
+          {% for d in leaders.driver_wins %}
+          <tr><td><a class="who" href="{{ url_for('fw.driver', slug=series.slug, did=d.id) }}">{{ d.name }}</a></td>
+              <td class="num">{{ d.titles or '' }}</td><td class="pts">{{ d.wins }}</td><td class="num">{{ d.podiums }}</td><td class="num">{{ d.starts }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    <section class="panel" aria-labelledby="h-cw">
+      <div class="panel-head"><h2 id="h-cw">Most successful constructors</h2></div>
+      <table class="t">
+        <thead><tr><th>Constructor</th><th class="num">Titles</th><th class="num">Wins</th><th class="num">Podiums</th><th class="num">Seasons</th></tr></thead>
+        <tbody>
+          {% for c in leaders.team_wins %}
+          <tr><td><a class="team" href="{{ url_for('fw.constructor', slug=series.slug, fid=c.id) }}">{{ m.chip(c.paint) }}<span>{{ c.name }}</span></a></td>
+              <td class="num">{{ c.titles or '' }}</td><td class="pts">{{ c.wins }}</td><td class="num">{{ c.podiums }}</td><td class="num">{{ c.seasons }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -4531,6 +4531,63 @@ class TestTheNewLookPilot(SeasonEntryWorld):
         self.assertEqual(tuple(row), ("#112233", None))
 
 
+class TestForzaWorld2(SeasonEntryWorld):
+    """The new front under /fw (the user, 2026-11-30). That every one of its
+    pages answers, on a small world and on an empty one, is the job of
+    TestEveryPageAnswers and TestAnEmptyWorldWorks: the walk starts at
+    every address without an argument, /fw/ among them."""
+
+    def test_settings_opens_the_new_front(self):
+        html = self._html("/settings")
+        self.assertIn('href="/fw/"', html)
+        self.assertNotIn("/dev/look/2?next=/settings", html)
+
+    def test_a_series_page_shows_its_grid_and_every_season(self):
+        import fw_data
+        with ifma_app.app.test_request_context("/"):
+            series = fw_data.all_series()
+        self.assertTrue(series)
+        s = series[0]
+        html = self._html("/fw/%s/" % s["slug"])
+        self.assertIn('class="hg hg-c"', html)
+        for se in s["seasons"]:
+            self.assertIn('href="/fw/%s/season/%d"' % (s["slug"], se["n"]), html)
+
+    def test_places_come_from_the_scoring_engine(self):
+        """The grid is not a second opinion: its place for a team is
+        constructor_ranks' place."""
+        import fw_data
+        with ifma_app.app.test_request_context("/"):
+            for s in fw_data.all_series():
+                for row in fw_data.constructor_grid(s):
+                    for n, cell in row["cells"].items():
+                        sid = next(x["id"] for x in s["seasons"] if x["n"] == n)
+                        ranks, _order = ifma_app.constructor_ranks(sid)
+                        if cell["rank"] is not None:
+                            self.assertEqual(cell["rank"], ranks[cell["te"]["id"]])
+
+    def test_the_search_index_lists_what_has_a_page(self):
+        rows = self.client.get("/fw/search.json").get_json()
+        kinds = {r["k"] for r in rows}
+        self.assertTrue({"Season", "Driver", "Constructor"} <= kinds, kinds)
+        for r in rows[:40]:
+            self.assertEqual(self.client.get(r["u"]).status_code, 200, r["u"])
+
+    def test_an_unknown_series_or_season_is_not_found(self):
+        self.assertEqual(self.client.get("/fw/no-such-series/").status_code, 404)
+        import fw_data
+        with ifma_app.app.test_request_context("/"):
+            slug = fw_data.all_series()[0]["slug"]
+        self.assertEqual(self.client.get("/fw/%s/season/999" % slug).status_code, 404)
+
+    def test_a_colour_that_is_not_a_colour_never_reaches_the_page(self):
+        import fw_data
+        self.assertEqual(fw_data.colour("red;background:url(x)"), fw_data.NO_COLOUR)
+        self.assertEqual(fw_data.colour("#DC0000"), "#DC0000")
+        self.assertEqual(fw_data.ink_on("#ffffff"), "#000000")
+        self.assertEqual(fw_data.ink_on("#004225"), "#ffffff")
+
+
 class TestTheSharedPieces(SeasonEntryWorld):
     """Built once, in the new look, for every page (plan 4C, merged)."""
 

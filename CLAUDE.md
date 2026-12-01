@@ -207,7 +207,7 @@ machine are out of scope unless the user has said yes to that thing.
 | `docs/penalties.md` | penalty points, the offence catalogue, thresholds, bans |
 | `docs/rules.md` | the rule catalogue, an era's preset, a season's departures, tracking switches |
 | `docs/pages.md` | a page, a list, a panel grid, an edit form, a URL, a filter, search |
-| `DESIGN.md` | the new look (Stage 4, 2.0): direction, tokens, rules, components |
+| `docs/forza-world-2.md` | anything under `/fw`, the new front (2.0): the idea, the rules of its look, its pages, its gaps. `DESIGN.md` is the look dropped on 2026-11-30 |
 | `docs/design.md` | the stylesheet as built to 1.6, a colour, a material, type, flags, fonts |
 | `docs/timeline.md` | `.tlx`, the timeline page, mini timelines, spells timelines |
 | `docs/data.md` | correcting stored data, importing, inventing a value, the newsroom's stories |
@@ -224,6 +224,7 @@ stops being true, correct it there the same day.
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
+**2026-11-30, the user:** no more data is asked of him; the work is the app. He dropped the charcoal-and-sand look of `DESIGN.md` whole ("it suits Loft") and asked for the app designed again from nothing: **Forza World 2.0, the new front, lives under `/fw`** (`fw_views.py`, `fw_data.py`, `templates/fw_*.html`, `static/fw/`), started that evening by Claude in chat. Read `docs/forza-world-2.md` before touching it; `ROADMAP.md` section 0 is the order of work. The 1.6 pages are the Workshop until rebuilt. The dropped look's files (`look2.css`, `*2.html`, `/dev/look`) wait for removal: build nothing on them. The same day every livery was filled (each with a `derived` `data_note`).
 **2026-11-19, the user:** the main technical role is **Technical Director** (an engineer is someone else); the app's face is
 **Forza World**; a developer switch between the looks, removed after 2.0. **2026-11-20:** 4C and 4D merged: pages move to the new look one by one. **2026-11-21:** the homepage stays the 1.6 one, in both looks.
 

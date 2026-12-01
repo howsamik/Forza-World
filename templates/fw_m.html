@@ -1,0 +1,100 @@
+{# The pieces every Forza World 2.0 page is built from. #}
+
+{% macro flag(code, size=16) %}{% if code %}{{ code|flagsvg(size) }}{% endif %}{% endmacro %}
+
+{# The number plate: a slanted block in the team's colour. The one shape
+   that says "a car" everywhere a driver or a place is shown. #}
+{% macro plate(te, text, cls='') -%}
+<span class="plate {{ cls }}" style="--c:{{ te.cp if te else '#8a929c' }};--i:{{ te.ink if te else '#000000' }}"><b>{{ text if text is not none else '' }}</b></span>
+{%- endmacro %}
+
+{# A team's colours as a small block: the primary, with the secondary under it. #}
+{% macro chip(te) -%}
+{% if te %}<i class="chip" style="--c:{{ te.cp }};--s:{{ te.cs or te.cp }}"></i>{% endif %}
+{%- endmacro %}
+
+{% macro team(te, slug) -%}
+{% if te %}<a class="team" href="{{ url_for('fw.constructor', slug=slug, fid=te.franchise_id) }}">{{ chip(te) }}<span>{{ te.name }}</span></a>{% endif %}
+{%- endmacro %}
+
+{% macro who(d, slug) -%}
+{% if d %}<a class="who" href="{{ url_for('fw.driver', slug=slug, did=d.id) }}">{{ d.full_name if d.full_name is defined else d.name }}</a>{% endif %}
+{%- endmacro %}
+
+{# A team's name on its own colours, the way a row of the old spreadsheet
+   wore them. Italic when the team no longer races. #}
+{% macro nameplate(te, name, href, gone=False, code=None) -%}
+<a class="np{% if gone %} gone{% endif %}" href="{{ href }}"
+   style="--c:{{ te.cp if te else '#8a929c' }};--i:{{ te.ink if te else '#000000' }};--s:{{ (te.cs or te.cp) if te else '#8a929c' }};--a:{{ (te.ca or te.cs or te.cp) if te else '#8a929c' }}">{% if code %}{{ flag(code, 15) }}{% endif %}<span>{{ name }}</span></a>
+{%- endmacro %}
+
+{# One result in a results table. #}
+{% macro rc(c) -%}
+<td class="rc rc-{{ c.k or 'no' }}">{{ c.t }}{% if c.fl %}<i class="fl" title="Fastest lap"></i>{% endif %}</td>
+{%- endmacro %}
+
+{% macro sortbar(sort, endpoint, slug) -%}
+<div class="sorts"><span class="sorts-label" id="sorts-label">Order by</span>
+  <div class="seg" role="group" aria-labelledby="sorts-label">
+  {% for key, label in (('debut', 'First season'), ('titles', 'Titles'), ('wins', 'Wins'), ('name', 'Name')) %}
+  <a class="{% if sort == key %}on{% endif %}" href="{{ url_for(endpoint, slug=slug, sort=key) }}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+  </div>
+</div>
+{%- endmacro %}
+
+{# The history grid: every row of a series against every season. `kind` is
+   'c' for constructors (the cell is the place in the constructors' table,
+   the row wears the team's colours) or 'd' for drivers (the cell is the
+   place in the drivers' table, in the colours of the team they drove for). #}
+{% macro hgrid(rows, series, kind, stats) -%}
+<div class="hg-scroll">
+<table class="hg hg-{{ kind }}">
+  <thead>
+    <tr>
+      <th class="hg-who" scope="col">{{ 'Constructor' if kind == 'c' else 'Driver' }}</th>
+      {% for s in series.seasons %}
+      <th scope="col" class="hg-s"><a href="{{ url_for('fw.season', slug=series.slug, n=s.n) }}" title="Season {{ s.n }}{% if s.year %}, {{ s.year }}{% endif %}">{{ s.n }}</a></th>
+      {% endfor %}
+      {% for key, label in stats %}<th scope="col" class="num hg-stat">{{ label }}</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <th scope="row" class="hg-who">
+        {% if kind == 'c' %}
+        {{ nameplate(r.paint, r.name, url_for('fw.constructor', slug=series.slug, fid=r.id), r.status != 'active', r.country) }}
+        {% else %}
+        <a class="hg-driver{% if r.status == 'retired' %} gone{% endif %}" href="{{ url_for('fw.driver', slug=series.slug, did=r.id) }}">{{ flag(r.country, 15) }}<span>{{ r.name }}</span></a>
+        {% endif %}
+      </th>
+      {% for s in series.seasons %}
+      {% set c = r.cells.get(s.n) %}
+      <td>{% if c and c.te %}<a class="hc{% if c.champ %} champ{% endif %}{% if c.crown %} crown{% endif %}"
+            style="--c:{{ c.te.cp }};--i:{{ c.te.ink }};--s:{{ c.te.cs or c.te.cp }}"
+            href="{{ url_for('fw.season', slug=series.slug, n=s.n) }}"
+            title="{{ c.te.name }}, season {{ s.n }}{% if c.rank %}: {{ c.rank }}{{ 'st' if c.rank == 1 else 'nd' if c.rank == 2 else 'rd' if c.rank == 3 else 'th' }}{% if c.points is not none %}, {{ c.points }} points{% endif %}{% else %}: entered{% endif %}{% if c.crown %}, both titles{% elif c.champ %}, champion{% endif %}"><b>{{ c.rank or '' }}</b></a>{% endif %}</td>
+      {% endfor %}
+      {% for key, label in stats %}<td class="num hg-stat">{{ r[key] or '' }}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{%- endmacro %}
+
+{% macro ord(n) -%}{{ n }}{{ 'st' if n % 10 == 1 and n % 100 != 11 else 'nd' if n % 10 == 2 and n % 100 != 12 else 'rd' if n % 10 == 3 and n % 100 != 13 else 'th' }}{%- endmacro %}
+
+{% macro plural(n, one, many=None) -%}{{ n }} {{ one if n == 1 else (many or one ~ 's') }}{%- endmacro %}
+
+{# Which series a line belongs to, where one table mixes them. #}
+{% macro sbadge(s) -%}<span class="sb" style="--c:{{ s.colour }};--i:{{ s.ink }}" title="{{ s.name }}"><b>{{ s.code }}</b></span>{%- endmacro %}
+
+{% macro seasonlink(s, se) -%}
+<a class="slink" href="{{ url_for('fw.season', slug=s.slug, n=se.n) }}">{{ sbadge(s) }}<span>Season {{ se.n }}</span></a>
+{%- endmacro %}
+
+{% macro medalpos(rank, champ=False) -%}
+{% if champ %}<span class="medal g">1</span>{% elif rank == 1 %}<span class="medal g">1</span>{% elif rank == 2 %}<span class="medal s">2</span>{% elif rank == 3 %}<span class="medal b">3</span>{% elif rank %}{{ rank }}{% endif %}
+{%- endmacro %}

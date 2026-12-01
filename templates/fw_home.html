@@ -1,0 +1,39 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}Forza World{% endblock %}
+{% block main %}
+{% for c in cards %}
+{% set s = c.series %}
+<section class="panel series-card" style="--c: {{ s.colour }}; --i: {{ s.ink }}" aria-labelledby="h-{{ s.slug }}">
+  <div class="series-title">
+    <i class="series-flag"></i>
+    <h1 id="h-{{ s.slug }}"><a href="{{ url_for('fw.series', slug=s.slug) }}">{{ s.name }}</a></h1>
+    <a class="enter" href="{{ url_for('fw.series', slug=s.slug) }}">Open {{ s.name }}</a>
+  </div>
+  <p class="lede">{{ s.blurb }}
+    <b>{{ m.plural(c.facts.seasons, 'season') }}</b>, <b>{{ m.plural(c.facts.rounds, 'round') }}</b>,
+    {{ m.plural(c.facts.drivers, 'driver') }} and {{ m.plural(c.facts.constructors, 'constructor') }}.</p>
+
+  <div class="ribbon" style="--n: {{ c.roll|length }}" role="img" aria-label="The champions of {{ s.name }}, season by season">
+    <span class="lab">Season</span>
+    {% for r in c.roll %}<span class="hd"><a href="{{ url_for('fw.season', slug=s.slug, n=r.season.n) }}">{{ r.season.n }}</a></span>{% endfor %}
+    <span class="lab">Constructors</span>
+    {% for r in c.roll %}{% if r.wcc %}<a class="hc" style="--c:{{ r.wcc.cp }};--i:{{ r.wcc.ink }};--s:{{ r.wcc.cs or r.wcc.cp }}" href="{{ url_for('fw.season', slug=s.slug, n=r.season.n) }}" title="Season {{ r.season.n }}: {{ r.wcc.name }}"></a>{% else %}<span class="void"></span>{% endif %}{% endfor %}
+    <span class="lab">Drivers</span>
+    {% for r in c.roll %}{% if r.wdc %}<a class="hc" style="--c:{{ r.wdc_te.cp }};--i:{{ r.wdc_te.ink }};--s:{{ r.wdc_te.cs or r.wdc_te.cp }}" href="{{ url_for('fw.driver', slug=s.slug, did=r.wdc.id) }}" title="Season {{ r.season.n }}: {{ r.wdc.full_name }}, {{ r.wdc_te.name }}"><b>{{ r.no if r.no is not none else '' }}</b></a>{% else %}<span class="void"></span>{% endif %}{% endfor %}
+  </div>
+  <p class="note">The two titles of every season, in the colours of the team that won them. The number is the champion's car.</p>
+
+  <div class="champs">
+    {% if c.reigning %}
+    <div><span class="label">Champion, season {{ c.reigning.season.n }}</span>{{ m.plate(c.reigning.wdc_te, c.reigning.no) }}{{ m.who(c.reigning.wdc, s.slug) }}</div>
+    {% if c.reigning.wcc %}<div><span class="label">Constructors</span>{{ m.nameplate(c.reigning.wcc, c.reigning.wcc.name, url_for('fw.constructor', slug=s.slug, fid=c.reigning.wcc.franchise_id)) }}</div>{% endif %}
+    {% endif %}
+    {% if c.open %}
+    <div><span class="label">Running</span><a class="who" href="{{ url_for('fw.season', slug=s.slug, n=c.open.n) }}">Season {{ c.open.n }}</a>
+      <span class="dim">{% if c.open.rounds %}{{ m.plural(c.open.rounds, 'round') }} on the calendar{% else %}no round on the calendar yet{% endif %}</span></div>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% set c = v.c %}
+{% block title %}{{ c.name }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  <p class="crumb"><a href="{{ url_for('fw.circuits', slug=series.slug) }}">Circuits</a></p>
+  <h1>{{ c.name }}</h1>
+  <p class="lede">{% if c.circuit_type %}{{ c.circuit_type|capitalize }} circuit.{% endif %}
+    {% if c.length_km %}{{ c.length_km }} km a lap.{% endif %}
+    <b>{{ m.plural(v.races|rejectattr('cancelled')|list|length, 'race') }}</b> held here.
+    {% if c.lap_record_time %}Lap record {{ c.lap_record_time }}{% if c.record_by %} by {{ c.record_by }}{% endif %}.{% endif %}</p>
+</header>
+<div class="cols">
+  <section class="panel" aria-labelledby="h-races">
+    <div class="panel-head"><h2 id="h-races">Every race here</h2></div>
+    <table class="t">
+      <thead><tr><th>Season</th><th class="num">Round</th><th>Weather</th><th>Winner</th><th>Constructor</th></tr></thead>
+      <tbody>
+        {% for r in v.races %}
+        <tr>
+          <td>{{ m.seasonlink(r.series, r.season) }}</td>
+          <td class="num"><a href="{{ url_for('fw.round_', slug=r.series.slug, n=r.season.n, rnd=r.rnd) }}">{{ r.rnd }}</a></td>
+          <td class="sub">{% if r.cancelled %}Cancelled{% else %}{{ r.weather or '' }}{% endif %}</td>
+          <td>{% if r.winner %}{{ m.who(r.winner, r.series.slug) }}{% elif not r.cancelled %}<span class="sub">Not run yet</span>{% endif %}</td>
+          <td>{{ m.team(r.te, r.series.slug) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% if v.kings %}
+  <section class="panel" aria-labelledby="h-kings">
+    <div class="panel-head"><h2 id="h-kings">Most wins here</h2></div>
+    <table class="t">
+      <thead><tr><th>Driver</th><th class="num">Wins</th></tr></thead>
+      <tbody>{% for k in v.kings %}<tr><td>{{ m.who(k.driver, series.slug) }}</td><td class="pts">{{ k.n }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

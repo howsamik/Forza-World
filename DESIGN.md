@@ -1,5 +1,7 @@
 # IFMA · the new look
 
+> **Dropped on 2026-11-30** (the user: "it suits Loft, not a racing database"). This file describes a look that is no longer being built. The design of the new front is `docs/forza-world-2.md`.
+
 The design document for Stage 4, the look that becomes 2.0. It says what IFMA should look like and why, so that every page is built from the same decisions instead of each one being improvised. Written 2026-11-16 (plan package 4A) from your round 3 answers ("go"), your taste note, the 15 November review and the vault's design notes.
 
 **Nothing here is live yet.** The app still runs the 1.6 look, described in `docs/design.md`. The new look arrives page by page, the constructor page first (4B), and each new page can be switched against the old one until you accept it. Where this file and the running app differ, this file is the target and the app is the past.

@@ -1,0 +1,21 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}Drivers of {{ series.name }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  <h1>Drivers</h1>
+  <p class="lede">The {{ m.plural(grid|selectattr('starts')|list|length, 'driver') }} who raced in {{ series.name }}. Each cell is where the driver finished that season, in the colours of the team they drove for, so a change of colour along a row is a change of team.</p>
+</header>
+<section class="panel" aria-labelledby="h-grid">
+  <div class="panel-head">
+    <h2 id="h-grid">Every driver, every season</h2>
+    {{ m.sortbar(sort, 'fw.drivers', series.slug) }}
+  </div>
+  {{ m.hgrid(grid, series, 'd', (('titles', 'Titles'), ('wins', 'Wins'), ('podiums', 'Podiums'), ('starts', 'Starts'))) }}
+  <div class="key">
+    <span><i class="hc" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>4</b></i> Place in the drivers' championship, in the team's colours</span>
+    <span><i class="hc champ" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>1</b></i> Champion</span>
+    <span><i>Italic</i> retired</span>
+  </div>
+</section>
+{% endblock %}

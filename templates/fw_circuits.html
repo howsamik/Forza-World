@@ -1,0 +1,29 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}Circuits of {{ series.name }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  <h1>Circuits</h1>
+  <p class="lede">The {{ m.plural(rows|length, 'circuit') }} {{ series.name }} has raced on.</p>
+</header>
+<section class="panel">
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Circuit</th><th>Kind</th><th class="num">Length</th><th class="num">Rounds</th><th>Seasons</th><th>Most wins</th><th>Lap record</th></tr></thead>
+    <tbody>
+      {% for c in rows %}
+      <tr>
+        <td><a class="who" href="{{ url_for('fw.circuit', slug=series.slug, cid=c.id) }}">{{ c.name }}</a></td>
+        <td class="sub">{{ (c.circuit_type or '')|capitalize }}</td>
+        <td class="num">{% if c.length_km %}{{ c.length_km }} km{% endif %}</td>
+        <td class="pts">{{ c.rounds }}</td>
+        <td class="sub">{{ c.first }}{% if c.last != c.first %} to {{ c.last }}{% endif %}</td>
+        <td>{% if c.king %}{{ m.who(c.king, series.slug) }} <span class="sub">{{ c.king_wins }}</span>{% endif %}</td>
+        <td>{% if c.lap_record_time %}{{ c.lap_record_time }}{% if c.record_by %} <span class="sub">{{ c.record_by }}</span>{% endif %}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

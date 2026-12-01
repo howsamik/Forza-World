@@ -1,0 +1,57 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}Records of {{ series.name }} · Forza World{% endblock %}
+{% macro dtable(title, rows, key, label) %}
+<section class="panel">
+  <div class="panel-head"><h2>{{ title }}</h2></div>
+  <table class="t">
+    <thead><tr><th class="pos">&nbsp;</th><th>Driver</th><th class="num">{{ label }}</th></tr></thead>
+    <tbody>{% for d in rows %}<tr><td class="pos">{{ loop.index }}</td><td><a class="who" href="{{ url_for('fw.driver', slug=series.slug, did=d.id) }}">{{ d.name }}</a></td><td class="pts">{{ d[key] }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endmacro %}
+{% macro ctable(title, rows, key, label) %}
+<section class="panel">
+  <div class="panel-head"><h2>{{ title }}</h2></div>
+  <table class="t">
+    <thead><tr><th class="pos">&nbsp;</th><th>Constructor</th><th class="num">{{ label }}</th></tr></thead>
+    <tbody>{% for c in rows %}<tr><td class="pos">{{ loop.index }}</td><td><a class="team" href="{{ url_for('fw.constructor', slug=series.slug, fid=c.id) }}">{{ m.chip(c.paint) }}<span>{{ c.name }}</span></a></td><td class="pts">{{ c[key] }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endmacro %}
+{% macro stable(title, rows, label, note='') %}
+<section class="panel">
+  <div class="panel-head"><h2>{{ title }}</h2></div>
+  <table class="t">
+    <thead><tr><th>Driver</th><th>Team</th><th>Season</th><th class="num">{{ label }}</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td>{{ m.who(r.driver, series.slug) }}</td><td>{{ m.team(r.te, series.slug) }}</td>
+      <td><a href="{{ url_for('fw.season', slug=series.slug, n=r.season.n) }}">{{ r.season.n }}</a></td>
+      <td class="pts">{{ r.n }}{% if r.of %} <span class="sub">of {{ r.of }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% if note %}<p class="note">{{ note }}</p>{% endif %}
+</section>
+{% endmacro %}
+{% block main %}
+<header class="head">
+  <h1>Records</h1>
+  <p class="lede">The all-time tables of {{ series.name }}, counted from every result on record.</p>
+</header>
+<div class="cols three">
+  {{ dtable("Drivers' titles", leaders.driver_titles, 'titles', 'Titles') }}
+  {{ dtable('Race wins', leaders.driver_wins, 'wins', 'Wins') }}
+  {{ dtable('Podiums', leaders.driver_podiums, 'podiums', 'Podiums') }}
+</div>
+<div class="cols three">
+  {{ ctable("Constructors' titles", leaders.team_titles, 'titles', 'Titles') }}
+  {{ ctable('Wins by constructor', leaders.team_wins, 'wins', 'Wins') }}
+  {{ dtable('Starts', leaders.driver_starts, 'starts', 'Starts') }}
+</div>
+<div class="cols even">
+  {{ stable('Most wins in a season', bests.wins, 'Wins') }}
+  {{ stable('Most points in a season', bests.points, 'Points') }}
+</div>
+<div class="cols even">
+  {{ stable('Biggest title margins', bests.margin, 'Points clear') }}
+  {{ stable('Closest title fights', bests.closest, 'Points clear', 'The lead of the champion over second place in the final table.') }}
+</div>
+{% endblock %}

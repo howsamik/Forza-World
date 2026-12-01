@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Forza World{% endblock %}</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='fw/icon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='fw/fw.css') }}">
+{# Before the first paint, so a page never flashes the other theme. With no
+   choice saved, the theme follows the computer's own setting. #}
+<script>
+(function () {
+  var r = document.documentElement;
+  if (!r.dataset.theme) r.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "day";
+})();
+</script>
+</head>
+<body{% if series %} style="--series: {{ series.colour }}; --series-ink: {{ series.ink }}"{% endif %}>
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="mast">
+  <div class="mast-in">
+    <a class="mark" href="{{ url_for('fw.home') }}" aria-label="Forza World, home">Forza World</a>
+    <nav class="books" aria-label="Racing series">
+      {% for s in all_series %}
+      <a class="book{% if series and series.id == s.id %} on{% endif %}" style="--c: {{ s.colour }}; --i: {{ s.ink }}"
+         href="{{ url_for('fw.series', slug=s.slug) }}"{% if series and series.id == s.id %} aria-current="true"{% endif %}><span>{{ s.name }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="find" role="search">
+      <label class="vh" for="find">Find a driver, constructor, circuit or season</label>
+      <input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="Find a driver, team, circuit, season"
+             data-src="{{ url_for('fw.search_json') }}" aria-controls="find-list" aria-expanded="false">
+      <kbd class="find-key" aria-hidden="true">/</kbd>
+      <ul id="find-list" class="find-list" hidden></ul>
+    </div>
+    <button class="tool" id="theme" type="button" aria-label="Switch between the day and the night theme"><span class="when-day">Night</span><span class="when-night">Day</span></button>
+    <a class="tool" href="/" title="The 1.6 pages, where data is entered and edited">Workshop</a>
+  </div>
+</header>
+
+{% if series %}
+<nav class="lane" aria-label="{{ series.name }}">
+  <div class="lane-in">
+    <a class="lane-a{% if tab == 'overview' %} on{% endif %}" href="{{ url_for('fw.series', slug=series.slug) }}">Overview</a>
+    <div class="lane-seasons">
+      <span class="lane-label" id="lane-seasons">Season</span>
+      <ol aria-labelledby="lane-seasons">
+        {% for s in series.seasons %}
+        <li><a class="sn{% if se is defined and se.id == s.id %} on{% endif %}{% if not s.done %} open{% endif %}"
+               href="{{ url_for('fw.season', slug=series.slug, n=s.n) }}"
+               title="Season {{ s.n }}{% if s.year %}, {{ s.year }}{% endif %}{% if not s.done %} (running){% endif %}"
+               {% if se is defined and se.id == s.id %}aria-current="page"{% endif %}>{{ s.n }}</a></li>
+        {% endfor %}
+      </ol>
+    </div>
+    <a class="lane-a{% if tab == 'drivers' %} on{% endif %}" href="{{ url_for('fw.drivers', slug=series.slug) }}">Drivers</a>
+    <a class="lane-a{% if tab == 'constructors' %} on{% endif %}" href="{{ url_for('fw.constructors', slug=series.slug) }}">Constructors</a>
+    <a class="lane-a{% if tab == 'circuits' %} on{% endif %}" href="{{ url_for('fw.circuits', slug=series.slug) }}">Circuits</a>
+    <a class="lane-a{% if tab == 'records' %} on{% endif %}" href="{{ url_for('fw.records', slug=series.slug) }}">Records</a>
+    <a class="lane-a{% if tab == 'news' %} on{% endif %}" href="{{ url_for('fw.news', slug=series.slug) }}">News</a>
+  </div>
+</nav>
+{% endif %}
+
+<main id="main" class="wrap">
+{% block main %}{% endblock %}
+</main>
+
+<footer class="foot wrap">
+  <p>Forza World 2.0, a preview of the new front. Places, points and titles come from the same scoring as the 1.6 pages.</p>
+</footer>
+<script src="{{ url_for('static', filename='fw/fw.js') }}" defer></script>
+</body>
+</html>

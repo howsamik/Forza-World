@@ -9664,6 +9664,16 @@ def settings():
 
 
 # ===========================================================================
+#  FORZA WORLD 2.0 - the new front, started 2026-11-30. Its pages are their
+#  own module (fw_views.py, data in fw_data.py) and live under /fw while
+#  they are built; nothing above depends on them.
+# ===========================================================================
+import fw_views  # noqa: E402
+
+app.register_blueprint(fw_views.bp)
+
+
+# ===========================================================================
 #  BOOT
 # ===========================================================================
 

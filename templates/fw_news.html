@@ -1,0 +1,23 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}News of {{ series.name }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  <h1>News</h1>
+  <p class="lede">What the paddock's papers wrote about {{ series.name }}, newest season first.</p>
+  <nav class="jump" aria-label="Seasons on this page">{% for g in seasons|reverse %}<a href="#s{{ g.season.n }}">Season {{ g.season.n }}</a>{% endfor %}</nav>
+</header>
+{% for g in seasons %}
+<section class="panel" id="s{{ g.season.n }}" aria-labelledby="h-s{{ g.season.n }}">
+  <div class="panel-head"><h2 id="h-s{{ g.season.n }}"><a href="{{ url_for('fw.season', slug=series.slug, n=g.season.n) }}">Season {{ g.season.n }}</a></h2><span class="dim">{{ m.plural(g.stories|length, 'story', 'stories') }}</span></div>
+  <ul class="stories">
+    {% for s in g.stories %}<li><span>{{ s.description }}</span>{% if s.channel %}<span class="by">{{ s.channel }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% if loose %}
+<section class="panel"><div class="panel-head"><h2>Not tied to a season</h2></div>
+  <ul class="stories">{% for s in loose %}<li><span>{{ s.description }}</span>{% if s.channel %}<span class="by">{{ s.channel }}</span>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% set d = v.driver %}
+{% block title %}{{ d.full_name }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  <p class="crumb"><a href="{{ url_for('fw.drivers', slug=series.slug) }}">Drivers</a></p>
+  <div class="head-row">
+    {% if d.preferred_number is not none or v.rows %}{{ m.plate(v.paint, d.preferred_number if d.preferred_number is not none else (v.rows[-1].no if v.rows else ''), 'plate-big') }}{% endif %}
+    <h1>{{ d.full_name }}</h1>
+  </div>
+  <p class="lede">{{ m.flag(d.nationality, 18) }}{{ (d.status or '')|capitalize }}.
+    {% if v.all.starts %}<b>{{ m.plural(v.all.starts, 'start') }}</b> over {{ m.plural(v.all.seasons, 'season') }}:
+    <b>{{ m.plural(v.all.wins, 'win') }}</b>, {{ m.plural(v.all.podiums, 'podium') }}{% if v.all.titles %}, <b>{{ m.plural(v.all.titles, 'title') }}</b>{% endif %}{% if v.all.dnf %}, {{ m.plural(v.all.dnf, 'retirement') }}{% endif %}.
+    {% else %}No race on record.{% endif %}</p>
+  {% if v.teams %}
+  <div class="champs">
+    <div><span class="label">Drove for</span>
+      {% for te in v.teams %}{{ m.nameplate(te, te.name, url_for('fw.constructor', slug=series.slug, fid=te.franchise_id)) }}{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</header>
+
+{% macro career(t) %}
+<section class="panel" aria-labelledby="h-car-{{ t.series.slug }}">
+  <div class="panel-head">
+    <h2 id="h-car-{{ t.series.slug }}">{{ m.sbadge(t.series) }}{{ t.series.name }}</h2>
+    <span class="dim">{{ m.plural(t.seasons, 'season') }}, {{ m.plural(t.starts, 'start') }}, {{ m.plural(t.wins, 'win') }}, {{ m.plural(t.podiums, 'podium') }}{% if t.titles %}, {{ m.plural(t.titles, 'title') }}{% endif %}{% if t.best_rank and not t.titles %}, best season {{ m.ord(t.best_rank) }}{% endif %}</span>
+  </div>
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th style="width:92px">Season</th><th style="width:220px">Team</th><th style="width:56px">No</th><th class="num" style="width:56px">Pos</th><th class="num" style="width:72px">Starts</th><th class="num" style="width:64px">Wins</th><th class="num" style="width:88px">Podiums</th><th class="num" style="width:76px">Points</th><th>Round by round</th></tr></thead>
+    <tbody>
+      {% for r in t.rows %}
+      <tr>
+        <td><a class="slink" href="{{ url_for('fw.season', slug=r.series.slug, n=r.season.n) }}">Season {{ r.season.n }}</a></td>
+        <td>{{ m.team(r.te, r.series.slug) }}</td>
+        <td>{{ m.plate(r.te, r.no) }}</td>
+        <td class="num">{{ m.medalpos(r.rank, r.champ) }}</td>
+        <td class="num">{{ r.starts or '' }}</td>
+        <td class="num">{{ r.wins or '' }}</td>
+        <td class="num">{{ r.podiums or '' }}</td>
+        <td class="pts">{% if r.points is not none %}{{ r.points }}{% endif %}</td>
+        <td>{% if r.cells %}<div class="strip">{% for c in r.cells %}<i class="rc rc-{{ c.k or 'no' }}">{{ c.t }}</i>{% endfor %}</div>{% else %}<span class="sub">Entered, no start yet</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endmacro %}
+{% for t in v.totals if t.series.id == series.id %}{{ career(t) }}{% endfor %}
+{% for t in v.totals if t.series.id != series.id %}{{ career(t) }}{% endfor %}
+{% if v.rows %}
+<div class="key">
+  <span><i class="rc rc-p1">1</i><i class="rc rc-p2">2</i><i class="rc rc-p3">3</i> Podium</span>
+  <span><i class="rc rc-pts">7</i> In the points</span>
+  <span><i class="rc rc-fin">12</i> Finished, no points</span>
+  <span><i class="rc rc-ret">R</i> Retired</span>
+  <span><i class="rc rc-dsq">D</i> Disqualified</span>
+  <span>An empty square is a round with no result on record for this driver.</span>
+</div>
+{% endif %}
+<p class="note"><a class="crumb" href="/drivers/{{ d.id }}/edit">Edit this driver in the workshop</a></p>
+{% endblock %}

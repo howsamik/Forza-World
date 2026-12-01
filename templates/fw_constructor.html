@@ -1,0 +1,84 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% set f = v.f %}
+{% set p = v.paint %}
+{% block title %}{{ f.original_name }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  <div class="np-big" style="--c:{{ p.cp if p else '#8a929c' }};--i:{{ p.ink if p else '#000000' }};--s:{{ (p.cs or p.cp) if p else '#8a929c' }};--a:{{ (p.ca or p.cs or p.cp) if p else '#8a929c' }}">
+    <p class="crumb"><a href="{{ url_for('fw.constructors', slug=series.slug) }}">Constructors</a></p>
+    <h1{% if f.status != 'active' %} class="gone"{% endif %}>{{ f.original_name }}</h1>
+  </div>
+  <p class="lede">{{ m.flag(f.country, 18) }}{{ {'active': 'On the grid', 'defunct': 'No longer racing', 'dormant': 'Not racing at present'}.get(f.status, (f.status or '')|capitalize) }}.
+    {% if v.rows %}<b>{{ m.plural(v.all.seasons, 'season') }}</b>:
+    <b>{{ m.plural(v.all.wins, 'win') }}</b>, {{ m.plural(v.all.podiums, 'podium') }}{% if v.all.titles %}, <b>{{ m.plural(v.all.titles, "constructors' title") }}</b>{% endif %}{% if v.all.driver_titles %}, {{ m.plural(v.all.driver_titles, "drivers' title") }}{% endif %}.{% endif %}
+    {% if v.parent %}Took over from <a href="{{ url_for('fw.constructor', slug=series.slug, fid=v.parent.id) }}">{{ v.parent.original_name }}</a>.{% endif %}
+    {% for h in v.heirs %}Its garage went on as <a href="{{ url_for('fw.constructor', slug=series.slug, fid=h.id) }}">{{ h.original_name }}</a>.{% endfor %}
+  </p>
+  {% if v.names|length > 1 %}
+  <div class="champs">
+    <div><span class="label">Raced as</span>
+      {% for n in v.names %}<span class="alias">{{ m.chip(n.te) }}{{ n.name }} <span class="dim">{{ n.series.name }} {{ n.from }}{% if n.to != n.from %}&ndash;{{ n.to }}{% endif %}</span></span>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</header>
+
+{% macro seasons(t) %}
+<section class="panel" aria-labelledby="h-sea-{{ t.series.slug }}">
+  <div class="panel-head">
+    <h2 id="h-sea-{{ t.series.slug }}">{{ m.sbadge(t.series) }}{{ t.series.name }}</h2>
+    <span class="dim">{{ m.plural(t.seasons, 'season') }}, {{ m.plural(t.wins, 'win') }}, {{ m.plural(t.podiums, 'podium') }}{% if t.titles %}, {{ m.plural(t.titles, "constructors' title") }}{% endif %}{% if t.driver_titles %}, {{ m.plural(t.driver_titles, "drivers' title") }}{% endif %}</span>
+  </div>
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th style="width:74px">Season</th><th>Entered as</th><th>Drivers</th><th>Engine</th><th>Car</th><th class="num">Pos</th><th class="num">Wins</th><th class="num">Podiums</th><th class="num">Points</th></tr></thead>
+    <tbody>
+      {% for r in t.rows %}
+      <tr>
+        <td><a class="slink" href="{{ url_for('fw.season', slug=r.series.slug, n=r.season.n) }}">Season {{ r.season.n }}</a></td>
+        <td>{{ m.chip(r.te) }}{{ r.te.name }}</td>
+        <td class="wrap-ok">{% for d in r.drivers %}<span class="seat">{{ m.plate(r.te, d.no) }} <a class="who" href="{{ url_for('fw.driver', slug=r.series.slug, did=d.did) }}">{{ d.name }}</a></span>{% endfor %}</td>
+        <td>{% if r.te.maker %}{{ r.te.maker }}{% endif %}{% if r.te.engine %} <span class="sub">{{ r.te.engine }}</span>{% endif %}</td>
+        <td class="sub">{{ r.te.car or '' }}</td>
+        <td class="num">{{ m.medalpos(r.rank, r.champ) }}</td>
+        <td class="num">{{ r.wins or '' }}</td>
+        <td class="num">{{ r.podiums or '' }}</td>
+        <td class="pts">{% if r.points is not none %}{{ r.points }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endmacro %}
+{% for t in v.totals if t.series.id == series.id %}{{ seasons(t) }}{% endfor %}
+{% for t in v.totals if t.series.id != series.id %}{{ seasons(t) }}{% endfor %}
+
+{% if f.history or v.staff %}
+<div class="cols">
+  {% if f.history %}
+  <section class="panel" aria-labelledby="h-his">
+    <div class="panel-head"><h2 id="h-his">History</h2></div>
+    <div class="prose">{% for para in f.history.split('\n') if para.strip() %}{% set line = para.strip() %}{% if line|length < 90 and line[-1] not in '.!?"' %}<h3>{{ line }}</h3>{% else %}<p>{{ line }}</p>{% endif %}{% endfor %}</div>
+  </section>
+  {% endif %}
+  {% if v.staff %}
+  <section class="panel" aria-labelledby="h-staff">
+    <div class="panel-head"><h2 id="h-staff">Who ran it</h2></div>
+    <table class="t">
+      <thead><tr><th>Post</th><th>Name</th><th>From</th><th>To</th></tr></thead>
+      <tbody>
+        {% for s in v.staff %}
+        <tr><td class="sub">{{ {'ceo': 'CEO', 'engineer': 'Technical Director'}.get((s.role or '')|lower, (s.role or '')|capitalize) }}</td>
+            <td>{{ m.flag(s.nat, 15) }}<span class="who">{{ s.name }}</span></td>
+            <td class="sub">{{ s.y_from or '' }}</td><td class="sub">{{ s.y_to or 'today' }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+</div>
+{% endif %}
+<p class="note"><a class="crumb" href="/franchises/{{ f.id }}/edit">Edit this constructor in the workshop</a></p>
+{% endblock %}
