@@ -1295,3 +1295,30 @@ def season_notes(sid):
                        if c["kind"] == "season" and c.get("season_id") == sid]}
     return out if out["fl_totals"] or out["differs"] else None
 
+
+def last_year_label():
+    """The number of the last year on the timeline, as it is read (Year 0 is
+    the first), or None when there is no year yet."""
+    row = db().execute("SELECT MAX(year_number) AS n FROM year").fetchone()
+    return core.year_label(row["n"]) if row and row["n"] is not None and core else None
+
+
+def lineup_of(tid):
+    """The contracts of one season entry, seats first."""
+    return db().execute("""
+        SELECT c.id, c.driver_id, c.role, c.priority_order,
+               COALESCE(c.race_number, d.preferred_number) AS race_number, d.full_name
+        FROM contract c JOIN driver d ON d.id = c.driver_id
+        WHERE c.team_entry_id = ?
+        ORDER BY (c.priority_order IS NULL), c.priority_order, d.full_name""", (tid,)).fetchall()
+
+
+def sponsors_of(tid):
+    return db().execute("SELECT * FROM sponsor WHERE team_entry_id = ? ORDER BY id", (tid,)).fetchall()
+
+
+def paper_choices():
+    """Every paper as (id, name), in its own order."""
+    return [(r["id"], r["name"]) for r in db().execute(
+        "SELECT id, name FROM news_channel ORDER BY sort_order, name")]
+

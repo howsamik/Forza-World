@@ -1,0 +1,56 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}news{% endblock %}
+{% block title %}Newsroom · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.listhead('Newsroom', 'The stories of the racing world, each dated by its year and filed under a series, a season and a paper.') }}
+<div class="seg sub" role="group" aria-label="Stories and papers">
+  <a class="on" aria-current="page" href="{{ url_for('list_news') }}">Stories</a>
+  <a href="{{ url_for('list_channels') }}">Papers</a>
+</div>
+
+<details class="more add"{% if not news and not q %} open{% endif %} style="margin-top:var(--s5)">
+  <summary>Write a story</summary>
+  {% if years %}
+  <form class="panel form" method="post" action="{{ url_for('add_news') }}">
+    {% include "fw_ws_story_fields.html" %}
+    <div class="form-bar plain"><button class="btn" type="submit">Publish the story</button></div>
+  </form>
+  {% else %}<p class="panel empty">A story is dated by its year, and there is no year yet. Add a season first.</p>{% endif %}
+</details>
+
+<section class="panel" aria-labelledby="h-list">
+  <div class="panel-head"><h2 id="h-list">Every story</h2>{{ f.find('a story', news|length) }}</div>
+  {% if q %}<p class="note-line">Showing only matches for "{{ q }}". <a href="{{ url_for('list_news') }}">Show every story</a></p>{% endif %}
+  {% if news %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>When</th><th>Filed under</th><th>Kind</th><th>Story</th><th><span class="vh">Change</span></th></tr></thead>
+    <tbody id="rows">
+      {% for n in news %}
+      <tr>
+        <td class="sub">{{ n.year_name }}</td>
+        <td class="sub">{% if n.champ_name %}{{ n.champ_name }}{% if n.season_number is not none and n.season_id %} season {{ n.season_number }}{% endif %}{% else %}World{% endif %}</td>
+        <td class="sub">{{ (n.category_tag or '')|replace('_', ' ') }}</td>
+        <td class="wrap-ok"><a href="{{ url_for('edit_news', nid=n.id) }}">{{ n.description|truncate(150) }}</a></td>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('edit_news', nid=n.id) }}">Edit</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">Nothing published yet.</p>
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="h-kinds">
+  <div class="panel-head"><h2 id="h-kinds">Kinds of story</h2></div>
+  <p class="chiprow">{% for c in categories %}<span class="state">{{ c.name|replace('_', ' ')|capitalize }}</span>{% else %}<span class="dim">None yet.</span>{% endfor %}</p>
+  <form class="mini-form" method="post" action="{{ url_for('add_news_category') }}">
+    <label class="vh" for="kind-name">Name of a new kind of story</label>
+    <input class="in" id="kind-name" type="text" name="name" placeholder="A new kind, for example scandal" required>
+    <button class="btn btn-quiet btn-sm" type="submit">Add the kind</button>
+  </form>
+</section>
+{% endblock %}

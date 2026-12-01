@@ -3502,7 +3502,7 @@ def list_championships():
     columns = {t: [] for t in LEAGUES}
     for r in rows:
         columns[r["tier"] if r["tier"] in LEAGUES else 3].append(r)
-    return render_template("championships.html", championships=rows,
+    return render_template("fw_ws_series_list.html", championships=rows,
                            columns=columns, league_rules=league_rules(),
                            counts=hero_counts(db))
 
@@ -3609,7 +3609,7 @@ def edit_championship(cid):
             flash("Championship name is required.", "warn")
             return redirect(url_for("edit_championship", cid=cid))
         existing = db.execute(
-            "SELECT logo_image, showcar_image, accent_color FROM championship WHERE id = ?",
+            "SELECT logo_image, showcar_image, accent_color, showcar FROM championship WHERE id = ?",
             (cid,)).fetchone()
         logo = existing["logo_image"] if existing else None
         new_logo = save_upload(request.files.get("logo_image"), "champ")
@@ -3633,7 +3633,8 @@ def edit_championship(cid):
             "showcar_image = ? WHERE id = ?",
             (name, tier, slp, logo,
              request.form.get("flavour_text", "").strip() or None,
-             request.form.get("showcar", "").strip() or None,
+             (request.form.get("showcar", "").strip() or None) if "showcar" in request.form
+             else (existing["showcar"] if existing else None),
              posted_colour("accent_color", existing["accent_color"] if existing else None),
              car_img, cid),
         )
@@ -3647,7 +3648,7 @@ def edit_championship(cid):
     eras = get_flask_db().execute("""
         SELECT e.id, e.name, (SELECT COUNT(*) FROM season s WHERE s.era_id = e.id) AS n
         FROM era e WHERE e.championship_id = ? ORDER BY e.id""", (cid,)).fetchall()
-    return render_template("edit_championship.html", championship=row, eras=eras)
+    return render_template("fw_ws_series.html", championship=row, eras=eras)
 
 
 @app.route("/championships/<int:cid>/delete", methods=["POST"])
@@ -3712,37 +3713,8 @@ def prune_era_copies(era_id):
 
 @app.route("/eras")
 def list_eras():
-    """Every championship as a row across the years, its eras laid along it."""
-    db = get_flask_db()
-    m = timeline_model()
-    lanes = {L["id"]: L for L in m["lanes"]}
-    spans = era_spans()
-    champs = db.execute("""
-        SELECT * FROM championship ORDER BY sort_order, tier, name COLLATE NOCASE
-    """).fetchall()
-    eras = db.execute("SELECT * FROM era ORDER BY championship_id, id").fetchall()
-    rows = []
-    for c in champs:
-        L = lanes.get(c["id"])
-        placed = {e["id"]: e for e in (L["eras"] if L else [])}
-        bars, unused = [], []
-        for e in (e for e in eras if e["championship_id"] == c["id"]):
-            p = placed.get(e["id"])
-            item = {"era": e, "color": m["era_color"].get(e["id"], ERA_PALETTE[0]),
-                    "span": spans.get(e["id"])}
-            if p is not None:
-                item["x"] = L["x"] + p["a"] * L["w"]
-                item["w"] = max((p["b"] - p["a"]) * L["w"], 0.25)
-                bars.append(item)
-            else:
-                unused.append(item)
-        tier = c["tier"] if c["tier"] in LEAGUES else 3
-        rows.append({"champ": c, "bars": bars, "unused": unused,
-                     "accent": c["accent_color"] or LEAGUES[tier][1]})
-    return render_template("eras.html", rows=rows, years=m["years"],
-                           span=m["span"], now=m["now"], championships=champs,
-                           era_count=len(eras),
-                           seasons_covered=sum(s["n"] for s in spans.values()))
+    """Eras are listed with their series, on one page of the Workshop."""
+    return redirect(url_for("list_championships"))
 
 
 @app.route("/eras/add", methods=["POST"])
@@ -3820,7 +3792,7 @@ def edit_era(eid):
         SELECT v.rule_id, COUNT(*) AS n FROM season_rule_value v
         JOIN season s ON s.id = v.season_id WHERE s.era_id = ?
         GROUP BY v.rule_id""", (eid,))}
-    return render_template("edit_era.html", era=era, championships=championships,
+    return render_template("fw_ws_era.html", era=era, championships=championships,
                            seasons=seasons, span=era_spans().get(eid),
                            rules=rule_rows(era_id=eid), departs=departs,
                            spec_fields=SPEC_FIELDS,
@@ -4693,7 +4665,7 @@ def edit_season(sid):
         ORDER BY championship.sort_order, championship.name COLLATE NOCASE, era.id
     """).fetchall()
     years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
-    return render_template("edit_season.html", season=row, era=era, eras=eras,
+    return render_template("fw_ws_season.html", season=row, era=era, eras=eras,
                            years=years, rules=rule_rows(era_id=row["era_id"], season_id=sid),
                            spec_fields=SPEC_FIELDS,
                            era_scheme=(era["points_scheme"] if era and era["points_scheme"]
@@ -5099,7 +5071,7 @@ def list_circuits():
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "name", "circuit_type", "pitlane_type")
     return render_template(
-        "circuits.html", circuits=rows, drivers=drivers, q=q,
+        "fw_ws_circuits.html", circuits=rows, drivers=drivers, q=q,
         years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall())
 
 
@@ -5186,7 +5158,7 @@ def edit_circuit(cid):
         return redirect(url_for("list_circuits"))
     drivers = db.execute("SELECT id, full_name FROM driver ORDER BY full_name").fetchall()
     return render_template(
-        "edit_circuit.html", circuit=row, drivers=drivers,
+        "fw_ws_circuit.html", circuit=row, drivers=drivers,
         years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall())
 
 
@@ -5917,7 +5889,7 @@ def list_staff():
     rows = search_rows(rows, q, "full_name", "role", "nationality", "status")
     rows, countries = country_filter(rows, "nationality", "list_staff", sort=sort,
                                      role=role_filter, status=status_filter, q=q)
-    return render_template("staff.html", staff=rows, meta=meta, sort=sort, q=q,
+    return render_template("fw_ws_staff.html", staff=rows, meta=meta, sort=sort, q=q,
                            roles=roles, role_filter=role_filter,
                            status_filter=status_filter,
                            countries=countries, nat=countries.chosen,
@@ -6425,7 +6397,7 @@ def list_manufacturers():
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "name", "country", "status")
     rows, countries = country_filter(rows, "country", "list_manufacturers", q=q)
-    return render_template("manufacturers.html", manufacturers=rows, q=q,
+    return render_template("fw_ws_engines.html", manufacturers=rows, q=q,
                            countries=countries, nat=countries.chosen)
 
 
@@ -6479,7 +6451,7 @@ def edit_manufacturer(mid):
     if row is None:
         flash("Manufacturer not found.", "alert")
         return redirect(url_for("list_manufacturers"))
-    return render_template("edit_manufacturer.html", manufacturer=row)
+    return render_template("fw_ws_engine.html", manufacturer=row)
 
 
 @app.route("/manufacturers/<int:mid>/delete", methods=["POST"])
@@ -6647,7 +6619,7 @@ def _entry_form_page(db, franchise, season, back, values=None):
                   franchise_id=franchise["id"],
                   season_id=season["id"] if season else None)
     return render_template(
-        "new_team.html", pick=False, franchise=franchise, season=season,
+        "fw_ws_entry_new.html", pick=False, franchise=franchise, season=season,
         team=values, carried=carried, continues=continues, is_new=True, back=back,
         seasons=_entry_season_choices(db, franchise["id"]),
         manufacturers=db.execute("SELECT * FROM manufacturer ORDER BY name").fetchall(),
@@ -6676,7 +6648,7 @@ def _entry_lineage_picker(db, season, back):
             last_ids = {r["franchise_id"] for r in db.execute(
                 "SELECT franchise_id FROM team_entry WHERE season_id = ?", (prev["id"],))}
     return render_template(
-        "new_team.html", pick=True, season=season, prev=prev, back=back,
+        "fw_ws_entry_new.html", pick=True, season=season, prev=prev, back=back,
         carry_left=(0 if season is not None and season_has_raced(season["id"]) else
                     len([f for f in lineages if f["id"] in last_ids and f["id"] not in entered])),
         returning=[f for f in lineages if f["id"] in last_ids and f["id"] not in entered],
@@ -6877,7 +6849,7 @@ def edit_team(tid):
     sibling_entries = [r["nm"] for r in db.execute(
         "SELECT DISTINCT COALESCE(entry_name, team_name) AS nm FROM team_entry "
         "WHERE franchise_id = ? ORDER BY nm", (row["franchise_id"],))]
-    return render_template("edit_team.html", team=row, franchises=franchises,
+    return render_template("fw_ws_entry.html", team=row, franchises=franchises,
                            manufacturers=manufacturers, sibling_entries=sibling_entries,
                            is_new=False, blockers=_entry_blockers(db, tid),
                            back=local_path(request.args.get("back")))
@@ -7277,7 +7249,7 @@ def list_contracts():
         pick = None
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "driver_name", "team_name", "role", "champ_name")
-    return render_template("contracts.html", contracts=rows, drivers=drivers,
+    return render_template("fw_ws_contracts.html", contracts=rows, drivers=drivers,
                            teams=teams, q=q, pick=pick,
                            back=local_path(request.args.get("back")))
 
@@ -7393,7 +7365,7 @@ def edit_contract(cid):
     if row is None:
         flash("Contract not found.", "alert")
         return redirect(url_for("list_contracts"))
-    return render_template("edit_contract.html", contract=row)
+    return render_template("fw_ws_contract.html", contract=row)
 
 
 @app.route("/contracts/<int:cid>/delete", methods=["POST"])
@@ -7471,7 +7443,7 @@ def list_races():
         JOIN championship ON championship.id = era.championship_id
         ORDER BY championship.tier, championship.name, season.season_number DESC
     """).fetchall()
-    return render_template("races.html", races=rows, circuits=circuits, scope=scope,
+    return render_template("fw_ws_rounds.html", races=rows, circuits=circuits, scope=scope,
                            seasons=seasons, results_by_race=results_by_race,
                            every_season=every_season)
 
@@ -7536,7 +7508,7 @@ def edit_race(rid):
         flash("Race not found.", "alert")
         return redirect(url_for("list_races"))
     circuits = db.execute("SELECT id, name FROM circuit ORDER BY name").fetchall()
-    return render_template("edit_race.html", race=row, circuits=circuits)
+    return render_template("fw_ws_round.html", race=row, circuits=circuits)
 
 
 @app.route("/races/<int:rid>/delete", methods=["POST"])
@@ -7837,7 +7809,7 @@ def list_loans():
         WHERE season.is_completed = 0
         ORDER BY championship.tier, championship.name, te.team_name COLLATE NOCASE
     """).fetchall()
-    return render_template("loans.html", loans=rows, borrowers=borrowers)
+    return render_template("fw_ws_loans.html", loans=rows, borrowers=borrowers)
 
 
 @app.route("/loans/grant", methods=["POST"])
@@ -7881,7 +7853,7 @@ def edit_loan(lid):
         return redirect(url_for("list_loans"))
 
     return render_template(
-        "edit_loan.html", loan=loan,
+        "fw_ws_loan.html", loan=loan,
         team=db.execute("SELECT team_name FROM team_entry WHERE id = ?",
                         (loan["team_entry_id"],)).fetchone(),
         years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall(),
@@ -8034,7 +8006,7 @@ def list_channels():
     """).fetchall()
     unfiled = db.execute(
         "SELECT COUNT(*) FROM news_log WHERE channel_id IS NULL").fetchone()[0]
-    return render_template("channels.html", channels=rows, unfiled=unfiled)
+    return render_template("fw_ws_papers.html", channels=rows, unfiled=unfiled)
 
 
 @app.route("/channels/add", methods=["POST"])
@@ -8091,7 +8063,7 @@ def edit_channel(chid):
     if row is None:
         flash("Masthead not found.", "alert")
         return redirect(url_for("list_channels"))
-    return render_template("edit_channel.html", channel=row)
+    return render_template("fw_ws_paper.html", channel=row)
 
 
 @app.route("/channels/<int:chid>/delete", methods=["POST"])
@@ -8125,7 +8097,7 @@ def list_news():
 
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "description", "champ_name", "year_name", "category_tag")
-    return render_template("news.html", news=rows, latest_picks=latest_picks,
+    return render_template("fw_ws_news.html", news=rows, latest_picks=latest_picks,
                            champ_tabs=champ_tabs, worldwide=worldwide,
                            years=years, championships=championships,
                            seasons=seasons, categories=categories, q=q)
@@ -8143,9 +8115,10 @@ def add_news():
         return redirect(url_for("list_news"))
     db = get_flask_db()
     db.execute(
-        "INSERT INTO news_log (year_id, championship_id, season_id, description, category_tag) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (year_id, champ_id, season_id, desc, tag),
+        "INSERT INTO news_log (year_id, championship_id, season_id, description, "
+        "category_tag, channel_id) VALUES (?, ?, ?, ?, ?, ?)",
+        (year_id, champ_id, season_id, desc, tag,
+         request.form.get("channel_id", type=int) or None),
     )
     db.commit()
     flash("News story published.", "ok")
@@ -8169,6 +8142,11 @@ def edit_news(nid):
             "description=?, category_tag=? WHERE id=?",
             (year_id, champ_id, season_id, desc, tag, nid),
         )
+        # The paper it is filed under. A form that does not carry the field
+        # leaves it where it was.
+        if "channel_id" in request.form:
+            db.execute("UPDATE news_log SET channel_id = ? WHERE id = ?",
+                       (request.form.get("channel_id", type=int) or None, nid))
         db.commit()
         flash("News story updated.", "ok")
         return redirect(url_for("list_news"))
@@ -8188,7 +8166,7 @@ def edit_news(nid):
         ORDER BY year.year_number DESC, season.season_number DESC
     """).fetchall()
     categories = db.execute("SELECT * FROM news_category ORDER BY id").fetchall()
-    return render_template("edit_news.html", item=row, years=years,
+    return render_template("fw_ws_story.html", item=row, years=years,
                            championships=championships, seasons=seasons,
                            categories=categories)
 

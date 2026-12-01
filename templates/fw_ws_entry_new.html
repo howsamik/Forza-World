@@ -1,0 +1,50 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}constructors{% endblock %}
+{% set where = (season.champ_name ~ ', season ' ~ season.season_number) if season else '' %}
+{% set home = back or (url_for('season_manage', sid=season.id) if season else url_for('list_franchises')) %}
+{% block title %}Enter a constructor{% if where %}, {{ where }}{% endif %} · Workshop · Forza World{% endblock %}
+{% block main %}
+{% if pick %}
+{{ f.head('Enter a constructor', home, 'Back', ('Whose season is it? Choose the constructor entering ' ~ where ~ '.') if season else 'Whose season is it? Choose the constructor, then the season it is entering.') }}
+
+{% macro chips(rows) %}<p class="chiprow">{% for fr in rows %}<a class="btn btn-quiet btn-sm" href="{{ url_for('new_team', franchise_id=fr.id, season_id=season.id if season else none, back=back) }}">{{ m.flag(fr.country, 15) }} {{ fr.original_name }}</a>{% endfor %}</p>{% endmacro %}
+
+{% if season %}
+<section class="panel" aria-labelledby="h-ret">
+  <div class="panel-head"><h2 id="h-ret">{% if prev %}Raced season {{ prev.season_number }}{% else %}From the season before{% endif %}</h2>
+    {% if carry_left %}<a class="btn btn-sm" href="{{ url_for('carry_grid', sid=season.id) }}">Carry {{ 'all ' ~ carry_left if carry_left > 1 else 'it' }} at once</a>{% endif %}</div>
+  {% if returning %}{{ chips(returning) }}
+  {% else %}<p class="empty">{% if prev %}Every constructor from season {{ prev.season_number }} is already entered, or none raced it.{% else %}There is no earlier season to carry from.{% endif %}</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="h-oth">
+  <div class="panel-head"><h2 id="h-oth">{{ 'Every other constructor' if season else 'Every constructor' }}</h2></div>
+  {% if others %}{{ chips(others) }}{% else %}<p class="empty">Nobody else to choose.</p>{% endif %}
+  <p class="f-h">Not here? A constructor has to exist before it can enter a season. <a href="{{ url_for('list_franchises') }}">Add it under Constructors</a> first.</p>
+</section>
+
+{% if season and already %}
+<section class="panel" aria-labelledby="h-in">
+  <div class="panel-head"><h2 id="h-in">Already entered</h2></div>
+  <p class="chiprow">{% for fr in already %}<span class="state live">{{ fr.original_name }}</span>{% endfor %}</p>
+</section>
+{% endif %}
+
+{% else %}
+{{ f.head('Enter ' ~ franchise.original_name, home, 'Back',
+          ((franchise.original_name ~ ' in ' ~ where ~ '. ') if season else ('One more season of ' ~ franchise.original_name ~ '. '))
+          ~ (('Opened on what it raced with in ' ~ carried.champ_name ~ ' season ' ~ carried.season_number ~ ': change what changed.') if carried else 'Nothing is carried over: this is its first season on record.')) }}
+<form class="form" method="post" enctype="multipart/form-data" action="{{ url_for('add_team') }}">
+  {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+  {% include "fw_ws_entry_fields.html" %}
+  <div class="form-bar">
+    <button class="btn" type="submit">Enter it</button>
+    <button class="btn btn-quiet" type="submit" name="again" value="1">Enter it, then another</button>
+    <a class="btn btn-quiet" href="{{ home }}">Cancel</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

@@ -21,3 +21,18 @@ def workshop():
                                      "era", "championship", "contract", "race", "news_log",
                                      "news_channel", "team_entry")}
     return render_template("fw_workshop.html", tab="workshop", ws="home", counts=counts)
+
+
+@bp.route("/workshop/seasons")
+def seasons():
+    """Every season of every series, with the ways into it."""
+    db = data.db()
+    facts = {r["id"]: r for r in db.execute("""
+        SELECT s.id,
+               (SELECT COUNT(*) FROM team_entry te WHERE te.season_id = s.id) AS entries,
+               (SELECT COUNT(*) FROM race r WHERE r.season_id = s.id AND r.is_cancelled = 0) AS rounds,
+               (SELECT COUNT(*) FROM race r WHERE r.season_id = s.id AND r.is_cancelled = 0
+                  AND EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = r.id)) AS run
+        FROM season s""")}
+    return render_template("fw_ws_seasons.html", tab="workshop", ws="seasons", facts=facts)
+

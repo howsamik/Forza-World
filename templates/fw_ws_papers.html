@@ -1,0 +1,43 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}news{% endblock %}
+{% block title %}Papers · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.listhead('Papers', 'The titles the stories are filed under. Each has its own beat; the News page of a series can show one paper at a time.') }}
+<div class="seg sub" role="group" aria-label="Stories and papers">
+  <a href="{{ url_for('list_news') }}">Stories</a>
+  <a class="on" aria-current="page" href="{{ url_for('list_channels') }}">Papers</a>
+</div>
+
+<details class="more add"{% if not channels %} open{% endif %} style="margin-top:var(--s5)">
+  <summary>Add a paper</summary>
+  <form class="panel form" method="post" action="{{ url_for('add_channel') }}">
+    <div class="fgrid">
+      {{ f.text('name', 'Name', required=True, placeholder='Pit Lane Weekly') }}
+      {{ f.text('tagline', 'Line under the name') }}
+      {{ f.text('remit', 'What it covers', cls='two') }}
+    </div>
+    <div class="form-bar plain"><button class="btn" type="submit">Add the paper</button></div>
+  </form>
+</details>
+
+<section class="panel" aria-labelledby="h-list">
+  <div class="panel-head"><h2 id="h-list">Every paper</h2>
+    {% if unfiled %}<span class="dim">{{ unfiled }} {{ 'story is' if unfiled == 1 else 'stories are' }} filed under no paper.</span>{% endif %}</div>
+  {% if channels %}
+  <table class="t">
+    <thead><tr><th>Paper</th><th>What it covers</th><th class="num">Stories</th><th><span class="vh">Change</span></th></tr></thead>
+    <tbody>
+      {% for ch in channels %}
+      <tr>
+        <td><a class="row-a" href="{{ url_for('edit_channel', chid=ch.id) }}">{{ ch.name }}</a>{% if ch.tagline %}<br><span class="sub">{{ ch.tagline }}</span>{% endif %}</td>
+        <td class="sub wrap-ok">{{ ch.remit or '' }}</td>
+        <td class="num">{{ ch.stories }}</td>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('edit_channel', chid=ch.id) }}">Edit</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">No paper yet.</p>{% endif %}
+</section>
+{% endblock %}

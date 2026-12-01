@@ -1,0 +1,46 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}engines{% endblock %}
+{% block title %}Engine makers · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.listhead('Engine makers', 'Who builds the engines. A season entry names the maker it ran that season, so a team that changes supplier has a new maker on its next entry.') }}
+
+<details class="more add"{% if not manufacturers and not q %} open{% endif %}>
+  <summary>Add an engine maker</summary>
+  <form class="panel form" method="post" action="{{ url_for('add_manufacturer') }}">
+    <div class="fgrid">
+      {{ f.text('name', 'Name', required=True, placeholder='Cosworth') }}
+      {{ f.country('country', 'Country') }}
+      {{ f.select('status', 'Status', [('active', 'Active'), ('withdrawn', 'Withdrawn')], 'active') }}
+      {% if money_on() %}{{ f.number('base_fee', 'Supply fee', 0, 'What a season of engines costs a customer team.', attrs='step="1000"') }}{% endif %}
+    </div>
+    <div class="form-bar plain"><button class="btn" type="submit">Add the engine maker</button></div>
+  </form>
+</details>
+
+<section class="panel" aria-labelledby="h-list">
+  <div class="panel-head"><h2 id="h-list">Every engine maker</h2>{{ f.find('an engine maker', manufacturers|length) }}</div>
+  {% if nat or q %}<p class="note-line">Showing only part of the list. <a href="{{ url_for('list_manufacturers') }}">Show every engine maker</a></p>{% endif %}
+  {% if manufacturers %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Engine maker</th><th>Status</th><th class="num">Season entries supplied</th><th><span class="vh">Open</span></th></tr></thead>
+    <tbody id="rows">
+      {% for k in manufacturers %}
+      <tr>
+        <td>{{ m.flag(k.country, 16) }} <a class="row-a" href="{{ url_for('edit_manufacturer', mid=k.id) }}">{{ k.name }}</a>
+          <span class="vh">{{ COUNTRIES.get(k.country or '', '') }}</span></td>
+        <td>{{ f.state(k.status) }}</td>
+        <td class="num">{{ k.supplied }}</td>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('manufacturer_profile', mid=k.id) }}">Page</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">No engine maker yet. Add the first one above.</p>
+  {% endif %}
+</section>
+{% endblock %}

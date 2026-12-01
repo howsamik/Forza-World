@@ -1,0 +1,23 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}engines{% endblock %}
+{% block title %}Edit {{ manufacturer.name }} · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head(manufacturer.name, url_for('list_manufacturers'), 'Engine makers') }}
+
+<form class="form" method="post" action="{{ url_for('edit_manufacturer', mid=manufacturer.id) }}">
+  <section class="panel" aria-labelledby="h-k">
+    <div class="panel-head"><h2 id="h-k">The engine maker</h2><a class="crumb" href="{{ url_for('manufacturer_profile', mid=manufacturer.id) }}">Open its page</a></div>
+    <div class="fgrid">
+      {{ f.text('name', 'Name', manufacturer.name, required=True) }}
+      {{ f.country('country', 'Country', manufacturer.country) }}
+      {{ f.select('status', 'Status', [('active', 'Active'), ('withdrawn', 'Withdrawn')], manufacturer.status) }}
+      {{ f.money('base_fee', 'Supply fee', manufacturer.base_fee, 'What a season of engines costs a customer team.') }}
+    </div>
+  </section>
+  {{ f.bar('Save ' ~ manufacturer.name, url_for('list_manufacturers')) }}
+</form>
+
+{{ f.remove(url_for('delete_manufacturer', mid=manufacturer.id), 'Delete this engine maker', 'Delete ' ~ manufacturer.name ~ '? This cannot be undone.',
+            'Only a maker that supplied no season entry can be deleted.') }}
+{% endblock %}

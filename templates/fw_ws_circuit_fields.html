@@ -1,0 +1,47 @@
+{# The fields of a circuit, the same when one is added and when one is edited.
+   `circuit` is the row being edited, or not set when adding. #}
+{% import "fw_f.html" as f with context %}
+{% set c = circuit if circuit is defined and circuit else {} %}
+<div class="fgrid">
+  {{ f.text('name', 'Name', c.name, required=True, placeholder='Mirai Racing Circuit') }}
+  {{ f.text('gp_tag', 'Short tag', c.gp_tag, 'Printed over the round\'s column in a results table. 18 letters at most.', required=True, placeholder='Mirai RC', attrs='maxlength="18"') }}
+  {{ f.number('length_km', 'Length in km', c.length_km, attrs='step="0.001" min="0"') }}
+  <label class="f">{{ f.lab('Type') }}
+    <select class="in" name="circuit_type"><option value="">Not set</option>
+      {% for t in CIRCUIT_TYPES %}<option value="{{ t }}"{% if t == c.circuit_type %} selected{% endif %}>{{ t|capitalize }}</option>{% endfor %}</select></label>
+  <label class="f">{{ f.lab('Pit lane') }}
+    <select class="in" name="pitlane_type"><option value="">Not set</option>
+      {% for t in PITLANE_TYPES %}<option value="{{ t }}"{% if t == c.pitlane_type %} selected{% endif %}>{{ t|capitalize if t != 'TBD' else 'To be decided' }}</option>{% endfor %}</select></label>
+</div>
+<h3 class="sub-h">Character</h3>
+<div class="fgrid">
+  <label class="f">{{ f.lab('Complexity') }}
+    <select class="in" name="complexity_score"><option value="">Not set</option>
+      {% for n, text in COMPLEXITY_LABELS.items() %}<option value="{{ n }}"{% if n == c.complexity_score %} selected{% endif %}>{{ n }}. {{ text }}</option>{% endfor %}</select>
+    <span class="f-h">How much there is to learn.</span></label>
+  <label class="f">{{ f.lab('Difficulty') }}
+    <select class="in" name="difficulty_score"><option value="">Not set</option>
+      {% for n, text in DIFFICULTY_LABELS.items() %}<option value="{{ n }}"{% if n == c.difficulty_score %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+    <span class="f-h">How hard it is to drive.</span></label>
+  <label class="f">{{ f.lab('Prestige') }}
+    <select class="in" name="rating"><option value="">Not set</option>
+      {% for half in range(1, 11) %}{% set v = half / 2 %}<option value="{{ v }}"{% if c.rating is not none and c.rating is defined and c.rating == v %} selected{% endif %}>{{ '%g'|format(v) }} of 5</option>{% endfor %}</select>
+    <span class="f-h">How highly the track is thought of, in half stars.</span></label>
+</div>
+<h3 class="sub-h">Lap record</h3>
+<div class="fgrid">
+  {{ f.text('lap_record_time', 'Time', c.lap_record_time, placeholder='1:32.415') }}
+  <label class="f">{{ f.lab('Set by') }}
+    <select class="in" name="lap_record_driver_id"><option value="">Nobody on record</option>
+      {% for d in drivers %}<option value="{{ d.id }}"{% if d.id == c.lap_record_driver_id %} selected{% endif %}>{{ d.full_name }}</option>{% endfor %}</select></label>
+  <label class="f">{{ f.lab('Set in') }}
+    <select class="in" name="lap_record_year_id"><option value="">Date not known</option>
+      {% for y in years %}<option value="{{ y.id }}"{% if y.id == c.lap_record_year_id %} selected{% endif %}>{{ y.name }}</option>{% endfor %}</select></label>
+  <label class="f f-narrow">{{ f.lab('Quarter') }}
+    <select class="in" name="lap_record_quarter"><option value="">Any</option>
+      {% for q in QUARTERS %}<option value="{{ q }}"{% if q == c.lap_record_quarter %} selected{% endif %}>Q{{ q }}</option>{% endfor %}</select></label>
+</div>
+<h3 class="sub-h">Track map</h3>
+<div class="fgrid">
+  {{ f.file('layout_image', 'Map', c.layout_image, 'remove_layout', 'Leave empty to keep the map there is.' if c.layout_image else '') }}
+</div>

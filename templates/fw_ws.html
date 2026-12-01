@@ -8,12 +8,14 @@
   <div class="lane-in">
     {% for key, text, href in (
       ('home', 'Overview', url_for('fw.workshop')),
+      ('seasons', 'Seasons', url_for('fw.seasons')),
       ('drivers', 'Drivers', url_for('list_drivers')),
       ('constructors', 'Constructors', url_for('list_franchises')),
       ('circuits', 'Circuits', url_for('list_circuits')),
       ('staff', 'Staff', url_for('list_staff')),
       ('engines', 'Engine makers', url_for('list_manufacturers')),
       ('series', 'Series and eras', url_for('list_championships')),
+      ('contracts', 'Contracts', url_for('list_contracts')),
       ('news', 'Newsroom', url_for('list_news')),
       ('bulk', 'Bulk entry', url_for('bulk_index')),
       ('health', 'Data health', url_for('data_health')),

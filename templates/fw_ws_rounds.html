@@ -1,0 +1,65 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}seasons{% endblock %}
+{% set label = (scope.champ_name ~ ', season ' ~ scope.season_number) if scope else 'Every season' %}
+{% block title %}Rounds, {{ label }} · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head('Rounds', url_for('season_manage', sid=scope.id) if scope else url_for('fw.seasons'), 'The season desk' if scope else 'Seasons', label ~ '. The desk builds a whole calendar at once; this page changes one round at a time.') }}
+
+<form class="filter" method="get" action="{{ url_for('list_races') }}" style="margin-bottom:var(--s5)">
+  <label class="f-l" for="pick-season">Season</label>
+  <select class="in" id="pick-season" name="season_id" style="width:auto">
+    {% for se in every_season %}<option value="{{ se.id }}"{% if scope and se.id == scope.id %} selected{% endif %}>{{ se.champ_name }}, season {{ se.season_number }}{% if not se.is_completed %} (running){% endif %}</option>{% endfor %}
+  </select>
+  <button class="btn btn-quiet btn-sm" type="submit">Show its rounds</button>
+</form>
+
+<details class="more add">
+  <summary>Add a round</summary>
+  {% if circuits and (seasons or scope) %}
+  <form class="panel form" method="post" action="{{ url_for('add_race') }}">
+    <div class="fgrid">
+      <label class="f">{{ f.lab('Season', True) }}
+        <select class="in" name="season_id" required>
+          {% if scope and scope.id not in seasons|map(attribute='id') %}<option value="{{ scope.id }}" selected>{{ scope.champ_name }}, season {{ scope.season_number }}</option>{% endif %}
+          {% for se in seasons %}<option value="{{ se.id }}"{% if scope and se.id == scope.id %} selected{% endif %}>{{ se.champ_name }}, season {{ se.season_number }}</option>{% endfor %}</select></label>
+      <label class="f">{{ f.lab('Circuit', True) }}
+        <select class="in" name="circuit_id" required><option value="">Choose a circuit</option>
+          {% for c in circuits %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+      {{ f.number('round_number', 'Round number', (races|map(attribute='round_number')|max + 1) if races else 1, required=True, attrs='min="1"') }}
+      {{ f.number('laps_count', 'Laps', attrs='min="1"') }}
+      {{ f.conditions() }}
+    </div>
+    <div class="form-bar plain"><button class="btn" type="submit">Add the round</button></div>
+  </form>
+  {% else %}<p class="panel empty">A round needs a circuit and a season.</p>{% endif %}
+</details>
+
+<section class="panel" aria-labelledby="h-list">
+  <div class="panel-head"><h2 id="h-list">{{ label }}</h2>
+    {% if scope %}<a class="btn btn-quiet btn-sm" href="{{ url_for('season_results', sid=scope.id) }}">Enter results</a>{% endif %}</div>
+  {% if races %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th class="pos">Round</th><th>Circuit</th><th class="num">Laps</th><th>Weather</th><th>Time of day</th><th>Result</th><th><span class="vh">Change</span></th></tr></thead>
+    <tbody>
+      {% for r in races %}
+      {% set res = results_by_race.get(r.id, []) %}
+      <tr>
+        <td class="pos">{{ r.round_number }}</td>
+        <td><a class="row-a" href="{{ url_for('edit_race', rid=r.id) }}">{{ r.circuit_name }}</a>{% if not scope %} <span class="sub">{{ r.champ_name }} season {{ r.season_number }}</span>{% endif %}</td>
+        <td class="num">{{ r.laps_count or '' }}</td>
+        <td class="sub">{{ read_weather(r.weather_tag)[1] if r.weather_tag else '' }}</td>
+        <td class="sub">{{ r.time_of_day or '' }}</td>
+        <td class="sub">{% if r.is_cancelled %}Cancelled{% elif res %}Won by {{ res[0].driver_name }}{% else %}Not run yet{% endif %}</td>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('edit_race', rid=r.id) }}">Edit</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">This season has no round yet. Build its calendar on the season desk, or add a round above.</p>
+  {% endif %}
+</section>
+{% endblock %}

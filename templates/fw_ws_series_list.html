@@ -1,0 +1,62 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}series{% endblock %}
+{% block title %}Series and eras · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.listhead('Series and eras', 'A series is a championship. It is divided into eras, each with its car, its scoring and its rules, and every season plays by its era unless the season says otherwise.') }}
+
+<details class="more add"{% if not all_series %} open{% endif %}>
+  <summary>Add a series</summary>
+  <form class="panel form" method="post" action="{{ url_for('add_championship') }}">
+    <div class="fgrid">
+      {{ f.text('name', 'Name', required=True, placeholder='Formula X') }}
+      <label class="f">{{ f.lab('League') }}
+        <select class="in" name="tier">{% for t, pair in LEAGUES.items() %}<option value="{{ t }}">{{ t }}. {{ pair[0] }}</option>{% endfor %}</select>
+        <span class="f-h">Sets its licence class.</span></label>
+      {{ f.text('slp_rules_preset', 'Licence class of its own', hint='Only for a series that races to another class\'s rules.') }}
+    </div>
+    <p class="f-h">A new series starts with one era, "Era 1". Set that era's car, scoring and rules next.</p>
+    <div class="form-bar plain"><button class="btn" type="submit">Add the series</button></div>
+  </form>
+</details>
+
+{% for s in all_series %}
+{% set eras = fwd.eras_view(s) %}
+<section class="panel series-card" aria-labelledby="h-s{{ s.id }}">
+  <div class="panel-head"><h2 id="h-s{{ s.id }}">{{ m.sbadge(s) }}<a href="{{ url_for('edit_championship', cid=s.id) }}">{{ s.name }}</a></h2>
+    <span class="acts"><a class="btn btn-quiet btn-sm" href="{{ url_for('edit_championship', cid=s.id) }}">Edit the series</a>
+      <a class="btn btn-quiet btn-sm" href="{{ url_for('edit_championship', cid=s.id) }}#add-season">Add a season</a></span></div>
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Era</th><th>Seasons</th><th>Car</th><th>Points</th><th><span class="vh">Change</span></th></tr></thead>
+    <tbody>
+      {% for e in eras %}
+      <tr>
+        <td><a class="row-a" href="{{ url_for('edit_era', eid=e.era.id) }}">{{ e.era.name }}</a></td>
+        <td class="sub">{% if e.first is not none %}{{ e.first }}{% if e.last != e.first %} to {{ e.last }}{% endif %}{% else %}None yet{% endif %}</td>
+        <td class="sub">{{ e.spec[:3]|map(attribute=1)|join(', ') }}</td>
+        <td class="sub">{{ e.scheme[:5]|join(', ') }}{% if e.scheme|length > 5 %}, ...{% endif %}</td>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('edit_era', eid=e.era.id) }}">Edit</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">No era yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <form class="mini-form" method="post" action="{{ url_for('add_era') }}">
+    <input type="hidden" name="championship_id" value="{{ s.id }}">
+    <label class="vh" for="era-name-{{ s.id }}">Name of a new era of {{ s.name }}</label>
+    <input class="in" id="era-name-{{ s.id }}" type="text" name="name" placeholder="A new era, for example GEN 6" required>
+    <button class="btn btn-quiet btn-sm" type="submit">Add the era</button>
+  </form>
+  {% if s.seasons %}
+  <div class="lane-seasons" style="margin-top:var(--s4)"><span class="label">Manage a season</span>
+      <ol>{% for se in s.seasons %}<li><a class="sn{% if not se.done %} open{% endif %}" href="{{ url_for('season_manage', sid=se.id) }}">{{ se.n }}</a></li>{% endfor %}</ol></div>
+  {% endif %}
+</section>
+{% else %}
+<p class="empty">No series yet. Add the first one above.</p>
+{% endfor %}
+{% endblock %}

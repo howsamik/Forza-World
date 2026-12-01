@@ -1,0 +1,22 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}news{% endblock %}
+{% block title %}Edit {{ channel.name }} · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head(channel.name, url_for('list_channels'), 'Papers') }}
+<form class="form" method="post" action="{{ url_for('edit_channel', chid=channel.id) }}">
+  <section class="panel" aria-labelledby="h-p">
+    <div class="panel-head"><h2 id="h-p">The paper</h2></div>
+    <div class="fgrid">
+      {{ f.text('name', 'Name', channel.name, required=True) }}
+      {{ f.text('tagline', 'Line under the name', channel.tagline) }}
+      {{ f.number('sort_order', 'Place in the list', channel.sort_order or 0, 'Low numbers come first.', attrs='min="0" max="99"') }}
+      {{ f.colour('color', 'Its colour', channel.color, 'Kept on record; the pages of 2.0 do not paint papers.') }}
+      {{ f.area('remit', 'What it covers', channel.remit, rows=3) }}
+    </div>
+  </section>
+  {{ f.bar('Save ' ~ channel.name, url_for('list_channels')) }}
+</form>
+{{ f.remove(url_for('delete_channel', chid=channel.id), 'Delete this paper', 'Delete ' ~ channel.name ~ '? Its stories stay, filed under no paper.',
+            'Its stories are kept and become unfiled.') }}
+{% endblock %}

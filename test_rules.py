@@ -3707,15 +3707,15 @@ class TestCountryFilters(IsolatedDBTestCase):
 
     def test_staff_role_tabs_keep_the_country(self):
         html = self._html("/staff?nat=jp")
-        self.assertIn("role=engineer", html)
-        for chunk in html.split('class="tab-btn')[1:]:
-            href = chunk.split('href="', 1)[1].split('"', 1)[0]
-            self.assertIn("nat=jp", href, href)
+        seg = html.split('aria-label="Order"', 1)[1].split("</div>", 1)[0]
+        self.assertEqual(seg.count('href="'), 4)
+        for chunk in seg.split('href="')[1:]:
+            self.assertIn("nat=jp", chunk.split('"', 1)[0])
 
     def test_an_empty_combination_still_offers_the_way_out(self):
         html = self._html("/staff?nat=se&role=ceo")
-        self.assertIn("No staff match this filter.", html)
-        self.assertIn('class="flag-tag on nat-clear"', html)
+        self.assertIn("Nobody matches what the list is narrowed to.", html)
+        self.assertIn('<a href="/staff?sort=custom">Show everyone</a>', html)
 
     # -- manufacturers -------------------------------------------------
 
@@ -3728,11 +3728,6 @@ class TestCountryFilters(IsolatedDBTestCase):
         self.assertIn("Tokyo Power", html)
         self.assertNotIn("Maranello Motori</a>", html)
         self.assertNotIn("Garage Engines</a>", html)
-
-    def test_manufacturer_countries_are_counted_before_the_filter(self):
-        html = self._html("/manufacturers?nat=jp")
-        self.assertIn("2 represented", html)
-        self.assertIn("1 not set", html)
 
     def test_adding_a_manufacturer_saves_its_country(self):
         self.client.post("/manufacturers/add", data={
@@ -3756,14 +3751,7 @@ class TestCountryFilters(IsolatedDBTestCase):
 
     def test_the_edit_form_shows_the_country(self):
         html = self._html("/manufacturers/1/edit")
-        self.assertIn('name="country" value="it"', html)
-
-    def test_no_country_set_says_where_to_set_one(self):
-        self.db.execute("UPDATE manufacturer SET country = NULL")
-        self.db.commit()
-        html = self._html("/manufacturers")
-        self.assertIn("No manufacturer has a country set yet", html)
-
+        self.assertIn('<option value="it" selected>Italy</option>', html)
 
 # ======================================================================
 #  Rules as era presets
@@ -3967,8 +3955,8 @@ class TestRulePresets(IsolatedDBTestCase):
             "SELECT track_qualifying, track_poles, spec_hp FROM era WHERE id = 1").fetchone()),
             (1, 0, 889))
         html = self.client.get("/eras/1/edit").get_data(as_text=True)
-        self.assertRegex(html, r'name="track_qualifying" value="1"\s+aria-label="Qualifying" checked')
-        self.assertRegex(html, r'name="track_poles" value="1"\s+aria-label="Pole positions" >')
+        self.assertIn('name="track_qualifying" value="1" checked>', html)
+        self.assertIn('name="track_poles" value="1">', html)
         # An unticked box posts nothing, and that has to read as off.
         self.client.post("/eras/1/edit", data=dict(base, track_poles="1"))
         self.assertEqual(tuple(self.db.execute(
@@ -3990,7 +3978,7 @@ class TestRulePresets(IsolatedDBTestCase):
     def test_the_season_form_shows_what_it_inherits(self):
         set_era_rule(self.db, 1, "damage", "Cosmetic")
         html = self.client.get("/seasons/1/edit").get_data(as_text=True)
-        self.assertIn('data-era="Cosmetic"', html)
+        self.assertIn('<option value="">As the era: Cosmetic</option>', html)
         self.assertIn("889", html)
 
     # -- eras ----------------------------------------------------------
@@ -4007,10 +3995,9 @@ class TestRulePresets(IsolatedDBTestCase):
             "SELECT name FROM era WHERE championship_id = ?", (cid,))], ["Era 1"])
 
     def test_the_eras_page_draws_every_championship(self):
-        html = self.client.get("/eras").get_data(as_text=True)
-        self.assertIn("erax-bar", html)
-        self.assertIn("GEN 1", html)
-        self.assertIn("Not used by a season yet", html)
+        html = self.client.get("/eras", follow_redirects=True).get_data(as_text=True)
+        self.assertIn('href="/eras/1/edit">GEN 1</a>', html)
+        self.assertIn("None yet", html, "an era no season uses says so")
 
     def test_an_era_in_use_cannot_be_deleted_and_keeps_its_preset(self):
         set_era_rule(self.db, 1, "damage", "Cosmetic")
@@ -4376,7 +4363,7 @@ class TestRegisteringASeasonEntry(SeasonEntryWorld):
         self.assertIn("Enter a constructor", html)
         # Beta raced the season before and is not in this one: it leads.
         self.assertIn('href="/teams/new?franchise_id=2&amp;season_id=2&amp;back=/formula-x/season2"', html)
-        returning = html[html.index("Raced the season before"):html.index("Other constructors")]
+        returning = html[html.index("Raced season 1</h2>"):html.index("Every other constructor")]
         self.assertIn("Beta", returning)
         self.assertNotIn("Dormant", returning)
         # Alpha is already in it: shown as done, not offered again.
@@ -4386,17 +4373,17 @@ class TestRegisteringASeasonEntry(SeasonEntryWorld):
     def test_the_form_opens_on_what_the_lineage_carried(self):
         html = self._html("/teams/new?franchise_id=2&season_id=2")
         self.assertIn('<input type="hidden" name="franchise_id" value="2">', html)
-        self.assertIn('<option value="2" selected>Season 2 · Year 1</option>', html)
+        self.assertIn('<option value="2" selected>Season 2, Year 1</option>', html)
         self.assertIn('name="team_name" value="Beta Racing"', html)
         self.assertIn('<option value="2" selected>Thrust</option>', html)
         # A livery it really has is carried. It is data, not a placeholder.
-        self.assertIn('name="color_primary" placeholder="not set" value="#112233"', html)
+        self.assertIn('name="color_primary" value="#112233"', html)
         self.assertIn("Opened on what it raced with in Formula X season 1", html)
 
     def test_nothing_is_invented_for_a_lineage_with_no_livery(self):
         html = self._html("/teams/new?franchise_id=3")     # Dormant: nothing to carry
         for key in ("color_primary", "color_secondary", "color_accent"):
-            self.assertIn('name="%s" placeholder="not set" value=""' % key, html)
+            self.assertIn('name="%s" value=""' % key, html)
         self.assertIn('name="team_name" value="Dormant"', html)
         self.assertIn("first season on record", html)
 
@@ -4413,9 +4400,9 @@ class TestRegisteringASeasonEntry(SeasonEntryWorld):
 
     def test_seasons_already_entered_are_not_offered(self):
         html = self._html("/teams/new?franchise_id=2")
-        form = html[html.index('id="t-season"'):html.index("</select>", html.index('id="t-season"'))]
-        self.assertNotIn(">Season 1 · Year 1<", form, "Beta is in FX S1 already")
-        self.assertIn(">Season 5 · Year 1 · running<", form)
+        form = html[html.index('name="season_id"'):html.index("</select>", html.index('name="season_id"'))]
+        self.assertNotIn(">Season 1, Year 1<", form, "Beta is in FX S1 already")
+        self.assertIn(">Season 5, Year 1 (running)<", form)
         self.assertIn('<optgroup label="Formula S">', form)
 
     def test_asking_for_a_season_it_is_already_in_opens_that_entry(self):
@@ -4529,13 +4516,12 @@ class TestEditingASeasonEntry(SeasonEntryWorld):
 
     def test_it_says_what_it_edits(self):
         html = self._html("/teams/1/edit")
-        self.assertIn("Edit season entry", html)
-        self.assertIn("Save season entry", html)
+        self.assertIn("<title>Edit Alpha GP, Formula X, season 1 · Workshop · Forza World</title>", html)
+        self.assertIn("Save the entry", html)
         self.assertNotIn("Edit team entry", html)
-        self.assertNotIn("Paddock ·", html)
-        self.assertIn("Constructors · Alpha", html)
-        self.assertIn("Alpha GP · Formula X season 1", html)
-        self.assertIn('<label for="t-entry">Team entry</label>', html, "that one is the run, and is right")
+        self.assertIn('href="/franchises/1/edit#seasons">Alpha</a>', html)
+        self.assertIn("One season of Alpha", html)
+        self.assertIn("Entered as", html, "the run of seasons it belongs to")
 
     def test_saving_the_form_unchanged_changes_nothing(self):
         for teid in (1, 5):
@@ -4581,13 +4567,19 @@ class TestEditingASeasonEntry(SeasonEntryWorld):
         import re
         edit_form = self._html("/teams/1/edit")
         new_form = self._html("/teams/new?franchise_id=3")
-        budget = lambda html: re.search(r'<input id="t-budget"[^>]*>', html, re.S).group(0)
-        self.assertIn("required", budget(edit_form))
-        self.assertNotIn("required", budget(new_form), "a new entry may leave it blank")
+        budget = lambda html: re.search(r'<input[^>]*name="current_budget"[^>]*>', html, re.S).group(0)
+        # With the money rules off the field travels unseen, holding what is stored.
+        self.assertIn('type="hidden"', budget(edit_form))
+        self.assertNotIn('value=""', budget(edit_form))
+        self.assertIn('value=""', budget(new_form), "a new entry may leave it blank")
+        self.db.execute("INSERT OR REPLACE INTO app_setting (key, value) VALUES ('money_on', '1')")
+        self.db.commit()
+        self.assertIn("required", budget(self._html("/teams/1/edit")))
+        self.assertNotIn("required", budget(self._html("/teams/new?franchise_id=3")))
 
     def test_an_entry_with_a_line_up_says_why_it_cannot_go(self):
         html = self._html("/teams/1/edit")
-        self.assertIn("cannot be deleted while it still has\n  2 contracts, 1 result", html)
+        self.assertIn("It cannot be deleted while it still has 2 contracts, 1 result.", html)
         self.assertNotIn('action="/teams/1/delete"', html)
         r = self.client.post("/teams/1/delete")
         self.assertTrue(r.headers["Location"].endswith("/teams/1/edit"), "refused: stay on the form")
@@ -4609,8 +4601,8 @@ class TestTheLedgerGrantsItsOwnLoans(SeasonEntryWorld):
         html = self._html("/loans")
         self.assertNotIn("Grant via Teams", html)
         self.assertIn('action="/loans/grant"', html)
-        self.assertIn('<option value="3">Alpha · Formula X S5', html)
-        self.assertIn('<option value="4">Alpha Junior · Formula S S1', html)
+        self.assertIn('<option value="3">Alpha, Formula X season 5', html)
+        self.assertIn('<option value="4">Alpha Junior, Formula S season 1', html)
         self.assertNotIn('<option value="1">', html)
 
     def test_with_nothing_running_it_says_so(self):
@@ -4618,15 +4610,16 @@ class TestTheLedgerGrantsItsOwnLoans(SeasonEntryWorld):
         self.db.commit()
         html = self._html("/loans")
         self.assertIn("No season is running, so nobody can borrow", html)
-        self.assertIn('id="grant-panel"', html)
+        self.assertNotIn('action="/loans/grant"', html)
 
     def test_granting_returns_to_the_ledger_and_names_the_season(self):
         r = self.client.post("/loans/grant", data={"team_entry_id": "3", "amount": "2500"})
         self.assertTrue(r.headers["Location"].endswith("/loans"))
         self.assertEqual(self._entry(3)["current_budget"], 2500)
         html = self._html("/loans")
-        self.assertIn('<a class="plain" href="/teams/3">Alpha</a>', html)
-        self.assertIn("Formula X S5", html)
+        row = html.split('id="h-list"', 1)[1]
+        self.assertIn(">Alpha</a>", row)
+        self.assertIn("Formula X season 5", row)
 
     def test_a_finished_season_is_refused_here_as_on_its_own_page(self):
         self.client.post("/loans/grant", data={"team_entry_id": "1", "amount": "2500"})
@@ -4857,21 +4850,20 @@ class TestCarryingTheGrid(SeasonEntryWorld):
 
     def test_entering_one_constructor_carries_its_money_too(self):
         html = self._html("/teams/new?franchise_id=1&season_id=5")
-        self.assertRegex(html, r'id="t-budget"[^>]*value="5000000.0"')
-        self.assertRegex(html, r'id="t-strikes"[^>]*value="1"')
-        self.assertIn("The budget and the strikes are carried from Formula X season 5", html)
+        self.assertIn('name="current_budget" value="5000000.0"', html)
+        self.assertIn('name="strikes" value="1"', html)
 
     def test_money_is_not_carried_across_series_or_backwards(self):
         # Beta into Formula S: its only entries are in Formula X.
         other = self._html("/teams/new?franchise_id=2&season_id=4")
-        self.assertRegex(other, r'id="t-budget"[^>]*value=""')
+        self.assertIn('name="current_budget" value=""', other)
         self.assertNotIn("are carried from", other)
         # Beta into FX S2, a gap: nearest EARLIER is S1 - carried forwards.
         self.db.execute("UPDATE team_entry SET current_budget = 42 WHERE id = 5")
         self.db.commit()
-        self.assertRegex(self._html("/teams/new?franchise_id=2&season_id=2"), r'id="t-budget"[^>]*value="42.0"')
+        self.assertRegex(self._html("/teams/new?franchise_id=2&season_id=2"), r'name="current_budget" value="42.0"')
         # Dormant has nothing before anything.
-        self.assertRegex(self._html("/teams/new?franchise_id=3&season_id=5"), r'id="t-budget"[^>]*value=""')
+        self.assertIn('name="current_budget" value=""', self._html("/teams/new?franchise_id=3&season_id=5"))
 
 
 
@@ -5187,12 +5179,10 @@ class TestPenaltyPointsLastAYear(IsolatedDBTestCase):
     def test_the_era_form_sets_and_clears_it(self):
         self.last_a_year(1, on=False)
         base = {"name": "GEN 4", "championship_id": "1"}
-        self.assertRegex(self._html("/eras/1/edit"),
-                         r'name="penalty_rolling" value="1"\s+aria-label="Penalty points last a year" >')
+        self.assertIn('name="penalty_rolling" value="1">', self._html("/eras/1/edit"))
         self.client.post("/eras/1/edit", data=dict(base, penalty_rolling="1"))
         self.assertEqual(self.db.execute("SELECT penalty_rolling FROM era WHERE id = 1").fetchone()[0], 1)
-        self.assertRegex(self._html("/eras/1/edit"),
-                         r'name="penalty_rolling" value="1"\s+aria-label="Penalty points last a year" checked>')
+        self.assertIn('name="penalty_rolling" value="1" checked>', self._html("/eras/1/edit"))
         self.client.post("/eras/1/edit", data=base)
         self.assertEqual(self.db.execute("SELECT penalty_rolling FROM era WHERE id = 1").fetchone()[0], 0)
 
@@ -5481,17 +5471,17 @@ class TestSavesWriteOnlyWhatWasChanged(FullWorld):
 
     def test_an_unrated_circuit_opens_not_set_and_stays_unrated(self):
         html = self._html("/circuits/1/edit")
-        self.assertIn('class="fslider scaled is-unset"', html)
-        self.assertIn('id="sl_complexity_score" name="complexity_score" value=""', html)
-        self.assertIn(">Not set</div>", html)
-        self.assertNotIn('name="complexity_score" value="3"', html)
+        pick = html.split('name="complexity_score"', 1)[1].split("</select>", 1)[0]
+        self.assertIn('<option value="">Not set</option>', pick)
+        self.assertNotIn("selected", pick, "nothing chosen: the browser sends the empty first choice")
 
     def test_a_rating_somebody_chose_is_stored(self):
         self.client.post("/circuits/1/edit", data={
             "name": "Track", "gp_tag": "TRK", "complexity_score": "4", "difficulty_score": ""})
         row = self.db.execute("SELECT * FROM circuit WHERE id = 1").fetchone()
         self.assertEqual((row["complexity_score"], row["difficulty_score"]), (4, None))
-        self.assertIn('name="complexity_score" value="4"', self._html("/circuits/1/edit"))
+        pick = self._html("/circuits/1/edit").split('name="complexity_score"', 1)[1].split("</select>", 1)[0]
+        self.assertIn('<option value="4" selected>', pick)
 
     def test_a_new_circuit_starts_unrated_too(self):
         html = self._html("/circuits")
@@ -6160,7 +6150,7 @@ class TestEndingASeason(SeasonEntryWorld):
         self.assertEqual(r.status_code, 302)
         self.assertRegex(r.headers["Location"], r"/races\?season_id=[34]$")
         html = self._html("/races?season_id=3")
-        self.assertIn('<select id="race-season" name="season_id"', html)
+        self.assertIn('id="pick-season" name="season_id"', html)
         self.assertNotIn("Show every season", html)
 
     # -- snapshots and the switch ---------------------------------------
@@ -6483,7 +6473,7 @@ class TestTheSuperWinRule(SeasonEntryWorld):
         for url in ("/eras/1/edit", "/seasons/1/edit"):
             html = self._html(url)
             self.assertIn(">Super win<", html, url)
-            self.assertIn('data-v="Pole and win"', html, url)
+            self.assertIn('<option value="Pole and win"', html, url)
 
     def test_settings_can_reword_it_but_not_change_its_shape(self):
         rid = ifma_app.rule_by_key("super_win")["id"]
@@ -7103,9 +7093,11 @@ class TestSeasonEntryPage(SeasonEntryWorld):
 
     def test_the_contracts_list_stays_closed_and_running_only_by_itself(self):
         html = self._html("/contracts")
-        self.assertIn('<div class="collapse" id="add-panel">', html)
-        self.assertNotIn('<option value="1" ', html, "a finished season is not on offer unasked")
-        self.assertIn('<option value="3" >Alpha · Formula X S5</option>', html)
+        self.assertIn('<details class="more add" style', html, "the form stays shut until asked for")
+        form = html.split('action="/contracts/add"', 1)[1].split("</form>", 1)[0]
+        entries = form.split('name="team_entry_id"', 1)[1].split("</select>", 1)[0]
+        self.assertNotIn('<option value="1"', entries, "a finished season is not on offer unasked")
+        self.assertIn('<option value="3">Alpha, Formula X season 5</option>', entries)
 
 
 if __name__ == "__main__":

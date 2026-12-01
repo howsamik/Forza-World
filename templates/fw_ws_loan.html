@@ -1,0 +1,20 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}contracts{% endblock %}
+{% block title %}Edit a loan · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head('Loan to ' ~ (team.team_name if team else 'a team'), url_for('list_loans'), 'Loans', 'The kind and the date are set when a loan is made. This form is for putting a record right.') }}
+<form class="form" method="post" action="{{ url_for('edit_loan', lid=loan.id) }}">
+  <section class="panel" aria-labelledby="h-l">
+    <div class="panel-head"><h2 id="h-l">The loan</h2><span class="dim">{{ loan.principal_amount|money }} at {{ (loan.interest_rate * 100)|round|int }}%, {{ 'repaid' if loan.is_paid else 'still owed' }}</span></div>
+    <div class="fgrid">
+      <label class="f">{{ f.lab('Kind') }}
+        <select class="in" name="loan_type">{% for t in LOAN_TYPES %}<option value="{{ t }}"{% if t == (loan.loan_type or 'voluntary') %} selected{% endif %}>{{ t|capitalize }}</option>{% endfor %}</select></label>
+      {{ f.year('taken_year_id', 'Taken in', years, loan.taken_year_id, blank='Date not known') }}
+      <label class="f f-narrow">{{ f.lab('Quarter') }}
+        <select class="in" name="taken_quarter"><option value="">Any</option>{% for q in QUARTERS %}<option value="{{ q }}"{% if q == loan.taken_quarter %} selected{% endif %}>Q{{ q }}</option>{% endfor %}</select></label>
+    </div>
+  </section>
+  {{ f.bar('Save the loan', url_for('list_loans')) }}
+</form>
+{% endblock %}

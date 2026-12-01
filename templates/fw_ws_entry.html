@@ -1,0 +1,87 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}constructors{% endblock %}
+{% set label = team.champ_name ~ ', season ' ~ team.season_number %}
+{% set lineup = fwd.lineup_of(team.id) %}
+{% block title %}Edit {{ team.team_name }}, {{ label }} · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head(team.team_name, url_for('edit_franchise', fid=team.franchise_id) ~ '#seasons', team.franchise_name, label ~ '. One season of ' ~ team.franchise_name ~ ': its name, engine, car and livery that year.') }}
+
+<form class="form" method="post" enctype="multipart/form-data" action="{{ url_for('edit_team', tid=team.id) }}">
+  {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+  {% include "fw_ws_entry_fields.html" %}
+  {{ f.bar('Save the entry', back or (url_for('edit_franchise', fid=team.franchise_id) ~ '#seasons')) }}
+</form>
+
+<section class="panel" id="lineup" aria-labelledby="h-lineup">
+  <div class="panel-head"><h2 id="h-lineup">Its drivers</h2>
+    <a class="btn btn-quiet btn-sm" href="{{ url_for('list_contracts', team_entry_id=team.id, back=request.path) }}">Sign a driver</a></div>
+  {% if lineup %}
+  <table class="t">
+    <thead><tr><th class="pos">No.</th><th>Driver</th><th>Role</th><th>Seat</th><th><span class="vh">Change</span></th></tr></thead>
+    <tbody>
+      {% for c in lineup %}
+      <tr>
+        <td class="pos">{{ c.race_number if c.race_number is not none else '' }}</td>
+        <td><a class="row-a" href="{{ url_for('edit_driver', did=c.driver_id) }}">{{ c.full_name }}</a></td>
+        <td class="sub">{{ c.role or '' }}</td>
+        <td class="sub">{{ {1: 'First car', 2: 'Second car'}.get(c.priority_order, 'No seat') }}</td>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('edit_contract', cid=c.id) }}">Edit the contract</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">Nobody is signed for this season yet.</p>{% endif %}
+</section>
+
+{% if money_on() %}
+<section class="panel" id="sponsors" aria-labelledby="h-sp">
+  <div class="panel-head"><h2 id="h-sp">Sponsors and credit</h2></div>
+  {% set sponsors = fwd.sponsors_of(team.id) %}
+  {% if sponsors %}
+  <table class="t">
+    <thead><tr><th>Sponsor</th><th>Tier</th><th class="num">A season</th><th class="num">Seasons</th><th>State</th><th><span class="vh">Change</span></th></tr></thead>
+    <tbody>
+      {% for sp in sponsors %}
+      <tr><td class="who">{{ sp.name }}</td><td class="sub">{{ sp.tier }}</td><td class="num">{{ sp.amount_per_season|money }}</td><td class="num">{{ sp.duration_years }}</td>
+        <td>{{ f.state(sp.status) }}</td>
+        <td class="acts-cell">
+          {% if sp.status == 'active' %}<form class="inline-form" method="post" action="{{ url_for('terminate_sponsor', sid=sp.id) }}" data-confirm="End the deal with {{ sp.name }}?" data-confirm-yes="End the deal"><button class="btn btn-quiet btn-sm" type="submit">End the deal</button></form>{% endif %}
+          <form class="inline-form" method="post" action="{{ url_for('delete_sponsor', sid=sp.id) }}" data-confirm="Delete {{ sp.name }} from the record?" data-confirm-yes="Delete"><button class="btn btn-quiet btn-sm" type="submit">Delete</button></form></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">No sponsor on this entry.</p>{% endif %}
+  <h3 class="sub-h">Add a sponsor</h3>
+  <form class="form" method="post" action="{{ url_for('add_sponsor', tid=team.id) }}">
+    <div class="fgrid">
+      {{ f.text('name', 'Name', required=True) }}
+      <label class="f">{{ f.lab('Tier') }}<select class="in" name="tier">{% for t in SPONSOR_TIERS %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></label>
+      {{ f.number('amount_per_season', 'Pays a season', 0, attrs='step="1000" min="0"') }}
+      {{ f.number('duration_years', 'Seasons', 1, attrs='min="1"') }}
+      <label class="f">{{ f.lab('Tied to a driver') }}<select class="in" name="driver_id"><option value="">Nobody</option>{% for c in lineup %}<option value="{{ c.driver_id }}">{{ c.full_name }}</option>{% endfor %}</select></label>
+      {{ f.text('condition', 'Condition', hint='What the deal asks for, in your words.') }}
+    </div>
+    <div class="form-bar plain"><button class="btn btn-quiet" type="submit">Add the sponsor</button></div>
+  </form>
+  {% if not team.is_completed %}
+  <h3 class="sub-h">Take credit</h3>
+  <form class="mini-form" method="post" action="{{ url_for('team_loan', tid=team.id) }}">
+    <label class="vh" for="credit">Amount to borrow</label>
+    <input class="in" id="credit" type="number" name="amount" step="0.01" min="1" placeholder="Amount" required>
+    <button class="btn btn-quiet btn-sm" type="submit">Borrow it</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if blockers %}
+<section class="panel danger" aria-label="Delete this season entry">
+  <div><h2>Delete this season entry</h2>
+    <p class="f-h">It cannot be deleted while it still has {{ blockers|join(', ') }}. Remove those first.</p></div>
+</section>
+{% else %}
+{{ f.remove(url_for('delete_team', tid=team.id), 'Delete this season entry', 'Delete the entry of ' ~ team.team_name ~ ' in ' ~ label ~ '? Nothing else depends on it.') }}
+{% endif %}
+{% endblock %}

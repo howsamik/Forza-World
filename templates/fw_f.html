@@ -160,3 +160,69 @@
 {% if money_on() %}{{ number(name, label, value, hint, attrs=attrs) }}
 {% else %}<input type="hidden" name="{{ name }}" value="{{ value if value is not none else '' }}">{% endif %}
 {%- endmacro %}
+
+{# One rule of the catalogue as a field. In an era, empty means the era never
+   settled it. In a season, empty means "as the era has it", and a value of the
+   season's own is marked. row: one of rule_rows(). #}
+{% macro rule(row, mode) -%}
+{% set r = row.rule %}
+{% set own = (row.own if mode == 'season' else row.value) %}
+{% set blank = ('As the era: ' ~ (row.era if row.era is not none else 'not set')) if mode == 'season' else 'Not set' %}
+<label class="f{% if mode == 'season' and row.custom %} own{% endif %}">{{ lab(r.name) }}
+  {% if r.kind == 'number' %}
+  <input class="in" type="number" min="1" inputmode="numeric" name="rule_{{ r.id }}" value="{{ own if own is not none else '' }}" placeholder="{{ blank }}">
+  {% else %}
+  <select class="in" name="rule_{{ r.id }}">
+    <option value="">{{ blank }}</option>
+    {% for o in row.options %}<option value="{{ o }}"{% if own == o %} selected{% endif %}>{{ o }}</option>{% endfor %}
+    {% if own is not none and own not in row.options %}<option value="{{ own }}" selected>{{ own }}</option>{% endif %}
+  </select>
+  {% endif %}
+  {% if r.description %}<span class="f-h">{{ r.description }}</span>{% endif %}
+</label>
+{% if row.threshold %}{{ rule(row.threshold, mode) }}{% endif %}
+{%- endmacro %}
+
+{# The car of an era or a season, field by field. In a season, empty means the era's. #}
+{% macro spec(fields, row, era=None) -%}
+{% for col, label, ph, kind in fields %}
+<label class="f{% if era is not none and row[col] not in (none, '') %} own{% endif %}">{{ lab(label) }}
+  <input class="in" type="{{ 'number' if kind == 'number' else 'text' }}" name="{{ col }}"{% if kind == 'number' %} min="1" inputmode="numeric"{% endif %}
+         value="{{ row[col] if row[col] is not none else '' }}"
+         placeholder="{% if era is not none %}{{ ('As the era: ' ~ era[col]) if era[col] not in (none, '') else 'Not set in the era' }}{% else %}{{ ph }}{% endif %}">
+</label>
+{% endfor %}
+{%- endmacro %}
+
+{# The role and the seat of a contract. c: the contract being edited, or nothing. #}
+{% macro seat(c=None) -%}
+{% set role = (c.role if c else 'Lead') or '' %}
+{% set known = role in CONTRACT_ROLES or not role %}
+<label class="f">{{ lab('Role') }}
+  <select class="in" name="role_select">
+    {% if c and not role %}<option value="" selected>Not set</option>{% endif %}
+    {% for r in CONTRACT_ROLES %}<option value="{{ r }}"{% if r == role %} selected{% endif %}>{{ r }}</option>{% endfor %}
+    <option value="__custom"{% if not known %} selected{% endif %}>Another role</option>
+  </select></label>
+{{ text('role_custom', 'The other role', '' if known else role, 'Only read when Role says "Another role".', placeholder='Development driver') }}
+<label class="f">{{ lab('Seat') }}
+  <select class="in" name="priority_order">
+    <option value="">No seat (a reserve)</option>
+    <option value="1"{% if c and c.priority_order == 1 %} selected{% endif %}{% if not c %} selected{% endif %}>First car</option>
+    <option value="2"{% if c and c.priority_order == 2 %} selected{% endif %}>Second car</option>
+  </select><span class="f-h">Every role but Reserve needs a seat.</span></label>
+{{ number('race_number', 'Race number this season', c.race_number if c else '', 'Empty uses the driver\'s own number.', attrs='min="0" max="999"') }}
+{%- endmacro %}
+
+{# The weather and the time of day of a round, read the way the app reads what was typed. #}
+{% macro conditions(race=None) -%}
+{% set wnow = read_weather(race.weather_tag)[0] if race else '' %}
+{% set tnow = read_time(race.time_of_day, race.weather_tag)[0] if race else '' %}
+<label class="f">{{ lab('Weather') }}
+  <select class="in" name="weather_tag"><option value="">Not recorded</option>
+    {% for key, label, icon in WEATHER %}{% if key != 'unknown' %}<option value="{{ label }}"{% if key == wnow %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select>
+  {% if race and race.weather_tag and read_weather(race.weather_tag)[1] != race.weather_tag %}<span class="f-h">On record as "{{ race.weather_tag }}", read as {{ read_weather(race.weather_tag)[1] }}. It is rewritten only if you choose another.</span>{% endif %}</label>
+<label class="f">{{ lab('Time of day') }}
+  <select class="in" name="time_of_day"><option value="">Not recorded</option>
+    {% for key, label, icon in TIMES %}{% if key != 'unknown' %}<option value="{{ label }}"{% if key == tnow %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select></label>
+{%- endmacro %}

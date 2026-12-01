@@ -91,3 +91,8 @@ moved to a new page, the note says which new test covers it.
 ## Stage 1, continued
 
 - `TestDriversListKeepsItsPlace.test_every_nationality_stays_listed_while_one_is_chosen`: the country chips of the 1.6 list are gone; the find box reads the country, and a list narrowed by its address says so
+
+## Stage 2, 2026-12-01: the entity forms rebuilt by hand
+
+- `TestCountryFilters.test_manufacturer_countries_are_counted_before_the_filter`: the country panel of the 1.6 engine makers list is gone; the find box reads the country
+- `TestCountryFilters.test_no_country_set_says_where_to_set_one`: as above

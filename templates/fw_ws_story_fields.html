@@ -1,0 +1,21 @@
+{# The fields of a story, shared by adding and editing. `item` is the story, or nothing. #}
+{% import "fw_f.html" as f with context %}
+{% set it = item if item is defined and item else {} %}
+<div class="fgrid">
+  {{ f.area('description', 'The story', it.description, 'What happened, in a sentence or two.', rows=4) }}
+  {{ f.year('year_id', 'Year', years, it.year_id, required=True) }}
+  <label class="f">{{ f.lab('Series') }}
+    <select class="in" name="championship_id"><option value="">None: world news</option>
+      {% for c in championships %}<option value="{{ c.id }}"{% if c.id == it.championship_id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+  <label class="f">{{ f.lab('Season') }}
+    <select class="in" name="season_id"><option value="">No season</option>
+      {% for se in seasons %}<option value="{{ se.id }}"{% if se.id == it.season_id %} selected{% endif %}>{{ se.champ_name }}, season {{ se.season_number }} ({{ se.year_name }})</option>{% endfor %}</select>
+    <span class="f-h">A story with a season shows on that season's page.</span></label>
+  <label class="f">{{ f.lab('Paper') }}
+    <select class="in" name="channel_id"><option value="">Not filed under a paper</option>
+      {% for id, name in fwd.paper_choices() %}<option value="{{ id }}"{% if id == it.channel_id %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  <label class="f">{{ f.lab('Kind of story') }}
+    <select class="in" name="category_tag"><option value="">Not set</option>
+      {% for c in categories %}<option value="{{ c.name }}"{% if c.name == it.category_tag %} selected{% endif %}>{{ c.name|replace('_', ' ')|capitalize }}</option>{% endfor %}
+      {% if it.category_tag and it.category_tag not in categories|map(attribute='name') %}<option value="{{ it.category_tag }}" selected>{{ it.category_tag }}</option>{% endif %}</select></label>
+</div>

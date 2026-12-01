@@ -1,0 +1,53 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}seasons{% endblock %}
+{% set label = fwd.season_label(season.id) or ('Season ' ~ season.season_number) %}
+{% block title %}Edit {{ label }} · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head(label, url_for('season_manage', sid=season.id), 'The season desk', 'A season plays by its era. This form holds only what the season does differently: an empty field means "as the era has it".') }}
+
+<form class="form" method="post" action="{{ url_for('edit_season', sid=season.id) }}">
+  <section class="panel" aria-labelledby="h-se">
+    <div class="panel-head"><h2 id="h-se">The season</h2><a class="crumb" href="{{ url_for('season_detail', sid=season.id) }}">Open its page</a></div>
+    <div class="fgrid">
+      <label class="f">{{ f.lab('Era', True) }}
+        <select class="in" name="era_id" required>
+          {% for group in eras|groupby('champ_name') %}<optgroup label="{{ group.grouper }}">
+            {% for e in group.list %}<option value="{{ e.id }}"{% if e.id == season.era_id %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</optgroup>{% endfor %}
+        </select>
+        <span class="f-h">Another era brings its own rules: whatever this season has not changed follows it.</span></label>
+      {{ f.number('season_number', 'Season number', season.season_number, required=True, attrs='min="0"') }}
+      {{ f.year('year_id', 'Starts in', years, season.year_id, required=True) }}
+      {{ f.quarter('start_quarter', 'From quarter', season.start_quarter or 1) }}
+      {{ f.year('end_year_id', 'Ends in', years, season.end_year_id, blank='The same year') }}
+      {{ f.quarter('end_quarter', 'To quarter', season.end_quarter or 4) }}
+      {{ f.area('summary', 'In a sentence or two', season.summary, 'Shown under the season\'s name and on the timeline.', rows=2) }}
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-pts">
+    <div class="panel-head"><h2 id="h-pts">Points</h2></div>
+    <div class="fgrid">
+      <label class="f two{% if season.points_scheme %} own{% endif %}">{{ f.lab('Points for 1st, 2nd, 3rd and so on') }}
+        <input class="in" type="text" name="points_scheme" value="{{ season.points_scheme or '' }}" placeholder="As the era: {{ era_scheme }}">
+        <span class="f-h">Filled in, this season scores its own way. Whole numbers with commas between, best first.</span></label>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-car">
+    <div class="panel-head"><h2 id="h-car">The car</h2><span class="dim">Fill a field only where this season raced something different.</span></div>
+    <div class="fgrid">{{ f.spec(spec_fields, season, era or {}) }}</div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-rules">
+    <div class="panel-head"><h2 id="h-rules">Rules</h2><span class="dim">The names and choices of the rules are edited in <a href="{{ url_for('settings') }}#rules">Settings</a>.</span></div>
+    <div class="fgrid">{% for row in rules %}{{ f.rule(row, 'season') }}{% endfor %}</div>
+    {% if era %}<p class="f-h" style="margin-top:var(--s4)">{% if era.penalty_rolling %}Penalty points last a year in this era.{% else %}Penalty points are wiped at the end of each season in this era.{% endif %}
+      That is the era's alone to decide. <a href="{{ url_for('edit_era', eid=era.id) }}">Set it on the era</a></p>{% endif %}
+    <div class="fgrid" style="margin-top:var(--s5)">
+      {{ f.area('extra_rules', 'Anything the rules do not cover', season.extra_rules, 'Kept exactly as written.', rows=3) }}
+    </div>
+  </section>
+  {{ f.bar('Save the season', url_for('season_manage', sid=season.id)) }}
+</form>
+{% endblock %}

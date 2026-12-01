@@ -1,0 +1,18 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}circuits{% endblock %}
+{% block title %}Edit {{ circuit.name }} · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head(circuit.name, url_for('list_circuits'), 'Circuits') }}
+
+<form class="form" method="post" enctype="multipart/form-data" action="{{ url_for('edit_circuit', cid=circuit.id) }}">
+  <section class="panel" aria-labelledby="h-c">
+    <div class="panel-head"><h2 id="h-c">The circuit</h2><a class="crumb" href="{{ fw_address('circuit', circuit.id) }}">Open its page</a></div>
+    {% include "fw_ws_circuit_fields.html" %}
+  </section>
+  {{ f.bar('Save ' ~ circuit.name, url_for('list_circuits')) }}
+</form>
+
+{{ f.remove(url_for('delete_circuit', cid=circuit.id), 'Delete this circuit', 'Delete ' ~ circuit.name ~ '? This cannot be undone.',
+            'Only a circuit no round was held on can be deleted.') }}
+{% endblock %}

@@ -1,0 +1,56 @@
+{# The fields of a season entry: one season of a constructor. Shared by the
+   page that enters one and the page that edits one. `team` holds the values;
+   `is_new` says which page this is. #}
+{% import "fw_f.html" as f with context %}
+<section class="panel" aria-labelledby="h-entry">
+  <div class="panel-head"><h2 id="h-entry">The entry</h2></div>
+  <div class="fgrid">
+    {% if is_new %}
+    <input type="hidden" name="franchise_id" value="{{ franchise.id }}">
+    <label class="f">{{ f.lab('Season', True) }}
+      <select class="in" name="season_id" required>
+        {% if not season %}<option value="">Choose a season</option>{% endif %}
+        {% for champ, rows in seasons %}<optgroup label="{{ champ }}">
+          {% for s in rows %}<option value="{{ s.id }}"{% if season and s.id == season.id %} selected{% endif %}>Season {{ s.season_number }}, {{ s.year_name }}{% if not s.is_completed %} (running){% endif %}</option>{% endfor %}</optgroup>{% endfor %}
+      </select>
+      <span class="f-h">Running or finished. Seasons it is already in are left out: a constructor enters a season once.</span></label>
+    {% else %}
+    <label class="f">{{ f.lab('Constructor', True) }}
+      <select class="in" name="franchise_id" required>{% for fr in franchises %}<option value="{{ fr.id }}"{% if fr.id == team.franchise_id %} selected{% endif %}>{{ fr.original_name }}</option>{% endfor %}</select>
+      <span class="f-h">Whose season this is. Moving it recounts the totals of both.</span></label>
+    {% endif %}
+    {{ f.text('team_name', 'Raced as', team.team_name, 'What the team was called this season.', required=True) }}
+    <label class="f">{{ f.lab('Entered as') }}
+      <input class="in" type="text" name="entry_name" list="entry-names" value="{{ team.entry_name or '' }}" placeholder="The same as its name">
+      <datalist id="entry-names">{% for e in sibling_entries %}<option value="{{ e }}">{% endfor %}</datalist>
+      <span class="f-h">Which run of seasons this one belongs to. Empty groups it by its name, which is what a plain rename wants.</span></label>
+    <label class="f">{{ f.lab('Engine maker', True) }}
+      <select class="in" name="manufacturer_id" required><option value="">Choose a maker</option>
+        {% for k in manufacturers %}<option value="{{ k.id }}"{% if k.id == team.manufacturer_id %} selected{% endif %}>{{ k.name }}</option>{% endfor %}</select></label>
+    {{ f.text('car_model', 'Car', team.car_model, 'The name of its chassis this season.', placeholder='FF-20') }}
+    {{ f.text('engine_model', 'Engine', team.engine_model, placeholder='ND9-Saturn') }}
+    {{ f.number('wcc_position', 'Place on record', team.wcc_position, 'Only where your own record gives the constructors\' place. Empty lets the points decide.', attrs='min="1" max="30"') }}
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="h-livery">
+  <div class="panel-head"><h2 id="h-livery">Livery</h2><span class="dim">Its colours this season, on every table and plate.</span></div>
+  {{ f.livery(team, hint='An empty field stays unset, and the app then draws a colour from the name.') }}
+  <div class="fgrid" style="margin-top:var(--s5)">
+    {{ f.file('logo_image', 'Badge for this season', team.logo_image, 'remove_logo', 'Empty, the constructor\'s own badge stands in.') }}
+  </div>
+</section>
+
+{% if money_on() %}
+<section class="panel" aria-labelledby="h-money">
+  <div class="panel-head"><h2 id="h-money">Money and strikes</h2>
+    {% if is_new and continues %}<span class="dim">Carried from {{ carried.champ_name }} season {{ carried.season_number }}.</span>{% endif %}</div>
+  <div class="fgrid">
+    {{ f.number('current_budget', 'Budget', team.current_budget if team.current_budget is not none else '', required=not is_new, attrs='step="0.01"') }}
+    {{ f.number('strikes', 'Strikes', team.strikes or 0, attrs='min="0"') }}
+  </div>
+</section>
+{% else %}
+<input type="hidden" name="current_budget" value="{{ team.current_budget if team.current_budget is not none else '' }}">
+<input type="hidden" name="strikes" value="{{ team.strikes or 0 }}">
+{% endif %}

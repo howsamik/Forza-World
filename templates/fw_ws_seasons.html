@@ -1,0 +1,38 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block title %}Seasons · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.listhead('Seasons', 'Each season has a desk: its calendar, its entries, its results, and ending it. A new season is added from its series, under Series and eras.') }}
+{% for s in all_series %}
+<section class="panel" aria-labelledby="h-ss{{ s.id }}">
+  <div class="panel-head"><h2 id="h-ss{{ s.id }}">{{ m.sbadge(s) }}{{ s.name }}</h2>
+    <a class="btn btn-quiet btn-sm" href="{{ url_for('edit_championship', cid=s.id) }}#add-season">Add a season</a></div>
+  {% if s.seasons %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Season</th><th>Year</th><th>Era</th><th>State</th><th class="num">Entries</th><th class="num">Rounds run</th><th><span class="vh">Open</span></th></tr></thead>
+    <tbody>
+      {% for se in s.seasons|reverse %}
+      {% set fx = facts.get(se.id) %}
+      <tr>
+        <td><a class="row-a" href="{{ url_for('season_manage', sid=se.id) }}">Season {{ se.n }}</a></td>
+        <td class="sub">{{ se.year or '' }}</td>
+        <td class="sub">{{ se.era or '' }}</td>
+        <td>{{ f.state('Finished' if se.done else 'Running', ('running',)) }}</td>
+        <td class="num">{{ fx.entries if fx else 0 }}</td>
+        <td class="num">{{ fx.run if fx else 0 }} of {{ fx.rounds if fx else 0 }}</td>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('season_results', sid=se.id) }}">Results</a>
+          <a class="btn btn-quiet btn-sm" href="{{ url_for('edit_season', sid=se.id) }}">Rules and car</a>
+          <a class="btn btn-quiet btn-sm" href="{{ url_for('season_detail', sid=se.id) }}">Page</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">No season yet.</p>{% endif %}
+</section>
+{% else %}
+<p class="empty">No series yet. Add one under Series and eras.</p>
+{% endfor %}
+{% endblock %}

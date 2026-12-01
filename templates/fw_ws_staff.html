@@ -1,0 +1,70 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}staff{% endblock %}
+{% block title %}Staff · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.listhead('Staff', 'Team bosses and technical directors. A person holds a post at a constructor from one quarter to another; their standing is worked out from the results of the seasons their posts cover.') }}
+
+<details class="more add"{% if not staff and not q %} open{% endif %}>
+  <summary>Add a person</summary>
+  <form class="panel form" method="post" action="{{ url_for('add_staff') }}">
+    <div class="fgrid">
+      {{ f.text('full_name', 'Full name', required=True, placeholder='Jean Todt') }}
+      {{ f.country('nationality', 'Nationality') }}
+      <label class="f">{{ f.lab('Role') }}
+        <select class="in" name="role_select">
+          {% for r in STAFF_ROLES %}<option value="{{ r }}">{{ r|role }}</option>{% endfor %}
+          <option value="__custom">Another role</option>
+        </select></label>
+      {{ f.text('role_custom', 'The other role', hint='Only read when Role says "Another role".', placeholder='Head of Aerodynamics') }}
+      <label class="f">{{ f.lab('Status') }}
+        <select class="in" name="status">{% for s in STAFF_STATUSES %}<option value="{{ s }}">{{ s|capitalize }}</option>{% endfor %}</select></label>
+      {{ f.number('experience_rating', 'Experience', hint='1 to 10. Meant for technical directors.', attrs='min="1" max="10"') }}
+      <label class="f">{{ f.lab('Founded') }}
+        <select class="in" name="founded_franchise_id"><option value="">No team</option>
+          {% for fr in franchises %}<option value="{{ fr.id }}">{{ fr.original_name }}</option>{% endfor %}</select></label>
+      {{ f.area('achievements', 'Achievements', hint='One to a line.', rows=3) }}
+    </div>
+    <div class="form-bar plain"><button class="btn" type="submit">Add the person</button></div>
+  </form>
+</details>
+
+<section class="panel" aria-labelledby="h-list">
+  <div class="panel-head"><h2 id="h-list">Everyone on the books</h2>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Order">
+        {% for key, text in (('custom', 'As entered'), ('name', 'By name'), ('role', 'By role'), ('exp', 'By experience')) %}
+        <a href="{{ url_for('list_staff', sort=key, role=role_filter or none, status=status_filter or none, nat=nat, q=q or none) }}"{% if sort == key %} class="on" aria-current="true"{% endif %}>{{ text }}</a>
+        {% endfor %}
+      </div>
+      {{ f.find('a person', staff|length) }}
+    </div>
+  </div>
+  {% if role_filter or status_filter or nat or q %}<p class="note-line">Showing only part of the list. <a href="{{ url_for('list_staff', sort=sort) }}">Show everyone</a></p>{% endif %}
+  {% if staff %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Name</th><th>Role</th><th>Now at</th><th>Standing</th><th class="num">Experience</th><th>Status</th><th><span class="vh">Open</span></th></tr></thead>
+    <tbody id="rows">
+      {% for s in staff %}
+      {% set mt = meta[s.id] %}
+      <tr>
+        <td>{{ m.flag(s.nationality, 16) }} <a class="row-a" href="{{ url_for('edit_staff', sid=s.id) }}">{{ s.full_name }}</a>
+          <span class="vh">{{ COUNTRIES.get(s.nationality or '', '') }}</span></td>
+        <td class="sub">{{ s.role|role }}</td>
+        <td class="sub">{% if mt.current %}{{ mt.current.franchise_name }}{% endif %}</td>
+        <td class="sub">{{ mt.tier }}{% if mt.overridden %} (set by hand){% endif %}</td>
+        <td class="num">{{ s.experience_rating if s.experience_rating is not none else '' }}</td>
+        <td>{{ f.state(s.status) }}</td>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('staff_profile', sid=s.id) }}">Page</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">{% if role_filter or status_filter or nat or q %}Nobody matches what the list is narrowed to.{% else %}Nobody on the books yet. Add the first person above.{% endif %}</p>
+  {% endif %}
+</section>
+{% endblock %}

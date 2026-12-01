@@ -59,6 +59,9 @@ def address_of(kind, ident):
     return url_for(endpoint, slug=s["slug"], **{key: ident})
 
 
+bp.add_app_template_global(address_of, "fw_address")
+
+
 # ---------------------------------------------------------------- the world
 @bp.route("/")
 def home():

@@ -1,0 +1,14 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}news{% endblock %}
+{% block title %}Edit a story · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.head('Edit a story', url_for('list_news'), 'Newsroom') }}
+<form class="form" method="post" action="{{ url_for('edit_news', nid=item.id) }}">
+  <section class="panel" aria-label="The story">
+    {% include "fw_ws_story_fields.html" %}
+  </section>
+  {{ f.bar('Save the story', url_for('list_news')) }}
+</form>
+{{ f.remove(url_for('delete_news', nid=item.id), 'Delete this story', 'Delete this story? This cannot be undone.') }}
+{% endblock %}

@@ -550,3 +550,10 @@ textarea.in { font-family: inherit; line-height: 1.5; }
 .note-line.warn { color: var(--warn); }
 .t .bad, .bad { color: var(--bad); }
 .unsure { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font-weight: 800; font-size: 12px; cursor: help; vertical-align: 1px; margin-left: 4px; }
+.f.own > .f-l::after { content: "This season's own"; margin-left: var(--s2); padding: 1px 8px; border-radius: var(--r-pill); background: var(--ink); color: var(--surface); font-size: 11.5px; font-weight: 700; }
+.f.own > .in { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.series-card .panel-head h2 a { color: inherit; }
+.mini-form { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s4); }
+.mini-form .in { width: auto; min-width: 220px; height: 36px; }
+.chiprow { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.panel > p.f-h { margin-top: var(--s3); }

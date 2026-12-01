@@ -1,0 +1,64 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}contracts{% endblock %}
+{% block title %}Contracts · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.listhead('Contracts', 'A contract puts a driver in a team for one season. It is signed on the team\'s season entry, and it is what the results grid lists.') }}
+<div class="seg sub" role="group" aria-label="Contracts and loans">
+  <a class="on" aria-current="page" href="{{ url_for('list_contracts') }}">Contracts</a>
+  <a href="{{ url_for('list_loans') }}">Loans</a>
+</div>
+
+<details class="more add"{% if pick or not contracts %} open{% endif %} style="margin-top:var(--s5)">
+  <summary>Sign a driver</summary>
+  {% if teams and drivers %}
+  <form class="panel form" method="post" action="{{ url_for('add_contract') }}">
+    {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+    <div class="fgrid">
+      <label class="f">{{ f.lab('Driver', True) }}
+        <select class="in" name="driver_id" required><option value="">Choose a driver</option>
+          {% for d in drivers %}<option value="{{ d.id }}">{{ d.full_name }}{% if d.preferred_number is not none %} ({{ d.preferred_number }}){% endif %}</option>{% endfor %}</select></label>
+      <label class="f">{{ f.lab('Season entry', True) }}
+        <select class="in" name="team_entry_id" required>
+          {% if not pick %}<option value="">Choose a team</option>{% endif %}
+          {% for t in teams %}<option value="{{ t.id }}"{% if t.id == pick %} selected{% endif %}>{{ t.team_name }}, {{ t.champ_name }} season {{ t.season_number }}</option>{% endfor %}</select>
+        <span class="f-h">The entries of running seasons. To sign for a finished season, start from that entry: its page has "Sign a driver".</span></label>
+      {{ f.seat() }}
+      {% if money_on() %}{{ f.number('salary', 'Salary', 0, attrs='step="1000"') }}{% else %}<input type="hidden" name="salary" value="0">{% endif %}
+      {{ f.number('duration_years', 'Seasons it runs', 1, required=True, attrs='min="1"') }}
+    </div>
+    <div class="form-bar plain"><button class="btn" type="submit">Sign the contract</button></div>
+  </form>
+  {% else %}
+  <p class="panel empty">A contract needs a driver and a season entry in a running season. Add those first.</p>
+  {% endif %}
+</details>
+
+<section class="panel" aria-labelledby="h-list">
+  <div class="panel-head"><h2 id="h-list">Every contract</h2>{{ f.find('a driver, a team or a season', contracts|length) }}</div>
+  {% if q %}<p class="note-line">Showing only matches for "{{ q }}". <a href="{{ url_for('list_contracts') }}">Show every contract</a></p>{% endif %}
+  {% if contracts %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Driver</th><th class="num">No.</th><th>Team</th><th>Season</th><th>Role</th><th>Seat</th>{% if money_on() %}<th class="num">Salary</th>{% endif %}<th><span class="vh">Change</span></th></tr></thead>
+    <tbody id="rows">
+      {% for c in contracts %}
+      <tr>
+        <td><a class="row-a" href="{{ url_for('edit_contract', cid=c.id) }}">{{ c.driver_name }}</a></td>
+        <td class="num">{{ c.race_number if c.race_number is not none else '' }}</td>
+        <td><a href="{{ url_for('edit_team', tid=c.team_entry_id) }}">{{ c.team_name }}</a></td>
+        <td class="sub">{{ c.champ_name }} season {{ c.season_number }}</td>
+        <td class="sub">{{ c.role or '' }}</td>
+        <td class="sub">{{ {1: 'First car', 2: 'Second car'}.get(c.priority_order, 'No seat') }}</td>
+        {% if money_on() %}<td class="num">{{ c.salary|money }}</td>{% endif %}
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('edit_contract', cid=c.id) }}">Edit</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">No contract yet.</p>
+  {% endif %}
+</section>
+{% endblock %}
