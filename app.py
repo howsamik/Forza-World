@@ -6,11 +6,10 @@ Flask backend with CRUD routes, edit routes, and core season-end financial logic
 import re
 import sqlite3
 from flask import (Flask, g, render_template, request, redirect, url_for,
-                   flash, jsonify, abort, session)
+                   flash, abort, session)
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from types import SimpleNamespace
 from database import init_db, DATABASE_PATH, SEEDABLE_TABLES
-from showcars import showcar_choices, showcar_svg
 import engine
 from engine import (  # noqa: E402 - the scoring code; see engine.py
     fl_points_on_record, career_record, in_record_span,
@@ -25,7 +24,7 @@ from engine import (  # noqa: E402 - the scoring code; see engine.py
     season_bans, season_neighbours, season_penalty_tally,
     season_rule_overrides, season_rule_value, season_scoring, season_titles,
     SLP_BY_LEAGUE, SLP_CLASSES, SLP_DEFAULT_CLASS, slp_for_championship,
-    super_win_label, super_win_rule, team_entry_stats, team_entry_titles,
+    super_win_rule, team_entry_stats, team_entry_titles,
     DEFAULT_POINTS_SCHEME,
 )
 
@@ -138,25 +137,8 @@ def condition(kind, tag):
     return table.get((tag or "").strip().lower(), ("•", tag or "Not set"))
 
 
-# One line per league, shown as the tooltip on a championship's level.
-LEAGUE_BLURB = {
-    1: "The pinnacle of the sport: the most complex rulesets, the most "
-       "advanced cars, and the most skilled drivers on any grid.",
-    2: "A full professional tier — serious machinery and serious money, one "
-       "step below the very top.",
-    3: "The proving ground. Competitive cars, tighter budgets, and the series "
-       "most drivers use to be noticed.",
-    4: "Regional and semi-pro racing. Small teams, older cars, and the widest "
-       "spread of talent anywhere.",
-    5: "Where the odd ideas run. Unusual rulesets and machinery that would "
-       "never pass scrutineering elsewhere.",
-}
-
-# Scale colours + emoji shared by complexity and difficulty sliders.
-SCALE_COLORS = ["#2fe6a8", "#ffd166", "#ffb454", "#ff4d5e", "#8b5cf6"]  # green→purple
 COMPLEXITY_LABELS = {1: "Minimal", 2: "Slightly complex", 3: "Standard",
                      4: "Complex", 5: "Overly complex"}
-COMPLEXITY_EMOJI = {1: "🟢", 2: "🟡", 3: "🟠", 4: "🔴", 5: "🟣"}
 DIFFICULTY_LABELS = {1: "Easy 1/5", 2: "Medium 2/5", 3: "Medium+ 3/5",
                      4: "Hard 4/5", 5: "Very Hard 5/5"}
 CIRCUIT_TYPES = ["open outdoor", "closed outdoor", "street", "semi-street", "stadium"]
@@ -197,13 +179,6 @@ COUNTRIES = {
     "ee": "Estonia", "ad": "Andorra", "ly": "Libya", "eg": "Egypt",
     "kz": "Kazakhstan", "ge": "Georgia", "am": "Armenia",
 }
-
-
-def flag_emoji(code):
-    """Regional-indicator flag emoji from a 2-letter country code."""
-    if not code or len(code) != 2 or not code.isalpha():
-        return ""
-    return "".join(chr(0x1F1E6 + ord(c) - ord("a")) for c in code.lower())
 
 
 # Flag artwork, drawn rather than fetched.  Windows renders the regional-
@@ -804,20 +779,14 @@ def badge(row, name_field, size=44, color=None):
 
 app.jinja_env.globals.update(
     LEAGUES=LEAGUES, COMPLEXITY_LABELS=COMPLEXITY_LABELS,
-    COMPLEXITY_EMOJI=COMPLEXITY_EMOJI, SCALE_COLORS=SCALE_COLORS,
     DIFFICULTY_LABELS=DIFFICULTY_LABELS, CIRCUIT_TYPES=CIRCUIT_TYPES,
     PITLANE_TYPES=PITLANE_TYPES, CONTRACT_ROLES=CONTRACT_ROLES,
     DRIVER_STATUSES=DRIVER_STATUSES, QUARTERS=QUARTERS,
-    SPONSOR_TIERS=SPONSOR_TIERS, COUNTRIES=COUNTRIES, flag_emoji=flag_emoji,
-    LOAN_TYPES=LOAN_TYPES, flag_svg=flag_svg, LEAGUE_BLURB=LEAGUE_BLURB,
-    condition=condition,
+    SPONSOR_TIERS=SPONSOR_TIERS, COUNTRIES=COUNTRIES, LOAN_TYPES=LOAN_TYPES,
+    flag_svg=flag_svg, condition=condition,
     STAFF_ROLES=STAFF_ROLES, STAFF_STATUSES=STAFF_STATUSES,
-    wordmark_svg=wordmark_svg, badge=badge, mark_initials=mark_initials,
-    livery=livery, APP_VERSION=APP_VERSION,
-    showcar_svg=showcar_svg, SHOWCAR_CHOICES=showcar_choices(),
-    money_on=lambda: money_on(),
+    badge=badge, livery=livery, APP_VERSION=APP_VERSION,
 )
-app.jinja_env.filters["flag"] = flag_emoji
 app.jinja_env.filters["flagsvg"] = flag_svg
 
 
@@ -830,21 +799,7 @@ else:
     UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-# Inter, served off disk rather than inlined: the two variable faces are
-# 1.8 MB together, which as base64 would ride along with every page load.
-# The folder sits beside the exe the way uploads does, so it needs no
-# change to IFMA.spec and travels with the portable copy.
-if getattr(sys, "frozen", False):
-    FONT_DIR = os.path.join(os.path.dirname(sys.executable), "fonts")
-else:
-    FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 
-
-@app.route("/fonts/<path:filename>")
-def font_file(filename):
-    from flask import send_from_directory
-    # Immutable: the filename changes when the face does.
-    return send_from_directory(FONT_DIR, filename, max_age=31536000)
 ALLOWED_IMG = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 MAX_UPLOAD_BYTES = 6 * 1024 * 1024  # 6 MB
 
@@ -980,43 +935,6 @@ def uploaded_file(filename):
     return send_from_directory(UPLOAD_DIR, filename)
 
 
-@app.context_processor
-def inject_globals():
-    """Presentation preferences every template needs to render the chrome."""
-    try:
-        nav = get_setting("nav_position") or "side"
-        wall = get_setting("dash_wallpaper") or ""
-        news_wall = get_setting("news_wallpaper") or ""
-        motion = get_setting("dash_motion") or "drift"
-        borders = (get_setting("dash_borders") or "0") == "1"
-    except Exception:
-        # Before the settings table exists there is nothing to read, and the
-        # page still has to render.
-        nav, wall, motion, borders = "side", "", "drift", False
-        news_wall = ""
-    return {"nav_position": nav, "dash_wallpaper": wall,
-            "dash_motion": motion, "dash_borders": borders,
-            "news_wallpaper": news_wall}
-
-
-# ---------------------------------------------------------------------------
-# Prestige & team-stat computation
-# ---------------------------------------------------------------------------
-def franchise_prestige(row, entries=0):
-    """A weighted prestige score for a franchise."""
-    return int((row["stat_championships"] or 0) * 100
-               + (row["stat_total_wins"] or 0) * 10
-               + (row["stat_total_podiums"] or 0) * 3
-               + entries * 5)
-
-
-def manufacturer_prestige(row, supplied=0):
-    return int((row["stat_total_wins"] or 0) * 10
-               + (row["stat_total_podiums"] or 0) * 3
-               + (row["stat_total_points"] or 0) * 0.1
-               + supplied * 5)
-
-
 # Prestige tiers. Thresholds and colours live here; the five NAMES are
 # settings, so each vocabulary can be renamed without touching code.
 # Constructors lineages and staff keep separate names on purpose - they measure
@@ -1064,11 +982,6 @@ def _rank_from(table, score):
             return _tier_name(key, fallback), color
     last = table[-1]
     return _tier_name(last[1], last[2]), last[3]
-
-
-def prestige_rank(score):
-    """Map a prestige score to a label + colour tier (franchises, makers)."""
-    return _rank_from(FRANCHISE_TIERS, score)
 
 
 # ---------------------------------------------------------------------------
@@ -1241,12 +1154,7 @@ def staff_tier(staff_row):
 
 
 app.jinja_env.globals.update(
-    franchise_prestige=franchise_prestige,
-    manufacturer_prestige=manufacturer_prestige,
-    prestige_rank=prestige_rank,
     team_entry_stats=team_entry_stats,
-    staff_prestige=staff_prestige,
-    staff_prestige_rank=staff_prestige_rank,
     staff_tier=staff_tier,
 )
 
@@ -1271,41 +1179,6 @@ SETTING_DEFAULTS = {
     # The money rules at season end. Off: parked (see money_on()).
     "money_on": "0",
 }
-
-
-def wallpapers():
-    """Every wallpaper in the upload folder, newest naming first.
-
-    Files, not a table: dropping a JPEG into uploads/ is the whole of
-    adding one, and the picker finds it on the next page load.
-    """
-    try:
-        names = sorted(f for f in os.listdir(UPLOAD_DIR)
-                       if f.lower().startswith("wallpaper-")
-                       and f.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
-                       and "-thumb." not in f.lower())
-    except OSError:
-        return []
-    out = []
-    for n in names:
-        stem, ext = os.path.splitext(n)
-        thumb = stem + "-thumb" + ext
-        out.append({
-            "file": n,
-            "thumb": thumb if os.path.exists(os.path.join(UPLOAD_DIR, thumb)) else n,
-            "label": stem.replace("wallpaper-", "Capture ").replace("-", " "),
-        })
-    return out
-
-
-# What the motion layer over the wallpaper does. Off is a real choice, not
-# a fallback: a still photograph behind a dense dashboard is easier to read.
-DASH_MOTION = [
-    ("drift", "Drift", "Slow parallax haze, like heat off the tarmac"),
-    ("speed", "Speed lines", "Light streaks pulling toward the horizon"),
-    ("rain",  "Rain",  "Fine drifting rain across the frame"),
-    ("off",   "Still", "No motion at all"),
-]
 
 
 def get_setting(key):
@@ -1341,7 +1214,6 @@ def set_setting(key, value):
     )
 
 
-app.jinja_env.globals["super_win_label"] = super_win_label
 # What a page asks before it prints a figure a record may disagree with.
 app.jinja_env.globals["record_flag"] = record_flag
 
@@ -1847,23 +1719,6 @@ def entry():
     return redirect(url_for("fw.workshop"))
 
 
-# ---------------------------------------------------------------------------
-# Nav hubs. The bar carries five destinations; two of them are groups with
-# no page of their own, so each gets a landing page that counts what is
-# inside it. Counts, not bare links: a hub that only lists names tells the
-# reader nothing they could not guess from the menu.
-# ---------------------------------------------------------------------------
-def _hub_counts(db, spec):
-    """[(label, blurb, icon, endpoint, count_sql)] -> rows with counts."""
-    out = []
-    for label, blurb, icon, endpoint, sql in spec:
-        out.append({
-            "label": label, "blurb": blurb, "icon": icon, "endpoint": endpoint,
-            "count": db.execute(sql).fetchone()[0],
-        })
-    return out
-
-
 @app.route("/world")
 def world():
     """The 1.6 hub of the record's lists, forwarded to the Workshop."""
@@ -2019,38 +1874,6 @@ def timeline_model(only_championship=None):
         "era_color": era_color,
     }
 
-
-def timeline_cards(m):
-    """What the hover card shows: a season in a sentence, and two podiums.
-
-    Only the timeline page asks for this. It walks compute_standings for
-    every season on the stage, which is the same work the championship
-    hub already does for one series, memoised per request.
-    """
-    cards = {}
-    for L in m["lanes"]:
-        logo = str(badge(L["row"], "name", 34, L["accent"]))
-        for s in L["seasons"]:
-            drivers, teams, _, _ = compute_standings(s["id"])
-            cards[str(s["id"])] = {
-                "champ": L["name"], "league": L["league"],
-                "leagueColor": LEAGUES[L["tier"]][1], "accent": L["accent"],
-                "logo": logo, "n": s["n"], "year": s["year"],
-                "era": s["era"], "eraColor": s["color"], "live": s["live"],
-                "summary": s["summary"],
-                # Season pictures first; the championship's own are the
-                # fallback so a card is never a blank rectangle.
-                "pics": s["pics"] or L["pics"],
-                "showcar": str(showcar_svg(L["showcar"], L["accent"], 420)),
-                "podD": [{"name": r["name"], "sub": r["team"] or "",
-                          "pts": r["points"], "href": url_for("driver_profile", did=r["id"])}
-                         for r in drivers[:3]],
-                "podT": [{"name": r["name"], "sub": "",
-                          "pts": r["points"], "href": url_for("team_profile", tid=r["id"])}
-                         for r in teams[:3]],
-                "href": url_for("season_detail", sid=s["id"]),
-            }
-    return cards
 
 @app.route("/1.6/timeline")
 def timeline():
@@ -2279,28 +2102,8 @@ def _keep_conditions(race):
     return weather, when
 
 
-# The new look shows money only while money is switched on (DESIGN.md).
+# The forms show the money fields only while money is switched on.
 app.jinja_env.globals["money_on"] = money_on
-
-# The desk pages (DESIGN.md, Two registers): every edit form and Settings
-# share one shape, so the new look reaches them as one layer of style
-# (body.l2-desk in look2.css) rather than a second copy of each template.
-DESK_PAGES = {
-    "edit_appointment", "edit_championship", "edit_channel", "edit_circuit",
-    "edit_contract", "edit_driver", "edit_era", "edit_franchise", "edit_loan",
-    "edit_manufacturer", "edit_news", "edit_race", "edit_season", "edit_staff",
-    "edit_team", "new_team", "settings",
-    # The working pages, the same parts: tables, cards, forms.
-    "data_health", "health_records", "bulk_index", "bulk_circuits", "bulk_fastest_laps",
-    "bulk_laps", "bulk_liveries", "season_manage", "season_results", "season_end_page",
-    "carry_grid", "export_index", "entry",
-    # Gallery pages with drawings of their own (compare, the glossary, World
-    # and Paddock): the layer gives them the new inks, panels and controls
-    # until each is redrawn. Not the timeline: a full-width drawing, it
-    # keeps the 1.6 look until the timeline family is redrawn together.
-    "glossary", "compare", "world", "paddock",
-}
-app.jinja_env.globals["desk_page"] = lambda: new_look() and request.endpoint in DESK_PAGES
 
 app.jinja_env.globals.update(read_weather=read_weather, read_time=read_time,
                              WEATHER=WEATHER, TIMES=TIMES)
@@ -2343,17 +2146,6 @@ app.jinja_env.globals.update(read_status=read_status, STATUSES=STATUSES)
 # reads them as its wallpaper; where a subject has none it falls back to
 # the drawn car blueprint, so an empty gallery is a plain state rather
 # than a hole.
-
-def gallery_for(championship_id=None, season_id=None):
-    """Every picture attached to one championship or one season."""
-    db = get_flask_db()
-    if season_id:
-        return db.execute(
-            "SELECT * FROM gallery_image WHERE season_id = ? "
-            "ORDER BY sort_order, id", (season_id,)).fetchall()
-    return db.execute(
-        "SELECT * FROM gallery_image WHERE championship_id = ? "
-        "ORDER BY sort_order, id", (championship_id,)).fetchall()
 
 
 def _add_gallery_images(files, captions, championship_id=None, season_id=None):
@@ -2900,31 +2692,6 @@ def health_records():
 # ===========================================================================
 #  COMPARISON
 # ===========================================================================
-
-
-# The shared vocabulary. Both kinds are measured the same way wherever
-# the measure means the same thing; a row that only applies to one kind
-# carries `only`.
-COMPARE_METRICS = [
-    ("titles",   "Titles",          "higher", None,
-     "Seasons finished top of the championship"),
-    ("crowns",   "Crown Championships", "higher", "constructors",
-     "Both titles in one season"),
-    ("wins",     "Wins",            "higher", None, "Race wins"),
-    ("supers",   "Super wins",      "higher", None, "A win that meets its season's super-win rule"),
-    ("podiums",  "Podiums",         "higher", None, "Finishes in the top three"),
-    ("one_two",  "One-twos",        "higher", "constructors",
-     "Both cars first and second in one race"),
-    ("dbl",      "Double podiums",  "higher", "constructors",
-     "Both cars on the podium in one race"),
-    ("fl",       "Fastest laps",    "higher", "drivers", "Fastest lap of a race"),
-    ("races",    "Starts",          "higher", None, "Entries in a classified race"),
-    ("dnf",      "DNFs",            "lower",  "drivers", "Races not finished"),
-    ("seasons",  "Seasons",         "higher", None, "Seasons with at least one start"),
-    ("best_pos", "Best finish",     "lower",  None, "Best single race result"),
-    ("win_rate", "Win rate",        "higher", None, "Wins as a share of starts"),
-    ("pod_rate", "Podium rate",     "higher", None, "Podiums as a share of starts"),
-]
 
 
 def _compare_drivers(ids):
@@ -3507,71 +3274,10 @@ def list_championships():
                            counts=hero_counts(db))
 
 
-@app.route("/championships/tiers", methods=["POST"])
-def set_championship_tiers():
-    """The league columns, after a drag. Body: {"columns": {tier: [ids]}}.
-
-    Every column is sent, not just the two that changed, so the order and
-    the tier are written together and a stale page cannot half-apply."""
-    data = request.get_json(silent=True) or {}
-    cols = data.get("columns") or {}
-    db = get_flask_db()
-    updated = 0
-    for tier, ids in cols.items():
-        try:
-            tier = int(tier)
-        except (TypeError, ValueError):
-            continue
-        if tier not in LEAGUES or not isinstance(ids, list):
-            continue
-        for order, cid in enumerate(ids):
-            try:
-                cid = int(cid)
-            except (TypeError, ValueError):
-                continue
-            db.execute("UPDATE championship SET tier = ?, sort_order = ? WHERE id = ?",
-                       (tier, order, cid))
-            updated += 1
-    db.commit()
-    return jsonify(ok=True, updated=updated)
-
-
 @app.route("/championships/<int:cid>")
 def championship_hub(cid):
     """The 1.6 address of a series, forwarded to the new front."""
     return redirect(fw_views.address_of("series", cid))
-
-
-@app.route("/championships/<int:cid>/showcars/add", methods=["POST"])
-def add_champ_showcar(cid):
-    db = get_flask_db()
-    key = request.form.get("showcar", "").strip() or None
-    image = save_upload(request.files.get("image"), "showcar")
-    if not key and not image:
-        flash("Pick a blueprint or upload a photo of the car.", "warn")
-        return redirect(url_for("championship_hub", cid=cid) + "#showcar")
-    db.execute(
-        "INSERT INTO champ_showcar (championship_id, era_id, season_id, label, showcar, image) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        (cid, request.form.get("era_id", type=int) or None,
-         request.form.get("season_id", type=int) or None,
-         request.form.get("label", "").strip() or None, key, image))
-    db.commit()
-    flash("Showcar saved.", "ok")
-    return redirect(url_for("championship_hub", cid=cid) + "#showcar")
-
-
-@app.route("/championships/<int:cid>/showcars/<int:sid>/delete", methods=["POST"])
-def delete_champ_showcar(cid, sid):
-    db = get_flask_db()
-    row = db.execute("SELECT image FROM champ_showcar WHERE id = ? AND championship_id = ?",
-                     (sid, cid)).fetchone()
-    if row is not None:
-        delete_upload(row["image"])
-        db.execute("DELETE FROM champ_showcar WHERE id = ?", (sid,))
-        db.commit()
-        flash("Showcar removed.", "ok")
-    return redirect(url_for("championship_hub", cid=cid) + "#showcar")
 
 
 @app.route("/championships/add", methods=["POST"])
@@ -4036,25 +3742,6 @@ def _season_pretty_url(endpoint, values):
     # mentions it.
     values["champ"] = slug or "unknown"
     values["n"] = n if n is not None else 0
-
-
-# ---------------------------------------------------------------------------
-# Values that were not typed by hand
-#
-# Placeholder data looks exactly like real data six months later, so it
-# is written down rather than remembered. `derived` was read off
-# something the user already wrote; `arbitrary` is fiction entered to
-# make a feature testable, and /health counts it until it is gone.
-# ---------------------------------------------------------------------------
-def note_data(db, table, row_id, column, kind="arbitrary", note=None, stamp=None):
-    """Record that one value was not entered by hand. Idempotent."""
-    db.execute(
-        "INSERT INTO data_note (table_name, row_id, column_name, kind, note, stamped) "
-        "VALUES (?, ?, ?, ?, ?, ?) "
-        "ON CONFLICT(table_name, row_id, column_name) DO UPDATE SET "
-        "kind = excluded.kind, note = excluded.note, stamped = excluded.stamped",
-        (table, row_id, column, kind, note,
-         stamp or datetime.datetime.now().strftime("%Y-%m-%d")))
 
 
 def arbitrary_counts():
@@ -5478,61 +5165,6 @@ def _appointment_rows(staff_id):
     """, (staff_id,)).fetchall()
 
 
-def franchise_appointments(franchise_ids, open_only=False):
-    """Appointments at one or more franchises, with staff and year names.
-
-    Ordered so current posts read first, then most recent history."""
-    ids = [franchise_ids] if isinstance(franchise_ids, int) else list(franchise_ids)
-    if not ids:
-        return []
-    db = get_flask_db()
-    marks = ",".join("?" * len(ids))
-    clause = "AND a.end_year_id IS NULL" if open_only else ""
-    return db.execute(f"""
-        SELECT a.*, s.full_name, s.role AS staff_role, s.status AS staff_status,
-               s.nationality, s.prestige_override,
-               f.original_name AS franchise_name,
-               sc.name AS start_year_name, ec.name AS end_year_name
-        FROM appointment a
-        JOIN staff s ON a.staff_id = s.id
-        JOIN franchise f ON a.franchise_id = f.id
-        LEFT JOIN year sc ON a.start_year_id = sc.id
-        LEFT JOIN year ec ON a.end_year_id = ec.id
-        WHERE a.franchise_id IN ({marks}) {clause}
-        ORDER BY (a.end_year_id IS NOT NULL), sc.year_number DESC,
-                 a.start_quarter DESC
-    """, ids).fetchall()
-
-
-def franchise_lineage_ids(fid):
-    """Every franchise id in one lineage: ancestors, self and descendants."""
-    db = get_flask_db()
-    ids = {fid}
-
-    node = fid
-    while True:
-        row = db.execute(
-            "SELECT parent_franchise_id FROM franchise WHERE id = ?", (node,)
-        ).fetchone()
-        parent = row["parent_franchise_id"] if row else None
-        if parent is None or parent in ids:
-            break
-        ids.add(parent)
-        node = parent
-
-    frontier = [fid]
-    while frontier:
-        marks = ",".join("?" * len(frontier))
-        kids = [r["id"] for r in db.execute(
-            f"SELECT id FROM franchise WHERE parent_franchise_id IN ({marks})",
-            frontier).fetchall()]
-        kids = [k for k in kids if k not in ids]
-        ids.update(kids)
-        frontier = kids
-
-    return sorted(ids)
-
-
 def franchise_chain(fid):
     """The single succession path through fid, oldest ancestor first.
 
@@ -6052,6 +5684,14 @@ def edit_appointment(aid):
                     "SELECT * FROM franchise ORDER BY original_name").fetchall(),
                 years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall(),
             ), 400
+        # A post still held has no end quarter to speak of. Thirty posts
+        # of the imported record carry one all the same; a save that leaves
+        # the post open leaves that as it is rather than wiping it, so the
+        # form saved as it opened changes nothing (found on a copy of the
+        # real record, 2026-12-01).
+        end_quarter = values["end_quarter"]
+        if values["end_year_id"] is None and appt["end_year_id"] is None:
+            end_quarter = appt["end_quarter"]
         db.execute(
             "UPDATE appointment SET franchise_id=?, role=?, start_year_id=?, "
             "start_quarter=?, end_year_id=?, end_quarter=? WHERE id=?",
@@ -6061,7 +5701,7 @@ def edit_appointment(aid):
                 values["start_year_id"],
                 values["start_quarter"],
                 values["end_year_id"],
-                values["end_quarter"],
+                end_quarter,
                 aid,
             ),
         )
@@ -6234,105 +5874,6 @@ def add_franchise():
 def franchise_profile(fid):
     """The 1.6 address of a constructor, forwarded to the new front."""
     return redirect(fw_views.address_of("constructor", fid))
-
-
-def new_look():
-    """The switch to the charcoal look, dropped on 2026-11-30. Always off;
-    the name goes when the last 1.6 page that asks it has been rebuilt."""
-    return False
-
-
-
-
-def _lineage_posts(fid):
-    """This lineage's own posts, with year numbers to place them by."""
-    return [dict(r) for r in get_flask_db().execute("""
-        SELECT a.staff_id, s.full_name, s.nationality, COALESCE(a.role, s.role) AS role,
-               sy.year_number AS y0, a.start_quarter AS q0, sy.name AS y0_name,
-               ey.year_number AS y1, a.end_quarter AS q1, ey.name AS y1_name
-        FROM appointment a JOIN staff s ON s.id = a.staff_id
-        LEFT JOIN year sy ON sy.id = a.start_year_id
-        LEFT JOIN year ey ON ey.id = a.end_year_id
-        WHERE a.franchise_id = ?
-        ORDER BY sy.year_number, a.start_quarter, s.full_name""", (fid,))]
-
-
-def _holds(post, year):
-    """A post covers a season when it is held at any point of its year."""
-    return (post["y0"] is not None and post["y0"] <= year
-            and (post["y1"] is None or year <= post["y1"]))
-
-
-def _span(post):
-    start = "%s Q%d" % (post["y0_name"], post["q0"] or 1) if post["y0_name"] else "unknown start"
-    end = "%s Q%d" % (post["y1_name"], post["q1"] or 4) if post["y1_name"] else "present"
-    return "%s to %s" % (start, end)
-
-
-def _people(posts):
-    """One line per person, both roles on it (the user, 6 October), and
-    posts that overlap written as the one stretch they cover."""
-    def key(p, end=False):
-        if (p["y1"] if end else p["y0"]) is None:
-            return 10 ** 9 if end else -1
-        return (p["y1"] * 4 + (p["q1"] or 4)) if end else (p["y0"] * 4 + (p["q0"] or 1))
-    out = {}
-    for p in sorted(posts, key=key):
-        person = out.setdefault(p["staff_id"], {
-            "staff_id": p["staff_id"], "name": p["full_name"],
-            "nationality": p["nationality"], "roles": [], "runs": []})
-        label = role_label(p["role"])
-        if label not in person["roles"]:
-            person["roles"].append(label)
-        runs = person["runs"]
-        if runs and key(p) <= key(runs[-1][1], end=True) + 1:
-            if key(p, end=True) > key(runs[-1][1], end=True):
-                runs[-1][1] = p
-        else:
-            runs.append([p, p])
-    for person in out.values():
-        person["spans"] = [_span(dict(a, y1=b["y1"], q1=b["q1"], y1_name=b["y1_name"]))
-                           for a, b in person.pop("runs")]
-    return list(out.values())
-
-
-def constructor_strip(fid, timeline):
-    """The new look's constructor page (plan 4B), one section per
-    championship: its seasons as the strip's columns, oldest first, with
-    what each came to and who ran the team, then the people who did."""
-    accents = {r["id"]: r["accent_color"] for r in
-               get_flask_db().execute("SELECT id, accent_color FROM championship")}
-    posts = _lineage_posts(fid)
-    sections, by_champ = [], {}
-    for t in timeline:
-        sec = by_champ.get(t["champ_id"])
-        if sec is None:
-            sec = by_champ[t["champ_id"]] = {
-                "id": t["champ_id"], "name": t["champ_name"], "tier": t["champ_tier"],
-                "colour": livery(accents.get(t["champ_id"]), t["champ_name"]),
-                "cols": [], "posts": []}
-            sections.append(sec)
-        teams = compute_standings(t["season_id"])[1]
-        done = bool(t["is_completed"])
-        here = [p for p in posts if _holds(p, t["year_number"])]
-        sec["cols"].append(dict(
-            t, points=next((x["points"] for x in teams if x["id"] == t["id"]), None),
-            wcc=done and t["pos"] == 1,
-            wdc=done and team_entry_titles(t["id"], t["season_id"])[1],
-            ceo=[p for p in here if (p["role"] or "").lower() == "ceo"],
-            td=[p for p in here if (p["role"] or "").lower() == "engineer"]))
-        sec["posts"] += [p for p in here if p not in sec["posts"]]
-    for sec in sections:
-        sec["staff"] = _people(sec.pop("posts"))
-    return sorted(sections, key=lambda sec: (sec["tier"], sec["id"]))
-
-
-def constructor_between(fid, timeline):
-    """Posts held only in years this lineage raced no season: they have no
-    column in the strip, so they are listed under it (the user, 2026-11-19)."""
-    raced = {t["year_number"] for t in timeline}
-    return _people([p for p in _lineage_posts(fid)
-                    if not any(_holds(p, y) for y in raced)])
 
 
 @app.route("/franchises/<int:fid>/edit", methods=["GET", "POST"])
@@ -7935,39 +7476,6 @@ def is_headline(text):
     return any(ch.isalpha() for ch in t)
 
 
-def newsstand(db, per_channel=3):
-    """Each masthead with its hottest few stories.
-
-    Every channel comes back whether or not it has anything to run — an
-    empty masthead is a prompt to file something, not a reason to hide a
-    magazine that exists.
-    """
-    channels = db.execute(
-        "SELECT * FROM news_channel ORDER BY sort_order, name").fetchall()
-    out = []
-    for ch in channels:
-        stories = db.execute("""
-            SELECT news_log.id, news_log.description, news_log.category_tag,
-                   year.name AS year_name,
-                   championship.name AS champ_name,
-                   season.season_number,
-                   COALESCE(nc.weight, 2) AS cat_weight
-            FROM news_log
-            LEFT JOIN year        ON year.id = news_log.year_id
-            LEFT JOIN championship ON championship.id = news_log.championship_id
-            LEFT JOIN season       ON season.id = news_log.season_id
-            LEFT JOIN news_category nc ON nc.name = news_log.category_tag
-            WHERE news_log.channel_id = ?
-            ORDER BY COALESCE(nc.weight, 2) DESC, news_log.id DESC
-            LIMIT ?
-        """, (ch["id"], per_channel * 8)).fetchall()
-        stories = [r for r in stories if is_headline(r["description"])][:per_channel]
-        total = db.execute("SELECT COUNT(*) FROM news_log WHERE channel_id = ?",
-                           (ch["id"],)).fetchone()[0]
-        out.append({"ch": ch, "stories": stories, "total": total})
-    return out
-
-
 def build_newsroom(db, pick_limit=8):
     """Return (rows, latest_picks, champ_tabs, worldwide) for the newsroom.
     Championship news groups by season; worldwide groups by year."""
@@ -8457,8 +7965,7 @@ def settings():
                            staff_tiers=STAFF_TIERS,
                            seed_rows=seed_rows,
                            rules=rules, rule_usage=rule_usage, rule_kinds=RULE_KINDS,
-                           penalties=penalties, penalty_usage=penalty_usage,
-                           wallpapers=wallpapers(), motions=DASH_MOTION)
+                           penalties=penalties, penalty_usage=penalty_usage)
 
 
 # ===========================================================================

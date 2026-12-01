@@ -19,11 +19,17 @@ data as that, not as test rows.
 
 ## Stack and layout
 
-- **Flask** serving pages to `http://127.0.0.1:8080`. Flask is the only
+- **This folder is Forza World 2.0** (`IFMA v2.0`), an app of its own beside
+  the frozen `IFMA v1.6`. Each has its own `ifma.db`.
+- **Flask** serving pages to `http://127.0.0.1:8081`. Flask is the only
   thing the app needs to run (`requirements.txt`). Developer tools are in
   `requirements-dev.txt` and are not dependencies of the app.
 - **SQLite**, one file: `ifma.db`, next to the app. Not in git.
-- `app.py` — every route, and the logic of the pages (about 9,600 lines, 120 routes).
+- `app.py` — every handler: what a form saves and what a Workshop page is
+  given (about 8,300 lines). The 1.6 reading addresses forward from here.
+- `fw_views.py`, `fw_work.py` — the blueprint `fw`: the reading pages at the
+  root, and the Workshop's own two pages. `fw_data.py` gathers what they show,
+  from `engine.py`; it never imports `app.py`.
 - `engine.py` — the scoring code: rules lookup, points schemes, standings with
   countback, constructor ranks, titles, the super-win rule, licence points,
   the penalty ledger and bans, and the rebuilds of every total derived from
@@ -33,11 +39,13 @@ data as that, not as test rows.
   here, not in `app.py`. Its last section, "Recorded figures", reads the
   user's own records (`docs/standings.md`).
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
-- `templates/` — 58 Jinja2 templates; the pages extend `base.html`. The stylesheet
-  is `static/ifma.css` and the script `static/ifma.js`, served files since 4A.
-- `test_rules.py` — the unittest suite, 614 tests. Despite its name it covers
-  far more than the money rules: standings, titles, timelines, the season
-  page, forms, and the three whole-app checks below.
+- `templates/` — 70 Jinja2 templates, all `fw_*.html`. Reading pages extend
+  `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
+  in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
+  `static/fw/fw.js`, and `results.js` for the results screen.
+- `test_rules.py` — the unittest suite, 558 tests: standings, titles, forms,
+  the handlers, and the three whole-app checks below. `docs/tests-removed-2.0.md`
+  lists the 1.6 tests that went with the pages they described.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for
   `docs_data/source/IFMA_Master_Data_Codex.md`, the consolidated export of the
@@ -46,20 +54,18 @@ data as that, not as test rows.
   database holding real rows unless forced. Do not run it at `ifma.db`.
 - `docs_data/` — the two history documents parsed to JSON, and `source/`,
   which holds the codex and both documents themselves.
+- `archive/` — one-off scripts run once in September 2026; each refuses to run
+  without `--run-archived`. `specs/` — the briefs, reviews and plan of 1.6: history.
 - `clear_arbitrary.py` — removes the values the app knows it invented
   (`--apply` to write).
 - `import_recorded.py` — loads the user's own records into `recorded_figure`
   and takes the invented fastest laps out. A dry run on a copy unless
   `--apply`, which snapshots first (`docs/data.md`).
-- `showcars.py` — the drawn car blueprints a championship falls back to.
-- `archive/` — one-off scripts that were run once in September 2026. Each
-  refuses to run without `--run-archived`. See `archive/README.md`.
-- `specs/` — task briefs, the reviews, and the current plan.
 
 Run from source with `python app.py`. `IFMA_NO_BROWSER=1` suppresses the
-auto-opened tab. **A rebuilt exe is finished only when `dist\IFMA.exe` has
-been copied over the root `IFMA.exe`, and never while IFMA.exe is running**
-(`docs/build.md`).
+auto-opened tab; `IFMA_PORT` changes the port. **2.0 has no exe yet**: the
+`IFMA.exe` in the 1.6 folder is 1.6. Building one needs PyInstaller on Windows
+(`docs/build.md`), and a rebuilt exe is never copied over a running one.
 
 ## The data model
 
@@ -124,8 +130,8 @@ Using the word for ONE title ("a constructors' crown", "crowned champion")
 claims a double that may not have happened: six season summaries once did,
 and one of them was false. Say "title" or "championship" for one, "Crown
 Championship" for both, and check the data before writing either into prose.
-The in-app `/glossary` is the reference; link to it rather than inventing a
-synonym.
+The in-app `/glossary` (`fw_data.GLOSSARY`) is the reference; link to it rather
+than inventing a synonym.
 
 **Never delete or reset `ifma.db`.** It is the user's real data and it is not
 in version control. Probe and experiment on a copy, with the redirect asserted
@@ -155,8 +161,8 @@ in `data_note` and counted on `/health` (`docs/data.md`).
 **Derive, do not store; recompute, never increment.** A figure that can be
 rebuilt from results is rebuilt from results. One function answers each
 question, and everything reads it: `constructor_ranks()` for who finished
-where, `lineage_seasons()` for a lineage's seasons, `season_board()` for the
-season page, `penalty_ledger()` for what stands against a driver. Do not write
+where, `fw_data.season_view()` for the season page, `penalty_ledger()` for
+what stands against a driver, the lookups of `fw_data` for a page. Do not write
 a second query for something one of them already answers. Anything that writes
 `race_result` calls `invalidate_standings()`.
 
@@ -182,15 +188,15 @@ that has none stored; it is paint, never something to put in a form.
 with less recorded gets the same panels and columns, emptier; an empty piece
 says why it is empty. Do not hide a piece behind `{% if data %}`.
 
-**Reuse the existing helpers**: `fmt_money` and `fmt_compact` for currency,
-`prestige_rank` for prestige tiers, `flag_svg` for flags (drawn, never emoji),
-`save_upload` / `delete_upload` for images, `_safe_delete` for delete routes,
-`get_setting` / `set_setting` for settings, `franchise_chain` for a succession,
-`local_path` / `with_query` for a return address, `ui.section` for edit forms.
+**Reuse the existing helpers**: the `money` filter for currency, the `flagsvg`
+filter for flags (drawn, never emoji), `save_upload` / `delete_upload` for
+images, `_safe_delete` for delete routes, `get_setting` / `set_setting` for
+settings, `local_path` / `with_query` for a return address, the macros of
+`fw_f.html` for every field of a form and of `fw_m.html` for a plate, a chip,
+a flag. `fw_data.colour()` is the only way a stored colour reaches a page.
 
 **Follow the surrounding style.** No new dependencies, no build step, no
-frontend framework. Plain Flask, plain Jinja2, plain SQL. A developer tool
-that the app does not need at run time (the linter) is not a dependency.
+frontend framework. Plain Flask, Jinja2 and SQL. A developer tool is not a dependency.
 
 **Nothing outside the project folder without asking first.** Installing
 software, changing system settings, and touching files elsewhere on the
@@ -206,15 +212,12 @@ machine are out of scope unless the user has said yes to that thing.
 | `docs/licence.md` | Super Licence points |
 | `docs/penalties.md` | penalty points, the offence catalogue, thresholds, bans |
 | `docs/rules.md` | the rule catalogue, an era's preset, a season's departures, tracking switches |
-| `docs/pages.md` | a page, a list, a panel grid, an edit form, a URL, a filter, search |
-| `docs/forza-world-2.md` | anything under `/fw`, the new front (2.0): the idea, the rules of its look, its pages, its gaps. `DESIGN.md` is the look dropped on 2026-11-30 |
-| `docs/design.md` | the stylesheet as built to 1.6, a colour, a material, type, flags, fonts |
-| `docs/timeline.md` | `.tlx`, the timeline page, mini timelines, spells timelines |
+| `docs/forza-world-2.md` | any page, list, form or address: the idea, the rules of the look, the Workshop's forms, the rulings made while building, the gaps |
 | `docs/data.md` | correcting stored data, importing, inventing a value, the newsroom's stories |
 | `docs/build.md` | rebuilding the exe, what happens at launch, snapshots, adding a column or an index |
 | `FEATURES.md` | planning any work: every feature, marked Built, Partial or Missing |
-| `specs/plan-2026-11-16.md`, `ROADMAP.md` | what is being built now, in which order, and why; the one-page view for the user |
-| `specs/review-2026-11-15.md` | the 90 findings the plan answers |
+| `ROADMAP.md` | where 2.0 stands and what is next; the one-page view for the user |
+| `docs/tests-removed-2.0.md` | before restoring or rewriting a 1.6 test: which went, and why |
 
 Each topic file records why, which the code never does. When a rule in one
 stops being true, correct it there the same day.
@@ -224,7 +227,10 @@ stops being true, correct it there the same day.
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
-**2026-11-30, the user:** no more data is asked of him; the work is the app. He dropped the charcoal-and-sand look of `DESIGN.md` whole ("it suits Loft") and asked for the app designed again from nothing: **Forza World 2.0, the new front, lives under `/fw`** (`fw_views.py`, `fw_data.py`, `templates/fw_*.html`, `static/fw/`), started that evening by Claude in chat. Read `docs/forza-world-2.md` before touching it; `ROADMAP.md` section 0 is the order of work. The 1.6 pages are the Workshop until rebuilt. The dropped look's files (`look2.css`, `*2.html`, `/dev/look`) wait for removal: build nothing on them. The same day every livery was filled (each with a `derived` `data_note`).
+**2026-12-01, the user:** "go ahead and build the full version of the new app". **2.0 is an app of its own in `IFMA v2.0`**, so both can be opened; **every form is rebuilt by hand**, none restyled; **each stage is committed** once its checks pass, locally, no push. Built that day in four stages (`docs/forza-world-2.md`, with the rulings Claude made alone).
+
+**2026-11-30, the user:** no more data is asked of him; the work is the app. He dropped the charcoal-and-sand look whole ("it suits Loft") and asked for the app designed again from nothing: **Forza World 2.0**. Charcoal is fine, the sand accent was the problem; the two apps must not look alike; Archivo; dark mode; "very well organised, kinda minimalistic, clearly defined, each table should read nicely"; One UI and Airbnb for structure; no purple.
+
 **2026-11-19, the user:** the main technical role is **Technical Director** (an engineer is someone else); the app's face is
 **Forza World**; a developer switch between the looks, removed after 2.0. **2026-11-20:** 4C and 4D merged: pages move to the new look one by one. **2026-11-21:** the homepage stays the 1.6 one, in both looks.
 
@@ -238,7 +244,7 @@ that day: FX S7 R14 is a dead heat; licence points keep the app's count; a bump 
   and the award; the codex's fastest-lap points per driver per season and the
   roster's career figures go in (`import_recorded.py`, `docs/standings.md`).
 - **Where two records disagree, the app's own figure is shown, and every
-  contradiction is flagged** with an amber mark (`ui.disputed`) that explains
+  contradiction is flagged** with an amber mark (`m.flagmark`) that explains
   it on hover, and listed on `/health/records`. Never corrected silently.
 - **The roster's career totals run to the latest finished season**, Formula X
   season 19, as its own heading says ("until Season 19").
@@ -282,19 +288,13 @@ no GitHub copy yet"):**
 - **`docs/*.md`** — how each area works and why. Permanent.
 - **`FEATURES.md`** — what IFMA is meant to do, with each feature marked Built,
   Partial or Missing. Update the markers when a feature lands.
-- **`specs/*.md`** — one task each, the reviews, and the plan. A task brief is
-  deleted once the user confirms it is done, not on implementation alone.
 
-Where a spec and `FEATURES.md` disagree, `FEATURES.md` describes the intent.
-Neither overrides this file on *how* to write the code.
 
 ## Known problems — do not "fix" these unasked
 
-- All routes live in `app.py`. Splitting it into blueprints is not wanted.
-  The scoring code is in `engine.py` (the user's yes, 2026-11-16); nothing
-  else is to be split off unasked.
-- The `.tl-*` quarter-grid rules and the `.ctl-*` dashboard strip in
-  `static/ifma.css` are dead, but still in the file. Remove them by matching each
-  **rule** by its selector, never by cutting between comment banners: a range
-  cut once took Tabs, sliders, Search, Glossary and the stacked-table rules
-  with it.
+- The handlers all live in `app.py`. The pages moved to the blueprint `fw`
+  (the user's word on 2026-11-30: "feel free to make changes"); splitting the
+  handlers further is not wanted unasked.
+- `app.py` still holds 1.6 reading-page functions only tests call, and three
+  handlers no page posts to (`docs/forza-world-2.md`). `FEATURES.md` and the
+  older topic files name 1.6 pages; their rules still hold.

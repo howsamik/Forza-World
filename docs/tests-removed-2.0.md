@@ -96,3 +96,13 @@ moved to a new page, the note says which new test covers it.
 
 - `TestCountryFilters.test_manufacturer_countries_are_counted_before_the_filter`: the country panel of the 1.6 engine makers list is gone; the find box reads the country
 - `TestCountryFilters.test_no_country_set_says_where_to_set_one`: as above
+
+## Stage 4, 2026-12-01: what 2.0 no longer uses
+
+- `TestStickyHeaders.test_the_pinned_table_header_sits_above_its_rows`: a rule of the 1.6 stylesheet, which is gone
+- `TestLook2Tokens.test_every_token_is_in_the_stylesheet`: as above; TestTheLookOf2 checks the tokens of the 2.0 stylesheet
+- `TestTheServedFiles.test_base_html_keeps_only_the_font_faces_inline`: base.html is gone; fw_base.html carries no style of its own
+- `TestDesignTokens.test_the_block_reads_and_holds_what_the_rules_name`: DESIGN.md and its token sheet described the look dropped on 2026-11-30 and are not part of 2.0
+- `TestDesignTokens.test_the_sheet_builds`: as above
+- `TestSmallRepairs.test_a_linked_tile_and_a_tab_are_not_dressed_as_links`: a rule of the 1.6 stylesheet, which is gone
+- `TestSmallRepairs.test_the_flag_list_can_leave_its_panel_and_is_opaque`: a rule of the 1.6 stylesheet, which is gone

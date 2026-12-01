@@ -5,6 +5,7 @@ prior loan repayment, double-processing guard, and duplicate loan dedup.
 """
 
 import os
+import re
 import shutil
 from werkzeug.datastructures import MultiDict
 import sys
@@ -95,18 +96,6 @@ class IsolatedDBTestCase(unittest.TestCase):
 
     def tearDown(self):
         self.app_context.pop()
-
-
-def _front_end():
-    """base.html with the stylesheet and the script it links, as one text.
-    Since plan 4A they are served files (static/), and a test that holds a
-    rule in place should not care which of the three it sits in."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    parts = []
-    for rel in (("templates", "base.html"), ("static", "ifma.css"), ("static", "ifma.js")):
-        with open(os.path.join(here, *rel), encoding="utf-8") as f:
-            parts.append(f.read())
-    return "\n".join(parts)
 
 
 def set_rule(db, season_id, key, value, table="season_rule_value", owner="season_id"):
@@ -847,6 +836,19 @@ class TestAppointmentValidation(IsolatedDBTestCase):
 
     # -- rows that predate the rule are left alone ----------------------
 
+    def test_an_open_post_saved_as_it_opened_keeps_its_stored_quarter(self):
+        """Thirty posts of the real record are still held and carry an end
+        quarter all the same. Saving one untouched must not wipe it."""
+        self.db.execute("INSERT INTO appointment (id, staff_id, franchise_id, start_year_id, "
+                        "start_quarter, end_year_id, end_quarter) VALUES (77, 1, 1, 1, 1, NULL, 4)")
+        self.db.commit()
+        html = self.client.get("/appointments/77/edit").get_data(as_text=True)
+        _links, forms = page_checks.read_page(html)
+        form = next(f for f in forms if f["action"] == "/appointments/77/edit")
+        self.client.post("/appointments/77/edit", data=MultiDict(form["fields"]))
+        row = self.db.execute("SELECT end_year_id, end_quarter FROM appointment WHERE id = 77").fetchone()
+        self.assertEqual(tuple(row), (None, 4))
+
     def test_existing_null_start_row_is_not_touched(self):
         """_migrate rewrites nothing; a legacy null start still loads."""
         self.db.execute(
@@ -1421,8 +1423,6 @@ class TestFlagArt(unittest.TestCase):
             self.assertNotIn("<script>", str(ifma_app.flag_svg("q1")))
         finally:
             del ifma_app.COUNTRIES["q1"]
-
-
 
 
 class TestPureHelpers(unittest.TestCase):
@@ -3753,25 +3753,6 @@ class TestCountryFilters(IsolatedDBTestCase):
         html = self._html("/manufacturers/1/edit")
         self.assertIn('<option value="it" selected>Italy</option>', html)
 
-# ======================================================================
-#  Rules as era presets
-# ======================================================================
-class TestStickyHeaders(unittest.TestCase):
-    """A table's pinned header has to stay above the rows scrolling under
-    it. With no z-index it is painted in document order, and anything in
-    the body that makes its own layer - the positioned podium count, a
-    logo's drop-shadow filter - scrolled over the top of it."""
-
-    def test_the_pinned_table_header_sits_above_its_rows(self):
-        import re
-        css = _front_end()
-        block = re.search(r"\n\.tbl thead th \{(.*?)\}", css, re.S).group(1)
-        self.assertIn("position: sticky", block)
-        z = re.search(r"z-index:\s*(\d+)", block)
-        self.assertIsNotNone(z, "the sticky header needs a z-index")
-        self.assertGreaterEqual(int(z.group(1)), 3, "above the sticky first columns (2)")
-
-
 class TestRulePresets(IsolatedDBTestCase):
     """An era is a preset - spec, scoring, rules - and a season plays by it
     except where it says otherwise. A season stores only its departures."""
@@ -4272,6 +4253,33 @@ class TestForzaWorld2(SeasonEntryWorld):
             self.assertIn('class="mast"', self._html(url), url)
 
 
+class TestTheLookOf2(unittest.TestCase):
+    """The stylesheet of 2.0 is built on named values (tokens). A value
+    that is used and never given is a rule that silently does nothing."""
+
+    def test_every_token_used_is_given(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "static", "fw", "fw.css"), encoding="utf-8") as f:
+            css = f.read()
+        given = set(re.findall(r"(--[\w-]+)\s*:", css))
+        for name in os.listdir(os.path.join(here, "templates")):
+            with open(os.path.join(here, "templates", name), encoding="utf-8") as f:
+                given |= set(re.findall(r"(--[\w-]+)\s*:", f.read()))
+        used = set(re.findall(r"var\((--[\w-]+)", css))
+        self.assertEqual(sorted(used - given), [])
+
+    def test_day_and_night_name_the_same_colours(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "static", "fw", "fw.css"), encoding="utf-8") as f:
+            css = f.read()
+        night = css.split(':root[data-theme="night"]', 1)[1].split("}", 1)[0]
+        day = css.split(":root {", 1)[1].split("}", 1)[0]
+        named = lambda block: set(re.findall(r"(--[\w-]+)\s*:", block))
+        self.assertTrue(named(night), "the night theme is there")
+        self.assertEqual(sorted(named(night) - named(day)), [],
+                         "night only re-colours what day defines")
+
+
 class TestTheWorkshop(SeasonEntryWorld):
     """The working side of 2.0: every form rebuilt by hand, posting to the
     handlers 1.6 already had. What a form saves is tested where its handler
@@ -4335,21 +4343,6 @@ class TestTheSharedPieces(SeasonEntryWorld):
 
     def test_the_tab_says_forza_world(self):
         self.assertIn("<title>Drivers · Workshop · Forza World</title>", self._html("/drivers"))
-
-
-class TestLook2Tokens(unittest.TestCase):
-    """The new look's stylesheet holds DESIGN.md's tokens, value for value:
-    the document is the source, and the two must not drift (plan 4C)."""
-
-    def test_every_token_is_in_the_stylesheet(self):
-        from checks import design_sheet
-        here = os.path.dirname(os.path.abspath(__file__))
-        with open(os.path.join(here, "static", "look2.css"), encoding="utf-8") as f:
-            css = f.read()
-        g = design_sheet.read_tokens()
-        for group in ("color", "ink", "control", "result", "signal", "space", "radius"):
-            for name, (value, _c) in g[group].items():
-                self.assertTrue("--%s: %s;" % (name, value) in css, "%s.%s is not --%s: %s;" % (group, name, name, value))
 
 
 class TestRegisteringASeasonEntry(SeasonEntryWorld):
@@ -5410,50 +5403,6 @@ class TestASecondCopy(unittest.TestCase):
         self.assertFalse(ifma_app.already_running(port))
 
 
-class TestTheServedFiles(IsolatedDBTestCase):
-    """The stylesheet and the script are files since plan 4A. The page walk
-    follows links, not <link> and <script> tags, so a file that went missing
-    would leave every page unstyled and nothing failing."""
-
-    def test_base_html_keeps_only_the_font_faces_inline(self):
-        here = os.path.dirname(os.path.abspath(__file__))
-        with open(os.path.join(here, "templates", "base.html"), encoding="utf-8") as f:
-            base = f.read()
-        self.assertNotIn(":root {", base)
-        self.assertEqual(base.count("<style>"), 1)
-        self.assertEqual(base.count("@font-face {"), 2)
-
-
-class TestDesignTokens(unittest.TestCase):
-    """DESIGN.md's token block is read by a program (the sheet now, the
-    stylesheet check in 4C), so an edit that breaks it has to fail here,
-    not on the day the new look is built from it."""
-
-    def test_the_block_reads_and_holds_what_the_rules_name(self):
-        from checks import design_sheet
-        g = design_sheet.read_tokens()
-        for group in ("color", "ink", "control", "result", "signal", "type",
-                      "space", "radius", "elevation", "glass", "motion", "layout"):
-            self.assertIn(group, g)
-        for name in ("ground", "surface-1", "ink-1", "ink-3", "sand", "gold", "warn"):
-            self.assertTrue(any(name in v for v in g.values()), name)
-        import re
-        for group in ("color", "ink", "control", "result", "signal"):
-            for k, (v, _c) in g[group].items():
-                self.assertRegex(v, r"^(#[0-9a-f]{6}|rgba\(\d+, \d+, \d+, 0\.\d+\))$", k)
-        for k, (v, _c) in g["space"].items():
-            self.assertEqual(int(v[:-2]) % 4, 0, k + " is off the 4 px grid")
-        sizes = [int(re.match(r"(\d+)px", v).group(1)) for v, _c in g["type"].values()
-                 if re.match(r"\d+px/", v)]
-        self.assertGreaterEqual(min(sizes), 12, "nothing read below 12 px")
-
-    def test_the_sheet_builds(self):
-        from checks import design_sheet
-        groups, body = design_sheet.build()
-        self.assertIn("The four warm hues", body)
-        self.assertIn("--sand:", design_sheet.css_variables(groups))
-
-
 class TestUntouchedFormsChangeNothing(FullWorld):
 
     def test_a_form_saved_as_it_opened_changes_nothing(self):
@@ -5668,8 +5617,6 @@ class TestSavesWriteOnlyWhatWasChanged(FullWorld):
 class TestSmallRepairs(SeasonEntryWorld):
     """The visible slips of the 2026-11-15 review, each held where it was put."""
 
-    def _base_css(self):
-        return _front_end()
 
     # -- messages carry their kind (B19) ---------------------------------
 
@@ -5775,17 +5722,6 @@ class TestSmallRepairs(SeasonEntryWorld):
         self.assertEqual(r.status_code, 200)
 
     # -- the stylesheet's part -------------------------------------------
-
-    def test_a_linked_tile_and_a_tab_are_not_dressed_as_links(self):
-        css = self._base_css()
-        self.assertIn("a.card.st, a.card.st:visited { color: inherit; text-decoration: none; }", css)
-        self.assertIn("a.tab-btn { text-decoration: none; }", css)
-
-    def test_the_flag_list_can_leave_its_panel_and_is_opaque(self):
-        css = self._base_css()
-        self.assertIn(".card:has(.flag-pop.open) { overflow: visible; z-index: 30; }", css)
-        self.assertRegex(css, r"\.flag-pop \{ max-height: 320px; overflow-y: auto; "
-                              r"background: rgb\(28, 31, 44\);")
 
     def test_the_page_carries_its_own_tab_icon(self):
         self.assertIn('<link rel="icon" type="image/svg+xml" href="/static/fw/icon.svg"', self._html("/"))

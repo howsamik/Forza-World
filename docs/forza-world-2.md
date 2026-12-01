@@ -1,12 +1,14 @@
-# Forza World 2.0: the new front
+# Forza World 2.0
 
-Open this before touching anything under `/fw`: `fw_views.py`, `fw_data.py`,
-`templates/fw_*.html`, `static/fw/`. It replaces `DESIGN.md`, whose look was dropped.
+Open this before touching a page: `fw_views.py`, `fw_data.py`, `fw_work.py`,
+`templates/fw_*.html`, `static/fw/`. It is the design document of the app.
 
 Started 2026-11-30 by Claude in chat, on the user's word. He had judged the
-charcoal-and-sand look of `DESIGN.md` built across most of the app and dropped
-it whole: "it suits Loft, not a racing database". Then: "How would you create
-an app for this racing database if you had to start from scratch? And do so."
+charcoal-and-sand look built across most of 1.6 and dropped it whole: "it suits
+Loft, not a racing database". Then: "How would you create an app for this racing
+database if you had to start from scratch? And do so." On 2026-12-01, after the
+preview: "go ahead and build the full version", as an app of its own beside 1.6,
+every form rebuilt by hand.
 
 ## What he asked for (2026-11-30, his words in short)
 
@@ -72,54 +74,104 @@ colour along a driver's row is a change of team.
 
 ## How it is built
 
-- `fw_views.py` is a Flask blueprint (a bundle of routes the app plugs in),
-  mounted at `/fw`. `app.py` registers it in one line near its end and nothing
-  else in `app.py` knows about it.
-- `fw_data.py` gathers what a page shows. It never imports `app.py`. Every
-  place, point and title comes from `engine.py` (`compute_standings`,
-  `constructor_ranks`, `season_titles`), so the new pages cannot disagree with
-  the 1.6 pages. `test_rules.TestForzaWorld2` holds that.
-- It reads only. Editing stays in the 1.6 pages ("Workshop" in the bar).
+- **Two apps, two folders.** `IFMA v1.6` is frozen as it was on 2026-11-30 and
+  still opens (port 8080). `IFMA v2.0` is this app (port 8081). Each has its own
+  `ifma.db`: what is changed in one does not reach the other.
+- `fw_views.py` is a Flask blueprint (a bundle of routes the app plugs in) at the
+  root: the reading pages. `fw_work.py` adds the Workshop's own two pages to it.
+- `fw_data.py` gathers what a page shows. It never imports `app.py`; `app.py`
+  hands it its own module (`bind_core`) for the few helpers it borrows. Every
+  place, point and title comes from `engine.py`, so no page has a second opinion.
+  Its lookups are built once per request and kept on `g`; `fw_views` clears them
+  when a request starts.
+- **`app.py` keeps the handlers**: what a form saves, and what a Workshop page is
+  given to show. Their addresses are the 1.6 ones (`/drivers/7/edit`), and the
+  1.6 reading addresses forward to the pages that replaced them, so a save that
+  ends on `url_for('driver_profile')` lands on the new page.
 - The fonts are in `static/fw/` (four `woff2` files, SIL Open Font Licence, the
-  licence beside them), so they travel inside the exe.
-- The whole-app tests walk every `/fw` page on a small world and on an empty
-  one, because the walk starts from every address without an argument.
+  licence beside them), so they travel inside an exe.
 
-## Pages (2026-11-30)
+## The Workshop: forms
+
+Every form was written from nothing on one set of pieces, `templates/fw_f.html`.
+A form posts the field names its handler in `app.py` reads; only the look and the
+wording are new.
+
+- **A list** is: a title with one sentence saying what the thing is, an "Add"
+  panel that opens in place, a find box that hides rows as you type (it reads the
+  whole row, including hidden text such as a country's name), and a table whose
+  first cell opens the form.
+- **A form** is: panels of fields in a grid, one black Save button on a bar that
+  stays at the bottom of the window, Cancel beside it, and deleting apart from
+  saving in its own panel, behind a question.
+- **A field holds what is stored and nothing else.** A select has a "Not set"
+  choice. A colour is a text field with a picker beside it; the picker has no
+  name, so its resting grey is never posted. In an era an empty rule means "not
+  settled"; in a season it means "as the era has it", and a field of the season's
+  own is marked.
+- **A field that only matters with the money rules on** (`f.money`) is shown when
+  they are on and travels as a hidden field when they are off, so a save never
+  blanks it.
+- **The season desk** (`/<series>/season<n>/manage`) is where a season is worked
+  on: who is entered, the calendar, ending or re-opening, deleting. Entering
+  results, the rules and car of the season, and carrying a grid open from it.
+- **Reading pages link to the form behind them** with one quiet "Edit" pill at
+  the top right. Nothing else on a reading page edits.
+
+## Pages
 
 | Address | Shows |
 |---|---|
-| `/fw/` | Both series: the two titles of every season as a ribbon of liveries, the reigning champions |
-| `/fw/<series>/` | The series whole: the constructors' grid, the champions of every season, the leaders |
-| `/fw/<series>/season/<n>` | Results (drivers against rounds), constructors with line-ups, calendar, the title fight, the season's stories |
-| `/fw/<series>/season/<n>/round/<r>` | A round's classification and the championship after it |
-| `/fw/<series>/drivers`, `/drivers/<id>` | The drivers' grid; a driver season by season and round by round |
-| `/fw/<series>/constructors`, `/constructors/<id>` | The constructors' grid; a lineage season by season, its history, who ran it |
-| `/fw/<series>/circuits`, `/circuits/<id>` | Where the series raced; every race at one circuit |
-| `/fw/<series>/records`, `/news` | All-time and single-season tables; the stories by season |
-| `/fw/search.json` | The search box's index |
+| `/` | Both series: the two titles of every season as a ribbon of liveries, the reigning champions |
+| `/<series>/` | The series whole: the constructors' grid, the champions of every season, the leaders |
+| `/<series>/season/<n>` | Results, constructors with line-ups, stewards (penalty points and bans), car and rules, calendar, the title fight, stories |
+| `/<series>/season/<n>/round/<r>` | A round's classification and the championship after it |
+| `/<series>/drivers`, `/drivers/<id>` | The drivers' grid; a driver season by season and round by round |
+| `/<series>/constructors`, `/engines`, `/staff` | The constructors' grid, the engine makers, the people; each with its own page per item |
+| `/<series>/circuits`, `/circuits/<id>` | Where the series raced; every race at one circuit |
+| `/<series>/eras` | Each era's car, scoring and rules, and what a season changed for itself |
+| `/<series>/records`, `/compare`, `/news` | All-time and single-season tables; two drivers or two constructors side by side; the stories, by paper |
+| `/timeline`, `/glossary`, `/search.json` | Every season of both series by year; what the words mean; the search box's index |
+| `/workshop`, `/workshop/seasons` | The Workshop's overview and every season with the ways into it |
+| `/drivers`, `/franchises`, `/circuits`, `/staff`, `/manufacturers`, `/championships`, `/contracts`, `/loans`, `/news`, `/channels` | Workshop lists, each with its `/<id>/edit` form |
+| `/<series>/season<n>/manage`, `/results`, `/end`, `/carry` | The season desk and its three tools |
+| `/bulk`, `/health`, `/health/records`, `/settings`, `/export` | Bulk grids, Data health, your own records, Settings, Export |
 
 Keys: `/` goes to the search box; the left and right arrows step to the season
 or round beside the open one.
 
+## Rulings made while building (2026-12-01, the user away)
+
+Each is a choice Claude made alone; any of them can be reversed.
+
+- **The Workshop keeps the 1.6 addresses** (`/drivers`, not `/workshop/drivers`).
+  About 500 tests post to them, and every handler redirects to them by name.
+- **No pictures galleries and no showcar drawings.** The record holds none, and
+  the new pages have no place for them. The upload handlers for galleries remain
+  without a page; the series form no longer offers a showcar.
+- **A badge and a circuit map can still be uploaded** (constructor, season entry,
+  circuit), but the reading pages do not draw them yet.
+- **The several-rounds-at-once calendar builder and the quick scoring form have
+  no page.** The desk's calendar adds rounds row by row; the three scoring
+  settings are rule fields of the season form. Both handlers remain.
+- **The country chips of the 1.6 lists are gone.** The find box reads the country.
+  A list narrowed by its address (`?nat=`, `?q=`) says so and offers the way out.
+- **A story can be filed under a paper from its form** (a small addition to two
+  handlers). A paper's colour is kept but not painted.
+- **Settings no longer writes the wallpaper, motion and glass settings** of the
+  1.6 look. `/eras` and `/entry` forward to the Workshop pages that replaced them.
+- **Tests that described a removed page were removed with it**, each listed with
+  its reason in `docs/tests-removed-2.0.md`. Tests of a handler were kept and,
+  where they read a page, pointed at the new markup.
+
 ## Known gaps: stop and ask here
 
-- **Not judged by the user yet.** He has seen none of it running.
-- **Not rebuilt**: staff and their pages, manufacturers, eras and the rule
-  catalogue, the timeline, the newsroom's mastheads, compare, the glossary,
-  Data health, export, and every form. They are 1.6 pages.
-- **His own records beside the results** (`recorded_figure`, the amber "!") are
-  not shown on the new pages.
-- **Penalties, bans and licence points** are not shown.
-- **Pictures**: no logo, portrait or circuit layout is drawn; the record holds none.
+- **Not judged by the user yet**, beyond the first preview pages.
+- **No exe.** `IFMA.exe` in the 1.6 folder is the 1.6 app. 2.0 runs from source
+  (`python app.py`); building its exe needs PyInstaller on Windows (`docs/build.md`).
 - **A phone**: the pages reflow below 760 px and were looked at only at desktop widths.
-- **The dropped look is still in the repository**: `static/look2.css`, the
-  `*2.html` templates, `/dev/look`, `desk_page()` and their tests. Removing them
-  is a job of its own (it deletes files and tests).
-
-## Next, in order
-
-1. The user judges the preview: the idea, the two themes, the grid.
-2. What he changes, changed. Then the pages listed under gaps, the ones he uses first.
-3. Editing in the new front, where he wants it.
-4. The move: `/fw` becomes `/`, the 1.6 reading pages and the dropped look go, 2.0 is cut.
+- **Functions of the 1.6 reading pages that only tests still call** are still in
+  `app.py` (`season_board`, `lineage_seasons`, `franchise_name_history`,
+  `timeline_lanes` and a few more). They are correct and tested; nothing shows them.
+- **Staff standings and the licence** are shown as 1.6 worked them out; the
+  constructors' "prestige" names are kept in Settings but shown nowhere.

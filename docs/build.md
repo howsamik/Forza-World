@@ -1,5 +1,7 @@
 # Building, launching and migrating
 
+**2.0, 2026-12-01:** no exe has been built for 2.0 yet; it runs from source on port 8081. Its fonts are inside `static/fw/`, so the `fonts` folder this file speaks of is a 1.6 thing and 2.0 has none. The rest holds.
+
 Open this before rebuilding the exe, changing what happens at launch, or adding a column or an index.
 
 Moved here from `CLAUDE.md` on 2026-11-16, word for word unless a line says otherwise. The reasons are the point: each rule below was written after the thing it forbids had happened.

@@ -5,7 +5,7 @@
 {% set known = (appt.role or '')|lower in STAFF_ROLES %}
 {% block main %}
 {{ f.head('A post of ' ~ person.full_name, url_for('edit_staff', sid=person.id) ~ '#posts', person.full_name) }}
-<form class="form" method="post">
+<form class="form" method="post" action="{{ url_for('edit_appointment', aid=appt.id) }}">
   <section class="panel">
     <div class="fgrid">
       <label class="f">{{ f.lab('Team', True) }}
