@@ -1,3 +1,5 @@
+{% if false %}{% block tabname %}{% endblock %}{% endif %}
+{%- set tab = tab if tab is defined and tab else self.tabname()|trim -%}
 <!doctype html>
 <html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
 <head>
@@ -26,6 +28,7 @@
       <a class="book{% if series and series.id == s.id %} on{% endif %}" style="--c: {{ s.colour }}; --i: {{ s.ink }}"
          href="{{ url_for('fw.series', slug=s.slug) }}"{% if series and series.id == s.id %} aria-current="true"{% endif %}><span>{{ s.name }}</span></a>
       {% endfor %}
+      <a class="book book-all{% if tab == 'timeline' %} on{% endif %}" href="{{ url_for('fw.timeline') }}"><span>Timeline</span></a>
     </nav>
     <div class="find" role="search">
       <label class="vh" for="find">Find a driver, constructor, circuit or season</label>
@@ -35,7 +38,7 @@
       <ul id="find-list" class="find-list" hidden></ul>
     </div>
     <button class="tool" id="theme" type="button" aria-label="Switch between the day and the night theme"><span class="when-day">Night</span><span class="when-night">Day</span></button>
-    <a class="tool" href="/" title="The 1.6 pages, where data is entered and edited">Workshop</a>
+    <a class="tool{% if tab == 'workshop' %} on{% endif %}" href="{{ url_for('fw.workshop') }}" title="Where the record is entered and edited">Workshop</a>
   </div>
 </header>
 
@@ -63,12 +66,27 @@
 </nav>
 {% endif %}
 
+{% block lane %}{% endblock %}
+
+{% with notes = get_flashed_messages(with_categories=true) %}
+{% if notes %}
+<div class="notes wrap" role="status">
+  {% for kind, text in notes %}<p class="note-line note-{{ kind if kind in ('ok', 'warn', 'alert', 'info') else 'info' }}">{{ text }}</p>{% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+
 <main id="main" class="wrap">
 {% block main %}{% endblock %}
 </main>
 
 <footer class="foot wrap">
-  <p>Forza World 2.0, a preview of the new front. Places, points and titles come from the same scoring as the 1.6 pages.</p>
+  <nav aria-label="More">
+    <a href="{{ url_for('fw.timeline') }}">Timeline</a>
+    <a href="{{ url_for('fw.glossary') }}">Glossary</a>
+    <a href="{{ url_for('fw.workshop') }}">Workshop</a>
+  </nav>
+  <p>Forza World {{ APP_VERSION }}, the record of IFMA.</p>
 </footer>
 <script src="{{ url_for('static', filename='fw/fw.js') }}" defer></script>
 </body>

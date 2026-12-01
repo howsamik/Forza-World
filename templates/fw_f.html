@@ -1,0 +1,162 @@
+{# What every Workshop form is made of. A field keeps the name its handler
+   in app.py reads; only the look and the wording are new. #}
+
+{% macro lab(label, required=False) -%}
+<span class="f-l">{{ label }}{% if required %}<abbr class="req" title="needed">*</abbr>{% endif %}</span>
+{%- endmacro %}
+
+{% macro text(name, label, value='', hint='', type='text', required=False, placeholder='', cls='', attrs='') -%}
+<label class="f {{ cls }}">{{ lab(label, required) }}
+  <input class="in" type="{{ type }}" name="{{ name }}" value="{{ value if value is not none else '' }}"{% if required %} required{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %} {{ attrs|safe }}>
+  {% if hint %}<span class="f-h">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro number(name, label, value='', hint='', required=False, placeholder='', cls='', attrs='') -%}
+{{ text(name, label, value, hint, 'number', required, placeholder, cls, attrs) }}
+{%- endmacro %}
+
+{# options: (value, text) pairs. blank: the text of an empty first choice. #}
+{% macro select(name, label, options, value='', hint='', required=False, cls='', blank=None, attrs='') -%}
+<label class="f {{ cls }}">{{ lab(label, required) }}
+  <select class="in" name="{{ name }}"{% if required %} required{% endif %} {{ attrs|safe }}>
+    {% if blank is not none %}<option value="">{{ blank }}</option>{% endif %}
+    {% for v, t in options %}<option value="{{ v }}"{% if v|string == (value if value is not none else '')|string %} selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  {% if hint %}<span class="f-h">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro area(name, label, value='', hint='', rows=4, cls='wide', placeholder='') -%}
+<label class="f {{ cls }}">{{ lab(label) }}
+  <textarea class="in" name="{{ name }}" rows="{{ rows }}"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}>{{ value if value is not none else '' }}</textarea>
+  {% if hint %}<span class="f-h">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro check(name, label, checked=False, hint='', value='1', cls='') -%}
+<label class="check {{ cls }}"><input type="checkbox" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}>
+  <span><span class="check-l">{{ label }}</span>{% if hint %}<span class="f-h">{{ hint }}</span>{% endif %}</span></label>
+{%- endmacro %}
+
+{# A country, by its two-letter code. #}
+{% macro country(name, label, value='', hint='') -%}
+<label class="f">{{ lab(label) }}
+  <select class="in" name="{{ name }}">
+    <option value="">Not set</option>
+    {% for code, cname in COUNTRIES|dictsort(by='value') %}<option value="{{ code }}"{% if code == (value or '')|lower %} selected{% endif %}>{{ cname }}</option>{% endfor %}
+    {% if value and (value|lower) not in COUNTRIES %}<option value="{{ value }}" selected>{{ value|upper }}</option>{% endif %}
+  </select>
+  {% if hint %}<span class="f-h">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{# A colour: the picker and the hex value are one field; typing either moves the other. #}
+{% macro colour(name, label, value='', hint='') -%}
+<label class="f">{{ lab(label) }}
+  <span class="swatch-in" data-colour>
+    <input type="color" value="{{ value if value and value|length == 7 else '#8a929c' }}" aria-label="{{ label }}, picker" tabindex="-1">
+    <input class="in" type="text" name="{{ name }}" value="{{ value or '' }}" placeholder="#rrggbb" maxlength="7" autocomplete="off" spellcheck="false">
+  </span>
+  {% if hint %}<span class="f-h">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro year(name, label, years, value='', required=False, blank=None, hint='') -%}
+<label class="f">{{ lab(label, required) }}
+  <select class="in" name="{{ name }}"{% if required %} required{% endif %}>
+    {% if blank is not none %}<option value="">{{ blank }}</option>{% endif %}
+    {% for y in years %}<option value="{{ y.id }}"{% if y.id|string == (value if value is not none else '')|string %} selected{% endif %}>{{ y.name }}</option>{% endfor %}
+  </select>
+  {% if hint %}<span class="f-h">{{ hint }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro quarter(name, label, value=1) -%}
+<label class="f f-narrow">{{ lab(label) }}
+  <select class="in" name="{{ name }}">{% for q in QUARTERS %}<option value="{{ q }}"{% if q|string == (value if value is not none else '')|string %} selected{% endif %}>Q{{ q }}</option>{% endfor %}</select>
+</label>
+{%- endmacro %}
+
+{# The bar a form ends with. #}
+{% macro bar(save, cancel_href, cancel='Cancel') -%}
+<div class="form-bar">
+  <button class="btn" type="submit">{{ save }}</button>
+  <a class="btn btn-quiet" href="{{ cancel_href }}">{{ cancel }}</a>
+</div>
+{%- endmacro %}
+
+{# Deleting sits apart from saving, and asks first. #}
+{% macro remove(action, label, ask, note='') -%}
+<section class="panel danger" aria-label="{{ label }}">
+  <div>
+    <h2>{{ label }}</h2>
+    {% if note %}<p class="f-h">{{ note }}</p>{% endif %}
+  </div>
+  <form method="post" action="{{ action }}" data-confirm="{{ ask }}" data-confirm-yes="{{ label }}">
+    <button class="btn btn-danger" type="submit">{{ label }}</button>
+  </form>
+</section>
+{%- endmacro %}
+
+{% macro head(title, back_href, back, sub='') -%}
+<header class="head">
+  <p class="crumb"><a href="{{ back_href }}">{{ back }}</a></p>
+  <h1>{{ title }}</h1>
+  {% if sub %}<p class="lede">{{ sub }}</p>{% endif %}
+</header>
+{%- endmacro %}
+
+{# A picture: what is there now, a way to take it off, and a way to send another. #}
+{% macro file(name, label, current=None, remove='', hint='') -%}
+<div class="f">{{ lab(label) }}
+  {% if current %}<span class="file-now"><img src="{{ url_for('uploaded_file', filename=current) }}" alt="The picture in use" loading="lazy">
+    {% if remove %}<label class="check"><input type="checkbox" name="{{ remove }}" value="1"><span><span class="check-l">Take it off</span></span></label>{% endif %}</span>{% endif %}
+  <input class="in in-file" type="file" name="{{ name }}" accept="image/*" aria-label="{{ label }}{% if current %}, replace{% endif %}">
+  {% if hint %}<span class="f-h">{{ hint }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{# The top of a Workshop list: its name, what the thing is, and the way to its reading page. #}
+{% macro listhead(title, lede='') -%}
+<header class="head">
+  <h1>{{ title }}</h1>
+  {% if lede %}<p class="lede">{{ lede }}</p>{% endif %}
+</header>
+{%- endmacro %}
+
+{# The find box of a list. It hides rows as you type; rows: a CSS selector. #}
+{% macro find(what, total, rows='#rows > tr') -%}
+<div class="filter">
+  <label class="vh" for="find">Find {{ what }}</label>
+  <input class="in" id="find" type="search" placeholder="Find {{ what }}" data-filter="{{ rows }}" data-count="#shown" autocomplete="off">
+  <span class="dim"><b id="shown">{{ total }}</b> of {{ total }}</span>
+</div>
+{%- endmacro %}
+
+{# A status as a word with a dot: green for live, grey for past. #}
+{% macro state(word, live=('active', 'open', 'running')) -%}
+<span class="state{% if (word or '')|lower in live %} live{% endif %}">{{ (word or 'not set')|capitalize }}</span>
+{%- endmacro %}
+
+{# Three colour fields that go together, and the liveries already worn to fill them from. #}
+{% macro livery(row, worn=None, hint='') -%}
+<div class="fgrid">
+  {{ colour('color_primary', 'Main colour', row.color_primary if row else '') }}
+  {{ colour('color_secondary', 'Second colour', row.color_secondary if row else '') }}
+  {{ colour('color_accent', 'Accent', row.color_accent if row else '') }}
+</div>
+{% if worn %}
+<p class="fills"><span class="f-h">Fill from a livery already worn:</span>
+  {% for w in worn %}<button class="fill" type="button" title="{{ w.team_name }}" aria-label="Use the colours of {{ w.team_name }}"
+    data-fill='{{ {"color_primary": w.color_primary or "", "color_secondary": w.color_secondary or "", "color_accent": w.color_accent or ""}|tojson }}'><i style="background:{{ fwd.colour(w.color_primary) }}"></i><i style="background:{{ fwd.colour(w.color_secondary or w.color_primary) }}"></i><i style="background:{{ fwd.colour(w.color_accent or w.color_secondary or w.color_primary) }}"></i></button>{% endfor %}</p>
+{% endif %}
+{% if hint %}<p class="f-h">{{ hint }}</p>{% endif %}
+{%- endmacro %}
+
+{# A field that only matters while the money rules are switched on. Switched
+   off, its value still travels with the form, unseen, so a save changes nothing. #}
+{% macro money(name, label, value, hint='', attrs='step="1000"') -%}
+{% if money_on() %}{{ number(name, label, value, hint, attrs=attrs) }}
+{% else %}<input type="hidden" name="{{ name }}" value="{{ value if value is not none else '' }}">{% endif %}
+{%- endmacro %}

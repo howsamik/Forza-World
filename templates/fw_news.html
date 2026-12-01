@@ -3,8 +3,13 @@
 {% block title %}News of {{ series.name }} · Forza World{% endblock %}
 {% block main %}
 <header class="head">
+  {{ m.edit(url_for('list_news'), 'Newsroom') }}
   <h1>News</h1>
   <p class="lede">What the paddock's papers wrote about {{ series.name }}, newest season first.</p>
+  <nav class="seg sub" aria-label="The newsroom's papers">
+    <a class="{% if not paper %}on{% endif %}" href="{{ url_for('fw.news', slug=series.slug) }}">Every paper</a>
+    {% for p in papers if p.stories %}<a class="{% if paper == p.id %}on{% endif %}" href="{{ url_for('fw.news', slug=series.slug, paper=p.id) }}" title="{{ p.tagline or p.remit or '' }}">{{ p.name }}</a>{% endfor %}
+  </nav>
   <nav class="jump" aria-label="Seasons on this page">{% for g in seasons|reverse %}<a href="#s{{ g.season.n }}">Season {{ g.season.n }}</a>{% endfor %}</nav>
 </header>
 {% for g in seasons %}

@@ -1,0 +1,101 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}staff{% endblock %}
+{% block title %}Edit {{ person.full_name }} · Workshop · Forza World{% endblock %}
+{% set known = (person.role or '')|lower in STAFF_ROLES %}
+{% set af = appt_form or {} %}
+{% block main %}
+{{ f.head(person.full_name, url_for('list_staff'), 'Staff') }}
+
+<form class="form" method="post" action="{{ url_for('edit_staff', sid=person.id) }}">
+  <section class="panel" aria-labelledby="h-who">
+    <div class="panel-head"><h2 id="h-who">The person</h2><a class="crumb" href="{{ url_for('staff_profile', sid=person.id) }}">Open their page</a></div>
+    <div class="fgrid">
+      {{ f.text('full_name', 'Full name', person.full_name, required=True) }}
+      {{ f.country('nationality', 'Nationality', person.nationality) }}
+      <label class="f">{{ f.lab('Status') }}
+        <select class="in" name="status">{% for s in STAFF_STATUSES %}<option value="{{ s }}"{% if s == person.status %} selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}</select></label>
+      <label class="f">{{ f.lab('Role') }}
+        <select class="in" name="role_select">
+          {% for r in STAFF_ROLES %}<option value="{{ r }}"{% if (person.role or '')|lower == r %} selected{% endif %}>{{ r|role }}</option>{% endfor %}
+          <option value="__custom"{% if not known %} selected{% endif %}>Another role</option>
+        </select></label>
+      {{ f.text('role_custom', 'The other role', '' if known else (person.role or ''), 'Only read when Role says "Another role".', placeholder='Head of Aerodynamics') }}
+      {{ f.number('experience_rating', 'Experience', person.experience_rating, '1 to 10. Meant for technical directors; a CEO can leave it blank.', attrs='min="1" max="10"') }}
+      <label class="f">{{ f.lab('Founded') }}
+        <select class="in" name="founded_franchise_id">
+          <option value="">No team</option>
+          {% for fr in franchises %}<option value="{{ fr.id }}"{% if person.founded_franchise_id == fr.id %} selected{% endif %}>{{ fr.original_name }}</option>{% endfor %}
+        </select></label>
+      <label class="f">{{ f.lab('Standing') }}
+        <select class="in" name="prestige_override">
+          <option value="">Worked out from results</option>
+          {% for idx, name in tiers %}<option value="tier{{ idx }}"{% if (person.prestige_override or '')|lower in ('tier' ~ idx, name|lower) %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select><span class="f-h">Choose a tier only to overrule the one their results give.</span></label>
+      {{ f.area('achievements', 'Achievements', person.achievements, 'One to a line.') }}
+    </div>
+  </section>
+  {{ f.bar('Save ' ~ person.full_name, url_for('list_staff')) }}
+</form>
+
+<section class="panel" id="posts" aria-labelledby="h-posts">
+  <div class="panel-head"><h2 id="h-posts">Posts</h2><span class="dim">A post counts the results of every season it covers.</span></div>
+  {% if appointments %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Team</th><th>Post</th><th>From</th><th>To</th><th><span class="vh">Change</span></th></tr></thead>
+    <tbody>
+      {% for a in appointments %}
+      <tr>
+        <td><span class="who">{{ a.franchise_name }}</span></td>
+        <td class="sub">{{ (a.role or person.role)|role }}</td>
+        <td class="sub">{{ a.start_year_name or 'Not set' }}{% if a.start_year_name %}, Q{{ a.start_quarter }}{% endif %}</td>
+        <td class="sub">{% if a.end_year_name %}{{ a.end_year_name }}, Q{{ a.end_quarter }}{% else %}Still in post{% endif %}</td>
+        <td class="acts-cell">
+          {% if not a.end_year_id %}
+          <form class="inline-form" method="post" action="{{ url_for('end_appointment', aid=a.id) }}">
+            <label class="vh" for="end-y-{{ a.id }}">End the post in</label>
+            <select class="in" id="end-y-{{ a.id }}" name="end_year_id" required><option value="">End in</option>{% for y in years %}<option value="{{ y.id }}">{{ y.name }}</option>{% endfor %}</select>
+            <label class="vh" for="end-q-{{ a.id }}">Quarter</label>
+            <select class="in" id="end-q-{{ a.id }}" name="end_quarter">{% for q in QUARTERS %}<option value="{{ q }}"{% if q == 4 %} selected{% endif %}>Q{{ q }}</option>{% endfor %}</select>
+            <button class="btn btn-quiet btn-sm" type="submit">End post</button>
+          </form>
+          {% endif %}
+          <a class="btn btn-quiet btn-sm" href="{{ url_for('edit_appointment', aid=a.id) }}">Edit</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">No post yet. Without one, no season counts towards this person's standing.</p>
+  {% endif %}
+
+  <h3 class="sub-h" id="add-post">Add a post</h3>
+  <form class="form" method="post" action="{{ url_for('add_appointment', sid=person.id) }}">
+    <div class="fgrid">
+      <label class="f">{{ f.lab('Team', True) }}
+        <select class="in" name="franchise_id" required>
+          <option value="">Choose a team</option>
+          {% for fr in franchises %}<option value="{{ fr.id }}"{% if af.get('franchise_id')|string == fr.id|string %} selected{% endif %}>{{ fr.original_name }}</option>{% endfor %}
+        </select></label>
+      <label class="f">{{ f.lab('Role at this team') }}
+        <select class="in" name="role_select">
+          <option value="">The same as above ({{ person.role|role }})</option>
+          {% for r in STAFF_ROLES %}<option value="{{ r }}"{% if af.get('role_select') == r %} selected{% endif %}>{{ r|role }}</option>{% endfor %}
+          <option value="__custom"{% if af.get('role_select') == '__custom' %} selected{% endif %}>Another role</option>
+        </select></label>
+      {{ f.text('role_custom', 'The other role', af.get('role_custom', ''), placeholder='Technical Director') }}
+      {{ f.year('start_year_id', 'From', years, af.get('start_year_id'), True, 'Choose a year', 'A post needs a start, to know which seasons it covers.') }}
+      {{ f.quarter('start_quarter', 'Quarter', af.get('start_quarter') or 1) }}
+      {{ f.year('end_year_id', 'To', years, af.get('end_year_id'), False, 'Still in post', 'Left open, the post covers every later season by itself.') }}
+      {{ f.quarter('end_quarter', 'Quarter', af.get('end_quarter') or 4) }}
+    </div>
+    <div class="form-bar plain"><button class="btn" type="submit">Add post</button></div>
+  </form>
+</section>
+
+{{ f.remove(url_for('delete_staff', sid=person.id), 'Delete this person', "Delete '" ~ person.full_name ~ "'? Their posts go with them.") }}
+{% endblock %}

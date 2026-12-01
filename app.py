@@ -175,7 +175,7 @@ SPONSOR_TIERS = ["Title", "Main", "Driver", "Minor"]
 # The application's version. The menu, Settings and the export read it;
 # the README's title and "what's new" are written by hand, and the project
 # folder is renamed "IFMA v<version>" at every bump (docs/build.md).
-APP_VERSION = "1.6"
+APP_VERSION = "2.0"
 
 
 COUNTRIES = {
@@ -815,6 +815,7 @@ app.jinja_env.globals.update(
     wordmark_svg=wordmark_svg, badge=badge, mark_initials=mark_initials,
     livery=livery, APP_VERSION=APP_VERSION,
     showcar_svg=showcar_svg, SHOWCAR_CHOICES=showcar_choices(),
+    money_on=lambda: money_on(),
 )
 app.jinja_env.filters["flag"] = flag_emoji
 app.jinja_env.filters["flagsvg"] = flag_svg
@@ -858,13 +859,13 @@ def _error_page(code, title, text):
     """A wrong turn, shown inside the app with the way back - not the
     browser's bare "Not Found" on white, with no bar and nowhere to go."""
     try:
-        return render_template("error.html", code=code, title=title, text=text), code
+        return render_template("fw_error.html", code=code, title=title, text=text), code
     except Exception:                             # noqa: BLE001 - last resort
         # The page frame itself needs the database. If that is what broke,
         # say so plainly rather than fail a second time.
         return ("<!doctype html><title>%s</title><body style='font:16px sans-serif;"
-                "background:#14171f;color:#e8ebf2;padding:48px'><h1>%s</h1><p>%s</p>"
-                "<p><a style='color:#ffd166' href='/'>Back to the dashboard</a></p>"
+                "background:#111;color:#f2f2f2;padding:48px'><h1>%s</h1><p>%s</p>"
+                "<p><a style='color:#fff' href='/'>Back to the front page</a></p>"
                 % (title, title, text)), code
 
 
@@ -1833,159 +1834,11 @@ def _safe_delete(table, pk_col, pk_val, redirect_target, **values):
 #  ROUTES -- Dashboard & Navigation
 # ===========================================================================
 
-@app.route("/")
+@app.route("/index")
 def index():
-    """Command Centre dashboard: championship timeline, live sessions,
-    standings and stat widgets — all draggable/editable client-side."""
-    db = get_flask_db()
-    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
-    year_index = {c["id"]: i for i, c in enumerate(years)}
-    current_year = years[-1] if years else None
-    current_year_i = len(years) - 1 if years else 0
-
-    # Championship spans across years (founding -> latest activity). No seasons.
-    champ_rows = db.execute("""
-        SELECT championship.id, championship.name, championship.tier,
-               MIN(year.id) AS first_year, MAX(year.id) AS last_year,
-               COUNT(DISTINCT season.id) AS season_count
-        FROM championship
-        LEFT JOIN era    ON era.championship_id = championship.id
-        LEFT JOIN season ON season.era_id = era.id
-        LEFT JOIN year  ON season.year_id = year.id
-        GROUP BY championship.id
-        ORDER BY championship.tier, championship.name
-    """).fetchall()
-    champ_spans = []
-    for c in champ_rows:
-        if c["first_year"] is None:
-            continue
-        start = year_index.get(c["first_year"], 0)
-        end = year_index.get(c["last_year"], start)
-        champ_spans.append({
-            "id": c["id"], "name": c["name"],
-            "tier": c["tier"] if c["tier"] in LEAGUES else 3,
-            "start": start, "span": end - start + 1,
-            "season_count": c["season_count"] or 0,
-        })
-
-    live_sessions = db.execute("""
-        SELECT season.*, era.name AS era_name, year.name AS year_name,
-               championship.name AS champ_name, championship.tier AS champ_tier,
-               (SELECT COUNT(*) FROM race WHERE race.season_id = season.id) AS race_count,
-               (SELECT COUNT(*) FROM team_entry WHERE team_entry.season_id = season.id) AS team_count
-        FROM season
-        JOIN era   ON season.era_id  = era.id
-        JOIN year ON season.year_id = year.id
-        JOIN championship ON era.championship_id = championship.id
-        WHERE season.is_completed = 0
-        ORDER BY year.year_number DESC, championship.tier, season.season_number
-        LIMIT 8
-    """).fetchall()
-
-    championships = db.execute("""
-        SELECT championship.*,
-               (SELECT COUNT(*) FROM era JOIN season ON season.era_id = era.id
-                WHERE era.championship_id = championship.id) AS season_count,
-               (SELECT COUNT(*) FROM era
-                WHERE era.championship_id = championship.id) AS era_count,
-               (SELECT COUNT(DISTINCT te.franchise_id) FROM team_entry te
-                  JOIN season ON season.id = te.season_id
-                  JOIN era ON era.id = season.era_id
-                WHERE era.championship_id = championship.id) AS team_count,
-               (SELECT COUNT(*) FROM race
-                  JOIN season ON season.id = race.season_id
-                  JOIN era ON era.id = season.era_id
-                WHERE era.championship_id = championship.id) AS race_count,
-               (SELECT MIN(year.name) FROM era
-                  JOIN season ON season.era_id = era.id
-                  JOIN year ON season.year_id = year.id
-                WHERE era.championship_id = championship.id) AS founded_year,
-               (SELECT COUNT(*) FROM season
-                  JOIN era ON era.id = season.era_id
-                WHERE era.championship_id = championship.id
-                  AND season.is_completed = 0)               AS live_seasons
-        FROM championship ORDER BY tier, name
-    """).fetchall()
-
-    # "Nothing coming up" has three causes and they are not the same
-    # thing: no season running, a running season with no calendar yet, or
-    # every scheduled round already scored. The panel used to assert the
-    # third whatever the truth was.
-    running = db.execute("""
-        SELECT season.id, season.season_number, championship.name AS champ_name,
-               (SELECT COUNT(*) FROM race WHERE race.season_id = season.id) AS rounds
-        FROM season JOIN era ON era.id = season.era_id
-        JOIN championship ON championship.id = era.championship_id
-        WHERE season.is_completed = 0
-    """).fetchall()
-    live_season_count = len(running)
-    seasons_without_rounds = ["%s S%s" % (r["champ_name"], r["season_number"])
-                              for r in running if not r["rounds"]]
-
-    cur_id = current_year["id"] if current_year else -1
-    counts = {
-        "circuits":      db.execute("SELECT COUNT(*) AS c FROM circuit").fetchone()["c"],
-        "drivers":       db.execute("SELECT COUNT(*) AS c FROM driver").fetchone()["c"],
-        "franchises":    db.execute("SELECT COUNT(*) AS c FROM franchise").fetchone()["c"],
-        "manufacturers": db.execute("SELECT COUNT(*) AS c FROM manufacturer").fetchone()["c"],
-        "teams":         db.execute("SELECT COUNT(*) AS c FROM team_entry").fetchone()["c"],
-        "seasons":       db.execute("SELECT COUNT(*) AS c FROM season").fetchone()["c"],
-        "races_all":     db.execute(
-            "SELECT COUNT(*) AS c FROM race WHERE is_cancelled = 0").fetchone()["c"],
-        "races_year":   db.execute(
-            "SELECT COUNT(*) AS c FROM race JOIN season ON race.season_id = season.id "
-            "WHERE season.year_id = ?", (cur_id,)).fetchone()["c"],
-        "championships": db.execute("SELECT COUNT(*) AS c FROM championship").fetchone()["c"],
-        # Races actually run, not races scheduled: a round with no result
-        # has not been raced.
-        "races_run":     db.execute(
-            "SELECT COUNT(DISTINCT race_id) AS c FROM race_result").fetchone()["c"],
-    }
-
-    # ── Coming up: the next unraced round of every running season ──
-    # "Next" means the lowest round number with no result yet; a season with
-    # every round scored has nothing coming and drops out.
-    upcoming = db.execute("""
-        SELECT race.id, race.round_number, race.laps_count, race.weather_tag,
-               race.time_of_day,
-               circuit.name AS circuit_name, circuit.length_km,
-               circuit.circuit_type, circuit.layout_image,
-               circuit.complexity_score, circuit.difficulty_score,
-               season.id AS season_id, season.season_number,
-               championship.name AS champ_name, championship.tier AS champ_tier,
-               championship.accent_color, championship.logo_image,
-               era.name AS era_name,
-               (SELECT COUNT(*) FROM race r2 WHERE r2.season_id = season.id) AS rounds
-        FROM race
-        JOIN season ON season.id = race.season_id
-        JOIN era ON era.id = season.era_id
-        JOIN championship ON championship.id = era.championship_id
-        JOIN circuit ON circuit.id = race.circuit_id
-        WHERE season.is_completed = 0
-          AND race.is_cancelled = 0
-          AND NOT EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = race.id)
-          AND race.round_number = (
-              SELECT MIN(r3.round_number) FROM race r3
-              WHERE r3.season_id = season.id AND r3.is_cancelled = 0
-                AND NOT EXISTS (SELECT 1 FROM race_result rr2 WHERE rr2.race_id = r3.id))
-        ORDER BY championship.tier, championship.name
-    """).fetchall()
-
-    _, latest_picks, champ_tabs, worldwide = build_newsroom(db, pick_limit=6)
-    stand = newsstand(db)
-
-    # The homepage stays the 1.6 one in both looks (Sam, 2026-11-21).
-    return render_template(
-        "index.html", tl=timeline_model(),
-        years=years, current_year=current_year,
-        current_year_i=current_year_i, champ_spans=champ_spans,
-        live_season_count=live_season_count,
-        seasons_without_rounds=seasons_without_rounds,
-        first_without_rounds=next((r["id"] for r in running if not r["rounds"]), None),
-        live_sessions=live_sessions, championships=championships, counts=counts,
-        upcoming=upcoming, stand=stand,
-        latest_picks=latest_picks, champ_tabs=champ_tabs, worldwide=worldwide,
-    )
+    """The 1.6 dashboard is gone: the home page is fw_views.home, at "/".
+    The name stays, so that url_for('index') still builds where it is used."""
+    return redirect(url_for("fw.home"))
 
 
 @app.route("/entry")
@@ -2013,47 +1866,14 @@ def _hub_counts(db, spec):
 
 @app.route("/world")
 def world():
-    """Everything that exists independently of a season."""
-    db = get_flask_db()
-    cards = _hub_counts(db, [
-        ("Drivers", "The grid roster, numbers and career stats", "i-helmet",
-         "list_drivers", "SELECT COUNT(*) FROM driver"),
-        ("Constructors", "Lineages, every season they entered, and how "
-                         "they passed on", "i-shield",
-         "list_franchises", "SELECT COUNT(*) FROM franchise"),
-        ("Staff", "CEOs and technical directors, and where they served", "i-shield",
-         "list_staff", "SELECT COUNT(*) FROM staff"),
-        ("Circuits", "Tracks, layouts and lap records", "i-circuit",
-         "list_circuits", "SELECT COUNT(*) FROM circuit"),
-        ("Manufacturers", "Engine suppliers and what they powered", "i-factory",
-         "list_manufacturers", "SELECT COUNT(*) FROM manufacturer"),
-    ])
-    return render_template("hub.html", hub={
-        "eyebrow": "World", "title": "World registry", "accent": "",
-        "sub": "The permanent record — everyone and everything that persists "
-               "between seasons.",
-    }, cards=cards)
+    """The 1.6 hub of the record's lists, forwarded to the Workshop."""
+    return redirect(url_for("fw.workshop"))
 
 
 @app.route("/paddock")
 def paddock():
-    """The dealings of a season: who signed for whom, and who borrowed.
-
-    The teams themselves are not here. A season's team is one season of a
-    constructor lineage, and is reached through its lineage or through
-    its season - there is no list of them as things in their own right."""
-    db = get_flask_db()
-    cards = _hub_counts(db, [
-        ("Contracts", "Who drove for whom, and in which seat", "i-contract",
-         "list_contracts", "SELECT COUNT(*) FROM contract"),
-        ("Loans", "The credit ledger", "i-loan",
-         "list_loans", "SELECT COUNT(*) FROM loan"),
-    ])
-    return render_template("hub.html", hub={
-        "eyebrow": "Paddock", "title": "Paddock", "accent": "",
-        "sub": "The dealings of a season: who each constructor signed, and "
-               "what it borrowed.",
-    }, cards=cards)
+    """The 1.6 hub of people and teams, forwarded to the Workshop."""
+    return redirect(url_for("fw.workshop"))
 
 
 # ===========================================================================
@@ -2232,28 +2052,10 @@ def timeline_cards(m):
             }
     return cards
 
-@app.route("/timeline")
+@app.route("/1.6/timeline")
 def timeline():
-    db = get_flask_db()
-    m = timeline_model()
-    live = sum(1 for L in m["lanes"] for s in L["seasons"] if s["live"])
-    longest = max((L["count"] for L in m["lanes"]), default=0)
-    stats = [
-        ("Years",         len(m["years"]),                       None),
-        ("Championships", len(m["lanes"]),                       url_for("list_championships")),
-        ("Seasons",       sum(L["count"] for L in m["lanes"]),   url_for("timeline")),
-        ("Eras",          db.execute("SELECT COUNT(*) c FROM era").fetchone()["c"],
-                                                                 url_for("list_eras")),
-        ("Running now",   live,                                  None),
-        ("Longest run",   longest,                               None),
-    ]
-    # The fallback wallpaper: each series' own car, drawn once here
-    # rather than N times in the template, and swapped by the script as
-    # the pointer moves between lanes.
-    blueprints = {str(L["id"]): str(showcar_svg(L["showcar"], L["accent"], 1100))
-                  for L in m["lanes"]}
-    return render_template("timeline.html", m=m, stats=stats,
-                           blueprints=blueprints, cards=timeline_cards(m))
+    """Forwarded: the timeline is fw_views.timeline now."""
+    return redirect(url_for("fw.timeline"))
 
 
 # ---------------------------------------------------------------------------
@@ -3290,46 +3092,10 @@ def _finish(e, rows):
     e.pop("_seasons")
 
 
-@app.route("/compare")
+@app.route("/1.6/compare")
 def compare():
-    """Two to four drivers, or two to four constructors, side by side."""
-    kind = request.args.get("kind", "drivers")
-    kind = kind if kind in ("drivers", "constructors") else "drivers"
-    raw = request.args.getlist("id", type=int)
-    ids = list(dict.fromkeys(raw))[:4]
-    db = get_flask_db()
-    entities = (_compare_drivers(ids) if kind == "drivers"
-                else _compare_constructors(ids)) if ids else []
-
-    # Every season either side of the comparison has raced in, so the
-    # position strips line up column to column.
-    season_ids = sorted({sid for e in entities for sid in e["pos"]})
-    seasons = []
-    if season_ids:
-        marks = ",".join("?" * len(season_ids))
-        seasons = db.execute(f"""
-            SELECT season.id, season.season_number, championship.name AS champ_name,
-                   championship.id AS champ_id, championship.tier AS champ_tier
-            FROM season JOIN era ON era.id = season.era_id
-            JOIN championship ON championship.id = era.championship_id
-            WHERE season.id IN ({marks})
-            ORDER BY championship.tier, championship.name, season.season_number
-        """, season_ids).fetchall()
-
-    metrics = [m for m in COMPARE_METRICS if m[3] in (None, kind)]
-    best = {}
-    for key, _label, dirn, _only, _tip in metrics:
-        vals = [e[key] for e in entities if e[key] is not None]
-        if vals:
-            best[key] = min(vals) if dirn == "lower" else max(vals)
-
-    choices = (db.execute("SELECT id, full_name AS name FROM driver ORDER BY full_name")
-               if kind == "drivers" else
-               db.execute("SELECT id, original_name AS name FROM franchise ORDER BY original_name")
-               ).fetchall()
-    return render_template("compare.html", kind=kind, entities=entities,
-                           metrics=metrics, best=best, seasons=seasons,
-                           choices=choices, ids=ids)
+    """Forwarded: comparing is fw_views.compare now."""
+    return redirect(fw_views.address_of("compare", None))
 
 
 # ===========================================================================
@@ -3623,97 +3389,12 @@ def bulk_laps():
 # The words the app uses for things that overlap, and what each one means
 # on its own. Grouped, because "team" is ambiguous until you know which of
 # three levels is meant.
-GLOSSARY = [
-    ("The shape of time", "i-year", [
-        ("Year", "The top-level unit of time, divided into quarters Q1–Q4. "
-                  "Everything is dated by year and quarter, not by year."),
-        ("Championship", "A racing series with its own rules and a league "
-                         "level — Formula X, Formula S."),
-        ("Era", "A preset inside one championship: the car spec, the points "
-                "scoring and the rules its seasons play by. It has no dates "
-                "of its own - it runs from its first season to its last. "
-                "Eras colour the timeline."),
-        ("Season", "One championship year. Belongs to an era and plays by "
-                   "its preset, except for anything it changes for itself - "
-                   "those show highlighted on its edit page. Starts and ends "
-                   "at a year and quarter."),
-        ("Round", "One race in a season's calendar. A round with no result "
-                  "has not been run yet."),
-        ("Freeroam", "A round's weather when it was not preset: the "
-                     "conditions were left to run free, as forecast in the "
-                     "world rather than chosen for the race."),
-    ]),
-    ("Who races", "i-shield", [
-        ("Constructor lineage", "The permanent identity — the whole thing, "
-            "across every rename and every championship. This is what a "
-            "constructor's totals belong to, and what the Constructors page "
-            "lists. Called a lineage because it survives its own names. It "
-            "is the only one of the three with a list of its own: there is "
-            "no list of teams."),
-        ("Team entry", "One run of seasons the lineage raced under a single "
-            "name. Alpine and Renault Sport are two entries of one lineage; "
-            "a title sponsor joining the name does not start a new one. Each "
-            "entry has its own colours and its own share of the record. It "
-            "has no page: it is a panel on its lineage's page."),
-        ("Season entry", "One season of a lineage, carrying that season's "
-            "budget, livery, manufacturer, car and line-up. Changing engine "
-            "supplier between seasons makes a new season entry, never an "
-            "edit to the last one. It is a page under its lineage, reached "
-            "from the lineage's Season entries or from the season it was "
-            "entered in - never from a list of its own."),
-        ("Manufacturer", "The engine supplier. A manufacturer powers teams; "
-            "it does not enter the championship itself."),
-        ("Driver contract", "One driver at one season entry: the seat, the "
-            "role, the race number and the salary for that season."),
-        ("Succession", "One lineage taking over another — a buyout or a slot "
-            "handover — where the successor starts its own ledger. Shown as "
-            "a chain on the lineage page, and not the same as a rename."),
-    ]),
-    ("How results are counted", "i-trophy", [
-        ("WDC", "The drivers' championship: the driver who finished a season "
-                "top of the points."),
-        ("WCC", "The constructors' championship: the season entry that "
-                "finished top. Where the source documents record a final position, "
-                "that record is the truth and the app follows it."),
-        ("Crown Championship", "Both titles in one season - the drivers' "
-                  "champion raced for the team that also won the "
-                  "constructors'. The full name is the term: \"crown\" on its "
-                  "own says nothing, and never means a single title. Where the "
-                  "double is already clear, the histories shorten it to a "
-                  "capitalised Crown - \"their second Crown\". Shown as the "
-                  "deeper gold cell in a season grid."),
-        ("Super win", "A win taken with the fastest lap of the race - unless the "
-            "season says otherwise. Its Super win rule can make it a win from "
-            "pole, or a win from pole with the fastest lap. A super win pays "
-            "more licence points than a win."),
-        ("Penalty points", "A tally kept against a driver, apart from "
-            "championship points, which it never touches. Reach the "
-            "season's ban threshold and the driver finishes the season but "
-            "misses the next one of that championship - and one more for "
-            "each further threshold reached before the season ends: with a "
-            "threshold of 5, ten points is two seasons out. Ordinarily a "
-            "season counts its own and everybody starts the next on "
-            "nothing; in an era whose points last a year, each one counts "
-            "for a year from the round it was earned in - through that same "
-            "round of the next season - so a driver can reach the threshold "
-            "sooner. There, reaching it wipes the driver's points when that "
-            "season ends, so none of them is carried into the next."),
-        ("Podium", "A finish in the top three. The breakdown by gold, silver "
-                   "and bronze is on hover wherever a podium count appears."),
-        ("SLP", "Super Licence points, earned per result and accumulating "
-                "over a career. They gate entry to the higher leagues."),
-        ("Prestige", "A computed standing for a lineage or a staff member, "
-                     "derived from titles, wins and longevity."),
-        ("League level", "Masterclass down to Experimental. The level sets a "
-                         "championship's champion points and prize money."),
-    ]),
-]
 
 
-@app.route("/glossary")
+@app.route("/1.6/glossary")
 def glossary():
-    """What each word means, since several of them are nearly the same."""
-    return render_template("glossary.html", groups=GLOSSARY)
+    """Forwarded: the glossary is fw_views.glossary now."""
+    return redirect(url_for("fw.glossary"))
 
 
 # ===========================================================================
@@ -3821,7 +3502,7 @@ def list_championships():
     columns = {t: [] for t in LEAGUES}
     for r in rows:
         columns[r["tier"] if r["tier"] in LEAGUES else 3].append(r)
-    return render_template("championships2.html" if new_look() else "championships.html", championships=rows,
+    return render_template("championships.html", championships=rows,
                            columns=columns, league_rules=league_rules(),
                            counts=hero_counts(db))
 
@@ -3857,468 +3538,8 @@ def set_championship_tiers():
 
 @app.route("/championships/<int:cid>")
 def championship_hub(cid):
-    """Everything one championship is: its timeline, every constructor and
-    driver that ever raced in it, its circuits, showcars and records.
-
-    Standings are computed once per season here and every table reads
-    from that, so a driver's WDC position and a team's WCC position in the
-    same season always agree with each other and with the season page."""
-    import collections
-    db = get_flask_db()
-    ch = db.execute(CHAMP_SQL + " WHERE championship.id = ?", (cid,)).fetchone()
-    if ch is None:
-        flash("Championship not found.", "alert")
-        return redirect(url_for("list_championships"))
-    lg = LEAGUES.get(ch["tier"], LEAGUES[3])
-
-    seasons = db.execute("""
-        SELECT season.*, era.id AS era_id, era.name AS era_name,
-               year.name AS year_name
-        FROM season
-        JOIN era   ON era.id = season.era_id
-        JOIN year ON year.id = season.year_id
-        WHERE era.championship_id = ?
-        ORDER BY season.season_number, season.id
-    """, (cid,)).fetchall()
-    eras = db.execute(
-        # By the year's number, never its id: a year added later for an
-        # earlier season (GP-Sprint's year 0) has the higher id.
-        "SELECT era.* FROM era LEFT JOIN year ON year.id = era.start_year_id "
-        "WHERE era.championship_id = ? ORDER BY year.year_number, era.id",
-        (cid,)).fetchall()
-    era_color = {e["id"]: ERA_PALETTE[i % len(ERA_PALETTE)] for i, e in enumerate(eras)}
-    snum = {s["id"]: s["season_number"] for s in seasons}
-    latest = seasons[-1] if seasons else None
-    live_ids = {s["id"] for s in seasons if not s["is_completed"]}
-
-    # The documents recorded a final WCC position for most Formula X
-    # seasons. Where one exists it is the truth and compute_standings is
-    # only a reconstruction, which can disagree: season 3 puts McLaren top
-    # on reconstructed points but second in the record. Letting the two
-    # sources diverge printed a 2 in the grid and a crown beside it, so the
-    # recorded order now decides the rank, the title and the crown alike.
-    stored_wcc = {}
-    for r in db.execute("""
-        SELECT te.id, te.season_id, te.wcc_position
-        FROM team_entry te
-        JOIN season ON season.id = te.season_id
-        JOIN era    ON era.id = season.era_id
-        WHERE era.championship_id = ? AND te.wcc_position IS NOT NULL
-    """, (cid,)):
-        stored_wcc.setdefault(r["season_id"], {})[r["id"]] = r["wcc_position"]
-
-    # ── Standings, once per season ────────────────────────────────────
-    st = {}
-    for s in seasons:
-        d, t, _used, total = compute_standings(s["id"])
-        done = bool(s["is_completed"])
-        trank, torder = constructor_ranks(s["id"], t)
-        champion = torder[0] if torder else None
-        st[s["id"]] = {
-            "drank": {r["id"]: r["rank"] for r in d},
-            "dpts":  {r["id"]: r["points"] for r in d},
-            "trank": trank,
-            "tpts":  {r["id"]: r["points"] for r in t},
-            "wdc": d[0]["id"] if d and done else None,
-            "wcc": champion if done else None,
-            "raced": total > 0,
-        }
-
-    # ── Results, once ─────────────────────────────────────────────────
-    res = db.execute("""
-        SELECT rr.race_id, rr.team_entry_id, rr.driver_id, rr.finish_position,
-               rr.status, rr.fastest_lap, rr.start_position,
-               race.season_id, race.circuit_id, race.round_number,
-               te.franchise_id
-        FROM race_result rr
-        JOIN race   ON race.id = rr.race_id
-        JOIN season ON season.id = race.season_id
-        JOIN era    ON era.id = season.era_id
-        JOIN team_entry te ON te.id = rr.team_entry_id
-        WHERE era.championship_id = ?
-    """, (cid,)).fetchall()
-
-    # The champion driver's team that season: the entry they started for
-    # most. A crown is that entry also topping the team standings.
-    starts = {}
-    for r in res:
-        starts.setdefault((r["season_id"], r["driver_id"]),
-                          collections.Counter())[r["team_entry_id"]] += 1
-    for sid, S in st.items():
-        S["wdc_te"] = None
-        if S["wdc"] and (sid, S["wdc"]) in starts:
-            S["wdc_te"] = starts[(sid, S["wdc"])].most_common(1)[0][0]
-        S["crown_te"] = S["wcc"] if S["wcc"] and S["wcc"] == S["wdc_te"] else None
-
-    # ── Constructors: every lineage with an entry here ────────────────
-    entries = db.execute("""
-        SELECT te.*, franchise.original_name, franchise.status AS fr_status,
-               franchise.logo_image AS fr_logo, franchise.country,
-               season.season_number
-        FROM team_entry te
-        JOIN season    ON season.id = te.season_id
-        JOIN era       ON era.id = season.era_id
-        JOIN franchise ON franchise.id = te.franchise_id
-        WHERE era.championship_id = ?
-        ORDER BY season.season_number, te.id
-    """, (cid,)).fetchall()
-    cons = {}
-    for e in entries:
-        c = cons.setdefault(e["franchise_id"], {
-            "id": e["franchise_id"], "name": e["team_name"],
-            "original": e["original_name"], "country": e["country"],
-            "cp": None, "cs": None, "ca": None, "logo": None,
-            "entries": {}, "p1": 0, "p2": 0, "p3": 0, "super": 0,
-            "one_two": 0, "dbl": 0, "crowns": 0, "titles": 0,
-            "by_race": {}, "pos": {}, "active": False,
-            "pb": 0, "pb_sid": None, "seasons": 0,
-        })
-        # The latest entry names and colours the row.
-        c["name"] = e["team_name"]
-        # Left unresolved here: the fallback hue is derived from the
-        # constructor's final name, which is only known once every entry
-        # has been seen.
-        c["cp"] = e["color_primary"] or c["cp"]
-        c["cs"] = e["color_secondary"] or c["cs"]
-        c["ca"] = e["color_accent"] or c["ca"]
-        c["logo"] = e["logo_image"] or e["fr_logo"] or c["logo"]
-        c["entries"][e["season_id"]] = e["id"]
-        c["seasons"] += 1
-        if latest is not None and e["season_id"] == latest["id"] \
-                and e["fr_status"] != "defunct":
-            c["active"] = True
-        S = st[e["season_id"]]
-        # trank already carries the recorded position where there is one.
-        pos = S["trank"].get(e["id"])
-        if pos:
-            c["pos"][e["season_id"]] = {
-                "pos": pos, "live": e["season_id"] in live_ids,
-                "super": S["crown_te"] == e["id"],
-            }
-        if S["wcc"] == e["id"]:
-            c["titles"] += 1
-        if S["crown_te"] == e["id"]:
-            c["crowns"] += 1
-        pts = S["tpts"].get(e["id"], 0)
-        if c["pb_sid"] is None or pts > c["pb"]:
-            c["pb"], c["pb_sid"] = pts, e["season_id"]
-
-    # ── Drivers and per-race tallies ──────────────────────────────────
-    drv = {}
-    for r in res:
-        cls = r["status"] == "classified"
-        pos = r["finish_position"]
-        c = cons.get(r["franchise_id"])
-        d = drv.setdefault(r["driver_id"], {
-            "id": r["driver_id"], "p1": 0, "p2": 0, "p3": 0, "super": 0,
-            "fl": 0, "dnf": 0, "best": None, "best_n": 0, "races": 0,
-            "pos": {}, "seasons": set(), "pb": 0, "pb_sid": None,
-        })
-        d["races"] += 1
-        d["seasons"].add(r["season_id"])
-        if r["status"] == "DNF":
-            d["dnf"] += 1
-        # A season whose fastest laps are on record as totals counts those
-        # (added below), not its races.
-        if r["fastest_lap"] and not fl_points_on_record(r["season_id"]):
-            d["fl"] += 1
-        if c:
-            c.setdefault("_sids", set()).add(r["season_id"])
-        if cls and pos:
-            if pos <= 3:
-                d[f"p{pos}"] += 1
-                if c:
-                    c[f"p{pos}"] += 1
-            if is_super_win(super_win_rule(r["season_id"]), pos, r["status"],
-                            r["fastest_lap"], r["start_position"]):
-                # A driver's are counted in the roster where it covers the
-                # season; a constructor has no such record.
-                if not super_wins_on_record(r["driver_id"], r["season_id"]):
-                    d["super"] += 1
-                if c:
-                    c["super"] += 1
-            if d["best"] is None or pos < d["best"]:
-                d["best"], d["best_n"] = pos, 1
-            elif pos == d["best"]:
-                d["best_n"] += 1
-            if c:
-                c["by_race"].setdefault(r["race_id"], []).append(pos)
-    # Fastest laps on record as season totals, and super wins on record
-    # as career totals, for this championship's seasons.
-    for s in seasons:
-        for did, n in fl_points_on_record(s["id"]).items():
-            if did in drv:
-                drv[did]["fl"] += n
-    for did, d in drv.items():
-        rec = career_record(did, "super_wins")
-        # The roster covers some of this championship's seasons: its
-        # figures are compared with the ones this page shows.
-        d["in_roster"] = rec is not None and any(
-            in_record_span(s["id"], rec["through_season_id"]) for s in seasons)
-        if d["in_roster"]:
-            d["super"] += int(rec["value"])
-        # Seasons whose super wins nobody can count, and no record covers.
-        d["super_unknown"] = sum(1 for s in d["seasons"] if not super_wins_known(s)
-                                 and not super_wins_on_record(did, s))
-    for c in cons.values():
-        c["super_unknown"] = sum(1 for s in c.pop("_sids", ()) if not super_wins_known(s))
-        c["cp"] = livery(c["cp"], c["name"])
-        c["cs"] = c["cs"] or "#5d6378"
-        c["ca"] = c["ca"] or "#00d4ff"
-        for positions in c["by_race"].values():
-            if 1 in positions and 2 in positions:
-                c["one_two"] += 1
-            if len([p for p in positions if p <= 3]) >= 2:
-                c["dbl"] += 1
-        c.pop("by_race")
-
-    # Signed for the latest season — the drivers still on the grid, even
-    # before that season has a result to its name.
-    current_drivers = {r["driver_id"] for r in db.execute("""
-        SELECT DISTINCT c.driver_id
-        FROM contract c
-        JOIN team_entry te ON te.id = c.team_entry_id
-        WHERE te.season_id = ?
-    """, (latest["id"] if latest is not None else -1,))}
-
-    dinfo = {r["id"]: r for r in db.execute(
-        "SELECT id, full_name, nationality, preferred_number FROM driver")}
-    # The number a driver raced under here most often.
-    dnum = {}
-    for r in db.execute("""
-        SELECT c.driver_id, c.race_number, COUNT(*) AS n
-        FROM contract c
-        JOIN team_entry te ON te.id = c.team_entry_id
-        JOIN season ON season.id = te.season_id
-        JOIN era ON era.id = season.era_id
-        WHERE era.championship_id = ? AND c.race_number IS NOT NULL
-        GROUP BY c.driver_id, c.race_number
-        ORDER BY n DESC
-    """, (cid,)):
-        dnum.setdefault(r["driver_id"], r["race_number"])
-    for d in drv.values():
-        best, n = None, 0
-        for sid in d["seasons"]:
-            S = st[sid]
-            p = S["drank"].get(d["id"])
-            if p:
-                d["pos"][sid] = {"pos": p, "live": sid in live_ids,
-                                 "super": S["wdc"] == d["id"] and S["crown_te"] is not None}
-                if sid not in live_ids:
-                    if best is None or p < best:
-                        best, n = p, 1
-                    elif p == best:
-                        n += 1
-            pts = S["dpts"].get(d["id"], 0)
-            if d["pb_sid"] is None or pts > d["pb"]:
-                d["pb"], d["pb_sid"] = pts, sid
-        d["wdc"], d["wdc_n"] = best, n
-        info = dinfo.get(d["id"])
-        d["name"] = info["full_name"] if info else "?"
-        d["nat"] = info["nationality"] if info else None
-        d["num"] = dnum.get(d["id"], info["preferred_number"] if info else None)
-        d["titles"] = sum(1 for sid in d["seasons"] if st[sid]["wdc"] == d["id"])
-        d["podiums"] = d["p1"] + d["p2"] + d["p3"]
-
-    # Both tables read as a grid in motion rather than a hall of fame:
-    # whoever is racing now comes first, in the order they finished the
-    # last completed season. Everyone else follows in the order they left
-    # — the most recent departures first, and within one season by where
-    # they finished it.
-    latest_done = next((x for x in reversed(seasons) if x["is_completed"]), None)
-    done_sid = latest_done["id"] if latest_done else None
-
-    def last_stint(posmap, seen):
-        """(season number last raced, finishing position that season)."""
-        sids = set(posmap) | set(seen or ())
-        if not sids:
-            return 0, 999
-        last = max(sids, key=lambda x: snum.get(x, 0))
-        p = posmap.get(last)
-        return snum.get(last, 0), (p["pos"] if p else 999)
-
-    def grid_key(active, posmap, seen, name):
-        if active:
-            p = posmap.get(done_sid)
-            # On the grid but not in the last finished season: a new entry,
-            # so it sits after the placed ones rather than at the top.
-            return 0, (p["pos"] if p else 998), name.lower()
-        num, pos = last_stint(posmap, seen)
-        return 1, -num, pos, name.lower()
-
-    constructors = sorted(cons.values(), key=lambda c: grid_key(
-        c["active"], c["pos"], c["entries"], c["name"]))
-    for d in drv.values():
-        d["active"] = d["id"] in current_drivers
-    drivers = sorted(drv.values(), key=lambda d: grid_key(
-        d["active"], d["pos"], d["seasons"], d["name"]))
-
-    # ── Circuits ──────────────────────────────────────────────────────
-    races = db.execute("""
-        SELECT race.id, race.circuit_id, race.laps_count, race.round_number,
-               season.season_number
-        FROM race
-        JOIN season ON season.id = race.season_id
-        JOIN era ON era.id = season.era_id
-        WHERE era.championship_id = ?
-    """, (cid,)).fetchall()
-    visits, laps_at = {}, {}
-    for r in races:
-        visits.setdefault(r["circuit_id"], set()).add(r["season_number"])
-        if r["laps_count"]:
-            laps_at.setdefault(r["circuit_id"], collections.Counter())[r["laps_count"]] += 1
-    wins_at, latest_win = {}, {}
-    for r in res:
-        if r["status"] == "classified" and r["finish_position"] == 1:
-            wins_at.setdefault(r["circuit_id"], collections.Counter())[r["driver_id"]] += 1
-            key = (snum[r["season_id"]], r["round_number"] or 0)
-            if r["circuit_id"] not in latest_win or key > latest_win[r["circuit_id"]][:2]:
-                latest_win[r["circuit_id"]] = (key[0], key[1], r["driver_id"], r["season_id"])
-    circuits = []
-    if visits:
-        marks = ",".join("?" * len(visits))
-        for c in db.execute(f"""
-            SELECT circuit.*, d.full_name AS rec_driver, cyc.name AS rec_year
-            FROM circuit
-            LEFT JOIN driver d ON d.id = circuit.lap_record_driver_id
-            LEFT JOIN year cyc ON cyc.id = circuit.lap_record_year_id
-            WHERE circuit.id IN ({marks})
-            ORDER BY circuit.name
-        """, list(visits)):
-            row = dict(c)
-            row["iteration"] = circuit_iteration(c["name"])
-            row["seasons"] = season_ranges(visits[c["id"]])
-            row["visits"] = len(visits[c["id"]])
-            row["laps"] = laps_at[c["id"]].most_common(1)[0][0] if c["id"] in laps_at else None
-            top = wins_at.get(c["id"])
-            if top:
-                did, n = top.most_common(1)[0]
-                row["most_wins"] = {"id": did, "name": dinfo[did]["full_name"] if did in dinfo else "?", "n": n}
-                lw = latest_win[c["id"]]
-                row["latest_win"] = {"id": lw[2], "name": dinfo[lw[2]]["full_name"] if lw[2] in dinfo else "?",
-                                     "snum": lw[0], "sid": lw[3]}
-            else:
-                row["most_wins"] = row["latest_win"] = None
-            circuits.append(row)
-
-    # ── Timeline: this championship's window of the universe ──────────
-    years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
-    cidx = {c["id"]: i for i, c in enumerate(years)}
-    bounds = []
-    for s in seasons:
-        if s["year_id"] in cidx:
-            bounds.append(cidx[s["year_id"]])
-            bounds.append(cidx.get(s["end_year_id"], cidx[s["year_id"]]))
-    for e in eras:
-        for k in ("start_year_id", "end_year_id"):
-            if e[k] in cidx:
-                bounds.append(cidx[e[k]])
-    lo, hi = (min(bounds), max(bounds)) if bounds else (0, max(len(years) - 1, 0))
-    off = lo * 4
-    bars = []
-    for s in seasons:
-        if s["year_id"] not in cidx:
-            continue
-        start = cidx[s["year_id"]] * 4 + ((s["start_quarter"] or 1) - 1) - off
-        endc = s["end_year_id"] if s["end_year_id"] in cidx else s["year_id"]
-        end = cidx[endc] * 4 + (s["end_quarter"] or 4) - off
-        if end <= start:
-            end = start + 1
-        bars.append({"season_id": s["id"], "start": start, "span": end - start,
-                     "label": f"S{s['season_number']}", "title": f"Season {s['season_number']} · {s['era_name']}",
-                     "color": era_color[s["era_id"]], "completed": s["is_completed"]})
-    bars.sort(key=lambda b: (b["start"], b["start"] + b["span"]))
-    lane_ends = []
-    for b in bars:
-        for lane, lane_end in enumerate(lane_ends):
-            if lane_end <= b["start"]:
-                b["lane"] = lane
-                lane_ends[lane] = b["start"] + b["span"]
-                break
-        else:
-            b["lane"] = len(lane_ends)
-            lane_ends.append(b["start"] + b["span"])
-    era_bands = []
-    for e in eras:
-        own = [s for s in seasons if s["era_id"] == e["id"] and s["year_id"] in cidx]
-        a = cidx[e["start_year_id"]] if e["start_year_id"] in cidx else \
-            (min(cidx[s["year_id"]] for s in own) if own else None)
-        z = cidx[e["end_year_id"]] if e["end_year_id"] in cidx else \
-            (max(cidx.get(s["end_year_id"], cidx[s["year_id"]]) for s in own) if own else None)
-        if a is None:
-            continue
-        if z is None or z < a:
-            z = a
-        era_bands.append({"id": e["id"], "name": e["name"], "color": era_color[e["id"]],
-                          "start": a * 4 - off, "span": (z - a + 1) * 4})
-    year_color = {}
-    for band in era_bands:
-        for q in range(band["start"], band["start"] + band["span"], 4):
-            year_color.setdefault((q + off) // 4, band["color"])
-    year_rows = [{"id": c["id"], "name": c["name"], "color": year_color.get(i)}
-                  for i, c in enumerate(years) if lo <= i <= hi]
-
-    # ── Showcars ──────────────────────────────────────────────────────
-    showcars = db.execute("""
-        SELECT cs.*, era.name AS era_name, season.season_number
-        FROM champ_showcar cs
-        LEFT JOIN era ON era.id = cs.era_id
-        LEFT JOIN season ON season.id = cs.season_id
-        WHERE cs.championship_id = ?
-        ORDER BY cs.id DESC
-    """, (cid,)).fetchall()
-    current = None
-    if latest is not None:
-        current = next((s for s in showcars if s["season_id"] == latest["id"]), None) \
-            or next((s for s in showcars if s["era_id"] == latest["era_id"] and not s["season_id"]), None)
-    if current is None:
-        current = next((s for s in showcars if not s["season_id"] and not s["era_id"]), None)
-
-    # ── Points records ────────────────────────────────────────────────
-    pb_drivers = [{"id": d["id"], "name": d["name"], "points": d["pb"],
-                   "sid": d["pb_sid"], "snum": snum.get(d["pb_sid"])} for d in drv.values()]
-    pb_teams = [{"id": c["id"], "name": c["name"], "points": c["pb"],
-                 "sid": c["pb_sid"], "snum": snum.get(c["pb_sid"]), "cp": c["cp"]} for c in cons.values()]
-    if latest is not None and not latest["is_completed"]:
-        # Signed for the running season but yet to score: on the list at 0.
-        for r in db.execute("""
-            SELECT DISTINCT c.driver_id, driver.full_name
-            FROM contract c
-            JOIN team_entry te ON te.id = c.team_entry_id
-            JOIN driver ON driver.id = c.driver_id
-            WHERE te.season_id = ?
-        """, (latest["id"],)):
-            if r["driver_id"] not in drv:
-                pb_drivers.append({"id": r["driver_id"], "name": r["full_name"], "points": 0,
-                                   "sid": latest["id"], "snum": latest["season_number"]})
-    pb_drivers.sort(key=lambda x: (-x["points"], x["name"]))
-    pb_teams.sort(key=lambda x: (-x["points"], x["name"]))
-
-    quick = [
-        ("Seasons",      ch["season_count"],  "#seasons"),
-        ("Eras",         ch["era_count"],     url_for("list_eras")),
-        ("Constructors", ch["team_count"],    url_for("list_franchises")),
-        ("Drivers",      ch["driver_count"],  url_for("list_drivers")),
-        ("Races raced",  ch["race_count"],    url_for("list_races")),
-        ("Circuits",     ch["circuit_count"], url_for("list_circuits")),
-    ]
-    # The season form lives here now, so the hub carries what it needs:
-    # the rule catalogue, this series' own slug for the address hint, and
-    # the last year on the calendar as the sensible default start.
-    _bs, by_id = champ_slugs()
-    last_year = db.execute(
-        "SELECT MAX(year_number) AS n FROM year").fetchone()["n"]
-    return render_template(
-        "championship_hub2.html" if new_look() else "championship_hub.html", ch=ch, lg=lg, quick=quick,
-        champ_slug=by_id.get(cid, ""),
-        latest_year=last_year,
-        tl=timeline_model(only_championship=cid),
-        champ_images=gallery_for(championship_id=cid),
-        seasons=seasons, eras=eras, era_color=era_color, latest=latest,
-        year_rows=year_rows, bars=bars, lane_count=max(len(lane_ends), 1),
-        era_bands=era_bands, constructors=constructors, drivers=drivers,
-        circuits=circuits, showcars=showcars, current_showcar=current,
-        pb_drivers=pb_drivers, pb_teams=pb_teams)
+    """The 1.6 address of a series, forwarded to the new front."""
+    return redirect(fw_views.address_of("series", cid))
 
 
 @app.route("/championships/<int:cid>/showcars/add", methods=["POST"])
@@ -4518,7 +3739,7 @@ def list_eras():
         tier = c["tier"] if c["tier"] in LEAGUES else 3
         rows.append({"champ": c, "bars": bars, "unused": unused,
                      "accent": c["accent_color"] or LEAGUES[tier][1]})
-    return render_template("eras2.html" if new_look() else "eras.html", rows=rows, years=m["years"],
+    return render_template("eras.html", rows=rows, years=m["years"],
                            span=m["span"], now=m["now"], championships=champs,
                            era_count=len(eras),
                            seasons_covered=sum(s["n"] for s in spans.values()))
@@ -5513,144 +4734,11 @@ def delete_season(sid):
 
 @app.route("/<champ>/season<int:n>")
 def season_detail(champ, n):
-    """One season, at /formula-x/season12.
-
-    The two segments are what a person says out loud, and both are stable:
-    a season number never changes, and the slug follows the championship's
-    name. url_for still takes `sid` - see _season_pretty_url - so callers
-    do not have to know either of them.
-    """
-    sid = season_by_address(champ, n)
-    if sid is None:
+    """The 1.6 address of a season, forwarded to its page in the new front.
+    Every save that ends on a season still says url_for('season_detail')."""
+    if season_by_address(champ, n) is None:
         abort(404)
-    db = get_flask_db()
-    season = db.execute("""
-        SELECT season.*, era.name AS era_name, year.name AS year_name,
-               ec.name AS end_year_name,
-               championship.name AS champ_name, championship.tier AS champ_tier,
-               championship.id AS champ_id, championship.accent_color AS champ_accent
-        FROM season
-        JOIN era   ON season.era_id  = era.id
-        JOIN year ON season.year_id = year.id
-        LEFT JOIN year ec ON season.end_year_id = ec.id
-        JOIN championship ON era.championship_id = championship.id
-        WHERE season.id = ?
-    """, (sid,)).fetchone()
-    if season is None:
-        abort(404)
-
-    races = db.execute("""
-        SELECT race.*, circuit.name AS circuit_name
-        FROM race JOIN circuit ON race.circuit_id = circuit.id
-        WHERE race.season_id = ?
-        ORDER BY race.round_number
-    """, (sid,)).fetchall()
-
-    results_by_race = {}
-    for r in db.execute("""
-        SELECT rr.*, driver.full_name AS driver_name, te.team_name, te.color_primary
-        FROM race_result rr
-        JOIN driver ON rr.driver_id = driver.id
-        JOIN team_entry te ON rr.team_entry_id = te.id
-        JOIN race ON rr.race_id = race.id
-        WHERE race.season_id = ?
-        ORDER BY (rr.finish_position IS NULL), rr.finish_position
-    """, (sid,)).fetchall():
-        results_by_race.setdefault(r["race_id"], []).append(r)
-
-    standings = {}
-    for label, frac in [("q1", 0.25), ("half", 0.5), ("q3", 0.75), ("full", 1.0)]:
-        d, t, used, total = compute_standings(sid, frac)
-        standings[label] = {"drivers": d, "teams": t, "used": used, "total": total}
-
-    # Where the documents recorded a final WCC order it is the truth, and
-    # the championship hub already follows it. Applying it here too keeps
-    # the two pages from printing different placings for the same season.
-    # Only the full-season panel: the quarter marks are reconstructions by
-    # definition, and there is no recorded order for a part-run season.
-    # sorted() into a new list, never .sort(): this list is the one
-    # compute_standings memoised in g for the whole request, and
-    # reordering it in place hands the next caller an order it did not
-    # ask for.
-    if "full" in standings:
-        franks, _forder = constructor_ranks(sid, standings["full"]["teams"])
-        standings["full"]["teams"] = sorted(
-            standings["full"]["teams"],
-            key=lambda x: franks.get(x["id"], 10 ** 6))
-
-    teams = db.execute("""
-        SELECT te.*, franchise.original_name AS franchise_name,
-               manufacturer.name AS manufacturer_name,
-               (SELECT COUNT(*) FROM contract c WHERE c.team_entry_id = te.id)
-                   AS driver_count
-        FROM team_entry te
-        JOIN franchise ON te.franchise_id = franchise.id
-        JOIN manufacturer ON te.manufacturer_id = manufacturer.id
-        WHERE te.season_id = ?
-        ORDER BY te.team_name
-    """, (sid,)).fetchall()
-
-    # Confirmation checkpoint, not a copy step: open appointments already
-    # carry forward on their own, so nothing here duplicates anything. The
-    # panel exists so a CEO who should have left gets noticed.
-    staff_in_post = {}
-    for t in teams:
-        staff_in_post[t["franchise_id"]] = franchise_appointments(
-            t["franchise_id"], open_only=True)
-
-    # What the season plays by: its own rules and spec where it has them,
-    # its era's everywhere else.
-    era_row = db.execute("SELECT * FROM era WHERE id = ?", (season["era_id"],)).fetchone()
-    rules_in_force = rule_rows(era_id=season["era_id"], season_id=sid)
-    spec_in_force = season_spec(season, era_row)
-    fl_on, pen_on = season_scoring(sid)
-
-    # The ground is the era's colour. Eras are coloured by their index
-    # WITHIN their own championship, the same way the timeline and the
-    # hub do it, so a season's page, its block on the timeline and its
-    # column on the hub are all the same shade.
-    era_ids = [r["id"] for r in db.execute(
-        "SELECT id FROM era WHERE championship_id = ? ORDER BY id",
-        (season["champ_id"],))]
-    era_color = ERA_PALETTE[(era_ids.index(season["era_id"])
-                             if season["era_id"] in era_ids else 0)
-                            % len(ERA_PALETTE)]
-
-    makes = db.execute(
-        "SELECT COUNT(DISTINCT manufacturer_id) AS n FROM team_entry "
-        "WHERE season_id = ?", (sid,)).fetchone()["n"]
-
-    # How many of last season's constructors are not in this one yet -
-    # what "Carry the grid" would still bring.
-    #
-    # Offered only while this season has not raced. "A constructor from
-    # the season before is not in this one" is true for ever once a team
-    # has left, so the loudest button on twenty finished seasons proposed
-    # to change history.
-    neighbours = season_neighbours(sid, season["champ_id"])
-    carry_left = 0
-    if neighbours[0] is not None and not season_has_raced(sid):
-        carry_left = db.execute(
-            "SELECT COUNT(*) FROM team_entry p WHERE p.season_id = ? "
-            "AND p.franchise_id NOT IN (SELECT franchise_id FROM team_entry "
-            "WHERE season_id = ?)", (neighbours[0]["id"], sid)).fetchone()[0]
-
-    board = season_board(sid)
-    return render_template("season_detail2.html" if new_look() else "season_detail.html", season=season, races=races,
-                           # Places mean something once a round is scored,
-                           # or the season is over and its order recorded.
-                           placed=bool(board["scored"] or season["is_completed"]),
-                           season_images=gallery_for(season_id=sid),
-                           results_by_race=results_by_race, standings=standings,
-                           teams=teams, staff_in_post=staff_in_post,
-                           rules_in_force=rules_in_force, spec_in_force=spec_in_force,
-                           fl_on=fl_on, pen_on=pen_on,
-                           ban_at=penalty_threshold(sid), board=board,
-                           all_circuits=db.execute(
-                               "SELECT id, name, gp_tag FROM circuit "
-                               "ORDER BY name COLLATE NOCASE").fetchall(),
-                           era_color=era_color, makes=makes,
-                           prev_next=neighbours, carry_left=carry_left)
+    return redirect(url_for("fw.season", slug=champ, n=n))
 
 
 @app.route("/seasons/<int:sid>/calendar", methods=["POST"])
@@ -6011,7 +5099,7 @@ def list_circuits():
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "name", "circuit_type", "pitlane_type")
     return render_template(
-        "circuits2.html" if new_look() else "circuits.html", circuits=rows, drivers=drivers, q=q,
+        "circuits.html", circuits=rows, drivers=drivers, q=q,
         years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall())
 
 
@@ -6265,7 +5353,7 @@ def list_drivers():
 
     # Where this list is, exactly, for a row's links to come back to.
     here = url_for("list_drivers", sort=sort, nat=nat, q=q or None)
-    return render_template("drivers2.html" if new_look() else "drivers.html", drivers=rows, sort=sort,
+    return render_template("fw_ws_drivers.html", drivers=rows, sort=sort,
                            groups=groups, conflicts=_number_conflicts(), q=q,
                            nat=nat, countries=countries, here=here)
 
@@ -6295,74 +5383,8 @@ def add_driver():
 
 @app.route("/drivers/<int:did>")
 def driver_profile(did):
-    db = get_flask_db()
-    # The list this profile was opened from, if it was - carried on to the
-    # Edit button and used by Back, so neither loses the list's place.
-    back = local_path(request.args.get("back"))
-    driver = db.execute("SELECT * FROM driver WHERE id = ?", (did,)).fetchone()
-    if driver is None:
-        flash("Driver not found.", "alert")
-        return redirect(url_for("list_drivers"))
-
-    career = db.execute("""
-        SELECT c.*, te.team_name, te.entry_name, te.color_primary, te.id AS te_id,
-               te.franchise_id,
-               season.season_number, season.id AS season_id, season.is_completed,
-               year.name AS year_name, championship.name AS champ_name,
-               championship.id AS champ_id, championship.tier AS champ_tier
-        FROM contract c
-        JOIN team_entry te ON c.team_entry_id = te.id
-        JOIN season ON te.season_id = season.id
-        JOIN year ON season.year_id = year.id
-        JOIN era ON season.era_id = era.id
-        JOIN championship ON era.championship_id = championship.id
-        WHERE c.driver_id = ?
-        ORDER BY year.year_number, season.season_number
-    """, (did,)).fetchall()
-
-    season_stats = {}
-    for r in db.execute("""
-        SELECT race.season_id,
-               COUNT(*) AS races,
-               SUM(CASE WHEN rr.finish_position = 1 AND rr.status = 'classified' THEN 1 ELSE 0 END) AS wins,
-               SUM(CASE WHEN rr.finish_position <= 3 AND rr.status = 'classified' THEN 1 ELSE 0 END) AS podiums,
-               SUM(CASE WHEN rr.status = 'DNF' THEN 1 ELSE 0 END) AS dnfs,
-               SUM(rr.slp_gained) AS slp
-        FROM race_result rr
-        JOIN race ON rr.race_id = race.id
-        WHERE rr.driver_id = ?
-        GROUP BY race.season_id
-    """, (did,)).fetchall():
-        season_stats[r["season_id"]] = r
-
-    # Number timeline: everyone who has used this driver's preferred number.
-    number_history = []
-    if driver["preferred_number"] is not None:
-        number_history = db.execute("""
-            SELECT d.full_name AS driver_name, d.id AS driver_id,
-                   te.team_name, te.entry_name, season.season_number,
-                   year.name AS year_name, championship.name AS champ_name,
-                   championship.id AS champ_id, championship.tier AS champ_tier
-            FROM contract c
-            JOIN driver d ON c.driver_id = d.id
-            JOIN team_entry te ON c.team_entry_id = te.id
-            JOIN season ON te.season_id = season.id
-            JOIN year ON season.year_id = year.id
-            JOIN era ON season.era_id = era.id
-            JOIN championship ON era.championship_id = championship.id
-            WHERE COALESCE(c.race_number, d.preferred_number) = ?
-            ORDER BY year.year_number, season.season_number
-        """, (driver["preferred_number"],)).fetchall()
-
-    career_lanes = timeline_lanes(career, entry_key)
-    number_lanes = timeline_lanes(number_history, lambda r: r["driver_id"])
-    return render_template("driver_profile2.html" if new_look() else "driver_profile.html", driver=driver, career=career,
-                           career_lanes=career_lanes, number_lanes=number_lanes,
-                           season_stats=season_stats, number_history=number_history,
-                           conflicts=_number_conflicts().get(did, set()),
-                           back=back,
-                           back_to_list=with_query(back or url_for("list_drivers"),
-                                                   row=did))
+    """The 1.6 address of a driver, forwarded to the new front."""
+    return redirect(fw_views.address_of("driver", did))
 
 
 @app.route("/drivers/<int:did>/edit", methods=["GET", "POST"])
@@ -6394,7 +5416,7 @@ def edit_driver(did):
     if row is None:
         flash("Driver not found.", "alert")
         return redirect(url_for("list_drivers"))
-    return render_template("edit_driver.html", driver=row,
+    return render_template("fw_ws_driver.html", driver=row,
                            back=local_path(request.args.get("back")))
 
 
@@ -6895,7 +5917,7 @@ def list_staff():
     rows = search_rows(rows, q, "full_name", "role", "nationality", "status")
     rows, countries = country_filter(rows, "nationality", "list_staff", sort=sort,
                                      role=role_filter, status=status_filter, q=q)
-    return render_template("staff2.html" if new_look() else "staff.html", staff=rows, meta=meta, sort=sort, q=q,
+    return render_template("staff.html", staff=rows, meta=meta, sort=sort, q=q,
                            roles=roles, role_filter=role_filter,
                            status_filter=status_filter,
                            countries=countries, nat=countries.chosen,
@@ -6931,57 +5953,23 @@ def add_staff():
 
 @app.route("/staff/<int:sid>")
 def staff_profile(sid):
-    return _staff_profile_page(sid)
+    """The 1.6 address of a staff member, forwarded to the new front."""
+    return redirect(fw_views.address_of("staff", sid))
 
 
 def _staff_profile_page(sid, appt_form=None, status=200):
-    """Render a staff profile. appt_form carries back a rejected add so the
-    user gets their input returned rather than discarded."""
+    """The Workshop page of one staff member: the person and their posts.
+    appt_form carries back a rejected post, so the input is returned
+    rather than discarded. (The name is from 1.6, when this was the
+    profile; the profile is fw_views.person now.)"""
     db = get_flask_db()
     person = db.execute("SELECT * FROM staff WHERE id = ?", (sid,)).fetchone()
     if person is None:
         flash("Staff member not found.", "alert")
         return redirect(url_for("list_staff"))
-
-    label, color, overridden = staff_tier(person)
-    founded = None
-    if person["founded_franchise_id"]:
-        founded = db.execute(
-            "SELECT * FROM franchise WHERE id = ?", (person["founded_franchise_id"],)
-        ).fetchone()
-
-    # Seasons the posts cover, with the results that earned the prestige.
-    covered = []
-    for appt, s in staff_season_entries(sid):
-        te = db.execute("""
-            SELECT te.team_name, te.id AS te_id, year.name AS year_name,
-                   championship.name AS champ_name, championship.tier AS champ_tier,
-                   season.season_number, season.is_completed
-            FROM team_entry te
-            JOIN season ON te.season_id = season.id
-            JOIN year ON season.year_id = year.id
-            JOIN era ON season.era_id = era.id
-            JOIN championship ON era.championship_id = championship.id
-            WHERE te.id = ?
-        """, (s["te_id"],)).fetchone()
-        if te is None:
-            continue
-        stats = team_entry_stats(s["te_id"])
-        wcc, wdc = team_entry_titles(s["te_id"], s["id"])
-        covered.append({
-            "entry": te, "stats": stats, "wcc": wcc, "wdc": wdc,
-            "role": appt["role"] or person["role"],
-        })
-    # Championship first: a post that spans two series should read as two
-    # blocks, not one column that keeps switching.
-    covered.sort(key=lambda c: (c["entry"]["champ_tier"], c["entry"]["champ_name"],
-                                c["entry"]["season_number"]))
-
     return render_template(
-        "staff_profile2.html" if new_look() else "staff_profile.html", person=person, appointments=_appointment_rows(sid),
-        covered=covered, tier_label=label, tier_color=color,
-        tier_overridden=overridden, score=staff_prestige(sid), founded=founded,
-        record=staff_record(sid), appt_form=appt_form,
+        "fw_ws_person.html", person=person, appointments=_appointment_rows(sid),
+        appt_form=appt_form, tiers=list(enumerate(staff_tier_names(), start=1)),
         franchises=db.execute(
             "SELECT * FROM franchise ORDER BY original_name").fetchall(),
         years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall(),
@@ -7017,12 +6005,7 @@ def edit_staff(sid):
     if row is None:
         flash("Staff member not found.", "alert")
         return redirect(url_for("list_staff"))
-    return render_template(
-        "edit_staff.html", person=row,
-        tiers=list(enumerate(staff_tier_names(), start=1)),
-        franchises=db.execute(
-            "SELECT * FROM franchise ORDER BY original_name").fetchall(),
-    )
+    return _staff_profile_page(sid)
 
 
 @app.route("/staff/<int:sid>/delete", methods=["POST"])
@@ -7080,7 +6063,7 @@ def edit_appointment(aid):
                           "end_year_id", "end_quarter")})
             kept["role"] = _staff_role_from_form()
             return render_template(
-                "edit_appointment.html", appt=kept,
+                "fw_ws_post.html", appt=kept,
                 person=db.execute("SELECT * FROM staff WHERE id = ?",
                                   (appt["staff_id"],)).fetchone(),
                 franchises=db.execute(
@@ -7105,7 +6088,7 @@ def edit_appointment(aid):
         return redirect(url_for("staff_profile", sid=appt["staff_id"]))
 
     return render_template(
-        "edit_appointment.html", appt=appt,
+        "fw_ws_post.html", appt=appt,
         person=db.execute("SELECT * FROM staff WHERE id = ?",
                           (appt["staff_id"],)).fetchone(),
         franchises=db.execute(
@@ -7241,7 +6224,7 @@ def list_franchises():
         rows = [r for r in rows if raced.get(r["id"], {}).get("running")]
     rows, countries = country_filter(rows, "country", "list_franchises", q=q,
                                      grid="1" if grid else None)
-    return render_template("franchises2.html" if new_look() else "franchises.html", franchises=rows, q=q,
+    return render_template("fw_ws_constructors.html", franchises=rows, q=q,
                            countries=countries, nat=countries.chosen,
                            raced=raced, via=via, grid=grid)
 
@@ -7267,61 +6250,16 @@ def add_franchise():
 
 @app.route("/franchises/<int:fid>")
 def franchise_profile(fid):
-    db = get_flask_db()
-    franchise = db.execute("""
-        SELECT f.*, pf.original_name AS parent_name
-        FROM franchise f
-        LEFT JOIN franchise pf ON f.parent_franchise_id = pf.id
-        WHERE f.id = ?
-    """, (fid,)).fetchone()
-    if franchise is None:
-        flash("Constructors lineage not found.", "alert")
-        return redirect(url_for("list_franchises"))
-
-    timeline = lineage_seasons(fid)
-
-    children = db.execute(
-        "SELECT * FROM franchise WHERE parent_franchise_id = ? ORDER BY original_name",
-        (fid,),
-    ).fetchall()
-
-    entries, champ_totals = franchise_entries(fid)
-    prestige = franchise_prestige(franchise, len(timeline))
-    rank_label, rank_color = prestige_rank(prestige)
-    staff_timeline = franchise_appointments(franchise_lineage_ids(fid))
-    if new_look():
-        return render_template("franchise_profile2.html", franchise=franchise,
-                               prestige=prestige, rank_label=rank_label,
-                               children=children, chain=franchise_chain(fid),
-                               sections=constructor_strip(fid, timeline),
-                               between=constructor_between(fid, timeline))
-    return render_template("franchise_profile.html", franchise=franchise,
-                           timeline=timeline, children=children,
-                           prestige=prestige, rank_label=rank_label,
-                           rank_color=rank_color,
-                           staff_timeline=staff_timeline,
-                           chain=franchise_chain(fid),
-                           entries=entries, champ_totals=champ_totals,
-                           entry_lanes=timeline_lanes(timeline, entry_key))
+    """The 1.6 address of a constructor, forwarded to the new front."""
+    return redirect(fw_views.address_of("constructor", fid))
 
 
 def new_look():
-    """The developer switch between the 1.6 look and the new one, while the
-    new look arrives page by page (the user, 2026-11-19). It goes after 2.0."""
-    return request.cookies.get("look") == "2"
+    """The switch to the charcoal look, dropped on 2026-11-30. Always off;
+    the name goes when the last 1.6 page that asks it has been rebuilt."""
+    return False
 
 
-@app.route("/dev/look/<v>")
-def dev_look(v):
-    nxt = request.args.get("next") or "/"
-    if not nxt.startswith("/") or nxt.startswith("//"):
-        nxt = "/"
-    resp = redirect(nxt)
-    if v == "2":
-        resp.set_cookie("look", "2", max_age=3600 * 24 * 365, samesite="Lax")
-    else:
-        resp.delete_cookie("look")
-    return resp
 
 
 def _lineage_posts(fid):
@@ -7463,7 +6401,7 @@ def edit_franchise(fid):
         FROM team_entry WHERE franchise_id = ? AND COALESCE(color_primary, '') != ''
         GROUP BY color_primary, color_secondary, color_accent ORDER BY MIN(season_id)""",
         (fid,)).fetchall()
-    return render_template("edit_franchise.html", franchise=row, franchises=all_franchises,
+    return render_template("fw_ws_constructor.html", franchise=row, franchises=all_franchises,
                            worn=worn)
 
 
@@ -7487,7 +6425,7 @@ def list_manufacturers():
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "name", "country", "status")
     rows, countries = country_filter(rows, "country", "list_manufacturers", q=q)
-    return render_template("manufacturers2.html" if new_look() else "manufacturers.html", manufacturers=rows, q=q,
+    return render_template("manufacturers.html", manufacturers=rows, q=q,
                            countries=countries, nat=countries.chosen)
 
 
@@ -7515,41 +6453,8 @@ def add_manufacturer():
 
 @app.route("/manufacturers/<int:mid>")
 def manufacturer_profile(mid):
-    db = get_flask_db()
-    manufacturer = db.execute(
-        "SELECT * FROM manufacturer WHERE id = ?", (mid,)
-    ).fetchone()
-    if manufacturer is None:
-        flash("Manufacturer not found.", "alert")
-        return redirect(url_for("list_manufacturers"))
-
-    timeline = db.execute("""
-        SELECT te.*, season.season_number, season.is_completed,
-               year.name AS year_name,
-               championship.name AS champ_name, championship.tier AS champ_tier,
-               franchise.original_name AS franchise_name,
-               (SELECT COUNT(*) FROM race_result rr JOIN race r ON rr.race_id = r.id
-                WHERE rr.team_entry_id = te.id AND rr.finish_position = 1
-                  AND rr.status = 'classified')                       AS wins,
-               (SELECT COUNT(*) FROM race_result rr JOIN race r ON rr.race_id = r.id
-                WHERE rr.team_entry_id = te.id AND rr.finish_position <= 3
-                  AND rr.status = 'classified')                       AS podiums
-        FROM team_entry te
-        JOIN season ON te.season_id = season.id
-        JOIN year ON season.year_id = year.id
-        JOIN era ON season.era_id = era.id
-        JOIN championship ON era.championship_id = championship.id
-        JOIN franchise ON te.franchise_id = franchise.id
-        WHERE te.manufacturer_id = ?
-        ORDER BY year.year_number, season.season_number
-    """, (mid,)).fetchall()
-
-    prestige = manufacturer_prestige(manufacturer, len(timeline))
-    rank_label, rank_color = prestige_rank(prestige)
-    return render_template("manufacturer_profile2.html" if new_look() else "manufacturer_profile.html", manufacturer=manufacturer,
-                           timeline=timeline, prestige=prestige,
-                           supply_lanes=timeline_lanes(timeline, lambda r: r["franchise_id"]),
-                           rank_label=rank_label, rank_color=rank_color)
+    """The 1.6 address of an engine maker, forwarded to the new front."""
+    return redirect(fw_views.address_of("engine", mid))
 
 
 @app.route("/manufacturers/<int:mid>/edit", methods=["GET", "POST"])
@@ -7864,94 +6769,11 @@ def add_team():
 
 @app.route("/teams/<int:tid>")
 def team_profile(tid):
-    """One season of a constructor lineage.
-
-    The endpoint keeps its old name so the links into it did not have to
-    change, but the page is not a "team profile": it is a lineage's season,
-    with both of its parents one click away - the lineage it is a season
-    of, and the season it was entered in.
-    """
-    db = get_flask_db()
-    team = db.execute("""
-        SELECT te.*, franchise.original_name AS franchise_name,
-               franchise.id AS fr_id, franchise.logo_image AS fr_logo,
-               manufacturer.name AS manufacturer_name,
-               season.season_number, season.is_completed,
-               year.name AS year_name, championship.id AS champ_id,
-               championship.name AS champ_name, championship.tier AS champ_tier
-        FROM team_entry te
-        JOIN franchise ON te.franchise_id = franchise.id
-        JOIN manufacturer ON te.manufacturer_id = manufacturer.id
-        JOIN season ON te.season_id = season.id
-        JOIN year ON season.year_id = year.id
-        JOIN era ON season.era_id = era.id
-        JOIN championship ON era.championship_id = championship.id
-        WHERE te.id = ?
-    """, (tid,)).fetchone()
-    if team is None:
+    """The 1.6 address of a season entry, forwarded to its constructor."""
+    if get_flask_db().execute("SELECT 1 FROM team_entry WHERE id = ?", (tid,)).fetchone() is None:
         flash("Season entry not found.", "alert")
         return redirect(url_for("list_franchises"))
-
-    roster = db.execute("""
-        SELECT c.*, d.full_name, d.nationality, d.preferred_number, d.status AS driver_status
-        FROM contract c JOIN driver d ON c.driver_id = d.id
-        WHERE c.team_entry_id = ?
-        ORDER BY (c.priority_order IS NULL), c.priority_order
-    """, (tid,)).fetchall()
-
-    results = db.execute("""
-        SELECT rr.*, d.full_name AS driver_name, race.round_number,
-               circuit.name AS circuit_name
-        FROM race_result rr
-        JOIN driver d ON rr.driver_id = d.id
-        JOIN race ON rr.race_id = race.id
-        JOIN circuit ON race.circuit_id = circuit.id
-        WHERE rr.team_entry_id = ?
-        ORDER BY race.round_number, (rr.finish_position IS NULL), rr.finish_position
-    """, (tid,)).fetchall()
-
-    # Every season of the lineage, from the one helper the lineage page
-    # reads too: the chips, the walker and this season's own place.
-    seasons = lineage_seasons(team["fr_id"])
-    here = next((r for r in seasons if r["id"] == tid), None)
-    before, after = lineage_neighbours(seasons, tid)
-
-    loans = db.execute(
-        "SELECT * FROM loan WHERE team_entry_id = ? ORDER BY is_paid, id DESC", (tid,)
-    ).fetchall()
-
-    sponsors = db.execute("""
-        SELECT sponsor.*, d.full_name AS driver_name
-        FROM sponsor LEFT JOIN driver d ON sponsor.driver_id = d.id
-        WHERE sponsor.team_entry_id = ?
-        ORDER BY sponsor.status, CASE sponsor.tier
-            WHEN 'Title' THEN 1 WHEN 'Main' THEN 2 WHEN 'Driver' THEN 3 ELSE 4 END
-    """, (tid,)).fetchall()
-    sponsor_income = sum(
-        s["amount_per_season"] for s in sponsors if s["status"] == "active"
-    )
-
-    stats = team_entry_stats(tid, team["season_id"])
-    drivers = db.execute("""
-        SELECT DISTINCT d.id, d.full_name FROM contract c
-        JOIN driver d ON c.driver_id = d.id WHERE c.team_entry_id = ?
-    """, (tid,)).fetchall()
-
-    all_staff = franchise_appointments(team["fr_id"])
-    staff_current = [a for a in all_staff if a["end_year_id"] is None]
-    staff_past = [a for a in all_staff if a["end_year_id"] is not None]
-
-    return render_template("team_profile2.html" if new_look() else "team_profile.html", team=team, roster=roster,
-                           results=results,
-                           lineage_lanes=timeline_lanes(seasons, entry_key),
-                           lineage_count=len(seasons),
-                           pos=here["pos"] if here else None,
-                           crown=bool(here and here["crown"]),
-                           before=before, after=after,
-                           loans=loans, sponsors=sponsors,
-                           sponsor_income=sponsor_income, stats=stats,
-                           drivers=drivers, staff_current=staff_current,
-                           staff_past=staff_past)
+    return redirect(fw_views.address_of("entry", tid))
 
 
 def _entry_blockers(db, tid):
@@ -8455,7 +7277,7 @@ def list_contracts():
         pick = None
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "driver_name", "team_name", "role", "champ_name")
-    return render_template("contracts2.html" if new_look() else "contracts.html", contracts=rows, drivers=drivers,
+    return render_template("contracts.html", contracts=rows, drivers=drivers,
                            teams=teams, q=q, pick=pick,
                            back=local_path(request.args.get("back")))
 
@@ -8649,7 +7471,7 @@ def list_races():
         JOIN championship ON championship.id = era.championship_id
         ORDER BY championship.tier, championship.name, season.season_number DESC
     """).fetchall()
-    return render_template("races2.html" if new_look() else "races.html", races=rows, circuits=circuits, scope=scope,
+    return render_template("races.html", races=rows, circuits=circuits, scope=scope,
                            seasons=seasons, results_by_race=results_by_race,
                            every_season=every_season)
 
@@ -9015,7 +7837,7 @@ def list_loans():
         WHERE season.is_completed = 0
         ORDER BY championship.tier, championship.name, te.team_name COLLATE NOCASE
     """).fetchall()
-    return render_template("loans2.html" if new_look() else "loans.html", loans=rows, borrowers=borrowers)
+    return render_template("loans.html", loans=rows, borrowers=borrowers)
 
 
 @app.route("/loans/grant", methods=["POST"])
@@ -9212,7 +8034,7 @@ def list_channels():
     """).fetchall()
     unfiled = db.execute(
         "SELECT COUNT(*) FROM news_log WHERE channel_id IS NULL").fetchone()[0]
-    return render_template("channels2.html" if new_look() else "channels.html", channels=rows, unfiled=unfiled)
+    return render_template("channels.html", channels=rows, unfiled=unfiled)
 
 
 @app.route("/channels/add", methods=["POST"])
@@ -9303,7 +8125,7 @@ def list_news():
 
     q = request.args.get("q", "").strip()
     rows = search_rows(rows, q, "description", "champ_name", "year_name", "category_tag")
-    return render_template("news2.html" if new_look() else "news.html", news=rows, latest_picks=latest_picks,
+    return render_template("news.html", news=rows, latest_picks=latest_picks,
                            champ_tabs=champ_tabs, worldwide=worldwide,
                            years=years, championships=championships,
                            seasons=seasons, categories=categories, q=q)
@@ -9664,12 +8486,20 @@ def settings():
 
 
 # ===========================================================================
-#  FORZA WORLD 2.0 - the new front, started 2026-11-30. Its pages are their
-#  own module (fw_views.py, data in fw_data.py) and live under /fw while
-#  they are built; nothing above depends on them.
+#  FORZA WORLD 2.0 - the front of the app since 2026-12-01. Its pages are
+#  their own module (fw_views.py, data in fw_data.py). What is left above
+#  of the 1.6 pages is the saving of forms, and old addresses forwarded.
 # ===========================================================================
+import fw_data  # noqa: E402
 import fw_views  # noqa: E402
+import fw_work  # noqa: E402 - its routes join fw_views.bp
 
+# fw_data reads a few helpers of this module (staff prestige, the rule
+# sheets). It is handed the module itself, because run as "python app.py"
+# this file is __main__, and an "import app" over there would load a
+# second copy of it.
+fw_data.bind_core(sys.modules[__name__])
+assert fw_work.bp is fw_views.bp
 app.register_blueprint(fw_views.bp)
 
 
@@ -9681,7 +8511,7 @@ import webbrowser
 from threading import Timer
 
 # IFMA_PORT is for trying a new build while the user's own copy is open.
-PORT = int(os.environ.get("IFMA_PORT") or 8080)
+PORT = int(os.environ.get("IFMA_PORT") or 8081)
 
 
 def open_browser():

@@ -4,6 +4,7 @@
 {% block title %}{{ series.name }}, season {{ se.n }}, round {{ r.rnd }} · Forza World{% endblock %}
 {% block main %}
 <header class="head">
+  {{ m.edit(url_for('season_results', sid=se.id) ~ '#r' ~ r.rnd, 'Edit results') }}
   <p class="crumb"><a href="{{ url_for('fw.season', slug=series.slug, n=se.n) }}">Season {{ se.n }}</a>, round {{ r.rnd }} of {{ v.of }}</p>
   <div class="head-row">
     {% if v.prev %}<a class="step" rel="prev" href="{{ url_for('fw.round_', slug=series.slug, n=se.n, rnd=v.prev.rnd) }}" aria-label="Round {{ v.prev.rnd }}" title="Round {{ v.prev.rnd }} (left arrow key)">&lsaquo;</a>

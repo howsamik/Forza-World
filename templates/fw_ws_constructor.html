@@ -1,0 +1,63 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}constructors{% endblock %}
+{% block title %}Edit {{ franchise.original_name }} · Workshop · Forza World{% endblock %}
+{% set seasons = fwd.entries_of(franchise.id) %}
+{% block main %}
+{{ f.head(franchise.original_name, url_for('list_franchises'), 'Constructors') }}
+
+<form class="form" method="post" enctype="multipart/form-data" action="{{ url_for('edit_franchise', fid=franchise.id) }}">
+  <section class="panel" aria-labelledby="h-team">
+    <div class="panel-head"><h2 id="h-team">The constructor</h2><a class="crumb" href="{{ url_for('franchise_profile', fid=franchise.id) }}">Open its page</a></div>
+    <div class="fgrid">
+      {{ f.text('original_name', 'Name', franchise.original_name, 'The name the team is known by across all its seasons.', required=True) }}
+      {{ f.country('country', 'Country', franchise.country) }}
+      {{ f.select('status', 'Status', [('active', 'Active'), ('dormant', 'Dormant'), ('defunct', 'Defunct')], franchise.status) }}
+      <label class="f">{{ f.lab('Took over from') }}
+        <select class="in" name="parent_franchise_id"><option value="">Nobody, it is its own team</option>
+          {% for o in franchises %}<option value="{{ o.id }}"{% if o.id == franchise.parent_franchise_id %} selected{% endif %}>{{ o.original_name }}</option>{% endfor %}</select>
+        <span class="f-h">Only for a buyout or a takeover. A new name is not a new team.</span></label>
+      {{ f.area('history', 'Its story', franchise.history, rows=5) }}
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-colours">
+    <div class="panel-head"><h2 id="h-colours">Colours and badge</h2></div>
+    {{ f.livery(franchise, worn, 'The colours of the constructor itself. Each season entry wears its own livery; these stand in where a season has none.') }}
+    <div class="fgrid" style="margin-top:var(--s5)">
+      {{ f.file('logo_image', 'Badge', franchise.logo_image, 'remove_logo') }}
+    </div>
+  </section>
+  {{ f.bar('Save ' ~ franchise.original_name, url_for('list_franchises')) }}
+</form>
+
+<section class="panel" id="seasons" aria-labelledby="h-seasons">
+  <div class="panel-head"><h2 id="h-seasons">Its seasons</h2>
+    <a class="btn btn-quiet btn-sm" href="{{ url_for('new_team', franchise_id=franchise.id) }}">Enter it in a season</a></div>
+  {% if seasons %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Season</th><th>Raced as</th><th>Entered as</th><th>Engine</th><th>Car</th><th><span class="vh">Change</span></th></tr></thead>
+    <tbody>
+      {% for r in seasons %}
+      <tr>
+        <td>{{ m.sbadge(r.series) }} <a class="who" href="{{ url_for('season_manage', sid=r.season.id) }}">Season {{ r.season.n }}</a></td>
+        <td>{{ m.chip(r.te) }}{{ r.te.name }}</td>
+        <td class="sub">{{ r.te.entry_name or '' }}</td>
+        <td class="sub">{{ r.te.maker or '' }}{% if r.te.engine %} {{ r.te.engine }}{% endif %}</td>
+        <td class="sub">{{ r.te.car or '' }}</td>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('edit_team', tid=r.te.id) }}">Edit</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">Not entered in any season yet.</p>
+  {% endif %}
+</section>
+
+{{ f.remove(url_for('delete_franchise', fid=franchise.id), 'Delete this constructor', 'Delete ' ~ franchise.original_name ~ '? This cannot be undone.',
+            'Only a constructor with no season entry can be deleted.') }}
+{% endblock %}

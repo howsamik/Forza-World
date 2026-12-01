@@ -25,6 +25,16 @@ _HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 NO_COLOUR = "#8a929c"
 
 
+# app.py itself, handed over when the pages are plugged in (bind_core). A few
+# helpers still live there: staff prestige, the rule sheets, the car spec.
+core = None
+
+
+def bind_core(module):
+    global core
+    core = module
+
+
 def db():
     return engine.get_flask_db()
 
@@ -106,7 +116,7 @@ def all_series():
 def _seasons_of(cid):
     rows = db().execute("""
         SELECT s.id, s.season_number AS n, s.is_completed AS done, s.summary,
-               y.name AS year, y.year_number AS yn, e.name AS era,
+               y.name AS year, y.year_number AS yn, e.name AS era, e.id AS era_id,
                (SELECT COUNT(*) FROM race r
                  WHERE r.season_id = s.id AND r.is_cancelled = 0) AS rounds
         FROM season s JOIN era e ON e.id = s.era_id
@@ -141,11 +151,13 @@ def entries():
     def build():
         out = {}
         for r in db().execute("""
-                SELECT te.*, m.name AS maker FROM team_entry te
+                SELECT te.*, m.name AS maker, m.country AS maker_country FROM team_entry te
                 LEFT JOIN manufacturer m ON m.id = te.manufacturer_id"""):
             e = {"id": r["id"], "franchise_id": r["franchise_id"],
                  "season_id": r["season_id"], "name": r["team_name"],
+                 "entry_name": r["entry_name"],
                  "maker": r["maker"] if r["maker"] and r["maker"] != "Unspecified" else None,
+                 "maker_id": r["manufacturer_id"], "maker_country": r["maker_country"],
                  "car": r["car_model"], "engine": r["engine_model"],
                  "recorded": r["wcc_position"]}
             e.update(_paint(r))
@@ -475,7 +487,23 @@ def season_view(series, n):
             "has_fl": any(c.get("fl") for row in matrix for c in row["cells"]),
             "chart": _title_fight(matrix, races, by, scheme, sid) if total else None,
             "champion": matrix[0] if matrix and se["done"] else None,
-            "champion_team": teams[0] if teams and order and se["done"] else None}
+            "champion_team": teams[0] if teams and order and se["done"] else None,
+            "stewards": _stewards(sid, series["id"])}
+
+
+def _stewards(sid, cid):
+    """Penalty points given in a season, who they banned from the next,
+    and who sits this one out. None when the season has none of it."""
+    tally = sorted(engine.season_penalty_tally(sid).values(),
+                   key=lambda e: (-e["points"], e["name"]))
+    bans = engine.season_bans(sid, cid)
+    out_now = engine.season_ban_list(sid, cid)
+    if not (tally or bans or out_now):
+        return None
+    racing = {b["id"] for b in engine.banned_but_racing(sid, cid)}
+    return {"tally": tally, "threshold": engine.penalty_threshold(sid),
+            "banned": {b["id"]: b for b in bans},
+            "out": [dict(b, racing=b["id"] in racing) for b in out_now]}
 
 
 def _title_fight(matrix, races, by, scheme, sid):
@@ -614,7 +642,14 @@ def driver_view(did):
             teams[r["te"]["franchise_id"]] = r["te"]     # in order of arrival, latest colours
     for t in totals.values():
         t["rows"] = [r for r in rows if r["series"]["id"] == t["series"]["id"]]
+    licence = []
+    for r in engine.driver_slp_rows(did):
+        if r["season_id"] in idx:
+            licence.append(dict(r, series=idx[r["season_id"]][0], season=idx[r["season_id"]][1]))
     return {"driver": drv, "rows": rows, "totals": list(totals.values()),
+            "licence": licence, "licence_total": sum(r["total"] for r in licence),
+            "flag": engine.record_flag("driver", did, "wins", "podiums", "retirements",
+                                       "fastest_laps", "super_wins", "licence"),
             "all": {k: sum(t[k] for t in totals.values())
                     for k in ("seasons", "starts", "wins", "podiums", "titles", "dnf")},
             "paint": next((r["te"] for r in reversed(rows) if r["te"]), None),
@@ -642,6 +677,7 @@ def constructor_view(fid):
             "points": st["points"] if st else None, "wins": st["wins"] if st else 0,
             "podiums": st["podiums"] if st else 0, "champ": champ,
             "wdc": bool(se["done"] and d_rows and d_rows[0]["te"] == te["id"]),
+            "flag": engine.record_flag("team_entry", te["id"], "wins", "podiums", "points"),
             "drivers": seats.get(te["id"], [])})
     rows.sort(key=lambda r: (r["season"]["yn"] or 0, r["series"]["id"], r["season"]["n"]))
     totals = {}
@@ -739,13 +775,16 @@ def circuit_view(cid):
             "kings": sorted(tally.values(), key=lambda t: (-t["n"], t["driver"]["full_name"]))[:5]}
 
 
-def news_view(series):
-    """A series' stories, newest season first, each under its season."""
+def news_view(series, paper=None):
+    """A series' stories, newest season first, each under its season. With
+    `paper`, only the stories one of the newsroom's papers ran."""
     by = {}
     for r in db().execute("""
-            SELECT n.id, n.description, n.season_id, ch.name AS channel
+            SELECT n.id, n.description, n.season_id, n.channel_id, ch.name AS channel
             FROM news_log n LEFT JOIN news_channel ch ON ch.id = n.channel_id
             WHERE n.championship_id = ? ORDER BY n.id""", (series["id"],)):
+        if paper is not None and r["channel_id"] != paper:
+            continue
         by.setdefault(r["season_id"], []).append(dict(r))
     out = [{"season": se, "stories": by.get(se["id"], [])}
            for se in reversed(series["seasons"]) if by.get(se["id"])]
@@ -811,6 +850,15 @@ def search_index(url_for):
         if s:
             out.append({"k": "Constructor", "n": te["name"], "s": "now " + f["original_name"],
                         "u": url_for("fw.constructor", slug=s["slug"], fid=f["id"])})
+    for p in db().execute("SELECT id, full_name, role FROM staff"):
+        out.append({"k": "Staff", "n": p["full_name"], "s": role_label(p["role"]),
+                    "u": url_for("fw.person", slug=home_series("staff", p["id"])["slug"], sid=p["id"])})
+    for s in series:
+        for m in engines_view(s).values():
+            if ("m", m["id"]) not in raced:
+                raced[("m", m["id"])] = s
+                out.append({"k": "Engine maker", "n": m["name"], "s": "",
+                            "u": url_for("fw.engine", slug=s["slug"], mid=m["id"])})
     for c in db().execute("""
             SELECT c.id, c.name, c.gp_tag,
                    (SELECT e.championship_id FROM race r JOIN season s ON s.id = r.season_id
@@ -822,3 +870,428 @@ def search_index(url_for):
             out.append({"k": "Circuit", "n": c["name"], "s": c["gp_tag"] or "",
                         "u": url_for("fw.circuit", slug=s["slug"], cid=c["id"])})
     return out
+
+
+# ---------------------------------------------------------------------------
+#  Where an address without a series leads
+# ---------------------------------------------------------------------------
+_HOME_SQL = {
+    "driver": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM race_result rr
+                 JOIN race r ON r.id = rr.race_id JOIN season s ON s.id = r.season_id
+                 JOIN era e ON e.id = s.era_id WHERE rr.driver_id = ? GROUP BY cid ORDER BY n DESC""",
+    "driver2": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM contract ct
+                  JOIN team_entry te ON te.id = ct.team_entry_id JOIN season s ON s.id = te.season_id
+                  JOIN era e ON e.id = s.era_id WHERE ct.driver_id = ? GROUP BY cid ORDER BY n DESC""",
+    "constructor": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM team_entry te
+                      JOIN season s ON s.id = te.season_id JOIN era e ON e.id = s.era_id
+                      WHERE te.franchise_id = ? GROUP BY cid ORDER BY n DESC""",
+    "engine": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM team_entry te
+                 JOIN season s ON s.id = te.season_id JOIN era e ON e.id = s.era_id
+                 WHERE te.manufacturer_id = ? GROUP BY cid ORDER BY n DESC""",
+    "staff": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM appointment a
+                JOIN team_entry te ON te.franchise_id = a.franchise_id
+                JOIN season s ON s.id = te.season_id JOIN era e ON e.id = s.era_id
+                WHERE a.staff_id = ? GROUP BY cid ORDER BY n DESC""",
+    "circuit": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM race r
+                  JOIN season s ON s.id = r.season_id JOIN era e ON e.id = s.era_id
+                  WHERE r.circuit_id = ? GROUP BY cid ORDER BY n DESC""",
+}
+
+
+def home_series(kind, ident):
+    """The series a page about one thing opens in when its address names
+    none: the one it has most to do with, else the first there is."""
+    series = all_series()
+    if not series:
+        return None
+    by_id = {s["id"]: s for s in series}
+    if kind == "series":
+        return by_id.get(ident)
+    for key in (kind, kind + "2"):
+        if key in _HOME_SQL:
+            row = db().execute(_HOME_SQL[key], (ident,)).fetchone()
+            if row and row["cid"] in by_id:
+                return by_id[row["cid"]]
+    return series[0]
+
+
+def entry_address(te_id):
+    """(series, franchise id) of one season entry, or (None, None)."""
+    te = entries().get(te_id)
+    if te is None or te["season_id"] not in season_index():
+        return None, None
+    return season_index()[te["season_id"]][0], te["franchise_id"]
+
+
+def franchise_paint(fid):
+    """The latest livery a constructor wore, in any series."""
+    def build():
+        idx, out = season_index(), {}
+        for te in entries().values():
+            if te["season_id"] not in idx:
+                continue
+            key = (idx[te["season_id"]][1]["yn"] or 0, te["id"])
+            if te["franchise_id"] not in out or key > out[te["franchise_id"]][0]:
+                out[te["franchise_id"]] = (key, te)
+        return {k: v[1] for k, v in out.items()}
+    return _memo("paint", build).get(fid)
+
+
+# ---------------------------------------------------------------------------
+#  Engine makers
+# ---------------------------------------------------------------------------
+def engines_view(series):
+    """Every engine maker of a series: when it supplied, whom, and what its
+    engines won. A maker powers teams; it does not race itself."""
+    def build():
+        T, by_season = _titles(), entries_by_season()
+        makers = {}
+        for se in series["seasons"]:
+            d_rows, t_rows, _u, total = engine.compute_standings(se["id"])
+            stand = {t["id"]: t for t in t_rows}
+            ranks = T.get(se["id"], {}).get("trank", {}) if total else {}
+            wcc = T.get(se["id"], {}).get("wcc")
+            wdc_te = d_rows[0]["te"] if d_rows and se["done"] else None
+            for te in by_season.get(se["id"], []):
+                if not te["maker"]:
+                    continue
+                m = makers.setdefault(te["maker_id"], {
+                    "id": te["maker_id"], "name": te["maker"], "country": te["maker_country"],
+                    "seasons": {}, "teams": {}, "wins": 0, "podiums": 0, "titles": 0,
+                    "driver_titles": 0, "supplied": 0, "first": se["n"], "last": se["n"]})
+                st = stand.get(te["id"])
+                m["seasons"].setdefault(se["n"], []).append({
+                    "te": te, "rank": ranks.get(te["id"]), "champ": wcc == te["id"],
+                    "points": st["points"] if st else None, "wins": st["wins"] if st else 0})
+                m["teams"][te["franchise_id"]] = te
+                m["supplied"] += 1
+                m["wins"] += st["wins"] if st else 0
+                m["podiums"] += st["podiums"] if st else 0
+                m["titles"] += wcc == te["id"]
+                m["driver_titles"] += wdc_te == te["id"]
+                m["last"] = se["n"]
+        for m in makers.values():
+            m["teams"] = list(m["teams"].values())
+        return makers
+    return _memo(("engines", series["id"]), build)
+
+
+def engines_list(series):
+    return sorted(engines_view(series).values(),
+                  key=lambda m: (-m["titles"], -m["wins"], -m["supplied"], m["name"].lower()))
+
+
+def engine_view(series, mid):
+    row = db().execute("SELECT * FROM manufacturer WHERE id = ?", (mid,)).fetchone()
+    if row is None:
+        return None
+    m = engines_view(series).get(mid)
+    others = [s for s in all_series() if s["id"] != series["id"] and mid in engines_view(s)]
+    return {"maker": dict(row), "m": m, "others": others,
+            "seasons": [(se, m["seasons"][se["n"]]) for se in series["seasons"]
+                        if m and se["n"] in m["seasons"]]}
+
+
+# ---------------------------------------------------------------------------
+#  Staff
+# ---------------------------------------------------------------------------
+ROLES = {"ceo": "CEO", "engineer": "Technical Director"}
+
+
+def role_label(role):
+    v = (role or "").strip()
+    return ROLES.get(v.lower(), v.capitalize())
+
+
+def _posts():
+    """{staff id: [post]} with the year names resolved, oldest first."""
+    def build():
+        out = {}
+        for r in db().execute("""
+                SELECT a.*, f.original_name AS team, y1.name AS y_from, y2.name AS y_to,
+                       y1.year_number AS yn
+                FROM appointment a JOIN franchise f ON f.id = a.franchise_id
+                LEFT JOIN year y1 ON y1.id = a.start_year_id
+                LEFT JOIN year y2 ON y2.id = a.end_year_id
+                ORDER BY y1.year_number, a.start_quarter, a.id"""):
+            out.setdefault(r["staff_id"], []).append(dict(
+                r, role=role_label(r["role"]), paint=franchise_paint(r["franchise_id"])))
+        return out
+    return _memo("posts", build)
+
+
+def staff_list(series):
+    """Everyone who held a post at a constructor of the series, the most
+    successful first."""
+    mine = {r["id"] for r in constructor_grid(series, "name")}
+    out = []
+    for p in db().execute("SELECT * FROM staff"):
+        posts = [a for a in _posts().get(p["id"], []) if a["franchise_id"] in mine]
+        if not posts:
+            continue
+        out.append({"id": p["id"], "name": p["full_name"], "nat": p["nationality"],
+                    "status": p["status"], "role": role_label(p["role"]), "posts": posts,
+                    "record": core.staff_record(p["id"]), "tier": core.staff_tier(p)[0]})
+    out.sort(key=lambda r: (-r["record"]["wcc"], -r["record"]["wdc"], -r["record"]["wins"],
+                            -r["record"]["seasons"], r["name"].lower()))
+    return out
+
+
+def staff_view(sid):
+    p = db().execute("SELECT * FROM staff WHERE id = ?", (sid,)).fetchone()
+    if p is None:
+        return None
+    E, T, idx = entries(), _titles(), season_index()
+    rows = []
+    for _appt, s in core.staff_season_entries(sid):
+        te = E.get(s["te_id"])
+        if te is None or s["id"] not in idx:
+            continue
+        series, se = idx[s["id"]]
+        wcc, wdc = engine.team_entry_titles(te["id"], s["id"]) if se["done"] else (False, False)
+        st = engine.team_entry_stats(te["id"])
+        rows.append({"series": series, "season": se, "te": te,
+                     "rank": T.get(s["id"], {}).get("trank", {}).get(te["id"]),
+                     "champ": wcc, "wdc": wdc, "wins": st["wins"], "podiums": st["podiums"]})
+    rows.sort(key=lambda r: (r["season"]["yn"] or 0, r["series"]["id"], r["season"]["n"]))
+    return {"p": dict(p), "role": role_label(p["role"]), "posts": _posts().get(sid, []),
+            "record": core.staff_record(sid), "tier": core.staff_tier(p)[0], "rows": rows,
+            "founded": franchises().get(p["founded_franchise_id"])}
+
+
+# ---------------------------------------------------------------------------
+#  Eras, rules and the car
+# ---------------------------------------------------------------------------
+def eras_view(series):
+    """The eras of a series, each with its car, its scoring and its rules,
+    and what any of its seasons changed for itself."""
+    out = []
+    for e in db().execute(
+            "SELECT era.*, y.year_number AS start_no FROM era "
+            "LEFT JOIN year y ON y.id = era.start_year_id "
+            "WHERE era.championship_id = ?", (series["id"],)):
+        seasons = [se for se in series["seasons"] if se["era_id"] == e["id"]]
+        spec = [(label, e[col]) for col, label, _ph, _t in core.SPEC_FIELDS
+                if col in e.keys() and e[col] not in (None, "")]
+        rules = [{"name": r["rule"]["name"], "value": r["value"]}
+                 for r in core.rule_rows(era_id=e["id"]) if r["value"] not in (None, "")]
+        scheme = engine._parse_scheme(e["points_scheme"]) or engine._parse_scheme(engine.DEFAULT_POINTS_SCHEME)
+        changes = []
+        for se in seasons:
+            diff = [(r["rule"]["name"], r["own"]) for r in core.rule_rows(era_id=e["id"], season_id=se["id"])
+                    if r["custom"]]
+            own_scheme = engine.points_scheme(se["id"])
+            if own_scheme != scheme:
+                diff.append(("Points", ", ".join(str(x) for x in own_scheme)))
+            if diff:
+                changes.append({"season": se, "rules": diff})
+        out.append({"era": dict(e), "seasons": seasons, "spec": spec, "rules": rules,
+                    "scheme": scheme, "changes": changes,
+                    "first": seasons[0]["n"] if seasons else None,
+                    "last": seasons[-1]["n"] if seasons else None})
+    # In the order they began: by the year an era says it starts in, else
+    # by the year of its first season. An era with neither goes last.
+    def began(x):
+        no = x["era"]["start_no"]
+        if no is None and x["seasons"]:
+            no = x["seasons"][0]["yn"]
+        return (no is None, no or 0, x["first"] or 0, x["era"]["id"])
+    out.sort(key=began)
+    return out
+
+
+def season_rules(se):
+    """A season's car and rules as they stand: its era's, with whatever the
+    season changed for itself marked."""
+    srow = db().execute("SELECT * FROM season WHERE id = ?", (se["id"],)).fetchone()
+    erow = db().execute("SELECT * FROM era WHERE id = ?", (se["era_id"],)).fetchone()
+    if srow is None:
+        return {"spec": [], "rules": []}
+    spec = [{"label": label, "value": value, "own": not from_era}
+            for _col, label, value, from_era in core.season_spec(srow, erow)
+            if value not in (None, "")]
+    rules = [{"name": r["rule"]["name"], "value": r["value"], "own": r["custom"]}
+             for r in core.rule_rows(era_id=se["era_id"], season_id=se["id"])
+             if r["value"] not in (None, "")]
+    return {"spec": spec, "rules": rules}
+
+
+# ---------------------------------------------------------------------------
+#  Both series against the years
+# ---------------------------------------------------------------------------
+def timeline_view():
+    years = [dict(r) for r in db().execute(
+        "SELECT id, name, year_number AS yn FROM year ORDER BY year_number, id")]
+    col = {y["yn"]: i for i, y in enumerate(years)}
+    lanes = []
+    for s in all_series():
+        roll = {r["season"]["yn"]: r for r in roll_of_honour(s)}
+        eras = []
+        for e in eras_view(s):
+            yns = [se["yn"] for se in e["seasons"] if se["yn"] in col]
+            if yns:
+                eras.append({"name": e["era"]["name"], "from": col[min(yns)], "to": col[max(yns)],
+                             "first": e["first"], "last": e["last"]})
+        lanes.append({"series": s, "cells": [roll.get(y["yn"]) for y in years], "eras": eras})
+    return {"years": years, "lanes": lanes}
+
+
+# ---------------------------------------------------------------------------
+#  The newsroom's papers
+# ---------------------------------------------------------------------------
+def papers(series):
+    return [dict(r) for r in db().execute("""
+        SELECT ch.id, ch.name, ch.tagline, ch.remit,
+               (SELECT COUNT(*) FROM news_log n
+                 WHERE n.channel_id = ch.id AND n.championship_id = ?) AS stories
+        FROM news_channel ch ORDER BY ch.sort_order, ch.id""", (series["id"],))]
+
+
+# ---------------------------------------------------------------------------
+#  Two drivers, or two constructors, side by side
+# ---------------------------------------------------------------------------
+def compare_view(series, kind, a, b):
+    grid = constructor_grid(series, "name") if kind == "constructors" else driver_grid(series, "name")
+    picks = [r for r in grid if r["seasons"]]
+    by = {r["id"]: r for r in picks}
+    A, B = by.get(a), by.get(b)
+    out = {"kind": kind, "picks": picks, "a": A, "b": B, "shared": [], "h2h": None}
+    if not (A and B) or A is B:
+        return out
+    for se in series["seasons"]:
+        ca, cb = A["cells"].get(se["n"]), B["cells"].get(se["n"])
+        if ca and cb and ca["rank"] and cb["rank"]:
+            out["shared"].append({"season": se, "a": ca, "b": cb})
+    if kind == "drivers" and out["shared"]:
+        ahead = {"a": 0, "b": 0, "races": 0}
+        sids = [x["season"]["id"] for x in out["shared"]]
+        marks = ",".join("?" * len(sids))
+        per = {}
+        for rr in db().execute(f"""
+                SELECT rr.race_id, rr.driver_id, rr.finish_position AS pos, rr.status
+                FROM race_result rr JOIN race r ON r.id = rr.race_id
+                WHERE r.season_id IN ({marks}) AND rr.driver_id IN (?, ?)""", sids + [a, b]):
+            per.setdefault(rr["race_id"], {})[rr["driver_id"]] = rr
+        for both in per.values():
+            if a in both and b in both:
+                ahead["races"] += 1
+                pa = both[a]["pos"] if both[a]["status"] == "classified" else None
+                pb = both[b]["pos"] if both[b]["status"] == "classified" else None
+                if pa and (not pb or pa < pb):
+                    ahead["a"] += 1
+                elif pb and (not pa or pb < pa):
+                    ahead["b"] += 1
+        out["h2h"] = ahead
+    return out
+
+
+# ---------------------------------------------------------------------------
+#  The words
+# ---------------------------------------------------------------------------
+GLOSSARY = [
+    ("The shape of time", [
+        ("Year", "The top-level unit of time, divided into quarters Q1 to Q4. "
+                 "Everything is dated by year and quarter."),
+        ("Series", "A championship with its own rules and a league level: Formula X, Formula S."),
+        ("Era", "A preset inside one series: the car, the points scoring and the rules its "
+                "seasons play by. It has no dates of its own; it runs from its first season "
+                "to its last. Eras band the timeline."),
+        ("Season", "One year of a series. It belongs to an era and plays by its preset, except "
+                   "for anything it changes for itself."),
+        ("Round", "One race in a season's calendar. A round with no result has not been run yet."),
+        ("Freeroam", "A round's weather when it was not preset: the conditions were left to run free."),
+    ]),
+    ("Who races", [
+        ("Constructor (lineage)", "The permanent identity of a team, across every rename and both "
+            "series. A constructor's totals belong to it, and it is a row of the constructors' "
+            "grid. Called a lineage because it survives its own names."),
+        ("Team entry", "One run of seasons a lineage raced under a single name. Alpine and Renault "
+            "Sport are two entries of one lineage. It has no page of its own: it shows on its "
+            "lineage's page as a name with its seasons."),
+        ("Season entry", "One season of a lineage, carrying that season's livery, engine maker, car "
+            "and line-up. Changing engine supplier between seasons makes a new season entry."),
+        ("Livery", "The colours a team wore in one season. A cell of a grid, a name plate and a "
+            "number plate are painted in it."),
+        ("Engine maker", "The engine supplier. A maker powers teams; it does not enter the series itself."),
+        ("Succession", "One lineage taking over another's garage, where the successor starts its "
+            "own record. On the constructors' grid the successor sits straight under the team "
+            "it took over. Not the same as a rename."),
+    ]),
+    ("How results are counted", [
+        ("Classified", "A result that counts: the car finished. Ret is a retirement and DSQ a "
+            "disqualification; neither scores."),
+        ("Drivers' champion (WDC)", "The driver who finished a season top of the points."),
+        ("Constructors' champion (WCC)", "The season entry that finished top. Where the source "
+            "documents record a final position, that record is the truth and the app follows it."),
+        ("Crown Championship", "Both titles in one season: the drivers' champion raced for the "
+            "team that also won the constructors'. The full name is the term; \"crown\" alone "
+            "never means a single title. On the constructors' grid it is the champion's mark "
+            "with a second ring."),
+        ("Countback", "How drivers level on points are told apart: most wins, then most second "
+            "places, then most thirds, and so on. Level on everything, they share the place."),
+        ("Dead heat", "Two drivers sharing a win. One round on record is one."),
+        ("Super win", "A win taken with the fastest lap of the race, unless the season says "
+            "otherwise: its rule can make it a win from pole, or a win from pole with the "
+            "fastest lap. A super win pays more licence points than a win."),
+        ("Podium", "A finish in the top three."),
+        ("Licence points (SLP)", "Super Licence points, earned per result and for a season's final "
+            "place, adding up over a career. They gate entry to the higher leagues."),
+        ("Prestige", "A standing worked out for a staff member from the titles, wins and seasons "
+            "of the teams they ran."),
+        ("Your own record", "The figures kept by hand in the old spreadsheets, held beside the "
+            "count of the results. Where the two differ the page shows the count and marks it."),
+    ]),
+]
+
+
+# ---------------------------------------------------------------------------
+# The Workshop reads the same lookups the reading pages do.
+# ---------------------------------------------------------------------------
+def entries_of(fid):
+    """A constructor's season entries, oldest first, each with the series
+    and the season it raced in."""
+    idx, out = season_index(), []
+    for te in entries().values():
+        if te["franchise_id"] == fid and te["season_id"] in idx:
+            series, season = idx[te["season_id"]]
+            out.append({"te": te, "series": series, "season": season})
+    out.sort(key=lambda r: (r["season"]["yn"] or 0, r["series"]["name"], r["season"]["n"]))
+    return out
+
+
+def season_label(sid):
+    """'Formula X, season 4' for a season id; '' when it is unknown."""
+    hit = season_index().get(sid)
+    return "%s, season %d" % (hit[0]["name"], hit[1]["n"]) if hit else ""
+
+
+def season_choices():
+    """Every season as (id, 'Formula X, season 4'), series by series."""
+    return [(se["id"], "%s, season %d" % (s["name"], se["n"]))
+            for s in all_series() for se in s["seasons"]]
+
+
+def extra_figures(kind, ident):
+    """Fastest laps and super wins of a driver or a constructor, counted by
+    the code Compare has always used. `unknown` is the number of seasons a
+    super win could not be counted in (their rounds record no fastest lap),
+    so the total can say it is not the whole of it."""
+    if core is None:
+        return None
+    rows = (core._compare_drivers if kind == "driver" else core._compare_constructors)([ident])
+    if not rows or not rows[0]["races"]:
+        return None
+    e = rows[0]
+    return {"fl": e["fl"], "supers": e["supers"], "unknown": e["supers_unknown"],
+            "one_two": e.get("one_two", 0)}
+
+
+def season_notes(sid):
+    """What a reader should know about the figures of one season: where its
+    fastest-lap points come from, and where a record of the user's own
+    contradicts the count."""
+    out = {"fl_totals": bool(engine.season_scoring(sid)[0] and engine.fl_points_on_record(sid)),
+           "differs": [c["text"] for c in engine.contradictions()
+                       if c["kind"] == "season" and c.get("season_id") == sid]}
+    return out if out["fl_totals"] or out["differs"] else None
+

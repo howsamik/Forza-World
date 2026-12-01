@@ -1,0 +1,16 @@
+{% extends "fw_base.html" %}
+{% block title %}Glossary · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  <h1>Glossary</h1>
+  <p class="lede">The words this record uses, and the difference between the ones that sound alike.</p>
+</header>
+{% for title, terms in groups %}
+<section class="panel" aria-labelledby="h-g{{ loop.index }}">
+  <div class="panel-head"><h2 id="h-g{{ loop.index }}">{{ title }}</h2></div>
+  <dl class="terms">
+    {% for term, meaning in terms %}<div><dt>{{ term }}</dt><dd>{{ meaning }}</dd></div>{% endfor %}
+  </dl>
+</section>
+{% endfor %}
+{% endblock %}

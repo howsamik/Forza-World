@@ -1,0 +1,32 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}Eras of {{ series.name }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  {{ m.edit(url_for('list_eras')) }}
+  <p class="crumb"><a href="{{ url_for('fw.series', slug=series.slug) }}">{{ series.name }}</a></p>
+  <h1>Eras, cars and rules</h1>
+  <p class="lede">An era is a run of seasons under one car, one points scoring and one set of rules. {{ series.name }} has had {{ m.plural(eras|length, 'era') }}.</p>
+</header>
+{% for e in eras %}
+<section class="panel" aria-labelledby="h-era{{ e.era.id }}">
+  <div class="panel-head">
+    <h2 id="h-era{{ e.era.id }}">{{ e.era.name }}</h2>
+    {% if e.seasons %}<span class="lane-seasons"><span class="lane-label">Season</span><ol>{% for se in e.seasons %}<li><a class="sn{% if not se.done %} open{% endif %}" href="{{ url_for('fw.season', slug=series.slug, n=se.n) }}">{{ se.n }}</a></li>{% endfor %}</ol></span>{% else %}<span class="dim">No season yet</span>{% endif %}
+  </div>
+  {% if e.era.base_rules %}<p class="lede">{{ e.era.base_rules }}</p>{% endif %}
+  <dl class="spec">
+    {% for label, value in e.spec %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+    <div class="wide"><dt>Points, first place down</dt><dd>{{ e.scheme|join(', ') }}</dd></div>
+    {% for r in e.rules %}<div><dt>{{ r.name }}</dt><dd>{{ r.value }}</dd></div>{% endfor %}
+  </dl>
+  {% if e.changes %}
+  <h3 class="sub-h">Seasons that changed something for themselves</h3>
+  <ul class="list-plain">
+    {% for c in e.changes %}<li><a class="slink" href="{{ url_for('fw.season', slug=series.slug, n=c.season.n) }}">Season {{ c.season.n }}</a><span>{% for name, value in c.rules %}{{ name }}: <b>{{ value }}</b>{% if not loop.last %}; {% endif %}{% endfor %}</span></li>{% endfor %}
+  </ul>
+  {% endif %}
+  <p class="note"><a class="crumb" href="{{ url_for('edit_era', eid=e.era.id) }}">Edit this era</a></p>
+</section>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}Staff of {{ series.name }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  <h1>Constructors</h1>
+  {{ m.teamtabs(series, 'staff') }}
+  <p class="lede">The {{ m.plural(rows|length, 'person', 'people') }} who ran a constructor of {{ series.name }}, the most successful first. Their titles and wins are those of the teams in the seasons they were in post.</p>
+</header>
+<section class="panel">
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Name</th><th>Posts</th><th>Standing</th><th class="num">Constructors' titles</th><th class="num">Drivers' titles</th><th class="num">Wins</th><th class="num">Podiums</th><th class="num">Seasons</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ m.flag(r.nat, 15) }}<a class="who" href="{{ url_for('fw.person', slug=series.slug, sid=r.id) }}">{{ r.name }}</a></td>
+        <td class="wrap-ok">{% for p in r.posts %}<span class="seat">{{ m.chip(p.paint) }}<a href="{{ url_for('fw.constructor', slug=series.slug, fid=p.franchise_id) }}">{{ p.team }}</a><span class="sub">{{ p.role }}</span></span>{% endfor %}</td>
+        <td class="sub">{{ r.tier }}</td>
+        <td class="num">{{ r.record.wcc or '' }}</td><td class="num">{{ r.record.wdc or '' }}</td>
+        <td class="pts">{{ r.record.wins or '' }}</td><td class="num">{{ r.record.podiums or '' }}</td><td class="num">{{ r.record.seasons or '' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

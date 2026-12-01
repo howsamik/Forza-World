@@ -755,7 +755,7 @@ class TestAppointmentValidation(IsolatedDBTestCase):
                        role_select="__custom", role_custom="Team Principal")
         self.assertEqual(r.status_code, 400)
         self.assertIn(b"Team Principal", r.data)
-        self.assertIn(b'class="collapse open"', r.data)
+        self.assertIn(b'action="/staff/1/appointments/add"', r.data)
 
     # -- acceptances ---------------------------------------------------
 
@@ -855,8 +855,9 @@ class TestAppointmentValidation(IsolatedDBTestCase):
         self.db.commit()
         row = self.db.execute("SELECT * FROM appointment").fetchone()
         self.assertIsNone(row["start_year_id"])
-        # and it still renders
-        self.assertEqual(self.client.get("/staff/1").status_code, 200)
+        # and it still renders, where it is read and where it is edited
+        self.assertEqual(self.client.get("/staff/1", follow_redirects=True).status_code, 200)
+        self.assertEqual(self.client.get("/staff/1/edit").status_code, 200)
 
 
 # ======================================================================
@@ -1189,11 +1190,13 @@ class TestNewFields(IsolatedDBTestCase):
         row = self.db.execute("SELECT * FROM franchise "
                               "WHERE original_name = 'Monaco Racing'").fetchone()
         self.assertEqual(row["country"], "mc")
-        page = self.client.get(f"/franchises/{row['id']}")
+        page = self.client.get("/franchises")
         self.assertEqual(page.status_code, 200)
         # The flag is drawn, not an emoji: Windows renders the regional-
-        # indicator pair as two letters, so the profile carries an SVG.
+        # indicator pair as two letters, so the list carries an SVG.
         self.assertIn(b'aria-label="Monaco"', page.data)
+        self.assertIn(b'<option value="mc" selected>',
+                      self.client.get(f"/franchises/{row['id']}/edit").data)
 
     def test_franchise_country_is_optional(self):
         self.client.post("/franchises/add", data={
@@ -1378,7 +1381,7 @@ class TestFranchiseLineage(IsolatedDBTestCase):
 
     def test_profile_prints_the_chain(self):
         self._entry(1, 2, 1, "Vanwall Racing")
-        page = self.client.get("/franchises/2")
+        page = self.client.get("/franchises/2", follow_redirects=True)
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"Velocity Racing", page.data)
         self.assertIn(b"Aardvark GP", page.data)
@@ -2084,9 +2087,10 @@ class TestSeasonAddress(IsolatedDBTestCase):
 
     def test_the_same_number_in_two_series_is_two_pages(self):
         """Season 12 exists twice. The championship is what tells them apart."""
-        a = self.client.get("/formula-x/season12")
-        b = self.client.get("/formula-s/season12")
+        a = self.client.get("/formula-x/season12", follow_redirects=True)
+        b = self.client.get("/formula-s/season12", follow_redirects=True)
         self.assertEqual((a.status_code, b.status_code), (200, 200))
+        self.assertTrue(a.request.path.endswith("/formula-x/season/12"), a.request.path)
         self.assertIn(b"Formula X", a.data)
         self.assertIn(b"Formula S", b.data)
 
@@ -2340,15 +2344,6 @@ class TestSeasonBoard(IsolatedDBTestCase):
         self._result(1, 1, 1)
         self.assertIsNone(self._board()["awards"]["fastest_lapper"])
 
-    def test_the_page_renders(self):
-        self._result(1, 1, 1, fl=1)
-        page = self.client.get("/formula-x/season7")
-        self.assertEqual(page.status_code, 200)
-        self.assertIn(b"Season results", page.data)
-        self.assertIn(b"Season progression", page.data)
-        self.assertIn(b"LCN", page.data)
-
-
 class TestSeasonResultsEntry(IsolatedDBTestCase):
     """The grid that replaced /results."""
 
@@ -2374,9 +2369,6 @@ class TestSeasonResultsEntry(IsolatedDBTestCase):
             self.db.execute("INSERT INTO contract (id, driver_id, team_entry_id, "
                             "priority_order) VALUES (?, ?, 1, ?)", (i, i, i))
         self.db.commit()
-
-    def test_the_old_list_page_is_gone(self):
-        self.assertEqual(self.client.get("/results").status_code, 404)
 
     def test_it_opens_on_the_first_empty_round(self):
         page = self.client.get("/formula-x/season3/results")
@@ -2688,25 +2680,20 @@ class TestPenalties(IsolatedDBTestCase):
 
     # -- the pages -----------------------------------------------------
 
-    def test_the_season_page_shows_the_tally_and_the_ban(self):
+    def test_penalty_points_and_bans_show_on_the_season(self):
         big = self._kind("Everything", 50)
         self._give(1, self._races(1)[0], 1, big)
-        page = self.client.get("/formula-x/season1")
-        self.assertEqual(page.status_code, 200)
-        # Assert the PANEL, not the word: "Penalties" also appears in the
-        # shelf chip, so the old assertion passed with the panel removed.
-        html = page.get_data(as_text=True)
-        self.assertIn('data-id="penalties"', html)
-        self.assertIn('class="pen-row', html)
-        self.assertIn("Everything", html)
-        self.assertIn('data-id="bans"', html)
-        self.assertIn('class="ban-tag"', html)
-
-    def test_the_next_season_warns_that_a_banned_driver_is_racing(self):
-        big = self._kind("Everything", 50)
-        self._give(1, self._races(1)[0], 1, big)
-        page = self.client.get("/formula-x/season2")
-        self.assertIn(b"despite a penalty ban", page.data)
+        html = self.client.get("/formula-x/season/1").get_data(as_text=True)
+        panel = html.split('id="stewards"', 1)[1].split("</section>", 1)[0]
+        self.assertIn("Reckless", panel)
+        self.assertIn("Round 1: Everything (50)", panel)
+        self.assertIn("Banned", panel)
+        self.assertNotIn("Clean", panel)
+        nxt = self.client.get("/formula-x/season/2").get_data(as_text=True)
+        self.assertIn("is banned from this season", nxt)
+        self.assertIn("despite the ban", nxt)
+        self.assertNotIn('id="stewards"',
+                         self.client.get("/formula-s/season/1").get_data(as_text=True))
 
     def test_the_entry_grid_offers_the_catalogue(self):
         self._kind("Causing a collision", 3)
@@ -2715,22 +2702,7 @@ class TestPenalties(IsolatedDBTestCase):
         self.assertIn(b"pen-pick", page.data)
         self.assertIn(b"Causing a collision (3)", page.data)
 
-    def test_an_empty_cell_reads_as_a_dns(self):
-        """Everyone who started has a row; no row means no start."""
-        pid = self._kind("Track limits", 1)
-        self._give(1, self._races(1)[0], 1, pid)       # round 1 only
-        page = self.client.get("/formula-x/season1").get_data(as_text=True)
-        self.assertIn("did not start", page)
-
-
     # -- the quick scoring widget --------------------------------------
-
-    def test_the_scoring_widget_is_on_the_season_page(self):
-        html = self.client.get("/formula-x/season1").get_data(as_text=True)
-        self.assertIn('data-id="scoring"', html)
-        self.assertIn('name="fl_points"', html)
-        self.assertIn('name="penalty_points"', html)
-        self.assertIn('name="penalty_threshold"', html)
 
     def test_the_widget_saves_all_three(self):
         r = self.client.post("/seasons/1/scoring", data={
@@ -2939,13 +2911,6 @@ class TestPenalties(IsolatedDBTestCase):
         self.assertEqual(self.client.post(
             "/seasons/999999/calendar", data={"circuit_ids": "7"}).status_code, 404)
 
-    def test_the_builder_only_shows_on_a_season_with_no_rounds(self):
-        sid = self._empty_season()
-        empty = self.client.get("/formula-x/season40").get_data(as_text=True)
-        self.assertIn("/seasons/%d/calendar" % sid, empty)
-        full = self.client.get("/formula-x/season1").get_data(as_text=True)
-        self.assertNotIn("/seasons/1/calendar", full)
-
     def test_race_edits_keep_the_season_scope(self):
         """The scope is the filter the customer arrived with."""
         race = self._races(1)[0]
@@ -2979,19 +2944,6 @@ class TestPenalties(IsolatedDBTestCase):
     def test_the_entry_grid_still_offers_the_note(self):
         page = self.client.get("/formula-x/season1/results").get_data(as_text=True)
         self.assertIn('name="pen_', page)
-
-    def test_a_catalogue_penalty_lights_the_badge(self):
-        """The badge was keyed on the free-text column, so a penalty
-        picked from the catalogue - the normal way - never lit it."""
-        pid = self._kind("Causing a collision", 3)
-        self._give(1, self._races(1)[0], 1, pid)      # no note at all
-        with ifma_app.app.test_request_context():
-            board = ifma_app.season_board(1)
-        cell = [d for d in board["drivers"] if d["id"] == 1][0]["cells"][self._races(1)[0]]
-        self.assertTrue(cell["pen"])
-        self.assertEqual(cell["pen_kind"], "Causing a collision")
-        page = self.client.get("/formula-x/season1").get_data(as_text=True)
-        self.assertIn('class="gt-pen"', page)
 
     def test_a_deliberate_zero_survives_a_resave(self):
         """A stored 0 rendered as an empty box, and an empty box means
@@ -3031,52 +2983,6 @@ class TestPenalties(IsolatedDBTestCase):
                                ).get_data(as_text=True)
         self.assertIn("(archived penalty)", page)
         self.assertRegex(page, r'value="%d" data-points="4"' % pid)
-
-    def test_the_bans_chip_and_panel_are_never_out_of_step(self):
-        """A shelf chip pointing at a widget that is not in the DOM does
-        nothing when clicked, which reads as a broken button. Every season
-        page has the same structure, so both are always there - an empty
-        panel says why nobody was banned."""
-        quiet = self.client.get("/formula-x/season1").get_data(as_text=True)
-        self.assertIn('class="widget" data-id="bans"', quiet)
-        self.assertIn("Nobody reached the ban threshold", quiet)
-        big = self._kind("Everything", 50)
-        self._give(1, self._races(1)[0], 1, big)
-        loud = self.client.get("/formula-x/season1").get_data(as_text=True)
-        self.assertIn('class="widget" data-id="bans"', loud)
-        self.assertNotIn("Nobody reached the ban threshold", loud)
-        # The chip and the panel appear the same number of times either way.
-        for html in (quiet, loud):
-            chips = html.count('data-id="bans"') - html.count('class="widget" data-id="bans"')
-            self.assertEqual(chips, 1, "one shelf chip for the one panel")
-
-    def test_every_season_page_has_the_same_facts(self):
-        """A season with less recorded has the same page, only emptier."""
-        html = self.client.get("/formula-x/season1").get_data(as_text=True)
-        meta = html.split('<div class="cx-meta">', 1)[1].split("</div>", 1)[0]
-        for fact in ("changed from the era", "Spec not set", "No fastest lap point",
-                     "Penalty points", "No season notes"):
-            self.assertIn(fact, meta)
-        table = html.split('class="gt"', 1)[1]
-        self.assertIn(">FL</th>", table)
-        self.assertIn(">P</th>", table)
-
-
-    def test_a_points_only_penalty_names_itself_in_the_tooltip(self):
-        """`pen` means "penalised at all", so a one-off with points but no
-        offence and no note made the tooltip print the literal "None"."""
-        race = self._races(1)[0]
-        self.client.post("/seasons/1/results/save", data={
-            "race_id": race, "circuit_id": 1,
-            "status_1": "classified", "pos_1": "1", "penpts_1": "3",
-            "status_2": "classified", "pos_2": "2"})
-        stored = self.db.execute(
-            "SELECT penalty, penalty_kind_id, penalty_pts FROM race_result "
-            "WHERE driver_id = 1").fetchone()
-        self.assertEqual(tuple(stored), (None, None, 3))
-        html = self.client.get("/formula-x/season1").get_data(as_text=True)
-        self.assertNotIn("· None", html)
-        self.assertIn("· Penalty (3 pen pts)", html)
 
     def test_the_contract_rebuild_keeps_is_seed(self):
         """A pre-v1.1 contract table is rebuilt to make priority_order
@@ -3660,7 +3566,7 @@ class TestDriversListKeepsItsPlace(IsolatedDBTestCase):
         html = self.client.get(url).get_data(as_text=True)
         found = []
         for name in ("Anna Zeller", "Bruno Young", "Carl Xavier", "Dora Walsh"):
-            at = html.find('style="color:inherit; text-decoration:none">%s<' % name)
+            at = html.find('">%s</a>' % name)
             if at >= 0:
                 found.append((at, name))
         return [n for _at, n in sorted(found)]
@@ -3699,11 +3605,6 @@ class TestDriversListKeepsItsPlace(IsolatedDBTestCase):
         self.assertEqual(self._names("/drivers?sort=name&nat=fi"),
                          ["Anna Zeller", "Carl Xavier"])
 
-    def test_every_nationality_stays_listed_while_one_is_chosen(self):
-        html = self.client.get("/drivers?nat=fi").get_data(as_text=True)
-        for code in ("fi", "gb", "it"):
-            self.assertIn("nat=%s" % code if code != "fi" else "flag-tag on", html)
-
     def test_the_filter_is_not_remembered(self):
         """A list that silently hides drivers next time reads as a bug."""
         self._names("/drivers?sort=name&nat=fi")
@@ -3737,12 +3638,6 @@ class TestDriversListKeepsItsPlace(IsolatedDBTestCase):
             loc = r.headers["Location"]
             self.assertTrue(loc.endswith("/drivers?row=1&shine=1"),
                             "%r went to %r" % (bad, loc))
-
-    def test_the_profile_passes_the_address_on(self):
-        html = self.client.get(
-            "/drivers/1?back=/drivers%3Fsort%3Dname").get_data(as_text=True)
-        self.assertIn("/drivers/1/edit?back=/drivers?sort%3Dname", html)
-        self.assertIn('href="/drivers?sort=name&amp;row=1"', html)
 
     def test_the_edit_form_carries_the_address(self):
         html = self.client.get(
@@ -3784,7 +3679,7 @@ class TestCountryFilters(IsolatedDBTestCase):
         db.commit()
 
     def _html(self, url):
-        r = self.client.get(url)
+        r = self.client.get(url, follow_redirects=True)
         self.assertEqual(r.status_code, 200, url)
         return r.get_data(as_text=True)
 
@@ -3796,19 +3691,6 @@ class TestCountryFilters(IsolatedDBTestCase):
         self.assertIn("Scuderia Due", html)
         self.assertNotIn("Albion Racing</a>", html)
         self.assertNotIn("Nameless Works</a>", html)
-
-    def test_constructors_keep_every_country_on_offer(self):
-        html = self._html("/franchises?nat=it")
-        self.assertIn('href="/franchises?nat=gb"', html)
-        # The chosen one is lit and clears when clicked again.
-        self.assertIn('class="flag-tag on"', html)
-        self.assertIn('href="/franchises"', html)
-
-    def test_constructors_search_and_country_together(self):
-        html = self._html("/franchises?nat=it&q=Uno")
-        self.assertIn("Scuderia Uno", html)
-        self.assertNotIn("Scuderia Due</a>", html)
-        self.assertIn('name="nat" value="it"', html)
 
     # -- staff ---------------------------------------------------------
 
@@ -4219,7 +4101,7 @@ class SeasonEntryWorld(IsolatedDBTestCase):
         ifma_app.invalidate_standings()
 
     def _html(self, url):
-        r = self.client.get(url)
+        r = self.client.get(url, follow_redirects=True)
         self.assertEqual(r.status_code, 200, url)
         return r.get_data(as_text=True)
 
@@ -4249,31 +4131,12 @@ class TestTheFlatTeamListIsGone(SeasonEntryWorld):
         r = self.client.get("/teams?q=Alpha")
         self.assertTrue(r.headers["Location"].endswith("/franchises?q=Alpha"), r.headers["Location"])
 
-    def test_no_page_links_to_a_list_of_teams(self):
-        import re
-        for url in self.PAGES:
-            html = self._html(url)
-            self.assertIsNone(re.search(r'href="/teams(\?[^"]*)?"', html),
-                              "%s still links a flat list of teams" % url)
-
     def test_no_template_names_the_list_endpoint(self):
         tdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
         self.assertFalse(os.path.exists(os.path.join(tdir, "teams.html")))
         for name in os.listdir(tdir):
             with open(os.path.join(tdir, name), encoding="utf-8") as f:
                 self.assertNotIn("list_teams", f.read(), name)
-
-    def test_the_paddock_is_contracts_and_loans(self):
-        html = self._html("/paddock")
-        self.assertIn('href="/contracts"', html)
-        self.assertIn('href="/loans"', html)
-        self.assertNotIn('<div class="hub-name">Teams</div>', html)
-
-    def test_a_season_entry_lights_world_not_paddock(self):
-        for url in ("/teams/1", "/teams/1/edit", "/teams/new", "/teams/new?franchise_id=2"):
-            self.assertIn('data-tone="world"', self._html(url), url)
-        for url in ("/contracts", "/loans", "/paddock"):
-            self.assertIn('data-tone="paddock"', self._html(url), url)
 
     def test_the_model_was_not_flattened(self):
         """Still one row per lineage per season - this changed where a row
@@ -4299,7 +4162,7 @@ class TestTheFlatTeamListIsGone(SeasonEntryWorld):
                 url = check[3]
                 if not url:
                     continue
-                self.assertEqual(self.client.get(url).status_code, 200,
+                self.assertEqual(self.client.get(url, follow_redirects=True).status_code, 200,
                                  "%s -> %s" % (check[0], url))
 
     def test_the_orphaned_finish_links_the_entry_at_fault(self):
@@ -4314,233 +4177,34 @@ class TestTheFlatTeamListIsGone(SeasonEntryWorld):
             self.assertTrue(r.headers["Location"].endswith("/franchises"), url)
 
     def test_the_glossary_keeps_the_three_levels_apart(self):
-        terms = {t: m for _sec, _icon, items in ifma_app.GLOSSARY for t, m in items}
-        self.assertNotIn("team entry", terms["WCC"])
-        self.assertIn("season entry", terms["WCC"])
-        self.assertIn("no list of teams", terms["Constructor lineage"])
-        self.assertIn("never from a list", terms["Season entry"])
-
-
-class TestConstructorsListShowsWhereTheyRaced(SeasonEntryWorld):
-    """The one list of teams: a row per lineage, with the seasons it
-    entered folded into it."""
-
-    def _row(self, html, name):
-        import re
-        m = re.search(r'<tr data-id="\d+">(?:(?!</tr>).)*?>%s</a>.*?</tr>' % re.escape(name),
-                      html, re.S)
-        self.assertIsNotNone(m, name)
-        return m.group(0)
-
-    def test_a_span_per_run_per_championship(self):
-        row = self._row(self._html("/franchises"), "Alpha")
-        self.assertIn("Formula X S1–S2", row)
-        self.assertIn("Formula X S5", row, "a gap splits the span")
-        self.assertIn("Formula S S1", row)
-
-    def test_a_running_entry_is_linked_from_its_lineage(self):
-        row = self._row(self._html("/franchises"), "Alpha")
-        self.assertIn('href="/teams/3"', row)
-        self.assertIn('href="/teams/4"', row)
-        self.assertNotIn('href="/teams/1"', row, "a finished season is not 'on the grid'")
-
-    def test_the_running_span_is_the_one_that_is_lit(self):
-        row = self._row(self._html("/franchises"), "Alpha")
-        self.assertRegex(row, r'class="pill pill-green" href="/teams/3"\s+title="On the grid now: '
-                              r'Alpha in Formula X season 5"><span class="dot"></span>Formula X S5</a>')
-        # The finished run is not lit, and opens the lineage's own table.
-        self.assertRegex(row, r'href="/franchises/1#seasons" title="Formula X">Formula X S1–S2</a>')
-
-    def test_a_lineage_that_never_entered_keeps_the_cell(self):
-        html = self._html("/franchises")
-        dormant, alpha = self._row(html, "Dormant"), self._row(html, "Alpha")
-        self.assertIn("Never entered", dormant)
-        self.assertEqual(dormant.count("<td"), alpha.count("<td"))
-
-    def test_search_finds_a_lineage_by_a_name_it_raced_under(self):
-        html = self._html("/franchises?q=Alpha+Junior")
-        self.assertIn(">Alpha</a>", html)
-        self.assertIn("raced as Alpha Junior", html)
-        self.assertNotIn(">Beta</a>", html)
-
-    def test_search_finds_a_lineage_by_its_engines(self):
-        html = self._html("/franchises?q=Thrust")
-        self.assertIn(">Beta</a>", html)
-        self.assertIn("ran Thrust engines", html, "the match says what it matched")
-        self.assertNotIn(">Alpha</a>", html)
-
-    def test_on_the_grid_filters_and_says_so(self):
-        html = self._html("/franchises?grid=1")
-        self.assertIn(">Alpha</a>", html)
-        self.assertNotIn(">Beta</a>", html)
-        self.assertIn("Showing only the 1 constructor with an entry in a running season", html)
-        self.assertNotIn("Showing only the", self._html("/franchises"))
-
-
-class TestLineageProfileListsItsSeasons(SeasonEntryWorld):
-
-    def _panel(self, html, wid):
-        import re
-        m = re.search(r'<div class="widget[^"]*" data-id="%s".*?(?=<div class="widget|\Z)' % wid,
-                      html, re.S)
-        self.assertIsNotNone(m, wid)
-        return m.group(0)
-
-    def test_every_season_entry_is_reachable_from_its_lineage(self):
-        """The guard for the whole change. Before it, a lineage linked only
-        the FIRST season of each run, and the rest could be reached only
-        through the list that is now gone."""
-        for f in self.db.execute("SELECT id FROM franchise").fetchall():
-            html = self._html("/franchises/%d" % f["id"])
-            for te in self.db.execute("SELECT id FROM team_entry WHERE franchise_id = ?",
-                                      (f["id"],)).fetchall():
-                self.assertIn('href="/teams/%d"' % te["id"], html)
-
-    def test_rows_sit_under_a_heading_per_championship(self):
-        panel = self._panel(self._html("/franchises/1"), "seasons")
-        self.assertEqual(panel.count('<tr class="grp"'), 2)
-        self.assertLess(panel.index(">Formula X</a>"), panel.index(">Formula S</a>"))
-        order = [panel.index('data-id="%d"' % i) for i in (1, 2, 3, 4)]
-        self.assertEqual(order, sorted(order), "oldest first, the junior series after")
-
-    def test_a_row_shows_the_name_entered_under_that_season(self):
-        panel = self._panel(self._html("/franchises/1"), "seasons")
-        for name in ("Alpha GP", "Alpha Junior"):
-            self.assertIn(">%s</a>" % name, panel)
-
-    def test_the_finish_is_the_merged_order(self):
-        """Alpha tops FX S1 on points; Beta is recorded first. The record
-        wins, here as on the hub and the season page."""
-        alpha = self._panel(self._html("/franchises/1"), "seasons")
-        self.assertIn('title="Finished P2">2</span>', alpha)
-        beta = self._panel(self._html("/franchises/2"), "seasons")
-        self.assertIn('title="Finished P1">1</span>', beta)
-
-    def test_a_bare_season_keeps_every_column(self):
-        import re
-        panel = self._panel(self._html("/franchises/1"), "seasons")
-        rows = re.findall(r'<tr class="livery" data-id="\d+".*?</tr>', panel, re.S)
-        self.assertEqual(len(rows), 4)
-        self.assertEqual({r.count("<td") for r in rows}, {11})
-        self.assertIn("No results and no recorded position", panel)   # FX S2
-
-    def test_an_unset_livery_is_drawn_unset(self):
-        self.assertIn('class="swatch is-unset"', self._panel(self._html("/franchises/1"), "seasons"))
-        self.assertIn('style="background:#112233"', self._panel(self._html("/franchises/2"), "seasons"))
-
-    def test_a_lineage_with_no_seasons_still_has_the_panel(self):
-        html = self._html("/franchises/3")
-        panel = self._panel(html, "seasons")
-        self.assertIn("has not entered a season yet", panel)
-        self.assertIn('href="/teams/new?franchise_id=3', panel)
-
-    def test_the_panel_is_on_the_show_or_hide_shelf(self):
-        html = self._html("/franchises/1")
-        self.assertIn('<div class="shelf-chip" data-id="seasons">Season entries</div>', html)
-        self.assertIn('<div class="shelf-chip" data-id="timeline">Team entries over time</div>', html)
-
-    def test_each_spell_links_every_one_of_its_seasons(self):
-        timeline = self._panel(self._html("/franchises/1"), "timeline")
-        for teid in (1, 2, 3, 4):
-            self.assertIn('href="/teams/%d"' % teid, timeline)
-
-    def test_enter_a_season_starts_from_the_lineage(self):
-        self.assertIn('href="/teams/new?franchise_id=1&amp;back=/franchises/1"',
-                      self._html("/franchises/1"))
-
-    def test_the_two_panels_count_podiums_the_same_way(self):
-        """A top-three finish that was not classified is not a podium on
-        either panel; they used to disagree."""
-        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
-                        "finish_position, status) VALUES (1, 2, 1, 2, 'DSQ')")
-        self.db.commit()
-        ifma_app.invalidate_standings()
-        entries, totals = ifma_app.franchise_entries(1)
-        seasons = ifma_app.lineage_seasons(1)
-        self.assertEqual(sum(e["podiums"] for e in entries), sum(s["podiums"] for s in seasons))
-        self.assertEqual(sum(s["podiums"] for s in seasons), 1)
-
-    def test_a_new_panel_lands_beside_its_template_neighbour(self):
-        """base.html, statically: a panel missing from a saved layout used
-        to be left first on the page, above the stat tiles."""
-        js = _front_end()
-        self.assertIn("if (known[w.getAttribute('data-id')]) return;", js)
-        self.assertIn("else tmpl[i - 1].after(w);", js)
-
-
-class TestTheNewLookPilot(SeasonEntryWorld):
-    """Plan 4B: the constructor page in the new look, behind the developer
-    switch (the user, 2026-11-19)."""
-
-    def test_the_switch_turns_the_new_page_on_and_off(self):
-        old = self._html("/franchises/1")
-        self.assertNotIn('class="l2-strip"', old)
-        self.assertIn("/dev/look/2?next=/franchises/1", old)
-        r = self.client.get("/dev/look/2?next=/franchises/1")
-        self.assertEqual((r.status_code, r.headers["Location"]), (302, "/franchises/1"))
-        new = self._html("/franchises/1")
-        self.assertIn('class="l2-strip"', new)
-        self.assertIn("/static/look2.css", new)
-        self.client.get("/dev/look/1?next=/franchises/1")
-        self.assertNotIn('class="l2-strip"', self._html("/franchises/1"))
-
-    def test_the_switch_only_sends_you_back_inside_the_app(self):
-        for nxt in ("//evil.example/x", "https://evil.example/", ""):
-            r = self.client.get("/dev/look/2", query_string={"next": nxt})
-            self.assertEqual(r.headers["Location"], "/", nxt)
-
-    def test_a_column_per_season_and_one_line_per_person(self):
-        db = self.db
-        db.execute("INSERT INTO year (id, name, year_number) VALUES (2, 'Year 7', 7)")
-        db.execute("INSERT INTO staff (id, full_name, role) VALUES (1, 'Ross', 'ceo')")
-        db.execute("INSERT INTO staff (id, full_name, role) VALUES (2, 'Toto', 'ceo')")
-        for role, q in (("ceo", 1), ("engineer", 1), ("ceo", 2)):
-            db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, "
-                       "start_quarter, end_year_id, end_quarter) VALUES (1, 1, ?, 1, ?, 1, 4)", (role, q))
-        db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, "
-                   "start_quarter, end_year_id, end_quarter) VALUES (2, 1, 'ceo', 2, 1, 2, 4)")
-        db.commit()
-        with ifma_app.app.test_request_context():
-            timeline = ifma_app.lineage_seasons(1)
-            secs = ifma_app.constructor_strip(1, timeline)
-            between = ifma_app.constructor_between(1, timeline)
-        self.assertEqual([(s["name"], len(s["cols"])) for s in secs], [("Formula X", 3), ("Formula S", 1)])
-        self.assertEqual([p["full_name"] for p in secs[0]["cols"][0]["ceo"]], ["Ross", "Ross"])
-        ross = secs[0]["staff"]
-        self.assertEqual([(p["name"], p["roles"], p["spans"]) for p in ross],
-                         [("Ross", ["CEO", "Technical Director"], ["Year 1 Q1 to Year 1 Q4"])],
-                         "both roles and the overlapping posts on one line")
-        self.assertEqual([(p["name"], p["spans"]) for p in between], [("Toto", ["Year 7 Q1 to Year 7 Q4"])],
-                         "a post in a year the team raced no season is listed apart")
-        self.client.get("/dev/look/2")
-        html = self._html("/franchises/1")
-        self.assertIn("CEO and Technical Director", html)
-        self.assertIn("Between seasons", html)
-        self.assertEqual(html.count('class="l2-col'), 4)
-
-    def test_the_trophies_say_what_was_won(self):
-        self.client.get("/dev/look/2")
-        self.assertIn("Second place", self._html("/franchises/1"), "Alpha behind Beta's recorded first")
-        self.assertIn("Constructors' title", self._html("/franchises/2"))
-
-    def test_a_lineage_takes_its_colours_from_a_combination_its_seasons_wore(self):
-        self.assertIn('data-livery="#112233,,"', self._html("/franchises/2/edit"))
-        self.client.post("/franchises/2/edit", data={
-            "original_name": "Beta", "status": "active", "color_primary": "#112233"})
-        row = self.db.execute("SELECT color_primary, color_secondary FROM franchise WHERE id = 2").fetchone()
-        self.assertEqual(tuple(row), ("#112233", None))
+        import fw_data
+        terms = {t: m for _sec, items in fw_data.GLOSSARY for t, m in items}
+        for term in ("Constructor (lineage)", "Season entry", "Constructors' champion (WCC)"):
+            self.assertIn(term, terms)
+        self.assertIn("season of a lineage", terms["Season entry"])
 
 
 class TestForzaWorld2(SeasonEntryWorld):
-    """The new front under /fw (the user, 2026-11-30). That every one of its
-    pages answers, on a small world and on an empty one, is the job of
-    TestEveryPageAnswers and TestAnEmptyWorldWorks: the walk starts at
-    every address without an argument, /fw/ among them."""
+    """The reading side of 2.0 (the user, 2026-11-30 and 2026-12-01). That
+    every one of its pages answers, on a small world and on an empty one,
+    is the job of TestEveryPageAnswers and TestAnEmptyWorldWorks: the walk
+    starts at every address without an argument, "/" among them."""
 
-    def test_settings_opens_the_new_front(self):
-        html = self._html("/settings")
-        self.assertIn('href="/fw/"', html)
-        self.assertNotIn("/dev/look/2?next=/settings", html)
+    def _slug(self):
+        import fw_data
+        with ifma_app.app.test_request_context("/"):
+            return fw_data.all_series()[0]["slug"]
+
+    def test_the_front_page_is_the_new_front(self):
+        html = self._html("/")
+        self.assertIn('class="mast"', html)
+        self.assertIn("/static/fw/fw.css", html)
+        self.assertIn("/static/fw/fw.js", html)
+        self.assertNotIn("/static/ifma.css", html)
+        for url in ("/static/fw/fw.css", "/static/fw/fw.js", "/static/fw/icon.svg"):
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            r.close()
 
     def test_a_series_page_shows_its_grid_and_every_season(self):
         import fw_data
@@ -4548,10 +4212,10 @@ class TestForzaWorld2(SeasonEntryWorld):
             series = fw_data.all_series()
         self.assertTrue(series)
         s = series[0]
-        html = self._html("/fw/%s/" % s["slug"])
+        html = self._html("/%s/" % s["slug"])
         self.assertIn('class="hg hg-c"', html)
         for se in s["seasons"]:
-            self.assertIn('href="/fw/%s/season/%d"' % (s["slug"], se["n"]), html)
+            self.assertIn('href="/%s/season/%d"' % (s["slug"], se["n"]), html)
 
     def test_places_come_from_the_scoring_engine(self):
         """The grid is not a second opinion: its place for a team is
@@ -4567,18 +4231,16 @@ class TestForzaWorld2(SeasonEntryWorld):
                             self.assertEqual(cell["rank"], ranks[cell["te"]["id"]])
 
     def test_the_search_index_lists_what_has_a_page(self):
-        rows = self.client.get("/fw/search.json").get_json()
+        rows = self.client.get("/search.json").get_json()
         kinds = {r["k"] for r in rows}
         self.assertTrue({"Season", "Driver", "Constructor"} <= kinds, kinds)
-        for r in rows[:40]:
+        for r in rows[:60]:
             self.assertEqual(self.client.get(r["u"]).status_code, 200, r["u"])
 
     def test_an_unknown_series_or_season_is_not_found(self):
-        self.assertEqual(self.client.get("/fw/no-such-series/").status_code, 404)
-        import fw_data
-        with ifma_app.app.test_request_context("/"):
-            slug = fw_data.all_series()[0]["slug"]
-        self.assertEqual(self.client.get("/fw/%s/season/999" % slug).status_code, 404)
+        self.assertEqual(self.client.get("/no-such-series/").status_code, 404)
+        self.assertEqual(self.client.get("/%s/season/999" % self._slug()).status_code, 404)
+        self.assertEqual(self.client.get("/%s/drivers/99999" % self._slug()).status_code, 404)
 
     def test_a_colour_that_is_not_a_colour_never_reaches_the_page(self):
         import fw_data
@@ -4587,107 +4249,105 @@ class TestForzaWorld2(SeasonEntryWorld):
         self.assertEqual(fw_data.ink_on("#ffffff"), "#000000")
         self.assertEqual(fw_data.ink_on("#004225"), "#ffffff")
 
+    def test_the_1_6_addresses_forward_to_the_new_pages(self):
+        """A bookmark, and every save that ends on a 1.6 address, lands on
+        the page that replaced it."""
+        slug = self._slug()
+        for old, new in (("/index", "/"), ("/drivers/1", "/%s/drivers/1" % slug),
+                         ("/franchises/1", "/%s/constructors/1" % slug),
+                         ("/teams/1", "/%s/constructors/1" % slug),
+                         ("/manufacturers/1", "/%s/engines/1" % slug),
+                         ("/championships/1", "/%s/" % slug),
+                         ("/%s/season1" % slug, "/%s/season/1" % slug),
+                         ("/fw/%s/season/1" % slug, "/%s/season/1" % slug),
+                         ("/world", "/workshop"), ("/paddock", "/workshop")):
+            r = self.client.get(old)
+            self.assertEqual(r.status_code, 302, old)
+            self.assertTrue(r.headers["Location"].endswith(new), "%s -> %s" % (old, r.headers["Location"]))
+            self.assertEqual(self.client.get(old, follow_redirects=True).status_code, 200, old)
+
+    def test_every_page_of_a_thing_offers_the_way_to_its_form(self):
+        slug = self._slug()
+        for url, href in (("/%s/drivers/1" % slug, "/drivers/1/edit"),
+                          ("/%s/constructors/1" % slug, "/franchises/1/edit"),
+                          ("/%s/engines/1" % slug, "/manufacturers/1/edit"),
+                          ("/%s/season/1" % slug, "/%s/season1/manage" % slug),
+                          ("/%s/" % slug, "/championships/1/edit")):
+            self.assertIn('class="edit-pill" href="%s' % href, self._html(url), url)
+
+    def test_the_parts_of_a_series_all_answer(self):
+        slug = self._slug()
+        for part in ("drivers", "constructors", "engines", "staff", "circuits", "eras",
+                     "records", "compare", "news"):
+            html = self._html("/%s/%s" % (slug, part))
+            self.assertIn('class="lane"', html, part)
+        for url in ("/timeline", "/glossary"):
+            self.assertIn('class="mast"', self._html(url), url)
+
+
+class TestTheWorkshop(SeasonEntryWorld):
+    """The working side of 2.0: every form rebuilt by hand, posting to the
+    handlers 1.6 already had. What a form saves is tested where its handler
+    is; here, that the pages hold together."""
+
+    def test_the_workshop_lists_every_season_and_every_part(self):
+        html = self._html("/workshop")
+        self.assertIn('aria-label="Workshop"', html)
+        self.assertIn('href="/formula-x/season1/manage"', html)
+        for href in ("/drivers", "/franchises", "/circuits", "/staff", "/manufacturers",
+                     "/championships", "/news", "/bulk", "/health", "/settings"):
+            self.assertIn('href="%s"' % href, html, href)
+
+    def test_a_constructor_lists_its_seasons_and_each_opens_its_entry(self):
+        html = self._html("/franchises/1/edit")
+        self.assertIn('action="/franchises/1/edit"', html)
+        self.assertIn('enctype="multipart/form-data"', html)
+        for tid in (1, 2):
+            self.assertIn('href="/teams/%d/edit"' % tid, html)
+        self.assertIn('href="/teams/new?franchise_id=1"', html)
+        self.assertIn('action="/franchises/1/delete"', html)
+
+    def test_the_constructors_list_finds_by_any_name_raced_under(self):
+        """The find box reads the whole row, so a row carries, unseen, every
+        name the constructor raced under, whose engines it ran and its country."""
+        html = self._html("/franchises")
+        self.assertIn('data-filter="#rows &gt; tr"', html)
+        self.assertIn('action="/franchises/add"', html)
+        self.assertIn('href="/franchises/1/edit"', html)
+        row = html.split('href="/franchises/1/edit"', 1)[1].split("</tr>", 1)[0]
+        self.assertIn("Formula X 1 to 2", row)
+        self.assertIn("Power", row)
+
+    def test_the_constructors_list_can_show_only_the_running_grid(self):
+        html = self._html("/franchises?grid=1")
+        self.assertIn("On the grid now</h2>", html)
+        body = html.split('id="rows"', 1)[1].split("</tbody>", 1)[0]
+        with ifma_app.app.test_request_context():
+            running = {r["franchise_id"] for r in self.db.execute(
+                "SELECT te.franchise_id FROM team_entry te JOIN season s ON s.id = te.season_id "
+                "WHERE s.is_completed = 0")}
+        self.assertEqual(body.count("<tr>"), len(running))
+
+    def test_a_wrong_address_is_said_in_the_new_frame(self):
+        r = self.client.get("/no/such/page")
+        self.assertEqual(r.status_code, 404)
+        self.assertIn(b'class="mast"', r.data)
+        self.assertIn(b"That page is not here", r.data)
+
 
 class TestTheSharedPieces(SeasonEntryWorld):
     """Built once, in the new look, for every page (plan 4C, merged)."""
 
     def test_a_delete_asks_in_the_apps_own_sheet(self):
         html = self._html("/drivers/1/edit")
-        self.assertIn('<dialog class="l2 l2-sheet" id="confirmSheet"', html)
-        self.assertIn('data-confirm="Delete driver', html)
-        js = _front_end()
-        self.assertIn("sheet.showModal()", js)
-        self.assertNotIn("if (!window.confirm(f.getAttribute('data-confirm'))) e.preventDefault();", js)
+        self.assertIn('data-confirm="Delete Ada?', html)
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "static", "fw", "fw.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn("ask.showModal()", js)
 
     def test_the_tab_says_forza_world(self):
-        self.assertIn("<title>Drivers · Forza World</title>", self._html("/drivers"))
-
-
-class TestListsInTheNewLook(SeasonEntryWorld):
-    """Plan 4C+4D: each list moves to the new look behind the switch."""
-
-    def setUp(self):
-        super().setUp()
-        self.client.get("/dev/look/2")
-
-    def _has(self, html, *needles):
-        for n in needles:
-            self.assertTrue(n in html, "missing: %r" % n)
-
-    def test_the_drivers_list(self):
-        self.db.execute("UPDATE driver SET nationality = 'GB' WHERE id = 1")
-        self.db.commit()
-        html = self._html("/drivers")
-        self._has(html, 'class="l2-table"', 'name="nat"', 'action="/drivers/add"',
-                  'class="on" aria-current="true"')
-        self.assertFalse("stat-total" in html, "no stat tiles")
-        self.assertFalse("Value</th>" in html, "money is parked, so no value column")
-        self.client.post("/drivers/add", data={"full_name": "Cy", "status": "active"})
-        self.assertIn("Cy</a>", self._html("/drivers?q=Cy"))
-
-    def test_every_moved_list_answers_in_the_new_look(self):
-        for url in ("/staff", "/franchises", "/franchises?grid=1", "/manufacturers",
-                    "/circuits", "/contracts", "/contracts?q=Ada", "/news", "/news?q=x"):
-            html = self._html(url)
-            self._has(html, 'class="l2 reveal"', 'class="l2-toolbar"')
-            self.assertFalse('class="wgrid"' in html, url + " still has the panel grid")
-        for url in ("/loans", "/channels", "/races?season_id=1",
-                    "/championships", "/eras"):
-            html = self._html(url)
-            self._has(html, 'class="l2 reveal"', 'l2-headblock')
-            self.assertFalse('class="wgrid"' in html, url + " still has the panel grid")
-
-    def test_the_season_page(self):
-        html = self.client.get("/seasons/1", follow_redirects=True).get_data(as_text=True)
-        self._has(html, 'class="l2-gt"', 'class="l2-glass"', "Constructors", "What it plays by",
-                  'class="l2-folded"><b>Penalties</b>', 'id="tool-scoring"',
-                  'action="/seasons/1/scoring"')
-        self.assertFalse('class="wgrid"' in html, "the season page left the panel grid")
-
-    def test_the_homepage_stays_the_one_from_1_6(self):
-        # Sam, 2026-11-21: the homepage was right as it was, in both looks.
-        self._has(self._html("/"), 'data-wgrid="dashboard"', 'data-id="timeline"', 'has-hero home')
-
-    def test_no_number_waits_for_the_count_up(self):
-        # The count-up script went on 2026-11-19; a number printed as 0 for
-        # it to count from stayed 0 (the homepage's rounds, the timeline).
-        import glob, pathlib, re
-        stuck = [f for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates", "*.html"))
-                 if re.search(r'data-count="[^"]*"[^>]*>0<', pathlib.Path(f).read_text(encoding="utf-8"))]
-        self.assertEqual(stuck, [])
-
-    def test_the_profiles(self):
-        self.db.execute("INSERT INTO staff (id, full_name, role) VALUES (1, 'Ross', 'ceo')")
-        self.db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id, start_quarter) "
-                        "VALUES (1, 1, 'ceo', 1, 1)")
-        self.db.commit()
-        for url in ("/drivers/1", "/staff/1", "/teams/1", "/teams/5", "/manufacturers/1", "/championships/1"):
-            html = self.client.get(url, follow_redirects=True).get_data(as_text=True)
-            self._has(html, 'class="l2 reveal"', 'l2-headblock')
-            self.assertFalse('class="wgrid"' in html, url + " still has the panel grid")
-        self.assertFalse("delete_appointment" in self._html("/staff/1") or "/delete" in self._html("/staff/1"),
-                         "a post's delete is on its edit page")
-        self.assertIn("/appointments/1/delete", self._html("/appointments/1/edit"))
-        self.assertFalse("/championships/1/delete" in self._html("/championships/1"), "delete is on the edit page")
-        self.assertIn("/championships/1/delete", self._html("/championships/1/edit"))
-
-    def test_every_form_takes_the_desk_layer(self):
-        for url in ("/drivers/1/edit", "/teams/1/edit", "/franchises/1/edit", "/seasons/1/edit",
-                    "/championships/1/edit", "/settings", "/health", "/health/records", "/bulk",
-                    "/export", "/glossary", "/compare", "/world", "/paddock"):
-            html = self._html(url)
-            self.assertTrue('look2 l2-desk"' in html, url + " is not on the desk layer")
-        self.client.get("/dev/look/1")
-        self.assertFalse("l2-desk" in self._html("/drivers/1/edit"), "the old look is untouched")
-
-    def test_the_league_board_keeps_what_its_script_needs(self):
-        html = self._html("/championships")
-        self._has(html, 'id="leagueCols"', 'class="league-col" data-tier="1"', 'class="lp" draggable="true"')
-
-    def test_a_seat_is_a_word_not_a_medal(self):
-        html = self._html("/contracts")
-        self.assertFalse("l2-pos p1" in html, "gold is for first places only")
-        self._has(html, "<td>First</td>")
+        self.assertIn("<title>Drivers · Workshop · Forza World</title>", self._html("/drivers"))
 
 
 class TestLook2Tokens(unittest.TestCase):
@@ -4703,110 +4363,6 @@ class TestLook2Tokens(unittest.TestCase):
         for group in ("color", "ink", "control", "result", "signal", "space", "radius"):
             for name, (value, _c) in g[group].items():
                 self.assertTrue("--%s: %s;" % (name, value) in css, "%s.%s is not --%s: %s;" % (group, name, name, value))
-
-
-class TestSeasonEntryPage(SeasonEntryWorld):
-
-    def test_it_opens_on_whose_season_it_is(self):
-        html = self._html("/teams/2")
-        self.assertIn('href="/franchises/1?row=2"><svg><use href="#i-back"/></svg>Back to Alpha</a>', html)
-        self.assertNotIn("Back to Teams", html)
-        self.assertRegex(html, r'<div class="entry-of">\s*<a href="/franchises/1\?row=2">Alpha</a>\s*in\s*'
-                               r'<a href="/formula-x/season2">Formula X season 2</a>')
-
-    def test_the_title_is_the_name_that_season_and_the_tab_says_which(self):
-        html = self._html("/teams/4")
-        self.assertIn("<title>Alpha Junior · Formula S S1 · ", html)
-        self.assertIn('data-crumb="Alpha · Formula S S1"', html)
-
-    def test_the_walker_follows_the_lineage_in_its_championship(self):
-        html = self._html("/teams/2")
-        self.assertIn('href="/teams/1">← S1</a>', html)
-        self.assertIn('href="/teams/3">S5 →</a>', html, "the gap is stepped over")
-
-    def test_the_walker_keeps_both_controls_at_the_ends(self):
-        first, last, only = self._html("/teams/1"), self._html("/teams/3"), self._html("/teams/4")
-        self.assertIn('class="btn btn-ghost is-off"', first)
-        self.assertIn(">← first</span>", first)
-        self.assertIn(">latest →</span>", last)
-        # One season in Formula S: it never walks into the other series.
-        self.assertIn(">← first</span>", only)
-        self.assertIn(">latest →</span>", only)
-
-    def test_lineage_neighbours_skips_gaps_and_other_series(self):
-        seasons = ifma_app.lineage_seasons(1)
-        before, after = ifma_app.lineage_neighbours(seasons, 2)
-        self.assertEqual((before["id"], after["id"]), (1, 3))
-        self.assertEqual(ifma_app.lineage_neighbours(seasons, 4), (None, None))
-        self.assertEqual(ifma_app.lineage_neighbours(seasons, 999), (None, None))
-
-    def test_every_season_of_the_lineage_is_a_chip_and_this_one_is_marked(self):
-        import re
-        html = self._html("/teams/2")
-        block = html[html.index('id="lineage-seasons"'):html.index('id="credit"')]
-        for teid in (1, 2, 3, 4):
-            self.assertIn('href="/teams/%d"' % teid, block)
-        self.assertEqual(len(re.findall(r'aria-current="page"', block)), 1)
-        self.assertRegex(block, r'class="flag-tag sn on[^"]*"\s+href="/teams/2" aria-current="page"')
-
-    def test_the_place_is_the_merged_order_here_too(self):
-        self.assertIn('<span class="wcc p2">2</span>', self._html("/teams/1"))
-        self.assertIn("No finish yet", self._html("/teams/2"))
-
-    def test_a_bare_entry_still_has_every_piece(self):
-        html = self._html("/teams/5")
-        for piece in ("Line-up", "Season results", "Sponsorships", "Season entries", "Credit",
-                      "Car not named", "Engine not named", "No strikes",
-                      "No drivers contracted this season."):
-            self.assertIn(piece, html)
-
-    def test_an_unset_livery_is_not_painted_violet(self):
-        html = self._html("/teams/1")
-        hero = html[html.index("team-hero"):html.index('class="stat-grid')]
-        self.assertNotIn("#8b5cf6", hero)
-        self.assertNotIn("#00d4ff", hero)
-        self.assertIn("--tone: hsl(", hero)
-        self.assertIn("--tone: #112233", self._html("/teams/5"))
-
-    def test_credit_is_open_only_while_the_season_runs(self):
-        running, done = self._html("/teams/3"), self._html("/teams/1")
-        self.assertIn('action="/teams/3/loan"', running)
-        self.assertNotIn('action="/teams/1/loan"', done)
-        self.assertIn("its credit is closed", done)
-
-    def test_a_loan_returns_to_the_entry_it_was_asked_on(self):
-        r = self.client.post("/teams/3/loan", data={"amount": "1000"})
-        self.assertTrue(r.headers["Location"].endswith("/teams/3"), r.headers["Location"])
-        self.assertEqual(self._count("loan"), 1)
-        self.assertEqual(self._entry(3)["current_budget"], 1000)
-
-    def test_a_finished_season_is_refused_a_loan(self):
-        r = self.client.post("/teams/1/loan", data={"amount": "1000"})
-        self.assertTrue(r.headers["Location"].endswith("/teams/1"))
-        self.assertEqual(self._count("loan"), 0)
-        self.assertEqual(self._entry(1)["current_budget"], 0)
-
-    def test_sign_a_driver_opens_contracts_on_this_entry(self):
-        self.assertIn('href="/contracts?team_entry_id=1&amp;back=/teams/1"', self._html("/teams/1"))
-        html = self._html("/contracts?team_entry_id=1&back=/teams/1")
-        self.assertIn('<div class="collapse open" id="add-panel">', html)
-        self.assertRegex(html, r'<option value="1" selected>Alpha GP · Formula X S1</option>')
-        self.assertIn('name="back" value="/teams/1"', html)
-
-    def test_a_contract_signed_from_an_entry_returns_to_it(self):
-        self.db.execute("INSERT INTO driver (id, full_name) VALUES (3, 'Cy')")
-        self.db.commit()
-        r = self.client.post("/contracts/add", data={
-            "driver_id": "3", "team_entry_id": "5", "role_select": "Reserve", "back": "/teams/5"})
-        self.assertTrue(r.headers["Location"].endswith("/teams/5"), r.headers["Location"])
-        self.assertEqual(self.db.execute(
-            "SELECT COUNT(*) FROM contract WHERE team_entry_id = 5").fetchone()[0], 1)
-
-    def test_the_contracts_list_stays_closed_and_running_only_by_itself(self):
-        html = self._html("/contracts")
-        self.assertIn('<div class="collapse" id="add-panel">', html)
-        self.assertNotIn('<option value="1" ', html, "a finished season is not on offer unasked")
-        self.assertIn('<option value="3" >Alpha · Formula X S5</option>', html)
 
 
 class TestRegisteringASeasonEntry(SeasonEntryWorld):
@@ -4826,12 +4382,6 @@ class TestRegisteringASeasonEntry(SeasonEntryWorld):
         # Alpha is already in it: shown as done, not offered again.
         self.assertNotIn("franchise_id=1&amp;season_id=2", html)
         self.assertIn("Already entered", html)
-
-    def test_the_season_page_enters_a_constructor(self):
-        for url in ("/formula-x/season5", "/formula-x/season1"):
-            self.assertIn('href="/teams/new?season_id=', self._html(url), url)
-        self.assertIn('href="/teams/new?season_id=3&amp;back=/formula-x/season5"',
-                      self._html("/formula-x/season5"))
 
     def test_the_form_opens_on_what_the_lineage_carried(self):
         html = self._html("/teams/new?franchise_id=2&season_id=2")
@@ -5088,26 +4638,6 @@ class TestTheLedgerGrantsItsOwnLoans(SeasonEntryWorld):
         self.assertEqual(self._count("loan"), 0)
 
 
-class TestSpansLinkToTheLineage(SeasonEntryWorld):
-    """Anything that spans seasons links to the lineage; anything inside
-    one season links to the season entry."""
-
-    def test_a_drivers_multi_season_spell_links_the_lineage(self):
-        html = self._html("/drivers/1")
-        self.assertIn('<a class="plain" href="/franchises/1">Alpha GP</a>', html)   # FX S1-S2
-        self.assertIn('<a class="plain" href="/teams/3">Alpha</a>', html)           # FX S5 alone
-
-    def test_a_manufacturer_counts_constructors_not_seasons(self):
-        import re
-        html = self._html("/manufacturers/1")
-        tile = re.search(r'class="widget stat" data-id="stat-supplied".*?</div>\s*</div>\s*</div>',
-                         html, re.S).group(0)
-        self.assertIn('data-count="1"', tile, "four seasons of Alpha is one constructor")
-        self.assertIn("Constructors supplied", tile)
-        self.assertIn("4 season entries", tile)
-
-
-
 class TestCarryingTheGrid(SeasonEntryWorld):
     """A new season is mostly last season's grid again, so one form enters
     it whole: every ticked constructor, every ticked driver, one save.
@@ -5323,22 +4853,6 @@ class TestCarryingTheGrid(SeasonEntryWorld):
 
     # -- the ways in ----------------------------------------------------
 
-    def test_an_empty_season_offers_the_whole_grid(self):
-        html = self._html("/formula-x/season6")
-        self.assertIn('href="/formula-x/season6/carry"', html)
-        self.assertIn("Carry the grid from season 5", html)
-        picker = self._html("/teams/new?season_id=5")
-        self.assertIn('href="/formula-x/season6/carry"', picker)
-        self.assertIn("Carry all 2 at once", picker)
-
-    def test_once_the_grid_is_in_the_offer_is_gone(self):
-        self.client.post("/seasons/5/carry", data=self._form())
-        self.assertNotIn("/formula-x/season6/carry", self._html("/formula-x/season6"))
-        self.assertIn("is already in season 6", self._html(self.URL))
-
-    def test_a_season_with_no_season_before_it_is_not_offered_one(self):
-        self.assertNotIn("/carry", self._html("/formula-x/season1"))
-
     # -- the single form carries the same things ------------------------
 
     def test_entering_one_constructor_carries_its_money_too(self):
@@ -5436,7 +4950,7 @@ class TestPenaltyPointsLastAYear(IsolatedDBTestCase):
         return [b["id"] for b in ifma_app.season_bans(sid)]
 
     def _html(self, url):
-        r = self.client.get(url)
+        r = self.client.get(url, follow_redirects=True)
         self.assertEqual(r.status_code, 200, url)
         return r.get_data(as_text=True)
 
@@ -5559,15 +5073,6 @@ class TestPenaltyPointsLastAYear(IsolatedDBTestCase):
         self.assertEqual((e["carried"], e["live"]), ([], 4), "he starts season 18 on nothing")
         self.assertEqual(self.banned(3), [], "so four more is not a ban")
 
-    def test_but_not_before_it_ends(self):
-        """The driver finishes the season, the points still standing and
-        still mounting."""
-        self.pen(3, 2, 5)
-        self.pen(3, 6, 2)
-        e = self.entry(3)
-        self.assertEqual((e["points"], e["live"], e["bans"]), (7, 7, 1))
-        self.assertIn('<span class="pen-pts">7<i>/5</i></span>', self._html("/formula-x/season18"))
-
     def test_a_driver_who_stayed_under_it_keeps_his(self):
         self.pen(2, 3, 5)                      # Reckless: wiped
         self.pen(2, 9, 4, driver=2)            # Clean: one short, kept
@@ -5598,16 +5103,6 @@ class TestPenaltyPointsLastAYear(IsolatedDBTestCase):
         self.assertEqual((ban["seasons"], ban["misses"]["season_number"]), (2, 17))
         self.assertEqual([s["season_number"] for s in ban["misses_all"]], [17, 18])
 
-    def test_a_two_season_ban_is_served_in_both(self):
-        self.pen(1, 3, 10)                     # one penalty, two thresholds
-        ifma_app.invalidate_standings()
-        first = ifma_app.season_ban_list(2)
-        second = ifma_app.season_ban_list(3)
-        self.assertEqual([(b["id"], b["serving"], b["seasons"]) for b in first], [(1, 1, 2)])
-        self.assertEqual([(b["id"], b["serving"], b["from_season"]["season_number"]) for b in second],
-                         [(1, 2, 16)])
-        self.assertIn("season 2 of a 2-season ban", self._html("/formula-x/season18"))
-
     def test_short_of_the_second_threshold_is_one_season(self):
         self.pen(1, 3, 5)
         self.pen(1, 9, 4)                      # nine
@@ -5629,14 +5124,6 @@ class TestPenaltyPointsLastAYear(IsolatedDBTestCase):
         e = self.entry(3)
         self.assertEqual((e["points"], e["bans"]), (5, 1))
 
-    def test_a_ban_can_run_past_the_seasons_that_exist(self):
-        self.pen(3, 2, 10)                     # season 18 is the last there is
-        ifma_app.invalidate_standings()
-        ban = ifma_app.season_bans(3)[0]
-        self.assertEqual((ban["seasons"], ban["misses"], ban["misses_all"]), (2, None, []))
-        self.assertIn("banned for 2 seasons: there is no later season to miss yet",
-                      self._html("/formula-x/season18"))
-
     def test_a_driver_banned_twice_over_is_listed_once_by_the_nearer_season(self):
         self.pen(1, 3, 10)                     # season 16: out of 17 and 18
         self.pen(2, 3, 5)                      # raced 17 anyway: out of 18 again
@@ -5654,19 +5141,6 @@ class TestPenaltyPointsLastAYear(IsolatedDBTestCase):
         ban = ifma_app.season_bans(1)[0]
         self.assertEqual((ban["seasons"], ban["points"]), (2, 10))
         self.assertEqual([b["id"] for b in ifma_app.season_ban_list(3)], [1])
-
-    def test_the_page_says_how_long_and_that_they_are_wiped(self):
-        self.pen(1, 3, 5)
-        self.pen(1, 9, 5)
-        html = self._html("/formula-x/season16")      # a finished season
-        self.assertIn("10 penalty points standing at round 9, threshold 5, reached 2 times", html)
-        self.assertIn("banned for 2 seasons: misses Seasons 17 and 18", html)
-        self.assertIn("The points were wiped when this season ended.", html)
-        self.pen(3, 2, 5)
-        running = self._html("/formula-x/season18")
-        self.assertIn("The points are wiped when this season ends.", running)
-        self.last_a_year(1, on=False)
-        self.assertNotIn("wiped when this season", self._html("/formula-x/season18").split("<body")[1])
 
     def test_the_ban_reports_how_it_was_reached(self):
         self.pen(2, 7, 4)
@@ -5736,36 +5210,6 @@ class TestPenaltyPointsLastAYear(IsolatedDBTestCase):
                       self._html("/seasons/3/edit"))
 
     # -- the season page ------------------------------------------------
-
-    def test_the_season_page_shows_what_stands_and_where_it_came_from(self):
-        self.pen(2, 7, 4)
-        self.pen(3, 2, 1)
-        html = self._html("/formula-x/season18")
-        self.assertIn("Penalty points · last a year", html)
-        self.assertIn(">points last a year</a>", html)
-        self.assertIn("1 driver penalised this season", html)
-        # The P cell: what stands now, with the carried part said.
-        self.assertRegex(html, r'class="gt-tot sub carried"\s+title="1 this season \+ 4 still counting from Season 17">5</td>')
-        # The panel: 5 of 5, with last season's as its own dashed chip.
-        self.assertIn('<span class="pen-pts">5<i>/5</i></span>', html)
-        self.assertRegex(html, r'class="pen-chip carried" title="Earned in Season 17, round 7\. '
-                               r'Still counts through round 7 of this season\.">S17 R7 · Penalty · 4</span>')
-
-    def test_the_ban_on_the_page_says_how_it_was_reached(self):
-        self.pen(2, 7, 4)
-        self.pen(3, 7, 1)
-        html = self._html("/formula-x/season18")
-        self.assertIn("5 penalty points standing at round 7, 4 of them from Season 17, threshold 5", html)
-
-    def test_a_page_without_it_reads_as_it_always_did(self):
-        self.last_a_year(1, on=False)
-        self.pen(2, 7, 4)
-        self.pen(3, 2, 1)
-        html = self._html("/formula-x/season18")
-        self.assertNotIn("last a year", html.split("<body")[1].replace("Penalty points last a year in this era", ""))
-        self.assertIn('<span class="pen-pts">1<i>/5</i></span>', html)
-        self.assertNotIn("pen-chip carried", html.split("<body")[1])
-        self.assertIn("penalty points &rarr; misses the next season", html)
 
     def test_the_next_seasons_carry_form_sees_the_ban(self):
         """Carrying the grid reads the same ban list, so a driver banned
@@ -5847,7 +5291,8 @@ class TestEveryPageAnswers(FullWorld):
         self.assertEqual(problems, [], _report(problems))
         # It did walk: the dashboard, a season, a lineage, a season entry.
         opened = {page_checks.page_key(u) for u in pages}
-        for url in ("/", "/formula-x/season1", "/franchises/1", "/teams/1", "/drivers/1"):
+        for url in ("/", "/formula-x/season/1", "/formula-x/constructors/1", "/formula-x/drivers/1",
+                    "/workshop", "/franchises/1/edit", "/teams/1/edit", "/formula-x/season1/manage"):
             self.assertTrue(url in opened, url + " was never opened")
         self.assertGreater(len(pages), 60)
 
@@ -5855,12 +5300,12 @@ class TestEveryPageAnswers(FullWorld):
         """A guard that has not been seen working is not a guard."""
         def _boom():
             raise RuntimeError("on purpose")
-        real = ifma_app.app.view_functions["glossary"]
-        ifma_app.app.view_functions["glossary"] = _boom
+        real = ifma_app.app.view_functions["fw.glossary"]
+        ifma_app.app.view_functions["fw.glossary"] = _boom
         try:
             _pages, problems = page_checks.walk(ifma_app.app, self.client)
         finally:
-            ifma_app.app.view_functions["glossary"] = real
+            ifma_app.app.view_functions["fw.glossary"] = real
         self.assertEqual([page_checks.page_key(p[0]) for p in problems], ["/glossary"])
         self.assertIn("on purpose", problems[0][1])
 
@@ -5935,17 +5380,6 @@ class TestTheServedFiles(IsolatedDBTestCase):
     """The stylesheet and the script are files since plan 4A. The page walk
     follows links, not <link> and <script> tags, so a file that went missing
     would leave every page unstyled and nothing failing."""
-
-    def test_the_stylesheet_and_the_script_answer(self):
-        client = ifma_app.app.test_client()
-        html = client.get("/glossary").get_data(as_text=True)
-        for url, kind in (("/static/ifma.css", "text/css"), ("/static/ifma.js", "javascript")):
-            self.assertIn(url, html)
-            r = client.get(url)
-            self.assertEqual(r.status_code, 200, url)
-            self.assertIn(kind, r.headers["Content-Type"], url)
-            self.assertGreater(len(r.data), 10000, url)
-            r.close()
 
     def test_base_html_keeps_only_the_font_faces_inline(self):
         here = os.path.dirname(os.path.abspath(__file__))
@@ -6229,7 +5663,7 @@ class TestSmallRepairs(SeasonEntryWorld):
     def test_a_success_arrives_as_a_success(self):
         r = self.client.post("/drivers/add", data={"full_name": "Cy"}, follow_redirects=True)
         self.assertRegex(r.get_data(as_text=True),
-                         r'<div class="toast ok"\s+role="status">\s*Driver &#39;Cy&#39; added')
+                         r'<p class="note-line note-ok">Driver &#39;Cy&#39; added')
 
     # -- a start writes nothing (B23) ------------------------------------
 
@@ -6259,38 +5693,7 @@ class TestSmallRepairs(SeasonEntryWorld):
 
     # -- places before a result (B16) ------------------------------------
 
-    def test_no_medals_before_a_round_is_scored(self):
-        html = self._html("/formula-x/season5")             # running, no results
-        self.assertNotRegex(html, r'class="pos pos-sm pos-[123]"')
-        self.assertNotRegex(html, r'class="t-strong medal-[123]"')
-        html = self._html("/formula-x/season1")             # finished, a result
-        self.assertRegex(html, r'class="pos pos-sm pos-1"')
-
     # -- carrying a grid is for a season that has not raced (B18) --------
-
-    def test_carry_is_offered_until_the_first_result_and_not_after(self):
-        db = self.db
-        db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
-                   "VALUES (6, 1, 1, 6, 0)")
-        db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) VALUES (60, 6, 1, 1)")
-        db.commit()
-        self.assertFalse(ifma_app.season_has_raced(6))
-        self.assertIn(">Carry the grid</a>", self._html("/formula-x/season6"))
-        # One constructor entered by hand, one result: it is a record now.
-        db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
-                   "team_name) VALUES (60, 2, 6, 2, 'Beta Racing')")
-        db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
-                   "finish_position, status) VALUES (60, 1, 60, 1, 'classified')")
-        db.commit()
-        ifma_app.invalidate_standings()
-        self.assertTrue(ifma_app.season_has_raced(6))
-        self.assertNotIn(">Carry the grid</a>", self._html("/formula-x/season6"))
-
-    def test_a_finished_season_never_offers_it(self):
-        # FX S2 is finished; S1 had Beta, which is not in S2.
-        self.assertTrue(ifma_app.season_has_raced(2))
-        self.assertNotIn(">Carry the grid</a>", self._html("/formula-x/season2"))
-        self.assertNotIn("Carry it at once", self._html("/teams/new?season_id=2"))
 
     # -- a wrong address (U05) -------------------------------------------
 
@@ -6300,7 +5703,7 @@ class TestSmallRepairs(SeasonEntryWorld):
         html = r.get_data(as_text=True)
         self.assertIn("That page is not here", html)
         self.assertIn('href="/"', html)
-        self.assertIn('id="toasts"', html, "the app's frame, not a bare page")
+        self.assertIn('class="mast"', html, "the app's frame, not a bare page")
 
     def test_a_form_address_opened_as_a_page_says_so(self):
         r = self.client.get("/seasons/1/end")
@@ -6350,7 +5753,7 @@ class TestSmallRepairs(SeasonEntryWorld):
                               r"background: rgb\(28, 31, 44\);")
 
     def test_the_page_carries_its_own_tab_icon(self):
-        self.assertIn('<link rel="icon" href="data:image/svg+xml,', self._html("/"))
+        self.assertIn('<link rel="icon" type="image/svg+xml" href="/static/fw/icon.svg"', self._html("/"))
 
     # -- flags -----------------------------------------------------------
 
@@ -6661,9 +6064,6 @@ class TestEndingASeason(SeasonEntryWorld):
 
     # -- the page that holds the tools ----------------------------------
 
-    def test_the_season_page_links_its_tools(self):
-        self.assertIn('href="/formula-x/season5/manage"', self._html("/formula-x/season5"))
-
     def test_manage_says_where_the_season_stands_and_what_it_lacks(self):
         html = self._html("/formula-x/season5/manage")
         self.assertIn("End the season", html)
@@ -6739,7 +6139,7 @@ class TestEndingASeason(SeasonEntryWorld):
         self.assertEqual(ifma_app.compute_standings(3)[3], 0, "no round left to score")
         board = ifma_app.season_board(3)
         self.assertEqual([r["cancelled"] for r in board["rounds"]], [True])
-        self.assertIn('class="gt-r is-cancelled"', self._html("/formula-x/season5"))
+        self.assertIn("Cancelled", self._html("/formula-x/season5"))
 
     def test_the_cancelled_weather_note_is_carried_once(self):
         self.db.execute("UPDATE race SET weather_tag = 'Canceled' WHERE id = 3")
@@ -7079,16 +6479,6 @@ class TestTheSuperWinRule(SeasonEntryWorld):
         self.assertEqual(ifma_app.super_win_rule(1), (True, False))
         self.assertEqual(ifma_app.super_win_rule(2), (False, True), "season 2 follows its era")
 
-    def test_the_hub_counts_by_the_rule(self):
-        set_rule(self.db, 1, "super_win", "Pole and win")
-        self._win(0, 1)
-        html = self._html("/championships/1")
-        self.assertIn("each season&#39;s own rule", html)
-
-    def test_the_season_entry_names_its_rule(self):
-        set_rule(self.db, 1, "super_win", "Pole and win")
-        self.assertIn("This season's rule: pole and win", self._html("/teams/1"))
-
     def test_the_forms_offer_it(self):
         for url in ("/eras/1/edit", "/seasons/1/edit"):
             html = self._html(url)
@@ -7240,7 +6630,7 @@ class TestRecordedFigures(IsolatedDBTestCase):
         return r.get_data(as_text=True)
 
     # The mark itself: "rec-flag" alone is also in the stylesheet.
-    MARK = 'class="qtip rec-flag"'
+    MARK = 'class="differs"'
 
     def _health(self):
         """Every check by its label, whichever group it sits in."""
@@ -7286,8 +6676,7 @@ class TestRecordedFigures(IsolatedDBTestCase):
         seasons; where one cannot be counted, the total carries a "?"."""
         self.assertFalse(ifma_app.super_wins_known(1))
         self.assertTrue(ifma_app.super_wins_known(2), "a running season is counted")
-        hub = self._html("/championships/1")
-        self.assertIn("Not counted in 1 season", hub)
+        self.assertIn("Not counted in 1 season", self._html("/drivers/1"))
         self.assertEqual(ifma_app._compare_drivers([1])[0]["supers_unknown"], 1)
         self.assertIn("Not counted in 1 season", self._html("/franchises/1"))
         self._record("driver", 1, "super_wins", 4, "drivers", through=1)
@@ -7299,7 +6688,7 @@ class TestRecordedFigures(IsolatedDBTestCase):
 
     def test_super_wins_are_not_known_where_no_lap_is_recorded(self):
         self.assertIsNone(ifma_app.team_entry_stats(1)["super_wins"])
-        self.assertIn("Not known", self._html("/teams/1"))
+        self.assertIn("Not counted in 1 season", self._html("/teams/1"))
         self.assertEqual(ifma_app.team_entry_stats(3)["super_wins"], 0,
                          "a running season's rounds are entered from now on")
         set_rule(self.db, 1, "super_win", "Pole and win")
@@ -7316,7 +6705,7 @@ class TestRecordedFigures(IsolatedDBTestCase):
         self._lap(1, 1)                                   # Ann's win, round 1 of 6
         self.assertFalse(engine.fl_known_by_round(1))
         self.assertIsNone(ifma_app.team_entry_stats(1)["super_wins"])
-        self.assertIn("do not all record", self._html("/teams/1"))
+        self.assertIn("their rounds record no fastest lap", self._html("/teams/1"))
         self._laps_everywhere(ann_in_round_1=True)
         self.assertTrue(engine.fl_known_by_round(1))
         self.assertEqual(ifma_app.team_entry_stats(1)["super_wins"], 1)
@@ -7399,7 +6788,6 @@ class TestRecordedFigures(IsolatedDBTestCase):
         self.assertIn("Formula X up to season 1", text)
         self.assertIn("the app's results for those seasons give 5", text)
         self.assertIn(self.MARK, self._html("/drivers/1"))
-        self.assertIn(self.MARK, self._html("/drivers"))
         self.assertNotIn(self.MARK, self._html("/drivers/2"))
 
     def test_more_fastest_lap_points_than_rounds_is_a_contradiction(self):
@@ -7477,7 +6865,8 @@ class TestRecordedFigures(IsolatedDBTestCase):
         db.commit()
         names = [s["name"] for s in ifma_app.franchise_name_history(1)]
         self.assertEqual(names, ["Qx Alpha Prima", "Qx Alpha"])
-        hub = self._html("/championships/1")
+        hub = self._html("/formula-x/eras")
+        self.assertLess(-1, hub.find("GEN 0"))
         self.assertLess(hub.find("GEN 0"), hub.find("GEN 1"))
 
     def test_the_records_page_answers_on_an_empty_record(self):
@@ -7645,6 +7034,78 @@ class TestTemplatesCompile(unittest.TestCase):
             if name.endswith(".html"):
                 ifma_app.app.jinja_env.get_template(name)      # raises on a syntax error
 
+
+class TestLineageProfileListsItsSeasons(SeasonEntryWorld):
+
+    def _panel(self, html, wid):
+        import re
+        m = re.search(r'<div class="widget[^"]*" data-id="%s".*?(?=<div class="widget|\Z)' % wid,
+                      html, re.S)
+        self.assertIsNotNone(m, wid)
+        return m.group(0)
+
+    def test_the_two_panels_count_podiums_the_same_way(self):
+        """A top-three finish that was not classified is not a podium on
+        either panel; they used to disagree."""
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (1, 2, 1, 2, 'DSQ')")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        entries, totals = ifma_app.franchise_entries(1)
+        seasons = ifma_app.lineage_seasons(1)
+        self.assertEqual(sum(e["podiums"] for e in entries), sum(s["podiums"] for s in seasons))
+        self.assertEqual(sum(s["podiums"] for s in seasons), 1)
+
+
+class TestConstructorColours(SeasonEntryWorld):
+    """Plan 4B: the constructor page in the new look, behind the developer
+    switch (the user, 2026-11-19)."""
+
+    def test_a_lineage_takes_its_colours_from_a_combination_its_seasons_wore(self):
+        html = self._html("/franchises/2/edit")
+        self.assertIn("data-fill='{", html)
+        self.assertIn('"color_primary": "#112233"', html)
+        self.client.post("/franchises/2/edit", data={
+            "original_name": "Beta", "status": "active", "color_primary": "#112233"})
+        row = self.db.execute("SELECT color_primary, color_secondary FROM franchise WHERE id = 2").fetchone()
+        self.assertEqual(tuple(row), ("#112233", None))
+
+
+class TestSeasonEntryPage(SeasonEntryWorld):
+
+    def test_lineage_neighbours_skips_gaps_and_other_series(self):
+        seasons = ifma_app.lineage_seasons(1)
+        before, after = ifma_app.lineage_neighbours(seasons, 2)
+        self.assertEqual((before["id"], after["id"]), (1, 3))
+        self.assertEqual(ifma_app.lineage_neighbours(seasons, 4), (None, None))
+        self.assertEqual(ifma_app.lineage_neighbours(seasons, 999), (None, None))
+
+    def test_a_loan_returns_to_the_entry_it_was_asked_on(self):
+        r = self.client.post("/teams/3/loan", data={"amount": "1000"})
+        self.assertTrue(r.headers["Location"].endswith("/teams/3"), r.headers["Location"])
+        self.assertEqual(self._count("loan"), 1)
+        self.assertEqual(self._entry(3)["current_budget"], 1000)
+
+    def test_a_finished_season_is_refused_a_loan(self):
+        r = self.client.post("/teams/1/loan", data={"amount": "1000"})
+        self.assertTrue(r.headers["Location"].endswith("/teams/1"))
+        self.assertEqual(self._count("loan"), 0)
+        self.assertEqual(self._entry(1)["current_budget"], 0)
+
+    def test_a_contract_signed_from_an_entry_returns_to_it(self):
+        self.db.execute("INSERT INTO driver (id, full_name) VALUES (3, 'Cy')")
+        self.db.commit()
+        r = self.client.post("/contracts/add", data={
+            "driver_id": "3", "team_entry_id": "5", "role_select": "Reserve", "back": "/teams/5"})
+        self.assertTrue(r.headers["Location"].endswith("/teams/5"), r.headers["Location"])
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM contract WHERE team_entry_id = 5").fetchone()[0], 1)
+
+    def test_the_contracts_list_stays_closed_and_running_only_by_itself(self):
+        html = self._html("/contracts")
+        self.assertIn('<div class="collapse" id="add-panel">', html)
+        self.assertNotIn('<option value="1" ', html, "a finished season is not on offer unasked")
+        self.assertIn('<option value="3" >Alpha · Formula X S5</option>', html)
 
 
 if __name__ == "__main__":

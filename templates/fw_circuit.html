@@ -4,6 +4,7 @@
 {% block title %}{{ c.name }} · Forza World{% endblock %}
 {% block main %}
 <header class="head">
+  {{ m.edit(url_for('edit_circuit', cid=c.id)) }}
   <p class="crumb"><a href="{{ url_for('fw.circuits', slug=series.slug) }}">Circuits</a></p>
   <h1>{{ c.name }}</h1>
   <p class="lede">{% if c.circuit_type %}{{ c.circuit_type|capitalize }} circuit.{% endif %}

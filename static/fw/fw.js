@@ -105,9 +105,77 @@
     });
   }
 
+  /* ---- a form that deletes or cannot be undone asks first, in the app's own sheet ---- */
+  var ask = null;
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.matches || !form.matches("form[data-confirm]") || form.dataset.confirmed) return;
+    if (typeof HTMLDialogElement === "undefined") {
+      if (!window.confirm(form.dataset.confirm)) e.preventDefault();
+      return;
+    }
+    e.preventDefault();
+    if (!ask) {
+      ask = document.createElement("dialog");
+      ask.className = "ask";
+      ask.innerHTML = '<p></p><div class="acts"><button class="btn btn-quiet" value="no" type="button">Keep it</button><button class="btn btn-danger" value="yes" type="button">Yes</button></div>';
+      document.body.appendChild(ask);
+      ask.addEventListener("click", function (ev) {
+        var b = ev.target.closest("button");
+        if (!b) return;
+        var f = ask.form;
+        ask.close();
+        if (b.value === "yes" && f) { f.dataset.confirmed = "1"; f.requestSubmit ? f.requestSubmit(ask.submitter || undefined) : f.submit(); }
+      });
+    }
+    ask.form = form;
+    ask.submitter = e.submitter && e.submitter.name ? e.submitter : null;
+    ask.querySelector("p").textContent = form.dataset.confirm;
+    ask.querySelector('button[value="yes"]').textContent = form.dataset.confirmYes || "Yes, go ahead";
+    ask.showModal();
+  });
+
+  /* ---- a colour: the picker and the typed value are one field ---- */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-colour]"), function (box) {
+    var pick = box.querySelector('input[type="color"]'), text = box.querySelector('input[type="text"]');
+    if (!pick || !text) return;
+    pick.addEventListener("input", function () { text.value = pick.value; });
+    text.addEventListener("input", function () {
+      if (/^#[0-9a-fA-F]{6}$/.test(text.value.trim())) pick.value = text.value.trim();
+    });
+  });
+
+  /* ---- a list's own filter box: hides the rows that do not hold the words ---- */
+  // A livery already worn fills the three colour fields of its form.
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("button[data-fill]");
+    if (!b || !b.form) return;
+    var set = JSON.parse(b.dataset.fill);
+    Object.keys(set).forEach(function (name) {
+      var field = b.form.elements[name];
+      if (!field) return;
+      field.value = set[name];
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("input[data-filter]"), function (input) {
+    var rows = document.querySelectorAll(input.dataset.filter);
+    var count = document.querySelector(input.dataset.count || "#none");
+    input.addEventListener("input", function () {
+      var words = plain(input.value).split(/\s+/).filter(Boolean), shown = 0;
+      Array.prototype.forEach.call(rows, function (row) {
+        var hay = row._plain || (row._plain = plain(row.textContent));
+        var ok = words.every(function (w) { return hay.indexOf(w) >= 0; });
+        row.hidden = !ok;
+        if (ok) shown++;
+      });
+      if (count) count.textContent = shown;
+    });
+  });
+
   /* ---- keys: "/" finds, the arrows step to the season or round beside ---- */
   document.addEventListener("keydown", function (e) {
-    var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+    var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "/" && box) { e.preventDefault(); box.focus(); box.select(); return; }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {

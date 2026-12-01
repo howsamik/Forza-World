@@ -1,0 +1,61 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}constructors{% endblock %}
+{% block title %}Constructors · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.listhead('Constructors', 'A constructor is one team across every season it raced, under whatever names it used. What it was called and what it wore in one season belongs to that season\'s entry.') }}
+
+<details class="more add"{% if not franchises and not q %} open{% endif %}>
+  <summary>Add a constructor</summary>
+  <form class="panel form" method="post" action="{{ url_for('add_franchise') }}">
+    <div class="fgrid">
+      {{ f.text('original_name', 'Name', required=True, placeholder='Apex Racing') }}
+      {{ f.country('country', 'Country') }}
+      {{ f.select('status', 'Status', [('active', 'Active'), ('dormant', 'Dormant'), ('defunct', 'Defunct')], 'active') }}
+      <label class="f">{{ f.lab('Took over from') }}
+        <select class="in" name="parent_franchise_id"><option value="">Nobody, it is a new team</option>
+          {% for o in franchises %}<option value="{{ o.id }}">{{ o.original_name }}</option>{% endfor %}</select>
+        <span class="f-h">Only for a buyout or a takeover. A new name is not a new team.</span></label>
+    </div>
+    <div class="form-bar plain"><button class="btn" type="submit">Add the constructor</button></div>
+  </form>
+</details>
+
+<section class="panel" aria-labelledby="h-list">
+  <div class="panel-head"><h2 id="h-list">{{ 'On the grid now' if grid else 'Every constructor' }}</h2>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Which constructors">
+        <a href="{{ url_for('list_franchises') }}"{% if not grid %} class="on" aria-current="true"{% endif %}>All</a>
+        <a href="{{ url_for('list_franchises', grid=1) }}"{% if grid %} class="on" aria-current="true"{% endif %}>On the grid now</a>
+      </div>
+      {{ f.find('a constructor', franchises|length) }}
+    </div>
+  </div>
+  {% if nat or q %}<p class="note-line">Showing only {% if nat %}constructors from {{ COUNTRIES.get(nat, nat|upper) }}{% endif %}{% if nat and q %}, {% endif %}{% if q %}matches for "{{ q }}"{% endif %}. <a href="{{ url_for('list_franchises') }}">Show every constructor</a></p>{% endif %}
+  {% if franchises %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Constructor</th><th>Raced in</th><th>Took over from</th><th>Status</th><th class="num">Seasons</th><th><span class="vh">Open</span></th></tr></thead>
+    <tbody id="rows">
+      {% for fr in franchises %}
+      {% set rc = raced.get(fr.id, {}) %}
+      <tr>
+        <td>{{ m.flag(fr.country, 16) }} <a class="row-a" href="{{ url_for('edit_franchise', fid=fr.id) }}">{{ fr.original_name }}</a>
+          {% if via.get(fr.id) %}<span class="sub">{{ via[fr.id] }}</span>{% endif %}
+          <span class="vh">{{ rc.get('names', [])|join(' ') }} {{ (fr.engines or '')|replace(',', ' ') }} {{ COUNTRIES.get(fr.country or '', '') }}</span></td>
+        <td class="sub">{% for sp in rc.get('spans', []) %}{{ sp.champ }} {{ sp.first }}{% if sp.last != sp.first %} to {{ sp.last }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}Never entered{% endfor %}</td>
+        <td class="sub">{{ fr.parent_name or '' }}</td>
+        <td>{{ f.state(fr.status) }}</td>
+        <td class="num">{{ fr.entries }}</td>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('franchise_profile', fid=fr.id) }}">Page</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">{% if grid %}No constructor is entered in a running season.{% else %}No constructor yet. Add the first one above.{% endif %}</p>
+  {% endif %}
+</section>
+{% endblock %}

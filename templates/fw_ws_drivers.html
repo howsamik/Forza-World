@@ -1,0 +1,61 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}drivers{% endblock %}
+{% block title %}Drivers · Workshop · Forza World{% endblock %}
+{% block main %}
+{{ f.listhead('Drivers', 'Everyone who has held a seat, or may. A driver races for a team through a contract, signed on the team\'s season entry.') }}
+
+<details class="more add"{% if not drivers and not q %} open{% endif %}>
+  <summary>Add a driver</summary>
+  <form class="panel form" method="post" action="{{ url_for('add_driver') }}">
+    <div class="fgrid">
+      {{ f.text('full_name', 'Full name', required=True, placeholder='Ada Novak') }}
+      {{ f.country('nationality', 'Nationality') }}
+      {{ f.select('status', 'Status', [('active', 'Active'), ('benched', 'Benched'), ('retired', 'Retired')], 'active') }}
+      {{ f.number('preferred_number', 'Race number', hint='The number they carry unless a contract gives another.', attrs='min="0" max="999"') }}
+      {% if money_on() %}{{ f.number('base_value', 'Value', 1500000, attrs='step="1000"') }}{% endif %}
+    </div>
+    <div class="form-bar plain"><button class="btn" type="submit">Add the driver</button></div>
+  </form>
+</details>
+
+<section class="panel" aria-labelledby="h-list">
+  <div class="panel-head"><h2 id="h-list">Every driver</h2>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Order">
+        {% for key, text in (('custom', 'As entered'), ('name', 'By name'), ('number', 'By number'), ('nat', 'By country')) %}
+        <a href="{{ url_for('list_drivers', sort=key, nat=nat, q=q or none) }}"{% if sort == key or (key == 'custom' and sort == 'champs') %} class="on" aria-current="true"{% endif %}>{{ text }}</a>
+        {% endfor %}
+      </div>
+      {{ f.find('a driver', drivers|length) }}
+    </div>
+  </div>
+  {% if nat or q %}<p class="note-line">Showing only {% if nat %}drivers from {{ COUNTRIES.get(nat, nat|upper) }}{% endif %}{% if nat and q %}, {% endif %}{% if q %}matches for "{{ q }}"{% endif %}. <a href="{{ url_for('list_drivers', sort=sort) }}">Show every driver</a></p>{% endif %}
+  {% if drivers %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th class="pos">No.</th><th>Driver</th><th>Status</th><th class="num">Starts</th><th class="num">Wins</th><th class="num">Podiums</th>{% if money_on() %}<th class="num">Value</th>{% endif %}<th><span class="vh">Open</span></th></tr></thead>
+    <tbody id="rows">
+      {% for d in drivers %}
+      <tr id="d{{ d.id }}">
+        <td class="pos">{{ d.preferred_number if d.preferred_number is not none else '' }}{% if d.id in conflicts %}<span class="differs" title="Shares number {{ conflicts[d.id]|sort|join(', ') }} with another driver in one season" aria-label="Number shared in one season">!</span>{% endif %}</td>
+        <td>{{ m.flag(d.nationality, 16) }} <a class="row-a" href="{{ url_for('edit_driver', did=d.id, back=here) }}">{{ d.full_name }}</a>
+          {{ m.flagmark(record_flag('driver', d.id, 'wins', 'podiums', 'retirements', 'fastest_laps', 'super_wins')) }}
+          <span class="vh">{{ COUNTRIES.get(d.nationality or '', '') }}</span></td>
+        <td>{{ f.state(d.status) }}</td>
+        <td class="num">{{ d.stat_races or 0 }}</td>
+        <td class="num">{{ d.stat_wins or 0 }}</td>
+        <td class="num">{{ d.stat_podiums or 0 }}</td>
+        {% if money_on() %}<td class="num">{{ d.base_value|money }}</td>{% endif %}
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('driver_profile', did=d.id) }}">Page</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">No driver yet. Add the first one above.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% set p = v.p %}
+{% block title %}{{ p.full_name }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  {{ m.edit(url_for('edit_staff', sid=p.id)) }}
+  <p class="crumb"><a href="{{ url_for('fw.staff', slug=series.slug) }}">Staff</a></p>
+  <h1>{{ p.full_name }}</h1>
+  <p class="lede">{{ m.flag(p.nationality, 18) }}{{ v.role }}{% if p.status %}, {{ p.status }}{% endif %}. Standing: <b>{{ v.tier }}</b>.
+    {% if v.record.seasons %}In post for <b>{{ m.plural(v.record.seasons, 'season') }}</b>:
+    {{ m.plural(v.record.wcc, "constructors' title") }}, {{ m.plural(v.record.wdc, "drivers' title") }}, {{ m.plural(v.record.wins, 'win') }}, {{ m.plural(v.record.podiums, 'podium') }}.{% endif %}
+    {% if v.founded %}Founded <a href="{{ url_for('fw.constructor', slug=series.slug, fid=v.founded.id) }}">{{ v.founded.original_name }}</a>.{% endif %}</p>
+  {% if p.achievements %}<p class="lede">{{ p.achievements }}</p>{% endif %}
+</header>
+<div class="cols">
+  {% if v.rows %}
+  <section class="panel" aria-labelledby="h-sea">
+    <div class="panel-head"><h2 id="h-sea">Seasons in post</h2></div>
+    <table class="t">
+      <thead><tr><th>Season</th><th>Team</th><th class="num">Place</th><th>Titles</th><th class="num">Wins</th><th class="num">Podiums</th></tr></thead>
+      <tbody>
+        {% for r in v.rows %}
+        <tr><td>{{ m.seasonlink(r.series, r.season) }}</td><td>{{ m.team(r.te, r.series.slug) }}</td>
+            <td class="num">{{ m.medalpos(r.rank, r.champ) }}</td>
+            <td class="sub">{% if r.champ and r.wdc %}Both{% elif r.champ %}Constructors'{% elif r.wdc %}Drivers'{% endif %}</td>
+            <td class="num">{{ r.wins or '' }}</td><td class="num">{{ r.podiums or '' }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+  {% if v.posts %}
+  <section class="panel" aria-labelledby="h-posts">
+    <div class="panel-head"><h2 id="h-posts">Posts</h2></div>
+    <table class="t">
+      <thead><tr><th>Team</th><th>Post</th><th>From</th><th>To</th></tr></thead>
+      <tbody>
+        {% for a in v.posts %}
+        <tr><td>{{ m.chip(a.paint) }}<a class="who" href="{{ url_for('fw.constructor', slug=series.slug, fid=a.franchise_id) }}">{{ a.team }}</a></td>
+            <td class="sub">{{ a.role }}</td><td class="sub">{{ a.y_from or '' }}</td><td class="sub">{{ a.y_to or 'today' }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+</div>
+<p class="note"><a class="crumb" href="{{ url_for('edit_staff', sid=p.id) }}">Edit this person</a></p>
+{% endblock %}

@@ -38,7 +38,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCES = ["app.py", "engine.py", "database.py", "codex.py", "showcars.py", "check.py",
-           "import_recorded.py", "fw_data.py", "fw_views.py",
+           "import_recorded.py", "fw_data.py", "fw_views.py", "fw_work.py",
            "test_rules.py", "checks"]
 
 

@@ -1,29 +1,29 @@
 """Forza World 2.0: the pages. A Flask blueprint (a bundle of routes that the
-app in app.py plugs in), mounted under /fw while it is built.
+app in app.py plugs in), at the root of the site since 2026-12-01.
 
-The idea of the new front, in one line: you are always inside one racing
-series, and every season of it is one click away. What each page shows is
-gathered in fw_data.py; how it looks is static/fw/fw.css.
+The idea of the front, in one line: you are always inside one racing series,
+and every season of it is one click away. What each page shows is gathered
+in fw_data.py; how it looks is static/fw/fw.css.
 
-Nothing here writes to the database. Editing stays in the 1.6 pages until
-it is rebuilt, and each page here links to the 1.6 form that edits it.
+The reading pages here write nothing. The Workshop pages (fw_work.py) hold
+the forms; what a form saves is still decided by the handlers in app.py.
 """
-from flask import Blueprint, abort, jsonify, render_template, request, url_for
+from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 
 import fw_data as data
 
-bp = Blueprint("fw", __name__, url_prefix="/fw")
+bp = Blueprint("fw", __name__)
 
 SORTS = ("debut", "titles", "wins", "name")
 
 
-@bp.context_processor
+@bp.app_context_processor
 def chrome():
-    """What the bar at the top needs on every page."""
+    """What the bar at the top needs on every page of the app."""
     theme = request.cookies.get("fw_theme")
     return {"all_series": data.all_series(),
             "theme": theme if theme in ("day", "night") else "",
-            "ink_on": data.ink_on}
+            "ink_on": data.ink_on, "fwd": data}
 
 
 def _series(slug):
@@ -38,6 +38,28 @@ def _sort():
     return v if v in SORTS else "debut"
 
 
+def address_of(kind, ident):
+    """The page in this front for an address of the 1.6 app, which named a
+    thing by its id alone. Used by the forwards left in app.py."""
+    if kind == "entry":
+        s, fid = data.entry_address(ident)
+        return url_for("fw.constructor", slug=s["slug"], fid=fid) if s else url_for("fw.home")
+    s = data.home_series(kind if kind != "compare" else "series", ident)
+    if s is None:
+        s = (data.all_series() or [None])[0]
+    if s is None:
+        return url_for("fw.home")
+    if kind == "series":
+        return url_for("fw.series", slug=s["slug"])
+    if kind == "compare":
+        return url_for("fw.compare", slug=s["slug"], **request.args)
+    endpoint, key = {"driver": ("fw.driver", "did"), "constructor": ("fw.constructor", "fid"),
+                     "engine": ("fw.engine", "mid"), "staff": ("fw.person", "sid"),
+                     "circuit": ("fw.circuit", "cid")}[kind]
+    return url_for(endpoint, slug=s["slug"], **{key: ident})
+
+
+# ---------------------------------------------------------------- the world
 @bp.route("/")
 def home():
     cards = []
@@ -55,6 +77,17 @@ def search_json():
     return jsonify(data.search_index(url_for))
 
 
+@bp.route("/timeline")
+def timeline():
+    return render_template("fw_timeline.html", v=data.timeline_view(), tab="timeline")
+
+
+@bp.route("/glossary")
+def glossary():
+    return render_template("fw_glossary.html", groups=data.GLOSSARY, tab="glossary")
+
+
+# --------------------------------------------------------------- one series
 @bp.route("/<slug>/")
 def series(slug):
     s = _series(slug)
@@ -69,7 +102,8 @@ def season(slug, n):
     v = data.season_view(s, n)
     if v is None:
         abort(404)
-    return render_template("fw_season.html", series=s, tab="season", v=v, se=v["season"])
+    return render_template("fw_season.html", series=s, tab="season", v=v, se=v["season"],
+                           rules=data.season_rules(v["season"]))
 
 
 @bp.route("/<slug>/season/<int:n>/round/<int:rnd>")
@@ -100,8 +134,8 @@ def driver(slug, did):
 @bp.route("/<slug>/constructors")
 def constructors(slug):
     s = _series(slug)
-    return render_template("fw_constructors.html", series=s, tab="constructors", sort=_sort(),
-                           grid=data.constructor_grid(s, _sort()))
+    return render_template("fw_constructors.html", series=s, tab="constructors", sub="constructors",
+                           sort=_sort(), grid=data.constructor_grid(s, _sort()))
 
 
 @bp.route("/<slug>/constructors/<int:fid>")
@@ -111,6 +145,38 @@ def constructor(slug, fid):
     if v is None:
         abort(404)
     return render_template("fw_constructor.html", series=s, tab="constructors", v=v)
+
+
+@bp.route("/<slug>/engines")
+def engines(slug):
+    s = _series(slug)
+    return render_template("fw_engines.html", series=s, tab="constructors", sub="engines",
+                           rows=data.engines_list(s))
+
+
+@bp.route("/<slug>/engines/<int:mid>")
+def engine(slug, mid):
+    s = _series(slug)
+    v = data.engine_view(s, mid)
+    if v is None:
+        abort(404)
+    return render_template("fw_engine.html", series=s, tab="constructors", v=v)
+
+
+@bp.route("/<slug>/staff")
+def staff(slug):
+    s = _series(slug)
+    return render_template("fw_staff.html", series=s, tab="constructors", sub="staff",
+                           rows=data.staff_list(s))
+
+
+@bp.route("/<slug>/staff/<int:sid>")
+def person(slug, sid):
+    s = _series(slug)
+    v = data.staff_view(sid)
+    if v is None:
+        abort(404)
+    return render_template("fw_person.html", series=s, tab="constructors", v=v)
 
 
 @bp.route("/<slug>/circuits")
@@ -129,15 +195,38 @@ def circuit(slug, cid):
     return render_template("fw_circuit.html", series=s, tab="circuits", v=v)
 
 
+@bp.route("/<slug>/eras")
+def eras(slug):
+    s = _series(slug)
+    return render_template("fw_eras.html", series=s, tab="overview", eras=data.eras_view(s))
+
+
 @bp.route("/<slug>/records")
 def records(slug):
     s = _series(slug)
-    return render_template("fw_records.html", series=s, tab="records",
+    return render_template("fw_records.html", series=s, tab="records", sub="records",
                            leaders=data.leaders(s, 10), bests=data.season_records(s))
+
+
+@bp.route("/<slug>/compare")
+def compare(slug):
+    s = _series(slug)
+    kind = "constructors" if request.args.get("kind") == "constructors" else "drivers"
+    v = data.compare_view(s, kind, request.args.get("a", type=int), request.args.get("b", type=int))
+    return render_template("fw_compare.html", series=s, tab="records", sub="compare", v=v)
 
 
 @bp.route("/<slug>/news")
 def news(slug):
     s = _series(slug)
-    seasons, loose = data.news_view(s)
-    return render_template("fw_news.html", series=s, tab="news", seasons=seasons, loose=loose)
+    paper = request.args.get("paper", type=int)
+    seasons, loose = data.news_view(s, paper)
+    return render_template("fw_news.html", series=s, tab="news", seasons=seasons, loose=loose,
+                           papers=data.papers(s), paper=paper)
+
+
+@bp.route("/fw/")
+@bp.route("/fw/<path:rest>")
+def preview_address(rest=""):
+    """The address the preview of 2026-11-30 lived at, forwarded."""
+    return redirect("/" + rest)

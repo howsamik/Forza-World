@@ -1,0 +1,16 @@
+{% extends "fw_base.html" %}
+{# A wrong address, an address that only takes a form, or a crash: said in
+   the app's own frame, with the ways back. #}
+{% block title %}{{ title }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  <p class="crumb">{{ code }}</p>
+  <h1>{{ title }}</h1>
+  <p class="lede">{{ text }}</p>
+</header>
+<p class="acts">
+  <a class="btn" href="{{ url_for('fw.home') }}">Go to the front page</a>
+  <a class="btn btn-quiet" href="{{ url_for('fw.timeline') }}">Timeline</a>
+  <a class="btn btn-quiet" href="{{ url_for('fw.workshop') }}">Workshop</a>
+</p>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% set k = v.maker %}
+{% block title %}{{ k.name }} · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  {{ m.edit(url_for('edit_manufacturer', mid=k.id)) }}
+  <p class="crumb"><a href="{{ url_for('fw.engines', slug=series.slug) }}">Engine makers</a></p>
+  <h1>{{ k.name }}</h1>
+  <p class="lede">{{ m.flag(k.country, 18) }}Engine maker.
+    {% if v.m %}In {{ series.name }} it powered <b>{{ m.plural(v.m.supplied, 'entry', 'entries') }}</b> of {{ m.plural(v.m.teams|length, 'constructor') }}:
+    <b>{{ m.plural(v.m.wins, 'win') }}</b>, {{ m.plural(v.m.podiums, 'podium') }}{% if v.m.titles %}, <b>{{ m.plural(v.m.titles, "constructors' title") }}</b>{% endif %}{% if v.m.driver_titles %}, {{ m.plural(v.m.driver_titles, "drivers' title") }}{% endif %}.
+    {% else %}It powered no car in {{ series.name }}.{% endif %}
+    {% for s in v.others %}<a class="crumb" href="{{ url_for('fw.engine', slug=s.slug, mid=k.id) }}">Its seasons in {{ s.name }}</a>{% endfor %}</p>
+</header>
+{% if v.seasons %}
+<section class="panel" aria-labelledby="h-sup">
+  <div class="panel-head"><h2 id="h-sup">Season by season</h2></div>
+  <table class="t">
+    <thead><tr><th style="width:92px">Season</th><th>Powered</th></tr></thead>
+    <tbody>
+      {% for se, teams in v.seasons %}
+      <tr>
+        <td><a class="slink" href="{{ url_for('fw.season', slug=series.slug, n=se.n) }}">Season {{ se.n }}</a></td>
+        <td class="wrap-ok">{% for x in teams|sort(attribute='rank') %}<span class="seat">{% if x.rank %}{{ m.medalpos(x.rank, x.champ) }}{% endif %}{{ m.team(x.te, series.slug) }}{% if x.te.engine %}<span class="sub">{{ x.te.engine }}</span>{% endif %}</span>{% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+<p class="note"><a class="crumb" href="{{ url_for('edit_manufacturer', mid=k.id) }}">Edit this engine maker</a></p>
+{% endblock %}

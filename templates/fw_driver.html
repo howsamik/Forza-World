@@ -4,6 +4,7 @@
 {% block title %}{{ d.full_name }} · Forza World{% endblock %}
 {% block main %}
 <header class="head">
+  {{ m.edit(url_for('edit_driver', did=d.id, back=request.path)) }}
   <p class="crumb"><a href="{{ url_for('fw.drivers', slug=series.slug) }}">Drivers</a></p>
   <div class="head-row">
     {% if d.preferred_number is not none or v.rows %}{{ m.plate(v.paint, d.preferred_number if d.preferred_number is not none else (v.rows[-1].no if v.rows else ''), 'plate-big') }}{% endif %}
@@ -12,7 +13,7 @@
   <p class="lede">{{ m.flag(d.nationality, 18) }}{{ (d.status or '')|capitalize }}.
     {% if v.all.starts %}<b>{{ m.plural(v.all.starts, 'start') }}</b> over {{ m.plural(v.all.seasons, 'season') }}:
     <b>{{ m.plural(v.all.wins, 'win') }}</b>, {{ m.plural(v.all.podiums, 'podium') }}{% if v.all.titles %}, <b>{{ m.plural(v.all.titles, 'title') }}</b>{% endif %}{% if v.all.dnf %}, {{ m.plural(v.all.dnf, 'retirement') }}{% endif %}.
-    {% else %}No race on record.{% endif %}</p>
+    {% else %}No race on record.{% endif %} {{ m.extras(fwd.extra_figures('driver', d.id)) }} {{ m.flagmark(v.flag) }}</p>
   {% if v.teams %}
   <div class="champs">
     <div><span class="label">Drove for</span>
@@ -52,6 +53,25 @@
 {% endmacro %}
 {% for t in v.totals if t.series.id == series.id %}{{ career(t) }}{% endfor %}
 {% for t in v.totals if t.series.id != series.id %}{{ career(t) }}{% endfor %}
+{% if v.licence %}
+<section class="panel" aria-labelledby="h-lic">
+  <div class="panel-head"><h2 id="h-lic">Super Licence</h2><span class="dim">{{ v.licence_total|round|int }} points earned</span></div>
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Season</th><th>Class</th><th class="num">Place</th><th class="num">From results</th><th class="num">For the final place</th><th class="num">Points</th></tr></thead>
+    <tbody>
+      {% for r in v.licence %}
+      <tr><td>{{ m.seasonlink(r.series, r.season) }}</td><td class="sub">{{ r.cls }}</td>
+          <td class="num">{{ r.rank or '' }}</td><td class="num">{{ r.race|round|int or '' }}</td>
+          <td class="num">{% if r.done %}{{ r.bonus|round|int or '' }}{% else %}<span class="sub">running</span>{% endif %}</td>
+          <td class="pts">{{ r.total|round|int }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="note">Licence points are earned for every result and for a finished season's final place. They gate entry to the higher leagues.</p>
+</section>
+{% endif %}
 {% if v.rows %}
 <div class="key">
   <span><i class="rc rc-p1">1</i><i class="rc rc-p2">2</i><i class="rc rc-p3">3</i> Podium</span>
@@ -62,5 +82,5 @@
   <span>An empty square is a round with no result on record for this driver.</span>
 </div>
 {% endif %}
-<p class="note"><a class="crumb" href="/drivers/{{ d.id }}/edit">Edit this driver in the workshop</a></p>
+<p class="note"><a class="crumb" href="{{ url_for('edit_driver', did=d.id) }}">Edit this driver</a></p>
 {% endblock %}

@@ -1,0 +1,28 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}drivers{% endblock %}
+{% block title %}Edit {{ driver.full_name }} · Workshop · Forza World{% endblock %}
+{% set away = back or url_for('list_drivers') %}
+{% block main %}
+{{ f.head(driver.full_name, url_for('list_drivers'), 'Drivers') }}
+
+<form class="form" method="post" action="{{ url_for('edit_driver', did=driver.id) }}">
+  <input type="hidden" name="back" value="{{ back or '' }}">
+  <section class="panel" aria-labelledby="h-who">
+    <div class="panel-head"><h2 id="h-who">The driver</h2><a class="crumb" href="{{ url_for('driver_profile', did=driver.id) }}">Open their page</a></div>
+    <div class="fgrid">
+      {{ f.text('full_name', 'Full name', driver.full_name, required=True) }}
+      {{ f.country('nationality', 'Nationality', driver.nationality) }}
+      <label class="f">{{ f.lab('Status') }}
+        <select class="in" name="status">{% for s in DRIVER_STATUSES %}<option value="{{ s }}"{% if s == driver.status %} selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}</select></label>
+      {{ f.number('preferred_number', 'Race number', driver.preferred_number, 'A contract can give another number for one season. Two drivers on one number in a season are marked on the list.', attrs='min="0" max="999"') }}
+      {{ f.text('slp_tier', 'Licence class', driver.slp_tier, 'Leave empty to have it worked out from licence points.') }}
+      {{ f.money('base_value', 'Value', driver.base_value, 'The floor is 1.5M. Below it, the team tops it up when a season ends.') }}
+    </div>
+  </section>
+  {{ f.bar('Save ' ~ driver.full_name, away) }}
+</form>
+
+{{ f.remove(url_for('delete_driver', did=driver.id), 'Delete this driver', 'Delete ' ~ driver.full_name ~ '? This cannot be undone.',
+            'Only a driver with no contract and no result can be deleted.') }}
+{% endblock %}

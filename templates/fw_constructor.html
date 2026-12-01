@@ -5,6 +5,7 @@
 {% block title %}{{ f.original_name }} · Forza World{% endblock %}
 {% block main %}
 <header class="head">
+  {{ m.edit(url_for('edit_franchise', fid=f.id)) }}
   <div class="np-big" style="--c:{{ p.cp if p else '#8a929c' }};--i:{{ p.ink if p else '#000000' }};--s:{{ (p.cs or p.cp) if p else '#8a929c' }};--a:{{ (p.ca or p.cs or p.cp) if p else '#8a929c' }}">
     <p class="crumb"><a href="{{ url_for('fw.constructors', slug=series.slug) }}">Constructors</a></p>
     <h1{% if f.status != 'active' %} class="gone"{% endif %}>{{ f.original_name }}</h1>
@@ -12,6 +13,7 @@
   <p class="lede">{{ m.flag(f.country, 18) }}{{ {'active': 'On the grid', 'defunct': 'No longer racing', 'dormant': 'Not racing at present'}.get(f.status, (f.status or '')|capitalize) }}.
     {% if v.rows %}<b>{{ m.plural(v.all.seasons, 'season') }}</b>:
     <b>{{ m.plural(v.all.wins, 'win') }}</b>, {{ m.plural(v.all.podiums, 'podium') }}{% if v.all.titles %}, <b>{{ m.plural(v.all.titles, "constructors' title") }}</b>{% endif %}{% if v.all.driver_titles %}, {{ m.plural(v.all.driver_titles, "drivers' title") }}{% endif %}.{% endif %}
+    {{ m.extras(fwd.extra_figures('constructor', f.id)) }}
     {% if v.parent %}Took over from <a href="{{ url_for('fw.constructor', slug=series.slug, fid=v.parent.id) }}">{{ v.parent.original_name }}</a>.{% endif %}
     {% for h in v.heirs %}Its garage went on as <a href="{{ url_for('fw.constructor', slug=series.slug, fid=h.id) }}">{{ h.original_name }}</a>.{% endfor %}
   </p>
@@ -44,7 +46,7 @@
         <td class="num">{{ m.medalpos(r.rank, r.champ) }}</td>
         <td class="num">{{ r.wins or '' }}</td>
         <td class="num">{{ r.podiums or '' }}</td>
-        <td class="pts">{% if r.points is not none %}{{ r.points }}{% endif %}</td>
+        <td class="pts">{% if r.points is not none %}{{ r.points }}{% endif %} {{ m.flagmark(r.flag) }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -71,7 +73,7 @@
       <tbody>
         {% for s in v.staff %}
         <tr><td class="sub">{{ {'ceo': 'CEO', 'engineer': 'Technical Director'}.get((s.role or '')|lower, (s.role or '')|capitalize) }}</td>
-            <td>{{ m.flag(s.nat, 15) }}<span class="who">{{ s.name }}</span></td>
+            <td>{{ m.flag(s.nat, 15) }}<a class="who" href="{{ url_for('fw.person', slug=series.slug, sid=s.sid) }}">{{ s.name }}</a></td>
             <td class="sub">{{ s.y_from or '' }}</td><td class="sub">{{ s.y_to or 'today' }}</td></tr>
         {% endfor %}
       </tbody>
@@ -80,5 +82,5 @@
   {% endif %}
 </div>
 {% endif %}
-<p class="note"><a class="crumb" href="/franchises/{{ f.id }}/edit">Edit this constructor in the workshop</a></p>
+<p class="note"><a class="crumb" href="{{ url_for('edit_franchise', fid=f.id) }}">Edit this constructor</a></p>
 {% endblock %}

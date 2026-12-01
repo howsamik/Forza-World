@@ -1,0 +1,46 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}Timeline · Forza World{% endblock %}
+{% block main %}
+<header class="head">
+  <h1>Timeline</h1>
+  <p class="lede">Both series against the years of the world. A column is one year; each series shows its eras, its seasons and who took the two titles, in the colours of the winning team.</p>
+</header>
+<section class="panel">
+  <div class="scroll">
+  <div class="tl" style="--n: {{ v.years|length }}">
+    <div class="tl-row tl-years">
+      <span class="tl-lab">Year</span>
+      {% for y in v.years %}<span class="tl-y" title="{{ y.name }}">{{ (y.name or '')|replace('Year ', '') }}</span>{% endfor %}
+    </div>
+    {% for lane in v.lanes %}
+    {% set s = lane.series %}
+    <div class="tl-row tl-title" style="--c: {{ s.colour }}; --i: {{ s.ink }}">
+      <a class="tl-series" href="{{ url_for('fw.series', slug=s.slug) }}">{{ m.sbadge(s) }}{{ s.name }}</a>
+    </div>
+    <div class="tl-row">
+      <span class="tl-lab">Era</span>
+      {% for e in lane.eras %}<a class="tl-era" style="grid-column: {{ e.from + 2 }} / {{ e.to + 3 }}" href="{{ url_for('fw.eras', slug=s.slug) }}" title="{{ e.name }}, seasons {{ e.first }} to {{ e.last }}"><span>{{ e.name }}</span></a>{% endfor %}
+    </div>
+    <div class="tl-row">
+      <span class="tl-lab">Season</span>
+      {% for r in lane.cells %}{% if r %}<a class="sn{% if not r.season.done %} open{% endif %}" style="grid-column: {{ loop.index + 1 }}" href="{{ url_for('fw.season', slug=s.slug, n=r.season.n) }}">{{ r.season.n }}</a>{% endif %}{% endfor %}
+    </div>
+    <div class="tl-row">
+      <span class="tl-lab">Constructors</span>
+      {% for r in lane.cells %}{% if r and r.wcc %}<a class="hc" style="grid-column: {{ loop.index + 1 }};--c:{{ r.wcc.cp }};--i:{{ r.wcc.ink }};--s:{{ r.wcc.cs or r.wcc.cp }}" href="{{ url_for('fw.constructor', slug=s.slug, fid=r.wcc.franchise_id) }}" title="{{ s.name }} season {{ r.season.n }}: {{ r.wcc.name }}"></a>{% endif %}{% endfor %}
+    </div>
+    <div class="tl-row">
+      <span class="tl-lab">Drivers</span>
+      {% for r in lane.cells %}{% if r and r.wdc %}<a class="hc" style="grid-column: {{ loop.index + 1 }};--c:{{ r.wdc_te.cp }};--i:{{ r.wdc_te.ink }};--s:{{ r.wdc_te.cs or r.wdc_te.cp }}" href="{{ url_for('fw.driver', slug=s.slug, did=r.wdc.id) }}" title="{{ s.name }} season {{ r.season.n }}: {{ r.wdc.full_name }}, {{ r.wdc_te.name }}"><b>{{ r.no if r.no is not none else '' }}</b></a>{% endif %}{% endfor %}
+    </div>
+    <div class="tl-row tl-names">
+      <span class="tl-lab">Champion</span>
+      {% for r in lane.cells %}{% if r and r.wdc %}<a class="tl-name" style="grid-column: {{ loop.index + 1 }}" href="{{ url_for('fw.driver', slug=s.slug, did=r.wdc.id) }}">{{ r.wdc.full_name }}</a>{% endif %}{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  </div>
+  <p class="note">The number in a drivers' cell is the champion's car. A season number in a ring is still running.</p>
+</section>
+{% endblock %}

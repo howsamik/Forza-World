@@ -1,0 +1,31 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% block wspart %}staff{% endblock %}
+{% block title %}Edit a post of {{ person.full_name }} · Workshop · Forza World{% endblock %}
+{% set known = (appt.role or '')|lower in STAFF_ROLES %}
+{% block main %}
+{{ f.head('A post of ' ~ person.full_name, url_for('edit_staff', sid=person.id) ~ '#posts', person.full_name) }}
+<form class="form" method="post">
+  <section class="panel">
+    <div class="fgrid">
+      <label class="f">{{ f.lab('Team', True) }}
+        <select class="in" name="franchise_id" required>
+          {% for fr in franchises %}<option value="{{ fr.id }}"{% if appt.franchise_id|string == fr.id|string %} selected{% endif %}>{{ fr.original_name }}</option>{% endfor %}
+        </select></label>
+      <label class="f">{{ f.lab('Role at this team') }}
+        <select class="in" name="role_select">
+          <option value=""{% if not appt.role %} selected{% endif %}>The same as their profile ({{ person.role|role }})</option>
+          {% for r in STAFF_ROLES %}<option value="{{ r }}"{% if (appt.role or '')|lower == r %} selected{% endif %}>{{ r|role }}</option>{% endfor %}
+          <option value="__custom"{% if appt.role and not known %} selected{% endif %}>Another role</option>
+        </select></label>
+      {{ f.text('role_custom', 'The other role', '' if known else (appt.role or ''), placeholder='Technical Director') }}
+      {{ f.year('start_year_id', 'From', years, appt.start_year_id, True, 'Choose a year') }}
+      {{ f.quarter('start_quarter', 'Quarter', appt.start_quarter or 1) }}
+      {{ f.year('end_year_id', 'To', years, appt.end_year_id, False, 'Still in post') }}
+      {{ f.quarter('end_quarter', 'Quarter', appt.end_quarter or 4) }}
+    </div>
+  </section>
+  {{ f.bar('Save post', url_for('edit_staff', sid=person.id) ~ '#posts') }}
+</form>
+{{ f.remove(url_for('delete_appointment', aid=appt.id), 'Delete this post', 'Remove this post? It is deleted, not ended: to close a post that happened, give it an end.') }}
+{% endblock %}

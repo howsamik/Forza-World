@@ -1,0 +1,69 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}Compare · {{ series.name }} · Forza World{% endblock %}
+{% block main %}
+{% set drivers = v.kind == 'drivers' %}
+<header class="head">
+  <h1>Records</h1>
+  {{ m.recordtabs(series, 'compare') }}
+  <form class="pickers" method="get" action="{{ url_for('fw.compare', slug=series.slug) }}">
+    <nav class="seg" aria-label="What to compare">
+      <a class="{% if drivers %}on{% endif %}" href="{{ url_for('fw.compare', slug=series.slug) }}">Drivers</a>
+      <a class="{% if not drivers %}on{% endif %}" href="{{ url_for('fw.compare', slug=series.slug, kind='constructors') }}">Constructors</a>
+    </nav>
+    {% if not drivers %}<input type="hidden" name="kind" value="constructors">{% endif %}
+    <label class="vh" for="pick-a">First</label>
+    <select id="pick-a" name="a" class="in">
+      <option value="">Choose the first</option>
+      {% for r in v.picks %}<option value="{{ r.id }}"{% if v.a and v.a.id == r.id %} selected{% endif %}>{{ r.name }}</option>{% endfor %}
+    </select>
+    <span class="dim">against</span>
+    <label class="vh" for="pick-b">Second</label>
+    <select id="pick-b" name="b" class="in">
+      <option value="">Choose the second</option>
+      {% for r in v.picks %}<option value="{{ r.id }}"{% if v.b and v.b.id == r.id %} selected{% endif %}>{{ r.name }}</option>{% endfor %}
+    </select>
+    <button class="btn" type="submit">Compare</button>
+  </form>
+</header>
+
+{% if v.a and v.b and v.a.id != v.b.id %}
+{% set A, B = v.a, v.b %}
+<section class="panel" aria-labelledby="h-totals">
+  <div class="panel-head"><h2 id="h-totals">In {{ series.name }}</h2></div>
+  <table class="t versus">
+    <thead><tr><th class="num">{{ A.name }}</th><th class="mid"></th><th>{{ B.name }}</th></tr></thead>
+    <tbody>
+      {% for key, label in (('titles', 'Titles'), ('wins', 'Wins'), ('podiums', 'Podiums'), ('starts', 'Starts') if drivers else ('seasons', 'Seasons'), ('seasons', 'Seasons') if drivers else ('points', 'Points'), ('points', 'Points') if drivers else ('crowns', 'Both titles in a season')) %}
+      <tr><td class="num{% if A[key] > B[key] %} lead{% endif %}">{{ A[key] }}</td><td class="mid">{{ label }}</td><td class="{% if B[key] > A[key] %}lead{% endif %}">{{ B[key] }}</td></tr>
+      {% endfor %}
+      {% if v.h2h %}
+      <tr><td class="num{% if v.h2h.a > v.h2h.b %} lead{% endif %}">{{ v.h2h.a }}</td><td class="mid">Finished ahead, in the {{ m.plural(v.h2h.races, 'round') }} both raced</td><td class="{% if v.h2h.b > v.h2h.a %}lead{% endif %}">{{ v.h2h.b }}</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</section>
+{% if v.shared %}
+<section class="panel" aria-labelledby="h-shared">
+  <div class="panel-head"><h2 id="h-shared">The seasons they shared</h2></div>
+  <table class="t versus">
+    <thead><tr><th class="num">{{ A.name }}</th><th class="mid">Season</th><th>{{ B.name }}</th></tr></thead>
+    <tbody>
+      {% for x in v.shared %}
+      <tr>
+        <td class="num">{{ x.a.points }} <span class="sub">points</span> {{ m.plate(x.a.te, x.a.rank) }}</td>
+        <td class="mid"><a href="{{ url_for('fw.season', slug=series.slug, n=x.season.n) }}">Season {{ x.season.n }}</a></td>
+        <td>{{ m.plate(x.b.te, x.b.rank) }} {{ x.b.points }} <span class="sub">points</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">The plate shows the final place of that season, in the team's colours.</p>
+</section>
+{% else %}
+<section class="panel"><p class="lede">They never finished the same season of {{ series.name }}.</p></section>
+{% endif %}
+{% else %}
+<section class="panel"><p class="lede">Choose two {{ 'drivers' if drivers else 'constructors' }} of {{ series.name }} to set them side by side.</p></section>
+{% endif %}
+{% endblock %}

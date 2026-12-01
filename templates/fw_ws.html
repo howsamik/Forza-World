@@ -1,0 +1,25 @@
+{% extends "fw_base.html" %}
+{# The frame of every Workshop page: the row of the Workshop's own parts. #}
+{% block tabname %}workshop{% endblock %}
+{% block lane %}
+{% if false %}{% block wspart %}{% endblock %}{% endif %}
+{%- set ws = ws if ws is defined and ws else self.wspart()|trim -%}
+<nav class="lane" aria-label="Workshop">
+  <div class="lane-in">
+    {% for key, text, href in (
+      ('home', 'Overview', url_for('fw.workshop')),
+      ('drivers', 'Drivers', url_for('list_drivers')),
+      ('constructors', 'Constructors', url_for('list_franchises')),
+      ('circuits', 'Circuits', url_for('list_circuits')),
+      ('staff', 'Staff', url_for('list_staff')),
+      ('engines', 'Engine makers', url_for('list_manufacturers')),
+      ('series', 'Series and eras', url_for('list_championships')),
+      ('news', 'Newsroom', url_for('list_news')),
+      ('bulk', 'Bulk entry', url_for('bulk_index')),
+      ('health', 'Data health', url_for('data_health')),
+      ('settings', 'Settings', url_for('settings'))) %}
+    <a class="lane-a{% if ws == key %} on{% endif %}" href="{{ href }}">{{ text }}</a>
+    {% endfor %}
+  </div>
+</nav>
+{% endblock %}

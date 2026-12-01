@@ -34,6 +34,7 @@
 {% block main %}
 <header class="head">
   <h1>Records</h1>
+  {{ m.recordtabs(series, 'records') }}
   <p class="lede">The all-time tables of {{ series.name }}, counted from every result on record.</p>
 </header>
 <div class="cols three">

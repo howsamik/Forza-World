@@ -3,6 +3,7 @@
 {% block title %}{{ series.name }}, season {{ se.n }} · Forza World{% endblock %}
 {% block main %}
 <header class="head">
+  {{ m.edit(url_for('season_manage', sid=se.id), 'Manage') }}
   <div class="head-row">
     {% if v.prev %}<a class="step" rel="prev" href="{{ url_for('fw.season', slug=series.slug, n=v.prev.n) }}" aria-label="Season {{ v.prev.n }}" title="Season {{ v.prev.n }} (left arrow key)">&lsaquo;</a>
     {% else %}<span class="step" aria-disabled="true">&lsaquo;</span>{% endif %}
@@ -26,11 +27,18 @@
   {% if v.matrix %}
   <nav class="jump" aria-label="On this page">
     <a href="#results">Results</a><a href="#constructors">Constructors</a><a href="#calendar">Calendar</a>
-    {% if v.chart %}<a href="#fight">Title fight</a>{% endif %}{% if v.news %}<a href="#news">Newsroom</a>{% endif %}
+    <a href="#rules">Car and rules</a>{% if v.chart %}<a href="#fight">Title fight</a>{% endif %}{% if v.news %}<a href="#news">Newsroom</a>{% endif %}
   </nav>
   {% endif %}
 </header>
 
+{% set notes = fwd.season_notes(se.id) %}
+{% if notes %}
+<div class="notes">
+  {% if notes.fl_totals %}<p class="note-line">Fastest-lap points are on record as season totals: the rounds of this season do not say who set each lap.</p>{% endif %}
+  {% for text in notes.differs %}<p class="note-line"><span class="differs" aria-hidden="true">!</span> {{ text }}</p>{% endfor %}
+</div>
+{% endif %}
 {% if v.matrix %}
 <section class="panel" id="results" aria-labelledby="h-res">
   <div class="panel-head"><h2 id="h-res">Results</h2></div>
@@ -93,6 +101,44 @@
     </tbody>
   </table>
   </div>
+</section>
+{% endif %}
+
+{% if rules.spec or rules.rules %}
+{% if v.stewards %}{% set st = v.stewards %}
+<section class="panel" id="stewards" aria-labelledby="h-stew">
+  <div class="panel-head"><h2 id="h-stew">Stewards</h2>
+    {% if st.threshold %}<span class="dim">{{ m.plural(st.threshold, 'penalty point') }} in a season is a ban from the next.</span>{% endif %}</div>
+  {% for b in st.out %}
+  <p class="note-line{% if b.racing %} warn{% endif %}"><b>{{ b.name }}</b> is banned from this season: {{ m.plural(b.points, 'penalty point') }} in season {{ b.from_season.season_number }}{% if b.seasons > 1 %}, season {{ b.serving }} of a {{ b.seasons }}-season ban{% endif %}.{% if b.racing %} Entered for it all the same, despite the ban.{% endif %}</p>
+  {% endfor %}
+  {% if st.tally %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Driver</th><th class="num">Penalty points</th><th>Given for</th><th>Outcome</th></tr></thead>
+    <tbody>
+      {% for e in st.tally %}
+      <tr>
+        <td><a class="who" href="{{ url_for('fw.driver', slug=series.slug, did=e.id) }}">{{ e.name }}</a></td>
+        <td class="pts">{{ e.points }}</td>
+        <td class="sub wrap-ok">{% for k in e.kinds %}Round {{ k.round }}: {{ k.name }}{% if k.pts %} ({{ k.pts }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</td>
+        <td class="sub">{% set b = st.banned.get(e.id) %}{% if b %}<b class="bad">Banned</b>{% if b.misses %} from season {{ b.misses.season_number }}{% endif %}{% if b.seasons > 1 %}, {{ b.seasons }} seasons{% endif %}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="panel" id="rules" aria-labelledby="h-rules">
+  <div class="panel-head"><h2 id="h-rules">Car and rules</h2><a class="crumb" href="{{ url_for('fw.eras', slug=series.slug) }}">Every era of {{ series.name }}</a></div>
+  <dl class="spec">
+    {% for x in rules.spec %}<div{% if x.own %} class="own"{% endif %}><dt>{{ x.label }}</dt><dd>{{ x.value }}</dd></div>{% endfor %}
+    {% for x in rules.rules %}<div{% if x.own %} class="own"{% endif %}><dt>{{ x.name }}</dt><dd>{{ x.value }}</dd></div>{% endfor %}
+  </dl>
+  {% if rules.spec|selectattr('own')|list or rules.rules|selectattr('own')|list %}<p class="note">A marked line is this season's own; the rest comes from its era.</p>{% endif %}
 </section>
 {% endif %}
 

@@ -4,6 +4,7 @@
 {% block main %}
 <header class="head">
   <h1>Constructors</h1>
+  {{ m.teamtabs(series, 'constructors') }}
   <p class="lede">The {{ m.plural(grid|length, 'constructor') }} of {{ series.name }}. A team that took over another's garage sits straight under it.</p>
 </header>
 <section class="panel" aria-labelledby="h-grid">
