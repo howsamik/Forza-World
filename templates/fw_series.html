@@ -154,7 +154,7 @@
     <span><i class="hc champ crown" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>1</b></i> Crown Championship</span>
     <span>{{ m.nil() }} Not entered</span>
     <span><i class="key-out"></i> Below the line: not on the grid now</span>
-    <span><i>Italic</i> no longer racing</span>
+    <span><i class="key-gone">Name</i> Grey: no longer racing</span>
   </div>
 </section>
 
@@ -267,6 +267,71 @@
     <p class="note">Each constructor's best season, under the name it raced as then.</p>
   </section>
 </div>
+
+{# 2.0's champions table and its two leaders tables, smaller here; the full
+   ones belong to the Hall of fame (Sam, 2026-12-04, on stage 1). #}
+<section class="panel" aria-label="Champions and leaders" data-part="leaders">
+  <div class="trio">
+    <div class="trio-part">
+      <div class="panel-head"><h2 id="h-every">Every champion</h2><a class="crumb" href="{{ url_for('fw.records', slug=series.slug) }}">Hall of fame</a></div>
+      {% macro champrow(r) -%}
+      <tr>
+        <td class="pos"><a href="{{ url_for('fw.season', slug=series.slug, n=r.season.n) }}">{{ r.season.n }}</a></td>
+        {% if r.wdc %}
+        <td><span class="who-row">{{ m.plate(r.wdc_te, r.no) }}{{ m.who(r.wdc, series.slug) }}</span></td>
+        <td class="num">{% if r.margin is not none %}{{ r.margin }}{% else %}{{ m.nil() }}{% endif %}</td>
+        <td>{% if r.wcc %}{{ m.team(r.wcc, series.slug) }}{% else %}{{ m.nil() }}{% endif %}</td>
+        {% elif r.leader %}
+        <td colspan="3" class="sub">Running. {{ m.who(r.leader, series.slug) }} leads.</td>
+        {% else %}
+        <td colspan="3" class="sub">{% if r.season.rounds %}Running, no round run yet.{% else %}Entered, no round on the calendar yet.{% endif %}</td>
+        {% endif %}
+      </tr>
+      {%- endmacro %}
+      {% set newest = roll|reverse|list %}
+      {% if newest %}
+      <table class="t t-small t-champs" aria-labelledby="h-every">
+        <colgroup><col class="c-n"><col><col class="c-by"><col class="c-wcc"></colgroup>
+        <thead><tr><th class="pos">Season</th><th>Drivers' champion</th><th class="num" title="The champion's lead in points over second place">Won by</th><th>Constructors' champion</th></tr></thead>
+        <tbody>{% for r in newest[:8] %}{{ champrow(r) }}{% endfor %}</tbody>
+      </table>
+      {% if newest|length > 8 %}
+      <details class="more-rows">
+        <summary>The other {{ m.plural(newest|length - 8, 'season') }}</summary>
+        <table class="t t-small t-champs"><colgroup><col class="c-n"><col><col class="c-by"><col class="c-wcc"></colgroup><tbody>{% for r in newest[8:] %}{{ champrow(r) }}{% endfor %}</tbody></table>
+      </details>
+      {% endif %}
+      {% else %}<p class="empty">No season yet.</p>{% endif %}
+      <p class="note">Won by: the champion's lead in points over second place.</p>
+    </div>
+    <div class="trio-part">
+      <div class="panel-head"><h2 id="h-mw">Most wins</h2></div>
+      {% if leaders.driver_wins %}
+      <table class="t t-small" aria-labelledby="h-mw">
+        <thead><tr><th>Driver</th><th class="num">Titles</th><th class="num">Wins</th><th class="num">Podiums</th><th class="num">Starts</th></tr></thead>
+        <tbody>{% for d in leaders.driver_wins %}
+          <tr><td><a class="who" href="{{ url_for('fw.driver', slug=series.slug, did=d.id) }}">{{ d.name }}</a></td>
+              <td class="num">{% if d.titles %}{{ d.titles }}{% else %}{{ m.nil() }}{% endif %}</td><td class="pts">{{ d.wins }}</td>
+              <td class="num">{{ d.podiums }}</td><td class="num">{{ d.starts }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+      {% else %}<p class="empty">Nobody has won a round yet.</p>{% endif %}
+    </div>
+    <div class="trio-part">
+      <div class="panel-head"><h2 id="h-mc">Most successful constructors</h2></div>
+      {% if leaders.team_wins %}
+      <table class="t t-small" aria-labelledby="h-mc">
+        <thead><tr><th>Constructor</th><th class="num">Titles</th><th class="num">Wins</th><th class="num">Podiums</th><th class="num">Seasons</th></tr></thead>
+        <tbody>{% for c in leaders.team_wins %}
+          <tr><td><a class="team" href="{{ url_for('fw.constructor', slug=series.slug, fid=c.id) }}">{{ m.chip(c.paint) }}<span>{{ c.name }}</span></a></td>
+              <td class="num">{% if c.titles %}{{ c.titles }}{% else %}{{ m.nil() }}{% endif %}</td><td class="pts">{{ c.wins }}</td>
+              <td class="num">{{ c.podiums }}</td><td class="num">{{ c.seasons }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+      {% else %}<p class="empty">No constructor has won a round yet.</p>{% endif %}
+    </div>
+  </div>
+</section>
 
 <section class="panel" id="eras" aria-labelledby="h-eras" data-part="eras">
   <div class="panel-head"><h2 id="h-eras">Eras and rules</h2><a class="crumb" href="{{ url_for('list_eras') }}">Edit the eras</a></div>
