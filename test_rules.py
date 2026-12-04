@@ -4362,6 +4362,69 @@ class TestTheLookOf3(SeasonEntryWorld):
         self.assertEqual(self._italic(css), {".mark", "h1"})
 
 
+class TestTheCarPictures(SeasonEntryWorld):
+    """Stage 0 of 3.0 (PLAN.md section 7): Astra's two pictures, Formula X's
+    blue car and Formula S's red one, each repainted by the page in its
+    series' colour."""
+
+    HERE = os.path.dirname(os.path.abspath(__file__))
+
+    def _webp_size(self, path):
+        with open(path, "rb") as f:
+            head = f.read(30)
+        self.assertEqual((head[0:4], head[8:12]), (b"RIFF", b"WEBP"), path)
+        self.assertEqual(head[12:16], b"VP8 ", "a plain lossy WebP: %s" % path)
+        return (int.from_bytes(head[26:28], "little") & 0x3FFF,
+                int.from_bytes(head[28:30], "little") & 0x3FFF)
+
+    def test_the_two_pictures_are_there_as_made(self):
+        for key in ("f1", "f2"):
+            path = os.path.join(self.HERE, "static", "art", "cars", key + ".webp")
+            self.assertEqual(self._webp_size(path), (1200, 400), key)
+
+    def _car(self, **row):
+        import fw_data
+        base = {"name": "Formula X", "showcar": None, "showcar_image": None}
+        base.update(row)
+        with ifma_app.app.test_request_context("/"):
+            return fw_data.car_picture(base)
+
+    def test_a_championship_shows_the_picture_of_its_car_type(self):
+        self.assertEqual(self._car(showcar="f1"),
+                         {"src": "/static/art/cars/f1.webp", "alt": "The Formula X car"})
+        self.assertEqual(self._car(name="Formula S", showcar="f2")["src"], "/static/art/cars/f2.webp")
+
+    def test_a_picture_uploaded_on_its_form_comes_first(self):
+        self.assertEqual(self._car(showcar="f1", showcar_image="mine.webp")["src"], "/uploads/mine.webp")
+
+    def test_no_picture_is_assumed(self):
+        self.assertIsNone(self._car(), "no car type, no picture")
+        self.assertIsNone(self._car(showcar="mono"), "a car type Astra has not made yet")
+        self.assertIsNone(self._car(showcar="../fw/icon"), "only the car types there are")
+
+    def test_the_slot_asks_the_page_to_paint_it_in_the_series_colour(self):
+        from flask import render_template_string
+        self.db.execute("UPDATE championship SET showcar = 'f1' WHERE name = 'Formula X'")
+        self.db.commit()
+        src = '{% import "fw_m.html" as m %}{% for s in all_series %}{{ m.car(s) }}{% endfor %}'
+        with ifma_app.app.test_request_context("/"):
+            html = render_template_string(src)
+        self.assertIn('<img class="car" src="/static/art/cars/f1.webp" alt="The Formula X car" '
+                      'data-paint="#e2231a"', html)
+        self.assertIn('<span class="car car-empty" role="img" aria-label="No picture of the '
+                      'Formula S car yet"></span>', html, "an empty slot says why it is empty")
+
+    def test_the_page_script_paints_and_the_page_waits_for_it(self):
+        with open(os.path.join(self.HERE, "static", "fw", "fw.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn('querySelectorAll("img.car[data-paint]")', js)
+        self.assertIn('classList.add("painted")', js)
+        with open(os.path.join(self.HERE, "static", "fw", "fw.css"), encoding="utf-8") as f:
+            self.assertIn(".js .car[data-paint]:not(.painted) { visibility: hidden; }", f.read())
+        self.assertIn('r.classList.add("js")', self._html("/"),
+                      "the mark is set before the first paint")
+
+
 class TestTheWorkshop(SeasonEntryWorld):
     """The working side of 2.0: every form rebuilt by hand, posting to the
     handlers 1.6 already had. What a form saves is tested where its handler

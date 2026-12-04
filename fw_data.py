@@ -10,9 +10,10 @@ with the scoring or with the 1.6 pages. This module only gathers rows and
 shapes them for a template. It never imports app.py: the database comes
 through engine.get_flask_db(), the same connection the request already has.
 """
+import os
 import re
 
-from flask import g
+from flask import current_app, g, url_for
 
 import engine
 
@@ -116,6 +117,35 @@ def series_colours(rows):
     return out
 
 
+# The car pictures (PLAN.md section 7). One for each car type 1.6 offered as
+# a preset, under the keys of 1.6's showcars, as `static/art/cars/<key>.webp`.
+# Each is made once, in one strong colour, and the page repaints it in its
+# series' colour (static/fw/fw.js, "car pictures"). Formula X's is `f1`, a
+# blue car; Formula S's is `f2`, a red one (Sam, 2026-12-04).
+CAR_TYPES = (
+    ("f1", "Formula 1"), ("f2", "Formula 2"), ("mono", "BAC Mono"),
+    ("kart", "Go-kart"), ("499p", "Ferrari 499P"), ("valkyrie", "Valkyrie AMR Pro"),
+    ("rsr", "Porsche 911 RSR"), ("yaris", "GR Yaris rally car"),
+    ("trophy", "Trophy truck"), ("blade", "Bad to the Blade"), ("bike", "Yamaha racing motorbike"),
+)
+
+
+def car_picture(row):
+    """{src, alt} of a championship's car picture, or None when it has none.
+
+    A picture uploaded on its form comes first; then the picture of its car
+    type, when that picture exists. Nothing is assumed for a championship
+    with neither: its slot stays empty and says so."""
+    alt = "The %s car" % (row["name"] or "championship's")
+    if row["showcar_image"]:
+        return {"src": url_for("uploaded_file", filename=row["showcar_image"]), "alt": alt}
+    key = row["showcar"] or ""
+    if key in dict(CAR_TYPES) and os.path.isfile(
+            os.path.join(current_app.static_folder, "art", "cars", key + ".webp")):
+        return {"src": url_for("static", filename="art/cars/%s.webp" % key), "alt": alt}
+    return None
+
+
 def _paint(row, prefix="color_"):
     cp = colour(row[prefix + "primary"])
     cs = row[prefix + "secondary"]
@@ -149,6 +179,7 @@ def all_series():
                 "colour": col, "ink": ink_on(col),
                 "code": last if len(last) <= 2 else "".join(w[0] for w in r["name"].split())[:3].upper(),
                 "blurb": r["flavour_text"] or "",
+                "car": car_picture(r),
                 "seasons": _seasons_of(r["id"]),
             })
         return out

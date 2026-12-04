@@ -9,10 +9,12 @@
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='fw/icon.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='fw/fw.css') }}">
 {# Before the first paint, so a page never flashes the other theme. With no
-   choice saved, the theme follows the computer's own setting. #}
+   choice saved, the theme follows the computer's own setting. The "js" mark
+   keeps a car picture hidden until fw.js has repainted it. #}
 <script>
 (function () {
   var r = document.documentElement;
+  r.classList.add("js");
   if (!r.dataset.theme) r.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "day";
 })();
 </script>

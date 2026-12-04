@@ -1,4 +1,4 @@
-{# The pieces every Forza World 2.0 page is built from. #}
+{# The pieces every Forza World page is built from (2.0, and 3.0 as it is built). #}
 
 {% macro flag(code, size=16) %}{% if code %}{{ code|flagsvg(size) }}{% endif %}{% endmacro %}
 
@@ -6,6 +6,14 @@
    that says "a car" everywhere a driver or a place is shown. #}
 {% macro plate(te, text, cls='') -%}
 <span class="plate {{ cls }}" style="--c:{{ te.cp if te else '#8a929c' }};--i:{{ te.ink if te else '#000000' }}"><b>{{ text if text is not none else '' }}</b></span>
+{%- endmacro %}
+
+{# A championship's car picture, repainted in the championship's own colour
+   by fw.js (PLAN.md section 7). A championship with no picture keeps an
+   empty slot of the same shape, which says so. #}
+{% macro car(s) -%}
+{% if s.car %}<img class="car" src="{{ s.car.src }}" alt="{{ s.car.alt }}" data-paint="{{ s.colour }}" width="1200" height="400" decoding="async">
+{%- else %}<span class="car car-empty" role="img" aria-label="No picture of the {{ s.name }} car yet"></span>{% endif %}
 {%- endmacro %}
 
 {# A team's colours as a small block: the primary, with the secondary under it. #}

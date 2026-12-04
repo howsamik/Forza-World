@@ -3,7 +3,8 @@
 **3.0, 2026-12-04.** 3.0 is built from this app in stages (`PLAN.md`), and
 until a stage reaches a page it is drawn as below. Stage 0 changed three rules
 here: the series colours (rule 2), the italics (rules 6 and 7) and the ports
-(How it is built). Each is corrected in place and marked "3.0".
+(How it is built). Each is corrected in place and marked "3.0". It also added
+the car pictures (below).
 
 Open this before touching a page: `fw_views.py`, `fw_data.py`, `fw_work.py`,
 `templates/fw_*.html`, `static/fw/`. It is the design document of the app.
@@ -100,6 +101,25 @@ colour along a driver's row is a change of team.
   ends on `url_for('driver_profile')` lands on the new page.
 - The fonts are in `static/fw/` (four `woff2` files, SIL Open Font Licence, the
   licence beside them), so they travel inside an exe.
+
+## Car pictures (3.0, stage 0)
+
+- **Where they are**: `static/art/cars/<key>.webp`, 1200 by 400, one for each
+  car type 1.6 offered, under 1.6's keys (`fw_data.CAR_TYPES`). Formula X's is
+  `f1`, a blue car; Formula S's is `f2`, a red one. Both are Astra's, sent by
+  Sam on 2026-12-04. The other nine are to make (`PLAN.md` section 7).
+- **Which one a championship shows** (`fw_data.car_picture`): a picture uploaded
+  on its form, else the picture of its car type (`championship.showcar`), else
+  none. Nothing is assumed: an empty slot (`m.car`) says there is no picture yet.
+- **The page repaints it** (`fw.js`, "car pictures"). The picture keeps the
+  colour it was made in; the browser finds its paint (the commonest strong hue)
+  and moves it to the series' colour in OKLab: the hue turns, and lightness and
+  strength move to the series' own, each pixel as far as it is coloured. White,
+  grey and black stay. Turning the hue alone (as `PLAN.md` put it) left Formula X
+  a dark maroon, because the blue paint is darker than the series' red; moving
+  the lightness too gives the red of the badge (tried 2026-12-04). The picture
+  is hidden until it is repainted (the `js` mark on the page), so it is never
+  seen in another series' colour. Both repaint in about a third of a second.
 
 ## The Workshop: forms
 

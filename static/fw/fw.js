@@ -1,6 +1,7 @@
-/* Forza World 2.0 - the little the pages need a script for:
-   the search box, the day/night switch, and two keys for stepping
-   through seasons and rounds. Every page reads without it. */
+/* Forza World - the little the pages need a script for: the search box,
+   the day/night switch, two keys for stepping through seasons and rounds,
+   and the car pictures repainted in their series' colour. Every page reads
+   without it. */
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -178,6 +179,122 @@
       });
       if (count) count.textContent = shown;
     });
+  });
+
+  /* ---- car pictures: repainted in their series' colour (PLAN.md section 7) ----
+     A picture is made once, in one strong colour. Here its paint, and the
+     light the paint throws on the backdrop and the floor, take the colour of
+     the series: the hue turns to the series' hue, and the lightness and
+     strength move to the series' own, each pixel as far as it is coloured.
+     White, grey and black stay as they are. The work is done in OKLab, where
+     lightness is what the eye sees, so a blue car turned red is the red of
+     the series' badge. The paint is found, not told: the commonest hue among
+     the strongly coloured pixels. */
+  var toLin = [];
+  for (var i = 0; i < 256; i++) {
+    var c = i / 255;
+    toLin[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  }
+  function toByte(c) {
+    c = c <= 0 ? 0 : c >= 1 ? 1 : c;
+    return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055));
+  }
+  function lab(r, g, b, out) {           // r, g, b: linear light
+    var l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    var m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    var s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    out[0] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+    out[1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    out[2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  }
+  function hueOf(r, g, b) {              // r, g, b: 0-255; -1 when not strongly coloured
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    if (mx < 51 || d < 0.4 * mx) return -1;
+    var h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+    return h < 0 ? h + 360 : h;
+  }
+  function repaint(img, target) {
+    var w = img.naturalWidth, h = img.naturalHeight;
+    var cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    var cx = cv.getContext("2d");
+    cx.drawImage(img, 0, 0);
+    var data = cx.getImageData(0, 0, w, h), d = data.data, n = d.length, k, hue;
+    // 1. the paint's hue: the commonest among the strongly coloured pixels
+    var hist = new Float64Array(360), seen = 0;
+    for (k = 0; k < n; k += 4) {
+      hue = hueOf(d[k], d[k + 1], d[k + 2]);
+      if (hue >= 0) { hist[Math.floor(hue) % 360]++; seen++; }
+    }
+    if (!seen) return null;
+    var best = -1, ph = 0;
+    for (var a = 0; a < 360; a++) {
+      var sum = 0;
+      for (var j = -5; j <= 5; j++) sum += hist[(a + j + 360) % 360];
+      if (sum > best) { best = sum; ph = a; }
+    }
+    // 2. the paint itself: its mean lightness, strength and direction in OKLab
+    var px = [0, 0, 0], sL = 0, sA = 0, sB = 0, sC = 0, m = 0;
+    for (k = 0; k < n; k += 4) {
+      var hi = Math.max(d[k], d[k + 1], d[k + 2]), lo = Math.min(d[k], d[k + 1], d[k + 2]);
+      if (hi < 89 || hi - lo < 0.5 * hi) continue;        // lit, and plainly coloured
+      hue = hueOf(d[k], d[k + 1], d[k + 2]);
+      if (Math.abs(((hue - ph + 540) % 360) - 180) > 15) continue;
+      lab(toLin[d[k]], toLin[d[k + 1]], toLin[d[k + 2]], px);
+      sL += px[0]; sA += px[1]; sB += px[2]; sC += Math.sqrt(px[1] * px[1] + px[2] * px[2]); m++;
+    }
+    if (!m) return null;
+    var PL = sL / m, PC = sC / m, Pang = Math.atan2(sB, sA);
+    // 3. the series' colour, in the same terms
+    var t = [1, 3, 5].map(function (i) { return toLin[parseInt(target.substr(i, 2), 16)]; });
+    var T = [0, 0, 0];
+    lab(t[0], t[1], t[2], T);
+    var TL = T[0], TC = Math.sqrt(T[1] * T[1] + T[2] * T[2]), ang = Math.atan2(T[2], T[1]) - Pang;
+    var ca = Math.cos(ang), sa = Math.sin(ang);
+    // 4. every pixel: turn its hue; move it toward the series' lightness and
+    //    strength as far as it is coloured (white, grey and black: not at all)
+    for (k = 0; k < n; k += 4) {
+      lab(toLin[d[k]], toLin[d[k + 1]], toLin[d[k + 2]], px);
+      var ch = Math.sqrt(px[1] * px[1] + px[2] * px[2]), wt = ch >= PC ? 1 : ch / PC;
+      var grow = 1 + wt * (TC / PC - 1), L = px[0] + wt * (TL - PL);
+      var A = (px[1] * ca - px[2] * sa) * grow, B = (px[1] * sa + px[2] * ca) * grow;
+      var l = L + 0.3963377774 * A + 0.2158037573 * B;
+      var mm = L - 0.1055613458 * A - 0.0638541728 * B;
+      var s2 = L - 0.0894841775 * A - 1.2914855480 * B;
+      l = l * l * l; mm = mm * mm * mm; s2 = s2 * s2 * s2;
+      d[k] = toByte(4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * s2);
+      d[k + 1] = toByte(-1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * s2);
+      d[k + 2] = toByte(-0.0041960863 * l - 0.7034186147 * mm + 1.7076147010 * s2);
+    }
+    cx.putImageData(data, 0, 0);
+    return cv;
+  }
+  var painted = {};                        // one repaint per picture and colour
+  function paintCar(img) {
+    var show = function () { img.classList.add("painted"); };
+    var target = img.dataset.paint, key = img.src + "|" + target;
+    if (!/^#[0-9a-f]{6}$/i.test(target || "")) { show(); return; }
+    if (!painted[key]) {
+      painted[key] = new Promise(function (done) {
+        var cv = null;
+        try { cv = repaint(img, target); } catch (e) { cv = null; }   // e.g. a picture from elsewhere
+        if (!cv) { done(null); return; }
+        if (cv.toBlob) cv.toBlob(function (b) { done(b ? URL.createObjectURL(b) : null); }, "image/webp", 0.92);
+        else done(cv.toDataURL());
+      });
+    }
+    painted[key].then(function (url) {
+      if (!url) { show(); return; }
+      img.addEventListener("load", show, { once: true });
+      img.addEventListener("error", show, { once: true });
+      img.src = url;
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("img.car[data-paint]"), function (img) {
+    if (img.complete) { if (img.naturalWidth) paintCar(img); else img.classList.add("painted"); return; }
+    img.addEventListener("load", function () { paintCar(img); }, { once: true });
+    img.addEventListener("error", function () { img.classList.add("painted"); }, { once: true });
   });
 
   /* ---- keys: "/" finds, the arrows step to the season or round beside ---- */

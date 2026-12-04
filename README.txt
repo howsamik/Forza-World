@@ -25,7 +25,9 @@ WHAT IS NEW IN 3.0 SO FAR
 -------------------------
 - Stage 0: each championship has its own colour. Formula X is red,
   Formula S green, and an Endurance series will be blue. Headings stand
-  upright. Until a stage rebuilds a page, it looks as it did in 2.0.
+  upright. The two car pictures are in "static/art/cars", and the app
+  paints each in its series' colour; stage 1 puts them on the pages.
+  Until a stage rebuilds a page, it looks as it did in 2.0.
 
 WHAT IS NEW IN 2.0
 ------------------
