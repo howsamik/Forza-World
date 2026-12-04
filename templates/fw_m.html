@@ -39,7 +39,7 @@
 {# One result in a results table: the place, a dot where there was no
    start, and the marks of a fastest lap and of a penalty. #}
 {% macro rc(c) -%}
-<td class="rc rc-{{ c.k or 'no' }}"{% if c.title %} title="{{ c.title }}"{% endif %}>{% if c.k %}{{ c.t }}{% else %}<i class="nil" aria-label="{{ c.title or 'No start' }}"></i>{% endif %}{% if c.fl %}<i class="fl" aria-label="Fastest lap"></i>{% endif %}{% if c.pen %}<i class="pen" aria-label="Penalty"></i>{% endif %}</td>
+<td class="rc rc-{{ c.k or 'no' }}"{% if c.title %} title="{{ c.title }}"{% endif %}>{% if c.k %}{{ c.t }}{% else %}<i class="nil" aria-label="{{ c.title or 'No start' }}"></i>{% endif %}{% if c.fl %}<i class="fl" aria-label="Fastest lap"></i>{% endif %}{% if c.pen %}<i class="penmk" aria-label="Penalty"></i>{% endif %}</td>
 {%- endmacro %}
 
 {% macro ord(n) -%}{{ n }}{{ 'st' if n % 10 == 1 and n % 100 != 11 else 'nd' if n % 10 == 2 and n % 100 != 12 else 'rd' if n % 10 == 3 and n % 100 != 13 else 'th' }}{%- endmacro %}
@@ -275,10 +275,12 @@
       <p class="dim ov-rounds">{{ se.run }} of {{ plural(se.rounds, 'round') }} run</p>
     </div>
     <div>
-      <h4>Top three</h4>
+      <h4>Top three drivers</h4>
       {% if o and o.top %}<ol class="ov-top">{% for t in o.top %}<li>{{ medalpos(t.rank) }}{{ plate(t.te, t.no) }}{{ who(t.driver, s.slug) }}<span class="dim">{{ plural(t.points, 'point') }}</span></li>{% endfor %}</ol>
       {% else %}<p class="dim">No round run yet.</p>{% endif %}
-      {% if o and o.teams %}<ol class="ov-top ov-teams">{% for t in o.teams %}<li>{{ medalpos(t.rank) }}{{ team(t.te, s.slug) }}<span class="dim">{{ plural(t.points or 0, 'point') }}</span></li>{% endfor %}</ol>{% endif %}
+      <h4 class="ov-h-teams">Top three constructors</h4>
+      {% if o and o.teams %}<ol class="ov-top ov-teams">{% for t in o.teams %}<li>{{ medalpos(t.rank) }}{{ team(t.te, s.slug) }}<span class="dim">{{ plural(t.points or 0, 'point') }}</span></li>{% endfor %}</ol>
+      {% else %}<p class="dim">No round run yet.</p>{% endif %}
     </div>
     <div>
       <h4>In the news</h4>

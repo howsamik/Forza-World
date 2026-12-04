@@ -1,46 +1,109 @@
 {% extends "fw_base.html" %}
 {% import "fw_m.html" as m with context %}
 {% block title %}Timeline · Forza World{% endblock %}
+{# The Timeline (PLAN.md 4.8): years across, a lane for each championship,
+   two zooms as in 1.6 and the look of 2.0. Overview: each championship one
+   bar split by era. Seasons: every season a block, with its champions under
+   it. A click on a season opens its overview under the lanes (fw.js); the
+   zoom switches at once with the script and by address without it. #}
 {% block main %}
-<header class="head">
+{% set f = v.figures %}
+<header class="head" data-part="head">
   <h1>Timeline</h1>
-  <p class="lede">Both series against the years of the world. A column is one year; each series shows its eras, its seasons and who took the two titles, in the colours of the winning team.</p>
+  <p class="lede">Every championship against the years of the world. A click on a season opens its overview: the champions, the top three, the rounds and the headlines.</p>
 </header>
-<section class="panel">
-  <div class="scroll">
-  <div class="tl" style="--n: {{ v.years|length }}">
-    <div class="tl-row tl-years">
-      <span class="tl-lab">Year</span>
-      {% for y in v.years %}<span class="tl-y" title="{{ y.name }}">{{ (y.name or '')|replace('Year ', '') }}</span>{% endfor %}
+
+<div class="panel figs-panel" data-part="figures">
+{{ m.figures([('Years', f.years), ('Championships', f.championships), ('Seasons', f.seasons), ('Eras', f.eras), ('Running now', f.running), ('Most seasons in one', f.longest)]) }}
+</div>
+
+<section class="panel tl-panel z-{{ zoom }}" aria-labelledby="h-tl" data-part="lanes" data-tl>
+  <div class="panel-head"><h2 id="h-tl"><span class="z-overview-only">Each championship by era</span><span class="z-seasons-only">Every season</span></h2>
+    <nav class="seg tl-zoom" aria-label="Zoom" data-part="zooms">
+      {% for key, text in (('overview', 'Overview'), ('seasons', 'Seasons')) %}
+      <a class="{% if key == zoom %}on{% endif %}" href="{{ url_for('fw.timeline', zoom=key) }}" data-zoom="{{ key }}"{% if key == zoom %} aria-current="page"{% endif %}>{{ text }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+  {% if v.lanes and v.years %}
+  <div class="tlw">
+    <div class="tlw-scroll" tabindex="0" role="group" aria-label="The years of the world, from {{ v.years[0].label }} to {{ v.years[-1].label }}">
+    <div class="tlw-in" style="--n: {{ v.n }}">
+      {% if v.now_left is not none %}<i class="tlw-now" style="--now: {{ v.now_left }}" title="The current year" data-part="now"></i>{% endif %}
+      <div class="tlw-row tlw-years" aria-hidden="true">
+        <span class="tlw-lab">Year</span>
+        <div class="tls-ys">{% for y in v.years %}<span{% if loop.index0 == v.now %} class="now"{% endif %}>{{ y.label }}</span>{% endfor %}</div>
+      </div>
+      {% for lane in v.lanes %}
+      {% set s = lane.series %}
+      <div class="tlw-lane" data-part="lane">
+        <div class="tlw-row tlw-bar-row">
+          <a class="tlw-lab tls-name" href="{{ url_for('fw.series', slug=s.slug) }}">{{ m.sbadge(s) }}<span>{{ s.name }}</span></a>
+          <div class="tlw-bar">
+            {% for r in lane.runs %}
+            <span class="tlw-run" style="left: {{ r.left }}%; width: {{ r.width }}%; --e: {{ r.colour }}; --ei: {{ r.ink }}" aria-hidden="true"><span>{{ r.name }}</span></span>
+            {% endfor %}
+            {% for b in lane.blocks %}{% set se = b.season %}
+            <a class="tlw-sn{% if not se.done %} open{% endif %}" style="left: {{ b.left }}%; width: {{ b.width }}%; --e: {{ b.colour }}; --ei: {{ b.ink }}"
+               href="{{ url_for('fw.season', slug=s.slug, n=se.n) }}" data-ov="ov-{{ se.id }}" aria-controls="ov-{{ se.id }}" aria-expanded="false"
+               title="{{ s.name }}, season {{ se.n }}, {{ se.era }}{% if se.year %}, {{ se.year }}{% endif %}{% if not se.done %} (running){% endif %}"><b><span class="vh">Season </span>{{ se.n }}</b></a>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="tlw-row tlw-eras z-seasons-only">
+          <span class="tlw-lab">Era</span>
+          <div class="tlw-track">
+            {% for r in lane.runs %}<a class="tlw-era" style="left: {{ r.left }}%; width: {{ r.width }}%; --e: {{ r.colour }}" href="{{ url_for('fw.eras', slug=s.slug) }}" title="{{ r.name }}: season {{ r.first }}{% if r.last != r.first %} to {{ r.last }}{% endif %}"><span>{{ r.name }}</span></a>{% endfor %}
+          </div>
+        </div>
+        <div class="tlw-row tlw-ch z-seasons-only" data-part="champions">
+          <span class="tlw-lab">Drivers' champion</span>
+          <div class="tlw-track">
+            {% for b in lane.blocks %}{% set line = b.line %}
+            <span class="tlw-cell" style="left: {{ b.left }}%; width: {{ b.width }}%">
+              {% if line and line.wdc %}<a class="tlw-dc" href="{{ url_for('fw.driver', did=line.wdc.id) }}" title="Season {{ b.season.n }}: {{ line.wdc.full_name }}{% if line.wdc_te %}, {{ line.wdc_te.name }}{% endif %}">{{ m.plate(line.wdc_te, line.no) }}<span>{{ line.wdc.full_name }}</span></a>
+              {% elif not b.season.done %}<span class="dim">Running</span>{% else %}{{ m.nil('Not decided') }}{% endif %}
+            </span>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="tlw-row tlw-ch z-seasons-only">
+          <span class="tlw-lab">Constructors' champion</span>
+          <div class="tlw-track">
+            {% for b in lane.blocks %}{% set line = b.line %}
+            <span class="tlw-cell" style="left: {{ b.left }}%; width: {{ b.width }}%">
+              {% if line and line.wcc %}{{ m.nameplate(line.wcc, line.wcc.name, url_for('fw.constructor', fid=line.wcc.franchise_id)) }}
+              {% elif not b.season.done %}<span class="dim">Running</span>{% else %}{{ m.nil('Not decided') }}{% endif %}
+            </span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
     </div>
+    </div>
+  </div>
+  <p class="note"><span class="z-seasons-only">A dot in a block is a season still running. The plate beside a drivers' champion is the car's number, in the team's colours.</span><span class="z-overview-only">A thin line divides two seasons. Seasons shows each season as its own block, with both champions.</span></p>
+  {% else %}
+  <p class="empty">No season is placed on the years yet. A season takes its place when it has a year, set in Race control.</p>
+  {% endif %}
+
+  <div class="tl-keys" data-part="legend">
     {% for lane in v.lanes %}
-    {% set s = lane.series %}
-    <div class="tl-row tl-title" style="--c: {{ s.colour }}; --i: {{ s.ink }}">
-      <a class="tl-series" href="{{ url_for('fw.series', slug=s.slug) }}">{{ m.sbadge(s) }}{{ s.name }}</a>
+    <div class="tl-key">
+      <h3>{{ m.sbadge(lane.series) }}{{ lane.series.name }}<span class="dim">{{ m.plural(lane.series.seasons|length, 'season') }}</span></h3>
+      {% if lane.legend %}{{ m.erakey(lane.legend) }}{% else %}<p class="dim">No era yet.</p>{% endif %}
+      {% if lane.unplaced %}<p class="dim tl-unplaced">Not on the years, with no year recorded: season {{ lane.unplaced|map(attribute='n')|join(', ') }}.</p>{% endif %}
     </div>
-    <div class="tl-row">
-      <span class="tl-lab">Era</span>
-      {% for e in lane.eras %}<a class="tl-era" style="grid-column: {{ e.from + 2 }} / {{ e.to + 3 }}" href="{{ url_for('fw.eras', slug=s.slug) }}" title="{{ e.name }}, seasons {{ e.first }} to {{ e.last }}"><span>{{ e.name }}</span></a>{% endfor %}
-    </div>
-    <div class="tl-row">
-      <span class="tl-lab">Season</span>
-      {% for r in lane.cells %}{% if r %}<a class="sn{% if not r.season.done %} open{% endif %}" style="grid-column: {{ loop.index + 1 }}" href="{{ url_for('fw.season', slug=s.slug, n=r.season.n) }}">{{ r.season.n }}</a>{% endif %}{% endfor %}
-    </div>
-    <div class="tl-row">
-      <span class="tl-lab">Constructors</span>
-      {% for r in lane.cells %}{% if r and r.wcc %}<a class="hc" style="grid-column: {{ loop.index + 1 }};--c:{{ r.wcc.cp }};--i:{{ r.wcc.ink }};--s:{{ r.wcc.cs or r.wcc.cp }}" href="{{ url_for('fw.constructor', slug=s.slug, fid=r.wcc.franchise_id) }}" title="{{ s.name }} season {{ r.season.n }}: {{ r.wcc.name }}"></a>{% endif %}{% endfor %}
-    </div>
-    <div class="tl-row">
-      <span class="tl-lab">Drivers</span>
-      {% for r in lane.cells %}{% if r and r.wdc %}<a class="hc" style="grid-column: {{ loop.index + 1 }};--c:{{ r.wdc_te.cp }};--i:{{ r.wdc_te.ink }};--s:{{ r.wdc_te.cs or r.wdc_te.cp }}" href="{{ url_for('fw.driver', slug=s.slug, did=r.wdc.id) }}" title="{{ s.name }} season {{ r.season.n }}: {{ r.wdc.full_name }}, {{ r.wdc_te.name }}"><b>{{ r.no if r.no is not none else '' }}</b></a>{% endif %}{% endfor %}
-    </div>
-    <div class="tl-row tl-names">
-      <span class="tl-lab">Champion</span>
-      {% for r in lane.cells %}{% if r and r.wdc %}<a class="tl-name" style="grid-column: {{ loop.index + 1 }}" href="{{ url_for('fw.driver', slug=s.slug, did=r.wdc.id) }}">{{ r.wdc.full_name }}</a>{% endif %}{% endfor %}
-    </div>
+    {% else %}
+    <p class="empty">No championship is recorded yet.</p>
     {% endfor %}
   </div>
-  </div>
-  <p class="note">The number in a drivers' cell is the champion's car. A season number in a ring is still running.</p>
 </section>
+
+<div class="tl-ovs" data-part="overviews">
+  {% for lane in v.lanes %}
+  {% for b in lane.blocks %}{{ m.seasonov(lane.series, b.season, lane.overviews.get(b.season.id)) }}{% endfor %}
+  {% endfor %}
+</div>
 {% endblock %}

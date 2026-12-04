@@ -95,7 +95,7 @@
     <span><i class="rc rc-dsq">DSQ</i> Disqualified</span>
     <span>{{ m.nil() }} Did not start</span>
     <span><i class="rc rc-fin">5<i class="fl"></i></i> Fastest lap</span>
-    <span><i class="rc rc-fin">9<i class="pen"></i></i> Penalty</span>
+    <span><i class="rc rc-fin">9<i class="penmk"></i></i> Penalty</span>
     <span>Points: {{ v.scheme|join(', ') }}</span>
   </div>
   {% else %}
@@ -188,7 +188,7 @@
       <tr>
         <td class="pos">{% if t.rank %}{{ m.medalpos(t.rank) }}{% else %}{{ m.nil('Not placed yet') }}{% endif %}</td>
         <td class="s-con">{{ m.nameplate(t.te, t.te.name, url_for('fw.constructor', fid=t.te.franchise_id), False, t.franchise.country if t.franchise else None) }}</td>
-        <td class="wrap-ok">{% for d in t.seats %}<span class="seat">{{ m.plate(t.te, d.no) }}<a class="who" href="{{ url_for('fw.driver', did=d.id) }}">{{ d.name }}</a><b class="seat-pts">{% if d.started %}{{ d.pts }}{% else %}{{ m.nil('No start') }}{% endif %}</b></span>{% else %}<span class="dim">No driver signed</span>{% endfor %}</td>
+        <td class="wrap-ok">{% for d in t.seats %}<span class="s-seat">{{ m.plate(t.te, d.no) }}<a class="who" href="{{ url_for('fw.driver', did=d.id) }}">{{ d.name }}</a><b class="s-seat-pts">{% if d.started %}{{ d.pts }}{% else %}{{ m.nil('No start') }}{% endif %}</b></span>{% else %}<span class="dim">No driver signed</span>{% endfor %}</td>
         <td>{% if t.te.maker %}{{ t.te.maker }}{% if t.te.engine %} <span class="sub">{{ t.te.engine }}</span>{% endif %}{% elif t.te.engine %}{{ t.te.engine }}{% else %}{{ m.nil('Not recorded') }}{% endif %}</td>
         <td>{% if t.te.car %}<span class="sub">{{ t.te.car }}</span>{% else %}{{ m.nil('Not recorded') }}{% endif %}</td>
         <td class="num">{{ t.wins or m.nil() }}</td>
@@ -240,10 +240,10 @@
   {% endif %}
 
   {% set mv = v.moves %}
-  <div class="moves" data-part="arrivals">
-    <h3 class="moves-h">{% if mv %}Since season {{ mv.before.n }}{% else %}Arrivals and departures{% endif %}</h3>
+  <div class="s-moves" data-part="arrivals">
+    <h3 class="s-moves-h">{% if mv %}Since season {{ mv.before.n }}{% else %}Arrivals and departures{% endif %}</h3>
     {% if mv %}
-    <div class="moves-cols">
+    <div class="s-moves-cols">
       <div><h4>Arrived</h4>
         <ul>{% for e in mv.teams_in %}<li>{{ m.team(e, series.slug) }}<span class="dim">constructor</span></li>{% endfor %}
           {% for x in mv.drivers_in %}<li>{{ m.plate(x.te, x.no) }}{{ m.who(x.driver, series.slug) }}<span class="dim">{{ x.te.name if x.te else '' }}</span></li>{% endfor %}
@@ -304,7 +304,7 @@
         <td class="pts">{{ p.live }}{% if st.threshold %}<span class="dim"> of {{ st.threshold }}</span>{% endif %}</td>
         <td class="wrap-ok sub">{% for k in p.kinds %}Round {{ k.round }}: {{ k.name }}{% if k.pts %} ({{ k.pts }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}
           {% for c in p.carried if c.live %}{% if loop.first %}<br>{% endif %}From season {{ st.pen_from.season_number }}, round {{ c.round }}: {{ c.name }} ({{ c.pts }}){% if not loop.last %}; {% endif %}{% endfor %}</td>
-        <td class="sub">{% if ban %}<b class="ban">Banned</b>{% if ban.misses_all %} from season {{ ban.misses_all|map(attribute='season_number')|join(' and ') }}{% endif %}{% if ban.seasons > 1 %}, {{ ban.seasons }} seasons{% endif %}{% else %}{{ m.nil('No ban') }}{% endif %}</td>
+        <td class="sub">{% if ban %}<b class="s-ban">Banned</b>{% if ban.misses_all %} from season {{ ban.misses_all|map(attribute='season_number')|join(' and ') }}{% endif %}{% if ban.seasons > 1 %}, {{ ban.seasons }} seasons{% endif %}{% else %}{{ m.nil('No ban') }}{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

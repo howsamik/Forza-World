@@ -312,7 +312,40 @@
       x.setAttribute("aria-expanded", "false");
     });
     Array.prototype.forEach.call(document.querySelectorAll(".ov:not([hidden])"), function (p) { p.hidden = true; });
-    if (opening) { panel.hidden = false; b.setAttribute("aria-expanded", "true"); }
+    if (opening) {
+      panel.hidden = false;
+      b.setAttribute("aria-expanded", "true");
+      if (panel.scrollIntoView) panel.scrollIntoView({ block: "nearest" });
+    }
+  });
+
+  /* ---- the Timeline's two zooms (PLAN.md 4.8): switched at once, the
+     address kept in step so a reload opens the same one. Without the
+     script each zoom is a link. Seasons opens on the current year. ---- */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tl]"), function (tl) {
+    var scroller = tl.querySelector(".tlw-scroll");
+    function toNow() {
+      var now = tl.querySelector(".tlw-now");
+      if (!scroller || !now || !tl.classList.contains("z-seasons")) return;
+      scroller.scrollLeft = now.offsetLeft + now.offsetWidth - scroller.clientWidth + 24;
+    }
+    Array.prototype.forEach.call(tl.querySelectorAll("a[data-zoom]"), function (a) {
+      a.addEventListener("click", function (e) {
+        if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        var zoom = a.dataset.zoom;
+        tl.classList.remove("z-overview", "z-seasons");
+        tl.classList.add("z-" + zoom);
+        Array.prototype.forEach.call(tl.querySelectorAll("a[data-zoom]"), function (x) {
+          var on = x === a;
+          x.classList.toggle("on", on);
+          if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
+        });
+        if (window.history && history.replaceState) history.replaceState(null, "", a.href);
+        toNow();
+      });
+    });
+    toNow();
   });
 
   /* ---- a season's title fight: the handle picks a round, and the tables

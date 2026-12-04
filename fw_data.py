@@ -896,7 +896,7 @@ def _tables_after(sid, upto, total):
         "teams": [{"te": E.get(t["id"]), "rank": t["rank"], "points": t["points"], "wins": t["wins"],
                    "move": was_t[t["id"]] - t["rank"] if t["id"] in was_t else None}
                   for t in t_rows if E.get(t["id"])],
-        "first": upto == 1}
+        "first": upto == 1, "full": upto == total}
 
 
 # ---------------------------------------------------------------------------
@@ -1393,6 +1393,8 @@ def timeline_view(pick=None):
             b["line"] = roll.get(b["season"]["id"])
         lane["overviews"] = season_overviews(s)
         lane["running"] = running_season(s)
+        placed = {b["season"]["id"] for b in lane["blocks"]}
+        lane["unplaced"] = [se for se in s["seasons"] if se["id"] not in placed]
     shown = [lane["series"] for lane in lanes]
     st.update(lanes=lanes, figures={
         "years": len(st["years"]), "championships": len(shown),
