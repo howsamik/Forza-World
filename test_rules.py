@@ -4784,6 +4784,15 @@ class TestThePaddock(SeasonEntryWorld):
         self.assertNotIn('href="/paddock/manufacturers/3"', self._rows(self._html("/paddock/manufacturers")))
         self.assertIn("stands for", self._html("/paddock/manufacturers/3"))
 
+    def test_money_columns_show_only_with_the_money_rules_on(self):
+        """PLAN.md 4.6 leaves the Value column out unless money is on."""
+        for part, label in (("drivers", ">Value<"), ("manufacturers", ">Supply fee<")):
+            self.assertNotIn(label, self._html("/paddock/%s" % part), part)
+        self.db.execute("INSERT OR REPLACE INTO app_setting (key, value) VALUES ('money_on', '1')")
+        self.db.commit()
+        for part, label in (("drivers", ">Value<"), ("manufacturers", ">Supply fee<")):
+            self.assertIn(label, self._html("/paddock/%s" % part), part)
+
     # -- the pages ---------------------------------------------------------
     def test_every_page_carries_its_parts(self):
         for url, parts in (("/paddock/drivers/1", self.DRIVER), ("/paddock/ceos/1", self.PERSON),

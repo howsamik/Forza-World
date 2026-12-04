@@ -820,63 +820,6 @@ def constructor_view(fid):
             "staff": staff}
 
 
-def circuits_view(series):
-    D = drivers()
-    wins = {}
-    for r in db().execute("""
-            SELECT r.circuit_id AS cid, rr.driver_id AS did, COUNT(*) AS n
-            FROM race_result rr JOIN race r ON r.id = rr.race_id
-            JOIN season s ON s.id = r.season_id JOIN era e ON e.id = s.era_id
-            WHERE e.championship_id = ? AND rr.status = 'classified' AND rr.finish_position = 1
-            GROUP BY r.circuit_id, rr.driver_id ORDER BY n DESC""", (series["id"],)):
-        wins.setdefault(r["cid"], []).append((D.get(r["did"]), r["n"]))
-    out = []
-    for c in db().execute("""
-            SELECT c.*, COUNT(r.id) AS rounds, MIN(s.season_number) AS first,
-                   MAX(s.season_number) AS last, d.full_name AS record_by
-            FROM circuit c JOIN race r ON r.circuit_id = c.id
-            JOIN season s ON s.id = r.season_id JOIN era e ON e.id = s.era_id
-            LEFT JOIN driver d ON d.id = c.lap_record_driver_id
-            WHERE e.championship_id = ? AND r.is_cancelled = 0
-            GROUP BY c.id ORDER BY c.name""", (series["id"],)):
-        row = dict(c)
-        best = wins.get(c["id"], [])
-        row["king"], row["king_wins"] = best[0] if best else (None, 0)
-        out.append(row)
-    return out
-
-
-def circuit_view(cid):
-    c = db().execute("""SELECT c.*, d.full_name AS record_by FROM circuit c
-                        LEFT JOIN driver d ON d.id = c.lap_record_driver_id
-                        WHERE c.id = ?""", (cid,)).fetchone()
-    if c is None:
-        return None
-    D, E, idx = drivers(), entries(), season_index()
-    races = []
-    for r in db().execute("""
-            SELECT r.id, r.season_id, r.round_number AS rnd, r.weather_tag AS weather,
-                   r.is_cancelled AS cancelled,
-                   (SELECT rr.driver_id FROM race_result rr WHERE rr.race_id = r.id
-                     AND rr.status = 'classified' AND rr.finish_position = 1 LIMIT 1) AS did,
-                   (SELECT rr.team_entry_id FROM race_result rr WHERE rr.race_id = r.id
-                     AND rr.status = 'classified' AND rr.finish_position = 1 LIMIT 1) AS te
-            FROM race r WHERE r.circuit_id = ?""", (cid,)):
-        if r["season_id"] not in idx:
-            continue
-        series, se = idx[r["season_id"]]
-        races.append({"series": series, "season": se, "rnd": r["rnd"], "weather": weather_label(r["weather"]),
-                      "cancelled": r["cancelled"], "winner": D.get(r["did"]), "te": E.get(r["te"])})
-    races.sort(key=lambda r: (r["season"]["yn"] or 0, r["series"]["id"], r["rnd"]))
-    tally = {}
-    for r in races:
-        if r["winner"]:
-            t = tally.setdefault(r["winner"]["id"], {"driver": r["winner"], "n": 0})
-            t["n"] += 1
-    return {"c": dict(c), "races": races,
-            "kings": sorted(tally.values(), key=lambda t: (-t["n"], t["driver"]["full_name"]))[:5]}
-
-
 def news_view(series, paper=None):
     """A series' stories, newest season first, each under its season. With
     `paper`, only the stories one of the newsroom's papers ran."""
@@ -1072,22 +1015,6 @@ def engines_view(series):
     return _memo(("engines", series["id"]), build)
 
 
-def engines_list(series):
-    return sorted(engines_view(series).values(),
-                  key=lambda m: (-m["titles"], -m["wins"], -m["supplied"], m["name"].lower()))
-
-
-def engine_view(series, mid):
-    row = db().execute("SELECT * FROM manufacturer WHERE id = ?", (mid,)).fetchone()
-    if row is None:
-        return None
-    m = engines_view(series).get(mid)
-    others = [s for s in all_series() if s["id"] != series["id"] and mid in engines_view(s)]
-    return {"maker": dict(row), "m": m, "others": others,
-            "seasons": [(se, m["seasons"][se["n"]]) for se in series["seasons"]
-                        if m and se["n"] in m["seasons"]]}
-
-
 # ---------------------------------------------------------------------------
 #  Staff
 # ---------------------------------------------------------------------------
@@ -1114,23 +1041,6 @@ def _posts():
                 r, role=role_label(r["role"]), paint=franchise_paint(r["franchise_id"])))
         return out
     return _memo("posts", build)
-
-
-def staff_list(series):
-    """Everyone who held a post at a constructor of the series, the most
-    successful first."""
-    mine = {r["id"] for r in constructor_grid(series, "name")}
-    out = []
-    for p in db().execute("SELECT * FROM staff"):
-        posts = [a for a in _posts().get(p["id"], []) if a["franchise_id"] in mine]
-        if not posts:
-            continue
-        out.append({"id": p["id"], "name": p["full_name"], "nat": p["nationality"],
-                    "status": p["status"], "role": role_label(p["role"]), "posts": posts,
-                    "record": core.staff_record(p["id"]), "tier": core.staff_tier(p)[0]})
-    out.sort(key=lambda r: (-r["record"]["wcc"], -r["record"]["wdc"], -r["record"]["wins"],
-                            -r["record"]["seasons"], r["name"].lower()))
-    return out
 
 
 def staff_view(sid):
@@ -2108,8 +2018,11 @@ COLUMNS = {
 def paddock_columns(part):
     kind = "staff" if part in ("ceos", "directors") else part
     out = [{"key": k, "label": label, "num": num, "title": title} for k, label, num, title in COLUMNS[kind]]
+    # Money columns only while the money rules are on (PLAN.md 4.6, Left out).
     if kind == "manufacturers" and core is not None and core.money_on():
         out.insert(4, {"key": "fee", "label": "Supply fee", "num": True, "title": "What a season of engines costs a customer team"})
+    if kind == "drivers" and core is not None and core.money_on():
+        out.insert(4, {"key": "value", "label": "Value", "num": True, "title": "The driver's sign fee"})
     return out
 
 
@@ -2173,7 +2086,8 @@ def _driver_row(d):
             "status": d["status"] or "", "gone": d["status"] == "retired",
             "no": d["preferred_number"], "best": None, "best_n": 0, "unknown": 0, "flag": "",
             "cells_all": [], "f": {"name": d["full_name"], "country": country_name(d["nationality"]),
-                                   "status": d["status"] or "", "starts": 0, "wins": 0, "podiums": 0,
+                                   "status": d["status"] or "", "value": d["base_value"],
+                                   "starts": 0, "wins": 0, "podiums": 0,
                                    "fl": 0, "titles": 0, "dnf": 0, "super": 0}}
 
 

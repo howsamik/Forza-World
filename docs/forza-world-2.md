@@ -5,7 +5,8 @@ until a stage reaches a page it is drawn as below. Stage 0 changed three rules
 here: the series colours (rule 2), the italics (rules 6 and 7) and the ports
 (How it is built). Each is corrected in place and marked "3.0". It also added
 the car pictures (below). Stage 1 rebuilt the front: the frame, Home,
-Championships and a championship ("The front", below).
+Championships and a championship ("The front", below). Stage 2 built the
+Paddock: six lists and the five pages behind them ("The Paddock", below).
 
 Open this before touching a page: `fw_views.py`, `fw_data.py`, `fw_work.py`,
 `templates/fw_*.html`, `static/fw/`. It is the design document of the app.
@@ -67,9 +68,10 @@ colour along a driver's row is a change of team.
    badge), and the tab of the series you are in. Everything else is round:
    cards 18 px, cells 5 to 7 px, controls are pills.
 6. **Italic is for the wordmark and the plates** (3.0; in 2.0 page titles and
-   figures were italic too). In a grid, an italic name means the team no longer
-   races or the driver has retired (the old spreadsheet's rule); whether that
-   stays in 3.0 is a question for Sam. `TestTheLookOf3` holds the list.
+   figures were italic too). A team that no longer races, or a driver or a
+   person who has retired, is shown upright and grey (Sam, 2026-12-04; 2.0
+   set it in italic, the old spreadsheet's rule). A name plate keeps its
+   colour stripes and turns grey behind the name. `TestTheLookOf3` holds the list.
 7. **One family, Archivo, used by width**: wide and upright for headings (3.0),
    normal for reading, narrow for the vertical circuit names. Digits are tabular.
 8. **Labels are sentence case, in the body face.** No small capitals above headings.
@@ -182,6 +184,65 @@ Each can be reversed; the pull request asks Sam about them.
 - The newsstand's covers are drawn plainly, in each paper's colour, until the
   Newsroom (stage 5) draws its own.
 
+## The Paddock (3.0, stage 2)
+
+`PLAN.md` sections 4.6 and 4.7, built on 2026-12-04.
+
+- **One list design for six lists** (`fw_paddock.html`, `fw_data.paddock_list`):
+  the head with its tiles, the nationalities as flags with counts, a find box,
+  and the rows in two views. *Figures* is a table sorted by a click on a
+  column (`?sort=wins`, a second click `?sort=-wins`); numbers open with the
+  most, words from A, an empty value always last. *Career* is every season
+  across in the team's colours, the final place in the cell, a dot where there
+  is nothing. The default order is the first season, a successor straight
+  under the constructor it took over.
+- **The figures are the ones the championship pages count**
+  (`championship_view`, `engines_view`, the staff record), summed across
+  championships, so a list and a championship cannot disagree.
+- **The series switch narrows every list** to the rows that took part in one
+  championship. With All, the career view runs by year (`career_columns`), a
+  year with two championships splits its cell, and a line on top of each cell
+  says which. A tile (`?only=`) or a flag (`?nat=`) narrows further, and the
+  list says so in its heading; the switch drops both, since they may not hold
+  in another championship.
+- **CEOs and Technical Directors are two lists** (`staff_part`): a page
+  stands under its own, and the other address forwards to it.
+- **A page behind a list is the same in every championship**
+  (`/paddock/drivers/<id>`): the addresses of 2.0 and 1.6 forward to it
+  (`url_defaults` drops a series from a link to one). Each page carries an
+  Edit pill to its Race control form; a driver and a constructor carry Compare.
+- **The thin strip** (`fw_data.thin_strip`, `fw_m.thin`) is the timeline at its
+  third size: one career on the world's years, every year from the first. A
+  driver's and a manufacturer's lanes are its championships; a person's are
+  the posts and the seasons they covered; a constructor has two, its names
+  and its staff.
+- **In the news** (`fw_data.in_the_news`): every post that names the thing in
+  full, as a whole word, in any case, newest year first; a constructor under
+  any name it raced under. Ten show, the rest behind one click.
+- **A manufacturer has a badge** (`manufacturer.logo_image`, through
+  `_migrate()`, PLAN.md section 10), uploaded on its form like a
+  constructor's. Without one, a badge is drawn from the name in the colours of
+  its latest customer. The import's "Unspecified" maker is a placeholder, not a
+  manufacturer: it has no place in the list, and its page says so.
+- **Money columns** (a driver's value, a manufacturer's supply fee) show only
+  while the money rules are on.
+- **`TestThePaddock` names every planned part** (`data-part`) of each list and
+  page, also on a page with nothing recorded.
+
+### Rulings made while building stage 2
+
+Each can be reversed; the pull request asks Sam about them.
+
+- 1.6's extra figures stay where 1.6 showed them: prestige, podiums and
+  drivers' titles on Manufacturers, Most wins on Circuits, super wins and the
+  rest of the figures on a page. 2.0's Super Licence table stays on a driver.
+- A list's order lives in its address, so Back and a bookmark keep it. 1.6
+  also remembered it from one visit to the next; 3.0 does not.
+- The customers grid of a manufacturer shows every year of the world, so two
+  manufacturers' grids line up.
+- On a circuit, a pole is a start from first place. The record holds no start
+  positions yet, so that column is a row of dots.
+
 ## The Workshop: forms
 
 Every form was written from nothing on one set of pieces, `templates/fw_f.html`.
@@ -218,9 +279,8 @@ wording are new.
 | `/championships/<series>` | A championship (3.0): banner, figures, champions, timeline with each season's overview, constructors, drivers, circuits, records, eras and rules. `/<series>/` and `/<series>/eras` forward here |
 | `/<series>/season/<n>` | Results, constructors with line-ups, stewards (penalty points and bans), car and rules, calendar, the title fight, stories |
 | `/<series>/season/<n>/round/<r>` | A round's classification and the championship after it |
-| `/<series>/drivers`, `/drivers/<id>` | The drivers' grid; a driver season by season and round by round |
-| `/<series>/constructors`, `/engines`, `/staff` | The constructors' grid, the engine makers, the people; each with its own page per item |
-| `/<series>/circuits`, `/circuits/<id>` | Where the series raced; every race at one circuit |
+| `/paddock/drivers`, `/ceos`, `/directors`, `/constructors`, `/manufacturers`, `/circuits` | The Paddock (3.0): six lists, each in two views (Figures, Career), narrowed by the series switch, a tile or a flag. `/paddock` opens Drivers |
+| `/paddock/drivers/<id>`, `/ceos/<id>`, `/directors/<id>`, `/constructors/<id>`, `/manufacturers/<id>`, `/circuits/<id>` | The page of one, the same in every championship. 2.0's `/<series>/drivers` and the like, and 1.6's `/drivers/<id>`, forward here |
 | `/<series>/records`, `/compare`, `/news` | All-time and single-season tables; two drivers or two constructors side by side; the stories, by paper |
 | `/timeline`, `/glossary`, `/search.json` | Every season of both series by year; what the words mean; the search box's index |
 | `/workshop`, `/workshop/seasons` | The Workshop's overview and every season with the ways into it |
@@ -241,7 +301,8 @@ Each is a choice Claude made alone; any of them can be reversed.
   the new pages have no place for them. The upload handlers for galleries remain
   without a page; the series form no longer offers a showcar.
 - **A badge and a circuit map can still be uploaded** (constructor, season entry,
-  circuit), but the reading pages do not draw them yet.
+  circuit), but the reading pages do not draw them yet. 3.0: the Paddock draws a
+  constructor's and a manufacturer's badge and a circuit's map (stage 2).
 - **The several-rounds-at-once calendar builder and the quick scoring form have
   no page.** The desk's calendar adds rounds row by row; the three scoring
   settings are rule fields of the season form. Both handlers remain.

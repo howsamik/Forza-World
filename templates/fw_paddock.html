@@ -104,7 +104,7 @@
       {% elif k == 'licence' %}<td class="num">{{ n(f.licence) }}</td>
       {% elif k == 'wins' %}<td class="num strong">{{ n(f.wins) }}{% if part == 'drivers' %}{{ m.flagmark(r.flag) }}{% endif %}</td>
       {% elif k == 'series' %}<td>{% for s in r.series %}{{ m.sbadge(s) }}{% else %}{{ m.nil() }}{% endfor %}</td>
-      {% elif k == 'fee' %}<td class="num">{{ f.fee|money }}</td>
+      {% elif k in ('fee', 'value') %}<td class="num">{{ f[k]|money }}</td>
       {% elif k == 'tag' %}<td class="sub">{{ f.tag or '' }}{% if not f.tag %}{{ m.nil() }}{% endif %}</td>
       {% elif k == 'layout' %}<td class="pd-map">{% if r.map %}<img src="{{ r.map }}" alt="The map of {{ r.name }}" loading="lazy">{% else %}{{ m.nil('No map stored') }}{% endif %}</td>
       {% elif k in ('type', 'pit') %}<td class="sub">{% if f[k] %}{{ f[k]|capitalize }}{% else %}{{ m.nil() }}{% endif %}</td>

@@ -55,6 +55,7 @@ Built in this repository by the plan in `PLAN.md`, one pull request a stage.
 |---|---|---|
 | 0 | Port 8082, version 3.0, the championship colours, upright headings, the two car pictures | Pull request open, waiting for Sam |
 | 1 | The front: the frame with six doors, the series switch and Race control; Home; Championships with the leagues; a championship | Pull request open, waiting for Sam |
+| 2 | The Paddock: six lists (Drivers, CEOs, Directors, Constructors, Manufacturers, Circuits) in two views, and the five pages behind them | Pull request open, waiting for Sam |
 
 ## 5. Ideas kept for later
 
