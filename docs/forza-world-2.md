@@ -236,8 +236,9 @@ colour along a driver's row is a change of team.
   any name it raced under. Ten show, the rest behind one click.
 - **A manufacturer has a badge** (`manufacturer.logo_image`, through
   `_migrate()`, PLAN.md section 10), uploaded on its form like a
-  constructor's. Without one, a badge is drawn from the name in the colours of
-  its latest customer. The import's "Unspecified" maker is a placeholder, not a
+  constructor's. Without one, a badge is drawn from the name, in black and
+  white: a manufacturer has no colours of its own (a constructor's drawn badge
+  wears its livery). The import's "Unspecified" maker is a placeholder, not a
   manufacturer: it has no place in the list, and its page says so.
 - **Money columns** (a driver's value, a manufacturer's supply fee) show only
   while the money rules are on.

@@ -12,7 +12,7 @@
   <div class="pd-acts">{{ m.edit(url_for('edit_manufacturer', mid=k.id)) }}</div>
   <p class="crumb"><a href="{{ url_for('fw.manufacturers') }}">Manufacturers</a></p>
   <div class="head-row">
-    {{ m.badge(v.logo, k.name, v.paint, 'badge-big') }}
+    {{ m.badge(v.logo, k.name, None, 'badge-big') }}
     <h1 class="pn-h{% if (k.status or 'active') != 'active' %} gone{% endif %}">{{ k.name }}</h1>
   </div>
   <dl class="pd-facts">

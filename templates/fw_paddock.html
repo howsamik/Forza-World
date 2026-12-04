@@ -94,7 +94,7 @@
         {% if part == 'constructors' and r.names %}<span class="pd-also">{{ r.names|join(', ') }}</span>{% endif %}
         {% if part == 'constructors' and r.parent %}<span class="pd-also">After {{ fwd.franchises()[r.parent].original_name }}</span>{% endif %}</td>
       {% elif k == 'country' %}<td class="pd-country">{% if r.country %}{{ m.flag(r.country, 20) }}<span class="vh">{{ f.country }}</span>{% else %}{{ m.nil('Not set') }}{% endif %}</td>
-      {% elif k == 'logo' %}<td class="pd-logo">{{ m.badge(r.logo, r.name, r.paint) }}</td>
+      {% elif k == 'logo' %}<td class="pd-logo">{{ m.badge(r.logo, r.name, r.paint if part == 'constructors' else None) }}</td>
       {% elif k == 'no' %}<td class="num pd-no">{% if r.no is not none %}{{ m.plate(r.paint, r.no) }}{% if r.clash %}<span class="differs" title="Another driver carried {{ r.no }} in a season this driver raced">!</span>{% endif %}{% else %}{{ m.nil() }}{% endif %}</td>
       {% elif k == 'status' %}<td><span class="pd-st st-{{ r.status }}">{{ (r.status or 'not set')|capitalize }}</span></td>
       {% elif k == 'role' %}<td class="sub">{{ r.role }}</td>
