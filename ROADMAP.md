@@ -12,6 +12,7 @@ A new app in its own folder, `IFMA v2.0`, beside `IFMA v1.6`. Both open. Each ha
 |---|---|---|---|
 | 1.6, frozen | `IFMA v1.6` | `http://127.0.0.1:8080/` | its own `ifma.db` |
 | 2.0 | `IFMA v2.0` | `http://127.0.0.1:8081/` | a copy taken on 2026-12-01 |
+| 3.0, being built (`PLAN.md`) | `IFMA v3.0`, this repository | `http://127.0.0.1:8082/` | its own copy |
 
 Start either with `python app.py` in its folder. They can run at the same time.
 

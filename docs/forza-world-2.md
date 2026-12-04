@@ -1,5 +1,10 @@
 # Forza World 2.0
 
+**3.0, 2026-12-04.** 3.0 is built from this app in stages (`PLAN.md`), and
+until a stage reaches a page it is drawn as below. Stage 0 changed three rules
+here: the series colours (rule 2), the italics (rules 6 and 7) and the ports
+(How it is built). Each is corrected in place and marked "3.0".
+
 Open this before touching a page: `fw_views.py`, `fw_data.py`, `fw_work.py`,
 `templates/fw_*.html`, `static/fw/`. It is the design document of the app.
 
@@ -44,9 +49,11 @@ colour along a driver's row is a change of team.
 
 1. **The chrome has no colour.** Black bar, white or charcoal surfaces, grey lines.
    All colour on a page is data: a livery, a medal, a result.
-2. **One colour says where you are**: the series' own (red for the first series,
-   blue for the second, from `SERIES_COLOURS` unless `championship.accent_color`
-   is set). It appears on the series' tab in the bar, the underline of the open
+2. **One colour says where you are**: the series' own. 3.0 (Sam, 2026-12-04):
+   Formula X red, Formula S green, Endurance blue (`fw_data.NAMED_COLOURS`);
+   any later series the first free of amber, teal, orange, pink and lime
+   (`LATER_COLOURS`). A colour stored as `championship.accent_color` wins.
+   In 2.0 it went by order: red for the first series, blue for the second. It appears on the series' tab in the bar, the underline of the open
    part, and the open season's number. Nowhere else.
 3. **A livery is shown at full strength**, never as a tint: a cell of a grid, a
    name plate, a number plate, a chip beside a name. The ink on it (black or
@@ -57,10 +64,12 @@ colour along a driver's row is a change of team.
 5. **The slant belongs to two things**: number plates (and the small series
    badge), and the tab of the series you are in. Everything else is round:
    cards 18 px, cells 5 to 7 px, controls are pills.
-6. **Italic is for page titles and plates.** In a grid, an italic name means the
-   team no longer races or the driver has retired (the old spreadsheet's rule).
-7. **One family, Archivo, used by width**: wide italic for the page title, normal
-   for reading, narrow for the vertical circuit names. Digits are tabular.
+6. **Italic is for the wordmark and the plates** (3.0; in 2.0 page titles and
+   figures were italic too). In a grid, an italic name means the team no longer
+   races or the driver has retired (the old spreadsheet's rule); whether that
+   stays in 3.0 is a question for Sam. `TestTheLookOf3` holds the list.
+7. **One family, Archivo, used by width**: wide and upright for headings (3.0),
+   normal for reading, narrow for the vertical circuit names. Digits are tabular.
 8. **Labels are sentence case, in the body face.** No small capitals above headings.
 9. **Every colour and size below `:root` is a token** in `static/fw/fw.css`.
    Liveries reach the page as inline custom properties (`--c`, `--i`, `--s`,
@@ -74,9 +83,10 @@ colour along a driver's row is a change of team.
 
 ## How it is built
 
-- **Two apps, two folders.** `IFMA v1.6` is frozen as it was on 2026-11-30 and
-  still opens (port 8080). `IFMA v2.0` is this app (port 8081). Each has its own
-  `ifma.db`: what is changed in one does not reach the other.
+- **Three apps, three folders.** `IFMA v1.6` is frozen as it was on 2026-11-30 and
+  still opens (port 8080). `IFMA v2.0` is frozen too (port 8081). 3.0 is built
+  in this repository and opens on port 8082 (3.0). Each has its own `ifma.db`
+  beside `app.py`: what is changed in one does not reach the others.
 - `fw_views.py` is a Flask blueprint (a bundle of routes the app plugs in) at the
   root: the reading pages. `fw_work.py` adds the Workshop's own two pages to it.
 - `fw_data.py` gathers what a page shows. It never imports `app.py`; `app.py`

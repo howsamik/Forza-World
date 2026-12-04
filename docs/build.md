@@ -1,5 +1,7 @@
 # Building, launching and migrating
 
+**3.0, 2026-12-04:** 3.0 runs from source on port 8082, so 1.6 (8080), 2.0 (8081) and 3.0 can be open at once. No exe until Sam asks.
+
 **2.0, 2026-12-01:** no exe has been built for 2.0 yet; it runs from source on port 8081. Its fonts are inside `static/fw/`, so the `fonts` folder this file speaks of is a 1.6 thing and 2.0 has none. The rest holds.
 
 Open this before rebuilding the exe, changing what happens at launch, or adding a column or an index.

@@ -1,24 +1,31 @@
-Forza World 2.0 - the record of IFMA
+Forza World 3.0 - the record of IFMA
 ====================================
 
-This folder is version 2.0, a new app built on 2026-12-01. Version 1.6 is
-untouched in the folder "IFMA v1.6" beside it, and both can be open at once.
+This folder is version 3.0, being built in stages from 2.0 by the plan in
+PLAN.md. Versions 1.6 and 2.0 are untouched in the folders "IFMA v1.6" and
+"IFMA v2.0" beside it, and all three can be open at once.
 
 TO RUN IT
 ---------
-1. Open a terminal in this folder.
-2. Type:  python app.py
-3. Your browser opens the app at:  http://127.0.0.1:8081/
+1. Put a copy of your "ifma.db" in this folder.
+2. Open a terminal in this folder.
+3. Type:  python app.py
+4. Your browser opens the app at:  http://127.0.0.1:8082/
 
-Version 1.6 runs the same way from its own folder, on port 8080.
-There is no IFMA.exe for 2.0 yet. The exe in the 1.6 folder is 1.6.
+Version 1.6 runs the same way from its own folder on port 8080, and 2.0
+on port 8081. There is no IFMA.exe for 3.0 yet.
 
-THE TWO APPS DO NOT SHARE DATA
-------------------------------
-This folder has its own "ifma.db", a copy of the 1.6 database taken on
-2026-12-01. A change made in one app does not appear in the other.
-A snapshot of the database is written to "backups" every time the app
-starts, and the newest twenty are kept.
+THE APPS DO NOT SHARE DATA
+--------------------------
+Each folder has its own "ifma.db". A change made in one app does not
+appear in the others. A snapshot of the database is written to "backups"
+every time the app starts, and the newest twenty are kept.
+
+WHAT IS NEW IN 3.0 SO FAR
+-------------------------
+- Stage 0: each championship has its own colour. Formula X is red,
+  Formula S green, and an Endurance series will be blue. Headings stand
+  upright. Until a stage rebuilds a page, it looks as it did in 2.0.
 
 WHAT IS NEW IN 2.0
 ------------------

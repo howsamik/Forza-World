@@ -23,7 +23,7 @@ data as that, not as test rows.
   from the 2.0 code, by the plan in `PLAN.md` (see "Building 3.0" below).
   1.6 ends at commit `d4bb0d0`, 2.0 at `2f9c3be`; on the user's laptop both
   stay frozen in folders of their own (`IFMA v1.6`, `IFMA v2.0`).
-- **Flask** serving pages to `http://127.0.0.1:8081`. Flask is the only
+- **Flask** serving pages to `http://127.0.0.1:8082` (1.6 is on 8080, 2.0 on 8081). Flask is the only
   thing the app needs to run (`requirements.txt`). Developer tools are in
   `requirements-dev.txt` and are not dependencies of the app.
 - **SQLite**, one file: `ifma.db`, next to the app. Not in git.
