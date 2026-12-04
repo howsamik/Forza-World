@@ -67,9 +67,10 @@ colour along a driver's row is a change of team.
    badge), and the tab of the series you are in. Everything else is round:
    cards 18 px, cells 5 to 7 px, controls are pills.
 6. **Italic is for the wordmark and the plates** (3.0; in 2.0 page titles and
-   figures were italic too). In a grid, an italic name means the team no longer
-   races or the driver has retired (the old spreadsheet's rule); whether that
-   stays in 3.0 is a question for Sam. `TestTheLookOf3` holds the list.
+   figures were italic too). In a grid, a team that no longer races or a
+   driver who has retired is grey and upright: a grey plate keeping its
+   livery's edge, a grey name (Sam, 2026-12-04; the old spreadsheet's italic
+   is gone). `TestTheLookOf3` holds the list.
 7. **One family, Archivo, used by width**: wide and upright for headings (3.0),
    normal for reading, narrow for the vertical circuit names. Digits are tabular.
 8. **Labels are sentence case, in the body face.** No small capitals above headings.
@@ -159,24 +160,39 @@ colour along a driver's row is a change of team.
   another league or within one, and every column is posted to
   `/championships/tiers` (`set_championship_tiers`), which writes `tier` and
   `sort_order` together and ignores what it does not know. The league sets the
-  licence class, as the championship form always did; neither rebuilds licence
-  totals already counted.
+  licence class, as the championship form always did, and nothing is recounted
+  at the move. The next recount (`recompute_slp`, after any saved result, a
+  season's end, a re-open) prices every finished season of a championship whose
+  class comes from its league at the new class. Formula X and Formula S carry a
+  class of their own (`slp_rules_preset`), so a move changes nothing for them.
+  Sam, 2026-12-04: keep it as 1.6 had it, marked as possibly needing a rethink
+  (`PLAN.md` section 11).
 - **A championship's tables** (`fw_data.championship_view`) are 1.6's hub
   tables in 2.0's grid: figures first, then every season across in livery.
   Default order "The grid": who is on the grid now, as they finished the last
   finished season; below a line, the rest, the latest to leave first. A
   constructor's other names are grouped beneath it and open in place.
+- **Champions and leaders** (`data-part="leaders"`), beneath the records: 2.0's
+  Champions table (season, drivers' champion, "Won by", constructors'
+  champion), the newest eight seasons with the rest folded beneath, and its two
+  leaders tables, Most wins and Most successful constructors, the top five
+  each (`fw_data.leaders`). Smaller here; full size in the Hall of fame
+  (stage 4).
+
+### Sam's answers on stage 1 (2026-12-04)
+
+- 1.6's extra figures stay on a championship's tables (Crowns, Super wins,
+  Best finish), beside the ones the plan lists.
+- 2.0's Champions table, with the margin each title was won by, and its two
+  leaders tables stay in both places: full size in the Hall of fame, smaller
+  on a championship page.
+- A retired driver or a team no longer racing is grey and upright, not
+  italic (rule 6).
+- A league move keeps 1.6's licence behaviour (The leagues, above), marked
+  as possibly needing a rethink.
 
 ### Rulings made while building stage 1
 
-Each can be reversed; the pull request asks Sam about them.
-
-- 1.6's extra figures stay on a championship's tables (crowns, super wins,
-  best finish), beside the ones the plan lists.
-- 2.0's "Won by" column and its two leaders tables (most wins, most
-  successful constructors) are not on a championship page: the margin is in
-  the hover of the champions' row and in a season's overview; the leaders
-  belong to the Hall of fame (stage 4).
 - 2.0's ribbon of champions on Home moved to the championship page, where
   the plan puts it. Home shows the reigning champions on each card.
 - The newsstand's covers are drawn plainly, in each paper's colour, until the

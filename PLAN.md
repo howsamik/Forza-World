@@ -80,13 +80,13 @@ What every page shares.
 2. Figures: seasons, eras, constructors, drivers, races raced, circuits.
 3. The reigning champions, and the champions of every season as one row of liveries.
 4. Its timeline, slim: every season a block in its era's colour. A click opens that season's overview.
-5. Constructors: figures (titles, wins, podiums, one-twos, double podiums) and every season across, in livery. The names a constructor raced under are grouped beneath it and open in place.
-6. Drivers: figures (number, best championship place, titles, wins, podiums, fastest laps, retirements, starts) and every season across.
+5. Constructors: figures (titles, Crown Championships, super wins, wins, podiums, one-twos, double podiums) and every season across, in livery. The names a constructor raced under are grouped beneath it and open in place.
+6. Drivers: figures (number, best championship place, titles, super wins, best finish, wins, podiums, fastest laps, retirements, starts) and every season across. A driver or team no longer racing is grey and upright.
 7. Circuits raced on, with the rounds held at each.
-8. Records of this championship: the driver and constructor points records, and the way to the Hall of fame.
+8. Records of this championship: the driver and constructor points records, and the way to the Hall of fame. Beneath them, smaller: every champion with the margin it was won by, the most wins, the most successful constructors.
 9. Eras and rules: each era's car, scoring and rules, and what a season changed for itself.
 
-**From** 1.6 (1, 2, 4, 5, 6, 7, 8, 9). 2.0 (3, the grouping in 5, the eras layout in 9). Astra (a dot in every empty cell).
+**From** 1.6 (1, 2, 4, 5, 6, 7, 8, 9; crowns, super wins and best finish in 5 and 6). 2.0 (3, the grouping in 5, the champions and leaders tables in 8, the eras layout in 9). Astra (a dot in every empty cell). Sam, 2026-12-04, on stage 1: the extra figures stay; the champions and leaders tables stay, full size in the Hall of fame and smaller here; retired names grey, not italic.
 
 **Left out** The Pictures gallery: one cover picture takes its place. The drawn showcar: the picture takes its place. "New season" and "Edit" become the edit link into Race control.
 
@@ -170,7 +170,8 @@ One list design for Drivers, CEOs, Directors, Constructors, Manufacturers and Ci
 3. Records, each as a plaque: the holder large (name, flag, number plate, the figure), the next four small beneath, and the way to the full table.
 4. Four groups, as Astra sorted them: all time, single season, title margins, constructor podiums (one-twos and double podiums).
 5. Drivers and constructors. The series switch narrows it.
-6. Starts are a record. A figure that differs from your own record keeps its mark.
+6. 2.0's Champions table (every season's champions and the margin each title was won by) and its two leaders tables, Most wins and Most successful constructors, full size. A championship page shows them smaller (4.3, item 8).
+7. Starts are a record. A figure that differs from your own record keeps its mark.
 
 **From** 2.0 and Astra (the records). The hall is new. **Left out** Nothing.
 
@@ -293,6 +294,7 @@ None of these blocks stage 1.
 
 - Whether results may give up red and green (section 6).
 - The colours of championships after Endurance: yours to name when they exist.
+- **Licence points after a league move: may need a rethink** (Sam, 2026-12-04). Moving a championship to another league changes its licence class, as 1.6 did, and recounts nothing at that moment. At the next recount (any saved result, a season's end, a re-open) every finished season of a championship whose class comes from its league is priced at the new class, past ones included. Formula X and Formula S each carry a class of their own, so for them a move changes no licence points. Kept as 1.6 had it; to look at again in stage 6 (Race control).
 - Whether dragging a list into a custom order comes back.
 - Whether a season entry needs a page of its own again.
 - Phone widths.
