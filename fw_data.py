@@ -16,10 +16,19 @@ from flask import g
 
 import engine
 
-# A series' own colour, by its order in the list, when the championship has
-# no accent_color of its own. Red for the senior series and blue for its
-# feeder, the way the real ladder is painted. Never purple (the user).
-SERIES_COLOURS = ("#e2231a", "#1668e3", "#12915a", "#f08a00")
+# A championship's own colour (Sam, 2026-12-04; PLAN.md sections 2 and 6):
+# Formula X red, Formula S green, Endurance blue. Every later series takes
+# the first of the later colours that no other series holds yet. A colour
+# stored on the championship's form (accent_color) was chosen by somebody,
+# and wins over all of these. Never purple (the user).
+NAMED_COLOURS = (
+    ("formula-x", "#e2231a"),   # red: the address is exactly this
+    ("formula-s", "#12915a"),   # green: the address is exactly this
+    ("endurance", "#1668e3"),   # blue: any series with the word in its name
+)
+# Amber, teal, orange, pink, lime: the order PLAN.md gives them. Which later
+# series gets which is still Sam's to say (PLAN.md section 11).
+LATER_COLOURS = ("#f0a500", "#0e9aa7", "#f26a10", "#e8408c", "#84c51b")
 
 _HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 NO_COLOUR = "#8a929c"
@@ -75,6 +84,38 @@ def ink_on(fill):
     return "#000000" if lum > 0.179 else "#ffffff"
 
 
+def named_colour(name):
+    """The colour Sam gave a series by its name, or None."""
+    slug = slugify(name)
+    for key, col in NAMED_COLOURS:
+        if slug == key or (key == "endurance" and key in slug.split("-")):
+            return col
+    return None
+
+
+def series_colours(rows):
+    """{championship id: colour} for championship rows in ladder order.
+
+    First what is stored on a championship, then the named colours, then
+    the later colours in turn, so no two series share one while a colour
+    is free."""
+    out, taken = {}, set()
+    for r in rows:
+        stored = (r["accent_color"] or "").strip()
+        if _HEX.match(stored):
+            out[r["id"]] = stored
+            taken.add(stored.lower())
+    for r in rows:
+        named = named_colour(r["name"])
+        if r["id"] not in out and named and named not in taken:
+            out[r["id"]] = named
+            taken.add(named)
+    later = [c for c in LATER_COLOURS if c not in taken]
+    for i, r in enumerate(x for x in rows if x["id"] not in out):
+        out[r["id"]] = later[i] if i < len(later) else LATER_COLOURS[i % len(LATER_COLOURS)]
+    return out
+
+
 def _paint(row, prefix="color_"):
     cp = colour(row[prefix + "primary"])
     cs = row[prefix + "secondary"]
@@ -99,8 +140,9 @@ def all_series():
             slugs[r["id"]] = s
         out = []
         rows = sorted(rows, key=lambda r: (r["sort_order"] or 0, r["tier"] or 99, r["id"]))
-        for i, r in enumerate(rows):
-            col = colour(r["accent_color"]) if r["accent_color"] else SERIES_COLOURS[i % len(SERIES_COLOURS)]
+        paint = series_colours(rows)
+        for r in rows:
+            col = paint[r["id"]]
             last = (r["name"] or "").split()[-1] if r["name"] else "?"
             out.append({
                 "id": r["id"], "name": r["name"], "slug": slugs[r["id"]],

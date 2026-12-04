@@ -1,11 +1,10 @@
-/* Forza World 2.0 - the stylesheet of the new front.
-
-   Decided 2026-11-30, on the user's word that the charcoal-and-sand look
-   belonged to another app and that this one should be designed again
-   from nothing.
+/* Forza World 3.0 - the stylesheet. Begun as 2.0's (2026-11-30); 3.0 keeps
+   its motorsport look, a little quieter (PLAN.md section 6, agreed by Sam on
+   2026-12-04). The pages are rebuilt stage by stage; until a stage reaches
+   a page, it is drawn as 2.0 drew it.
 
    Direction
-     Product    the record of two racing series, read by the one person who ran them
+     Product    the record of a racing world, read by the one person who ran it
      Character  loud, fast, exact
      World      the painted car and the timing screen: black, white, and team colours
      Moments    the series grid (every team against every season, in full livery)
@@ -14,20 +13,28 @@
 
    Rules this file keeps
      - The chrome is black, white and grey. All colour on a page is data:
-       a team's livery, a medal, a result, and the one colour of the series
-       you are in (red for the senior series, blue for its feeder).
-     - No sand, no beige, no glass, no purple.
-     - One family, Archivo, used by width: wide italic for titles, narrow
-       for table heads, normal for reading. Digits are tabular everywhere.
+       a team's livery, a medal, a result, and a championship's own colour
+       (Formula X red, Formula S green, Endurance blue, the later ones from
+       amber, teal, orange, pink and lime: fw_data.NAMED_COLOURS and
+       LATER_COLOURS). It reaches the page as --series and --c.
+     - No sand, no beige, no glass, no purple, no glow, no colour fades
+       behind content.
+     - One family, Archivo, used by width: wide and upright for headings,
+       narrow for table heads, normal for reading. Digits are tabular
+       everywhere.
+     - Italics are for the wordmark, and for the digits of the slanted
+       number plate and series badge. Two 2.0 uses wait on a stage: the
+       series tab in the bar (the frame, stage 1), and an italic name for
+       a driver or team that no longer races (a question for Sam).
+       TestTheLookOf3 holds the list.
+     - The slant is for number plates and championship badges.
      - Every colour and size below the root is a token.
      - Motion: only what answers the hand, 120 ms, and none when the
        system asks for less.
      - Labels are sentence case. No small capitals above headings.
-     - Organised and quiet, after the user's notes of the same evening (One UI
+     - Organised and quiet, after the user's notes of 2026-11-30 (One UI
        and Airbnb as the reference for structure): round cards on a tinted
        ground, pill controls, roomy tables with one hairline between rows.
-       The slant is kept for one thing only, the number plate and the tab
-       of the series you are in; italics for page titles and plates only.
    Waived
      - Liveries are inline custom properties (--c, --i, --s, --a) set by
        the page, since they are data, not tokens. */
@@ -147,7 +154,7 @@ button, input { font: inherit; color: inherit; }
 .skip:focus { top: var(--s2); }
 .wrap { max-width: var(--page); margin: 0 auto; padding: var(--s6) var(--s5) var(--s7); }
 
-h1 { font-weight: 800; font-style: italic; font-stretch: var(--wide); font-size: 44px; line-height: 1.02; text-wrap: balance; overflow-wrap: anywhere; }
+h1 { font-weight: 800; font-stretch: var(--wide); font-size: 44px; line-height: 1.02; text-wrap: balance; overflow-wrap: anywhere; }
 h2 { font-weight: 750; font-stretch: 106%; font-size: 20px; line-height: 1.2; }
 h3 { font-weight: 700; font-size: 15px; line-height: 1.3; }
 .lede { font-size: 16px; color: var(--ink-2); max-width: 74ch; text-wrap: pretty; }
@@ -347,7 +354,7 @@ h3 { font-weight: 700; font-size: 15px; line-height: 1.3; }
 .facts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); }
 .facts div { display: flex; align-items: baseline; gap: var(--s2); }
 .facts dt { color: var(--ink-2); font-size: 14px; order: 2; }
-.facts dd { font-weight: 800; font-style: italic; font-stretch: 112%; font-size: 22px; line-height: 1.1; }
+.facts dd { font-weight: 800; font-stretch: 112%; font-size: 22px; line-height: 1.1; }
 .champs { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); align-items: center; }
 .champs > div { display: flex; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; min-width: 0; }
 .champs .label { color: var(--ink-2); font-size: 14px; }
@@ -364,7 +371,7 @@ main > .key { margin: calc(-1 * var(--s2)) 0 var(--s5); }
 .stories .by { color: var(--ink-3); font-size: 12.5px; font-weight: 600; }
 .list-plain li { padding: 6px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: var(--s3); align-items: baseline; }
 .list-plain li:last-child { border-bottom: 0; }
-.rank-n { font-weight: 800; font-style: italic; font-stretch: 112%; font-size: 17px; }
+.rank-n { font-weight: 800; font-stretch: 112%; font-size: 17px; }
 
 /* ----------------------------------------------------------------- home */
 .series-card { display: grid; gap: var(--s4); }

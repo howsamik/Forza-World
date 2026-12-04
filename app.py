@@ -157,7 +157,7 @@ SPONSOR_TIERS = ["Title", "Main", "Driver", "Minor"]
 # The application's version. The menu, Settings and the export read it;
 # the README's title and "what's new" are written by hand, and the project
 # folder is renamed "IFMA v<version>" at every bump (docs/build.md).
-APP_VERSION = "2.0"
+APP_VERSION = "3.0"
 
 
 COUNTRIES = {
@@ -7993,8 +7993,10 @@ app.register_blueprint(fw_views.bp)
 import webbrowser
 from threading import Timer
 
-# IFMA_PORT is for trying a new build while the user's own copy is open.
-PORT = int(os.environ.get("IFMA_PORT") or 8081)
+# 3.0 has a port of its own, so the three versions can be open side by side:
+# 1.6 on 8080, 2.0 on 8081, 3.0 on 8082 (PLAN.md section 10). IFMA_PORT is
+# for trying a new build while the user's own copy is open.
+PORT = int(os.environ.get("IFMA_PORT") or 8082)
 
 
 def open_browser():

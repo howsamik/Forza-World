@@ -16,7 +16,7 @@
         <select class="in" name="tier">{% for t, pair in LEAGUES.items() %}<option value="{{ t }}"{% if t == championship.tier %} selected{% endif %}>{{ t }}. {{ pair[0] }}</option>{% endfor %}</select>
         <span class="f-h">Sets its licence class{% if money_on() %} and the prize paid when a season ends{% endif %}.</span></label>
       {{ f.text('slp_rules_preset', 'Licence class of its own', championship.slp_rules_preset, 'Only for a series that races to another class\'s rules, as Formula S does.') }}
-      {{ f.colour('accent_color', 'Series colour', championship.accent_color, 'Empty, the app gives it one: red to the first series, blue to the second.') }}
+      {{ f.colour('accent_color', 'Series colour', championship.accent_color, 'Empty, the app gives it one: red to Formula X, green to Formula S, blue to an Endurance series, and to any other the first free of amber, teal, orange, pink and lime.') }}
       {{ f.area('flavour_text', 'In one sentence', championship.flavour_text, 'Shown under its name on the front page.', rows=2) }}
     </div>
   </section>

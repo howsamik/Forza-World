@@ -4280,6 +4280,88 @@ class TestTheLookOf2(unittest.TestCase):
                          "night only re-colours what day defines")
 
 
+class TestTheLookOf3(SeasonEntryWorld):
+    """Stage 0 of 3.0 (PLAN.md sections 2, 6 and 8, agreed by Sam on
+    2026-12-04): each championship's own colour, and where italics may
+    still be used."""
+
+    @staticmethod
+    def _italic(css):
+        """Every selector the stylesheet sets in italic, @font-face aside."""
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        found = set()
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            if "@font-face" in selectors or not re.search(r"font-style:\s*italic", body):
+                continue
+            found |= {sel.strip() for sel in selectors.split(",")}
+        return found
+
+    @staticmethod
+    def _rows(*specs):
+        return [{"id": i, "name": name, "accent_color": stored}
+                for i, (name, stored) in enumerate(specs, start=1)]
+
+    def test_each_named_series_has_its_colour_in_any_order(self):
+        import fw_data
+        paint = fw_data.series_colours(self._rows(
+            ("Formula S", None), ("IFMA Endurance Cup", None), ("Formula X", None)))
+        self.assertEqual(paint, {1: "#12915a", 2: "#1668e3", 3: "#e2231a"},
+                         "Formula S green, Endurance blue, Formula X red")
+
+    def test_a_colour_stored_on_the_form_wins(self):
+        import fw_data
+        paint = fw_data.series_colours(self._rows(("Formula X", "#ABCDEF"), ("Formula S", "")))
+        self.assertEqual(paint, {1: "#ABCDEF", 2: "#12915a"})
+
+    def test_later_series_never_share_a_free_colour(self):
+        import fw_data
+        amber = fw_data.LATER_COLOURS[0]
+        paint = fw_data.series_colours(self._rows(
+            ("Formula X", None), ("Rally", None), ("Drift", amber), ("Karting", None)))
+        self.assertEqual(paint[3], amber, "stored")
+        self.assertNotIn(amber, (paint[2], paint[4]), "a colour somebody holds is not handed out")
+        self.assertEqual([paint[2], paint[4]], list(fw_data.LATER_COLOURS[1:3]),
+                         "the rest in the plan's order: teal, then orange")
+        self.assertEqual(len(set(paint.values())), 4)
+
+    def test_no_series_colour_is_purple(self):
+        import colorsys
+        import fw_data
+        for col in [c for _k, c in fw_data.NAMED_COLOURS] + list(fw_data.LATER_COLOURS):
+            r, g, b = (int(col[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+            hue = colorsys.rgb_to_hsv(r, g, b)[0] * 360
+            self.assertFalse(250 <= hue <= 315, "%s is purple (hue %d)" % (col, hue))
+
+    def test_the_pages_paint_formula_x_red_and_formula_s_green(self):
+        import fw_data
+        with ifma_app.app.test_request_context("/"):
+            by_name = {s["name"]: s for s in fw_data.all_series()}
+        self.assertEqual(by_name["Formula X"]["colour"], "#e2231a")
+        self.assertEqual(by_name["Formula S"]["colour"], "#12915a")
+        html = self._html("/%s/" % by_name["Formula S"]["slug"])
+        self.assertIn("--series: #12915a", html)
+
+    def test_italics_only_where_the_plan_keeps_them(self):
+        """Headings are wide and upright; italics stay in the wordmark and
+        the slanted plates. Two 2.0 uses wait on a stage (the series tab of
+        the bar, stage 1; an italic name for one that no longer races, a
+        question for Sam): take them off this list when they go."""
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "static", "fw", "fw.css"), encoding="utf-8") as f:
+            italic = self._italic(f.read())
+        allowed = {".mark", ".plate b", ".sb b", ".book", ".np.gone", ".hg-driver.gone"}
+        self.assertEqual(sorted(italic - allowed), [])
+        self.assertIn(".mark", italic, "the wordmark keeps its italic")
+
+    def test_the_italics_check_catches_an_italic_heading(self):
+        """The check above, shown failing on purpose."""
+        css = ("/* a note { font-style: italic } */\n"
+               "@font-face { font-family: X; font-style: italic; }\n"
+               ".mark, h1 { font-weight: 800; font-style: italic; }\n"
+               "h2 { font-style: normal; }")
+        self.assertEqual(self._italic(css), {".mark", "h1"})
+
+
 class TestTheWorkshop(SeasonEntryWorld):
     """The working side of 2.0: every form rebuilt by hand, posting to the
     handlers 1.6 already had. What a form saves is tested where its handler
