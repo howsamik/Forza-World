@@ -21,7 +21,8 @@
 })();
 </script>
 </head>
-<body{% if at_series %} style="--series: {{ at_series.colour }}; --series-ink: {{ at_series.ink }}"{% endif %}>
+{%- set painted = at_series or (pick_series if pick_series is defined else None) -%}
+<body{% if painted %} style="--series: {{ painted.colour }}; --series-ink: {{ painted.ink }}"{% endif %}>
 <a class="skip" href="#main">Skip to the page</a>
 
 {# The frame of 3.0 (PLAN.md section 3): the mark, the six reading doors,
@@ -76,11 +77,10 @@
 {% set part = sub if (sub is defined and sub) else tab %}
 <nav class="lane" aria-label="{{ dict(DOORS)[door] }}">
   <div class="lane-in">
-    {% if door == 'paddock' and at_series %}
-    {% for key, text, endpoint in (('drivers', 'Drivers', 'fw.drivers'), ('staff', 'Staff', 'fw.staff'),
-                                   ('constructors', 'Constructors', 'fw.constructors'),
-                                   ('engines', 'Manufacturers', 'fw.engines'), ('circuits', 'Circuits', 'fw.circuits')) %}
-    <a class="lane-a{% if part == key %} on{% endif %}" href="{{ url_for(endpoint, slug=at_series.slug) }}">{{ text }}</a>
+    {% if door == 'paddock' %}
+    {# The six parts of the Paddock (PLAN.md 3 and 4.6). #}
+    {% for key, text in fwd.PADDOCK %}
+    <a class="lane-a{% if part == key %} on{% endif %}" href="{{ url_for('fw.people', part=key) if key in ('ceos', 'directors') else url_for('fw.' ~ key) }}"{% if part == key and listing is defined and listing %} aria-current="page"{% endif %}>{{ text }}</a>
     {% endfor %}
     {% elif door == 'hall' and at_series %}
     <a class="lane-a{% if part == 'records' %} on{% endif %}" href="{{ url_for('fw.records', slug=at_series.slug) }}">Records</a>
@@ -92,12 +92,15 @@
        every series on the page (the timeline) it narrows them, and "All" is
        one of the choices. #}
     {% set pick = at_series.slug if at_series else series_pick() %}
+    {# On the page of one driver, team or place the switch has nothing to narrow. #}
+    {% if door != 'paddock' or (listing is defined and listing) %}
     <div class="switch seg" role="group" aria-label="Series">
       {% if not at_series %}<a class="{% if pick == 'all' %}on{% endif %}" href="{{ switch_href('all') }}"{% if pick == 'all' %} aria-current="true"{% endif %}>All</a>{% endif %}
       {% for s in all_series %}
       <a class="{% if pick == s.slug %}on{% endif %}" style="--c: {{ s.colour }}" href="{{ switch_href(s.slug) }}"{% if pick == s.slug %} aria-current="true"{% endif %}><i class="dotc" aria-hidden="true"></i>{{ s.name }}</a>
       {% endfor %}
     </div>
+    {% endif %}
   </div>
 </nav>
 {% endif %}

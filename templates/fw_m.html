@@ -226,3 +226,63 @@
 {% macro erakey(legend) -%}
 <ul class="erakey">{% for e in legend %}<li><i style="--e: {{ e.colour }}"></i>{{ e.name }}{% if e.first is not none %} <span class="dim">{{ e.first }}{% if e.last != e.first %} to {{ e.last }}{% endif %}</span>{% endif %}</li>{% endfor %}</ul>
 {%- endmacro %}
+
+{# ------------------------------------------------- 3.0, stage 2: Paddock #}
+
+{# The logo slot (PLAN.md section 5): the badge where one is stored, else a
+   badge drawn from the name, in the team's colours where it has any. #}
+{% macro badge(src, name, te=None, cls='') -%}
+{% if src %}<img class="badge {{ cls }}" src="{{ src }}" alt="{{ name }} badge" loading="lazy">
+{%- else %}{% set words = (name or '?').replace('-', ' ').split() %}<span class="badge badge-drawn {{ cls }}" role="img" aria-label="No badge of {{ name }} yet"{% if te %} style="--c:{{ te.cp }};--i:{{ te.ink }};--s:{{ te.cs or te.cp }}"{% endif %}><b>{{ (words[0][0] ~ (words[1][0] if words|length > 1 else (words[0][1] if words[0]|length > 1 else '')))|upper }}</b></span>{% endif %}
+{%- endmacro %}
+
+{# One cell of a career view (fw_data._ccell): a season in the team's
+   colours with the place in it. Two championships in one year share it. #}
+{% macro ccells(cs, all=False) -%}
+{% if not cs %}{{ nil() }}
+{%- else %}<span class="cc2{% if cs|length > 1 %} split{% endif %}">{% for c in cs %}
+<a class="hc{% if c.champ %} champ{% endif %}{% if c.crown %} crown{% endif %}{% if c.live %} live{% endif %}{% if c.off %} off{% endif %}{% if not c.te %} bare{% endif %}"
+   style="{% if c.te %}--c:{{ c.te.cp }};--i:{{ c.te.ink }};--s:{{ c.te.cs or c.te.cp }};{% endif %}{% if all %}--sc:{{ c.series.colour }}{% endif %}"
+   href="{{ url_for('fw.season', slug=c.series.slug, n=c.season.n) }}" title="{{ c.title }}{% if c.live %} (running){% endif %}{% if c.crown %}, Crown Championship{% elif c.champ %}, champion{% endif %}"><b>{{ c.t }}</b></a>{% endfor %}</span>{% endif %}
+{%- endmacro %}
+
+{# The timeline at its thinnest (PLAN.md 4.8): one person's, team's or
+   name's seasons on the world's years. st: fw_data.thin_strip(). #}
+{% macro thin(st, label) -%}
+<div class="thin" style="--n: {{ st.n }}" role="img" aria-label="{{ label }}">
+  <div class="thin-row thin-years" aria-hidden="true"><span></span>
+    <div class="tls-ys">{% for y in st.years %}<span{% if loop.index0 == st.now %} class="now"{% endif %}>{{ y.label }}</span>{% endfor %}</div></div>
+  {% for lane in st.lanes %}
+  <div class="thin-row">
+    <span class="thin-lab">{% if lane.series %}{{ sbadge(lane.series) }}{% endif %}<span>{{ lane.label }}</span></span>
+    <div class="thin-track">
+      {% for b in lane.blocks %}
+      <a class="thin-b{% if not b.te %} plain{% endif %}" style="left: {{ b.left }}%; width: {{ b.width }}%;{% if b.te %} --c:{{ b.te.cp }};--i:{{ b.te.ink }};--s:{{ b.te.cs or b.te.cp }}{% endif %}"
+         {% if b.href %}href="{{ b.href }}"{% endif %} title="{{ b.title }}"><span>{{ b.text }}</span></a>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}<p class="empty">Nothing to place on the years yet.</p>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{# A post of the newsroom where a page shows the posts that name it: the
+   paper, when, the championship and season, the words. #}
+{% macro post(p) -%}
+<li class="post" style="--p: {{ p.paper_colour }}">
+  <p class="post-by"><b>{{ p.paper or 'No paper' }}</b>{% if p.year is not none %}<span>Year {{ p.year }}</span>{% endif %}{% if p.series %}<span>{{ sbadge(p.series) }}{% if p.season %}<a href="{{ url_for('fw.season', slug=p.series.slug, n=p.season.n) }}">Season {{ p.season.n }}</a>{% else %}{{ p.series.name }}{% endif %}</span>{% endif %}</p>
+  <p class="post-text">{{ p.text }}</p>
+</li>
+{%- endmacro %}
+
+{% macro news(posts, whom) -%}
+{% if posts %}<ul class="posts">{% for p in posts %}{{ post(p) }}{% endfor %}</ul>
+{%- else %}<p class="empty">No post names {{ whom }}.</p>{% endif %}
+{%- endmacro %}
+
+{# A name in a Paddock list or page: grey and upright when the person or the
+   team no longer races (Sam, 2026-12-04). #}
+{% macro pname(href, name, gone=False, code=None) -%}
+<a class="pn{% if gone %} gone{% endif %}" href="{{ href }}">{% if code %}{{ flag(code, 15) }}{% endif %}<span>{{ name }}</span></a>
+{%- endmacro %}

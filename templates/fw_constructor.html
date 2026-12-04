@@ -1,86 +1,146 @@
 {% extends "fw_base.html" %}
 {% import "fw_m.html" as m with context %}
+{# A constructor (PLAN.md 4.7, 1.6's page in 2.0's grouping): the head with
+   logo, flag, status and prestige; figures; the lineage; the names it raced
+   under; by championship; the season entries; names and staff over time as
+   strips; history; the news; the way to compare. #}
 {% set f = v.f %}
 {% set p = v.paint %}
-{% block title %}{{ f.original_name }} · Forza World{% endblock %}
+{% set fig = v.fig %}
+{% block title %}{{ f.original_name }} · Constructors · Forza World{% endblock %}
 {% block main %}
-<header class="head">
-  {{ m.edit(url_for('edit_franchise', fid=f.id)) }}
-  <div class="np-big" style="--c:{{ p.cp if p else '#8a929c' }};--i:{{ p.ink if p else '#000000' }};--s:{{ (p.cs or p.cp) if p else '#8a929c' }};--a:{{ (p.ca or p.cs or p.cp) if p else '#8a929c' }}">
-    <p class="crumb"><a href="{{ url_for('fw.constructors', slug=series.slug) }}">Constructors</a></p>
-    <h1{% if f.status != 'active' %} class="gone"{% endif %}>{{ f.original_name }}</h1>
+<header class="head pd-item" data-part="head">
+  <div class="pd-acts">
+    {% if v.home %}<a class="pill" href="{{ url_for('fw.compare', slug=v.home.slug, kind='constructors', a=f.id) }}" data-part="compare">Compare</a>{% endif %}
+    {{ m.edit(url_for('edit_franchise', fid=f.id)) }}
   </div>
-  <p class="lede">{{ m.flag(f.country, 18) }}{{ {'active': 'On the grid', 'defunct': 'No longer racing', 'dormant': 'Not racing at present'}.get(f.status, (f.status or '')|capitalize) }}.
-    {% if v.rows %}<b>{{ m.plural(v.all.seasons, 'season') }}</b>:
-    <b>{{ m.plural(v.all.wins, 'win') }}</b>, {{ m.plural(v.all.podiums, 'podium') }}{% if v.all.titles %}, <b>{{ m.plural(v.all.titles, "constructors' title") }}</b>{% endif %}{% if v.all.driver_titles %}, {{ m.plural(v.all.driver_titles, "drivers' title") }}{% endif %}.{% endif %}
-    {{ m.extras(fwd.extra_figures('constructor', f.id)) }}
-    {% if v.parent %}Took over from <a href="{{ url_for('fw.constructor', slug=series.slug, fid=v.parent.id) }}">{{ v.parent.original_name }}</a>.{% endif %}
-    {% for h in v.heirs %}Its garage went on as <a href="{{ url_for('fw.constructor', slug=series.slug, fid=h.id) }}">{{ h.original_name }}</a>.{% endfor %}
-  </p>
-  {% if v.names|length > 1 %}
-  <div class="champs">
-    <div><span class="label">Raced as</span>
-      {% for n in v.names %}<span class="alias">{{ m.chip(n.te) }}{{ n.name }} <span class="dim">{{ n.series.name }} {{ n.from }}{% if n.to != n.from %}&ndash;{{ n.to }}{% endif %}</span></span>{% endfor %}
-    </div>
+  <p class="crumb"><a href="{{ url_for('fw.constructors') }}">Constructors</a></p>
+  <div class="head-row">
+    {{ m.badge(v.logo, f.original_name, p, 'badge-big') }}
+    <h1 class="np-h{% if f.status != 'active' %} gone{% endif %}" style="--c:{{ p.cp }};--i:{{ p.ink }};--s:{{ p.cs or p.cp }}"><span>{{ f.original_name }}</span></h1>
   </div>
-  {% endif %}
+  <dl class="pd-facts">
+    <div><dt>Country</dt><dd>{% if f.country %}{{ m.flag(f.country, 18) }}{{ fwd.country_name(f.country) }}{% else %}{{ m.nil('Not set') }}{% endif %}</dd></div>
+    <div><dt>Status</dt><dd><span class="pd-st st-{{ f.status or 'none' }}">{{ {'active': 'Active', 'defunct': 'Defunct', 'dormant': 'Dormant'}.get(f.status, (f.status or 'not set')|capitalize) }}</span></dd></div>
+    <div><dt>Prestige</dt><dd><span class="pd-pres"><b>{{ fig.tier }}</b> {{ fig.prestige }}</span></dd></div>
+  </dl>
 </header>
 
-{% macro seasons(t) %}
-<section class="panel" aria-labelledby="h-sea-{{ t.series.slug }}">
-  <div class="panel-head">
-    <h2 id="h-sea-{{ t.series.slug }}">{{ m.sbadge(t.series) }}{{ t.series.name }}</h2>
-    <span class="dim">{{ m.plural(t.seasons, 'season') }}, {{ m.plural(t.wins, 'win') }}, {{ m.plural(t.podiums, 'podium') }}{% if t.titles %}, {{ m.plural(t.titles, "constructors' title") }}{% endif %}{% if t.driver_titles %}, {{ m.plural(t.driver_titles, "drivers' title") }}{% endif %}</span>
+<section class="panel" aria-labelledby="h-figs" data-part="figures">
+  <div class="panel-head"><h2 id="h-figs">Figures</h2><span class="dim">Every championship, as the Constructors list counts them</span></div>
+  <dl class="figs pd-figs">
+    <div><dt>Seasons</dt><dd>{{ fig.seasons }}</dd></div>
+    <div><dt>Wins</dt><dd>{{ fig.wins }}</dd></div>
+    <div><dt>Podiums</dt><dd>{{ fig.podiums }}</dd></div>
+    <div><dt>1&ndash;2 finishes</dt><dd>{{ fig.one_two }}</dd></div>
+    <div><dt>Constructors' titles</dt><dd>{{ fig.titles }}</dd></div>
+    <div><dt>Drivers' titles</dt><dd>{{ v.all.driver_titles }}</dd></div>
+    <div><dt><a href="{{ url_for('fw.glossary') }}#crown-championship">Crown Championships</a></dt><dd>{{ fig.crowns }}</dd></div>
+    <div><dt>Super wins</dt><dd>{{ fig.super }}</dd></div>
+  </dl>
+  {{ m.extras(fwd.extra_figures('constructor', f.id)) }}
+</section>
+
+<section class="panel" aria-labelledby="h-line" data-part="lineage">
+  <div class="panel-head"><h2 id="h-line">Lineage</h2><span class="dim">Whom it took over from, and who took it over</span></div>
+  <div class="pd-lineage">
+    <div><span class="label">Took over from</span>
+      {% if v.parent %}{{ m.nameplate(fwd.franchise_paint(v.parent.id), v.parent.original_name, url_for('fw.constructor', fid=v.parent.id), v.parent.status != 'active') }}{% else %}<span class="dim">Nobody: it began as itself</span>{% endif %}</div>
+    <div><span class="label">Taken over by</span>
+      {% for h in v.heirs %}{{ m.nameplate(fwd.franchise_paint(h.id), h.original_name, url_for('fw.constructor', fid=h.id), h.status != 'active') }}{% else %}<span class="dim">Nobody</span>{% endfor %}</div>
   </div>
+</section>
+
+<section class="panel" aria-labelledby="h-names" data-part="names">
+  <div class="panel-head"><h2 id="h-names">The names it raced under</h2><span class="dim">A run of seasons under one name is one team entry</span></div>
+  {% if v.runs %}
   <div class="scroll">
-  <table class="t">
-    <thead><tr><th style="width:74px">Season</th><th>Entered as</th><th>Drivers</th><th>Engine</th><th>Car</th><th class="num">Pos</th><th class="num">Wins</th><th class="num">Podiums</th><th class="num">Points</th></tr></thead>
+  <table class="t pd-t">
+    <thead><tr><th>Name</th><th style="width:170px">Seasons</th><th class="num">Seasons</th><th class="num">Wins</th><th class="num">Podiums</th><th class="num">Constructors' titles</th><th class="num">Drivers' titles</th></tr></thead>
     <tbody>
-      {% for r in t.rows %}
+      {% for r in v.runs %}
       <tr>
-        <td><a class="slink" href="{{ url_for('fw.season', slug=r.series.slug, n=r.season.n) }}">Season {{ r.season.n }}</a></td>
-        <td>{{ m.chip(r.te) }}{{ r.te.name }}</td>
-        <td class="wrap-ok">{% for d in r.drivers %}<span class="seat">{{ m.plate(r.te, d.no) }} <a class="who" href="{{ url_for('fw.driver', slug=r.series.slug, did=d.did) }}">{{ d.name }}</a></span>{% endfor %}</td>
-        <td>{% if r.te.maker %}{{ r.te.maker }}{% endif %}{% if r.te.engine %} <span class="sub">{{ r.te.engine }}</span>{% endif %}</td>
-        <td class="sub">{{ r.te.car or '' }}</td>
-        <td class="num">{{ m.medalpos(r.rank, r.champ) }}</td>
-        <td class="num">{{ r.wins or '' }}</td>
-        <td class="num">{{ r.podiums or '' }}</td>
-        <td class="pts">{% if r.points is not none %}{{ r.points }}{% endif %} {{ m.flagmark(r.flag) }}</td>
+        <td>{{ m.chip(r.te) }} <b>{{ r.name }}</b></td>
+        <td>{{ m.sbadge(r.series) }} {{ r.first.n }}{% if r.last.n != r.first.n %}&ndash;{{ r.last.n }}{% endif %}</td>
+        <td class="num">{{ r.seasons }}</td>
+        <td class="num">{{ r.wins or m.nil() }}</td>
+        <td class="num">{{ r.podiums or m.nil() }}</td>
+        <td class="num">{{ r.titles or m.nil() }}</td>
+        <td class="num">{{ r.driver_titles or m.nil() }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
   </div>
+  {% else %}<p class="empty">No season entered yet.</p>{% endif %}
 </section>
-{% endmacro %}
-{% for t in v.totals if t.series.id == series.id %}{{ seasons(t) }}{% endfor %}
-{% for t in v.totals if t.series.id != series.id %}{{ seasons(t) }}{% endfor %}
 
-{% if f.history or v.staff %}
-<div class="cols">
+<section class="panel" aria-labelledby="h-by" data-part="by-championship">
+  <div class="panel-head"><h2 id="h-by">By championship</h2></div>
+  {% if v.totals %}
+  <div class="scroll">
+  <table class="t pd-t">
+    <thead><tr><th>Championship</th><th>Seasons</th><th class="num">Entered</th><th class="num">Wins</th><th class="num">Podiums</th><th class="num">Points</th><th class="num">Constructors' titles</th><th class="num">Drivers' titles</th></tr></thead>
+    <tbody>
+      {% for t in v.totals %}
+      <tr>
+        <td><a class="slink" href="{{ url_for('fw.series', slug=t.series.slug) }}">{{ m.sbadge(t.series) }}<span>{{ t.series.name }}</span></a></td>
+        <td>{{ t.first }}{% if t.last != t.first %}&ndash;{{ t.last }}{% endif %}</td>
+        <td class="num">{{ t.seasons }}</td><td class="num">{{ t.wins or m.nil() }}</td><td class="num">{{ t.podiums or m.nil() }}</td>
+        <td class="num">{{ '%g'|format(t.points) if t.points else m.nil() }}</td>
+        <td class="num">{{ t.titles or m.nil() }}</td><td class="num">{{ t.driver_titles or m.nil() }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">Not entered in a championship yet.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="h-ent" data-part="entries">
+  <div class="panel-head"><h2 id="h-ent">Season entries</h2><span class="dim">One season each: the name, the engine, the car, the finish, the drivers, the livery</span></div>
+  {% for t in v.totals %}
+  <h3 class="pd-sub">{{ m.sbadge(t.series) }}{{ t.series.name }}</h3>
+  <div class="scroll">
+  <table class="t pd-t">
+    <thead><tr><th style="width:92px">Season</th><th>Entered as</th><th>Engine</th><th>Car</th><th class="num">Place</th><th class="num">Wins</th><th class="num">Podiums</th><th>Drivers</th><th>Livery</th></tr></thead>
+    <tbody>
+      {% for r in t.rows %}
+      <tr>
+        <td><a class="slink" href="{{ url_for('fw.season', slug=r.series.slug, n=r.season.n) }}">Season {{ r.season.n }}</a></td>
+        <td>{{ r.te.name }}</td>
+        <td>{% if r.te.maker %}<a href="{{ url_for('fw.manufacturer', mid=r.te.maker_id) }}">{{ r.te.maker }}</a>{% endif %}{% if r.te.engine %} <span class="sub">{{ r.te.engine }}</span>{% endif %}{% if not r.te.maker and not r.te.engine %}{{ m.nil('Not recorded') }}{% endif %}</td>
+        <td class="sub">{{ r.te.car or m.nil('Not recorded') }}</td>
+        <td class="num">{% if r.rank %}{{ m.medalpos(r.rank, r.champ) }}{% else %}{{ m.nil() }}{% endif %}</td>
+        <td class="num">{{ r.wins or m.nil() }}</td>
+        <td class="num">{{ r.podiums or m.nil() }}{{ m.flagmark(r.flag) }}</td>
+        <td class="wrap-ok">{% for d in r.drivers %}<span class="seat">{{ m.plate(r.te, d.no) }} {{ m.pname(url_for('fw.driver', did=d.did), d.name) }}</span>{% else %}{{ m.nil('No driver on record') }}{% endfor %}</td>
+        <td><span class="livery" title="{{ r.te.cp }}{% if r.te.cs %}, {{ r.te.cs }}{% endif %}{% if r.te.ca %}, {{ r.te.ca }}{% endif %}">{% for c in (r.te.cp, r.te.cs, r.te.ca) if c %}<i style="--c:{{ c }}"></i>{% endfor %}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">No season entry yet.</p>{% endfor %}
+</section>
+
+<section class="panel" aria-labelledby="h-over" data-part="over-time">
+  <div class="panel-head"><h2 id="h-over">Over time</h2><span class="dim">Its names and its people on the world's years</span></div>
+  <h3 class="pd-sub">Names</h3>
+  {{ m.thin(v.names_strip, 'The names of ' ~ f.original_name ~ ' on the years') }}
+  <h3 class="pd-sub">Staff</h3>
+  {{ m.thin(v.staff_strip, 'The staff of ' ~ f.original_name ~ ' on the years') }}
+</section>
+
+<section class="panel" aria-labelledby="h-his" data-part="history">
+  <div class="panel-head"><h2 id="h-his">History</h2></div>
   {% if f.history %}
-  <section class="panel" aria-labelledby="h-his">
-    <div class="panel-head"><h2 id="h-his">History</h2></div>
-    <div class="prose">{% for para in f.history.split('\n') if para.strip() %}{% set line = para.strip() %}{% if line|length < 90 and line[-1] not in '.!?"' %}<h3>{{ line }}</h3>{% else %}<p>{{ line }}</p>{% endif %}{% endfor %}</div>
-  </section>
-  {% endif %}
-  {% if v.staff %}
-  <section class="panel" aria-labelledby="h-staff">
-    <div class="panel-head"><h2 id="h-staff">Who ran it</h2></div>
-    <table class="t">
-      <thead><tr><th>Post</th><th>Name</th><th>From</th><th>To</th></tr></thead>
-      <tbody>
-        {% for s in v.staff %}
-        <tr><td class="sub">{{ {'ceo': 'CEO', 'engineer': 'Technical Director'}.get((s.role or '')|lower, (s.role or '')|capitalize) }}</td>
-            <td>{{ m.flag(s.nat, 15) }}<a class="who" href="{{ url_for('fw.person', slug=series.slug, sid=s.sid) }}">{{ s.name }}</a></td>
-            <td class="sub">{{ s.y_from or '' }}</td><td class="sub">{{ s.y_to or 'today' }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </section>
-  {% endif %}
-</div>
-{% endif %}
-<p class="note"><a class="crumb" href="{{ url_for('edit_franchise', fid=f.id) }}">Edit this constructor</a></p>
+  <div class="prose">{% for para in f.history.split('\n') if para.strip() %}{% set line = para.strip() %}{% if line|length < 90 and line[-1] not in '.!?"' %}<h3>{{ line }}</h3>{% else %}<p>{{ line }}</p>{% endif %}{% endfor %}</div>
+  {% else %}<p class="empty">No history written yet.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="h-news" data-part="news">
+  <div class="panel-head"><h2 id="h-news">In the news</h2><span class="dim">{{ m.plural(v.news|length, 'post') }} naming it under any of its names, newest first</span></div>
+  {{ m.news(v.news, f.original_name) }}
+</section>
 {% endblock %}

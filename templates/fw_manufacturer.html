@@ -1,0 +1,116 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{# A manufacturer (PLAN.md 4.7): the head with logo, flag and status;
+   figures; the career strip; the customers, every team it supplied down the
+   side and every year across, both series on one grid (1.6's supply
+   timeline made into a grid); by championship; engines by season; news. #}
+{% set k = v.m %}
+{% set fig = v.fig %}
+{% block title %}{{ k.name }} · Manufacturers · Forza World{% endblock %}
+{% block main %}
+<header class="head pd-item" data-part="head">
+  <div class="pd-acts">{{ m.edit(url_for('edit_manufacturer', mid=k.id)) }}</div>
+  <p class="crumb"><a href="{{ url_for('fw.manufacturers') }}">Manufacturers</a></p>
+  <div class="head-row">
+    {{ m.badge(v.logo, k.name, v.paint, 'badge-big') }}
+    <h1 class="pn-h{% if (k.status or 'active') != 'active' %} gone{% endif %}">{{ k.name }}</h1>
+  </div>
+  <dl class="pd-facts">
+    <div><dt>Country</dt><dd>{% if k.country %}{{ m.flag(k.country, 18) }}{{ fwd.country_name(k.country) }}{% else %}{{ m.nil('Not set') }}{% endif %}</dd></div>
+    <div><dt>Status</dt><dd><span class="pd-st st-{{ k.status or 'none' }}">{{ (k.status or 'not set')|capitalize }}</span></dd></div>
+    {% if fwd.core.money_on() %}<div><dt>Supply fee</dt><dd>{{ k.base_fee|money }}</dd></div>{% endif %}
+  </dl>
+  {% if v.unspecified %}<p class="note">The import wrote this name where the old spreadsheet named no manufacturer. It stands for "not recorded", so it has no place in the Manufacturers list.</p>{% endif %}
+</header>
+
+<section class="panel" aria-labelledby="h-figs" data-part="figures">
+  <div class="panel-head"><h2 id="h-figs">Figures</h2><span class="dim">What the teams it supplied won, every championship</span></div>
+  <dl class="figs pd-figs">
+    <div><dt>Prestige</dt><dd><span class="pd-pres"><b>{{ fig.tier if fig else fwd.core.prestige_rank(0)[0] }}</b> {{ fig.prestige if fig else 0 }}</span></dd></div>
+    <div><dt>Seasons</dt><dd>{{ fig.seasons if fig else 0 }}</dd></div>
+    <div><dt>Teams supplied</dt><dd>{{ fig.teams|length if fig else 0 }}</dd></div>
+    <div><dt>Season entries</dt><dd>{{ fig.supplied if fig else 0 }}</dd></div>
+    <div><dt>Wins</dt><dd>{{ fig.wins if fig else 0 }}</dd></div>
+    <div><dt>Podiums</dt><dd>{{ fig.podiums if fig else 0 }}</dd></div>
+    <div><dt>Constructors' titles</dt><dd>{{ fig.titles if fig else 0 }}</dd></div>
+    <div><dt>Drivers' titles</dt><dd>{{ fig.driver_titles if fig else 0 }}</dd></div>
+  </dl>
+</section>
+
+<section class="panel" aria-labelledby="h-strip" data-part="strip">
+  <div class="panel-head"><h2 id="h-strip">Career</h2><span class="dim">Each season it supplied, in the colours of its best-placed team</span></div>
+  {{ m.thin(v.strip, 'The seasons of ' ~ k.name ~ ' on the years') }}
+</section>
+
+<section class="panel" aria-labelledby="h-cust" data-part="customers">
+  <div class="panel-head"><h2 id="h-cust">Customers</h2><span class="dim">Every team it supplied, every year across, both series: the place in the constructors' table, in the team's colours</span></div>
+  {% if v.customers %}
+  <div class="hg-scroll">
+  <table class="hg pd-c pd-all">
+    <thead><tr><th class="hg-who" scope="col">Team</th>{% for col in v.columns %}<th scope="col" class="hg-s"><span title="{{ col.title }}">{{ col.label }}</span></th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for r in v.customers %}
+      <tr>
+        <th class="hg-who" scope="row"><span class="who-row">{{ m.nameplate(r.paint, r.name, url_for('fw.constructor', fid=r.id), r.gone) }}</span></th>
+        {% for col in v.columns %}<td>{{ m.ccells(r.career.get(col.key), True) }}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="key">
+    <span><i class="hc" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>4</b></i> Place in the constructors' championship, in the team's colours</span>
+    <span><i class="hc champ" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>1</b></i> Champion</span>
+    <span><i class="hc pd-key-all" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2);--sc:var(--ink-3)"><b></b></i> The line on top is the championship's colour{% for s in v.series %}: {{ m.sbadge(s.series) }}{% endfor %}</span>
+    <span>{{ m.nil() }} Not supplied that year</span>
+  </div>
+  {% else %}<p class="empty">It has not supplied a team yet.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="h-by" data-part="by-championship">
+  <div class="panel-head"><h2 id="h-by">By championship</h2></div>
+  {% if v.series %}
+  <div class="scroll">
+  <table class="t pd-t">
+    <thead><tr><th>Championship</th><th>Seasons</th><th class="num">Teams</th><th class="num">Season entries</th><th class="num">Wins</th><th class="num">Podiums</th><th class="num">Constructors' titles</th><th class="num">Drivers' titles</th></tr></thead>
+    <tbody>
+      {% for t in v.series %}
+      <tr>
+        <td><a class="slink" href="{{ url_for('fw.series', slug=t.series.slug) }}">{{ m.sbadge(t.series) }}<span>{{ t.series.name }}</span></a></td>
+        <td>{{ t.first }}{% if t.last != t.first %}&ndash;{{ t.last }}{% endif %}</td>
+        <td class="num">{{ t.teams }}</td><td class="num">{{ t.supplied }}</td>
+        <td class="num">{{ t.wins or m.nil() }}</td><td class="num">{{ t.podiums or m.nil() }}</td>
+        <td class="num">{{ t.titles or m.nil() }}</td><td class="num">{{ t.driver_titles or m.nil() }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">Not in a championship yet.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="h-eng" data-part="engines">
+  <div class="panel-head"><h2 id="h-eng">Engines by season</h2><span class="dim">The engine each season's teams ran</span></div>
+  {% if v.engines %}
+  <div class="scroll">
+  <table class="t pd-t">
+    <thead><tr><th style="width:150px">Season</th><th>Engine</th><th>Teams, best placed first</th></tr></thead>
+    <tbody>
+      {% for e in v.engines %}
+      <tr>
+        <td>{{ m.seasonlink(e.series, e.season) }}</td>
+        <td>{% if e.model %}{{ e.model }}{% else %}{{ m.nil('Not recorded') }}{% endif %}</td>
+        <td class="wrap-ok">{% for c in e.customers %}<span class="seat">{{ m.nameplate(c.te, c.te.name, url_for('fw.constructor', fid=c.te.franchise_id)) }}{% if c.rank %} <span class="sub">{{ m.medalpos(c.rank, c.champ) }}</span>{% endif %}</span>{% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">No engine on record.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="h-news" data-part="news">
+  <div class="panel-head"><h2 id="h-news">In the news</h2><span class="dim">{{ m.plural(v.news|length, 'post') }} naming {{ k.name }}, newest first</span></div>
+  {{ m.news(v.news, k.name) }}
+</section>
+{% endblock %}

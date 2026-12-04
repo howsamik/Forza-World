@@ -984,6 +984,32 @@ def _rank_from(table, score):
     return _tier_name(last[1], last[2]), last[3]
 
 
+# Constructor and manufacturer prestige, restored from 1.6 (d4bb0d0) for the
+# Paddock of 3.0 (PLAN.md 4.6, 4.7). 1.6 fed them the stored totals; 3.0 hands
+# them the figures counted from the results (fw_data.franchise_figures and
+# maker_figures), under the same names, so the formula is unchanged. The tier
+# colours are 1.6's and are not painted (PLAN.md section 6): the tier is said
+# in words.
+def franchise_prestige(row, entries=0):
+    """A weighted prestige score for a franchise."""
+    return int((row["stat_championships"] or 0) * 100
+               + (row["stat_total_wins"] or 0) * 10
+               + (row["stat_total_podiums"] or 0) * 3
+               + entries * 5)
+
+
+def manufacturer_prestige(row, supplied=0):
+    return int((row["stat_total_wins"] or 0) * 10
+               + (row["stat_total_podiums"] or 0) * 3
+               + (row["stat_total_points"] or 0) * 0.1
+               + supplied * 5)
+
+
+def prestige_rank(score):
+    """Map a prestige score to a label + colour tier (franchises, makers)."""
+    return _rank_from(FRANCHISE_TIERS, score)
+
+
 # ---------------------------------------------------------------------------
 # Staff prestige
 #
@@ -1725,10 +1751,8 @@ def world():
     return redirect(url_for("fw.workshop"))
 
 
-@app.route("/paddock")
-def paddock():
-    """The 1.6 hub of people and teams, forwarded to the Workshop."""
-    return redirect(url_for("fw.workshop"))
+# "/paddock" was 1.6's hub of people and teams, forwarded to the Workshop in
+# 2.0. In 3.0 it is the Paddock door (fw_views.paddock).
 
 
 # ===========================================================================
@@ -6022,14 +6046,27 @@ def manufacturer_profile(mid):
 def edit_manufacturer(mid):
     db = get_flask_db()
     if request.method == "POST":
+        # The badge (3.0): kept unless a new one is sent or it is taken
+        # off, exactly as a constructor's is (edit_franchise).
+        existing = db.execute(
+            "SELECT logo_image FROM manufacturer WHERE id = ?", (mid,)).fetchone()
+        logo = existing["logo_image"] if existing else None
+        new_logo = save_upload(request.files.get("logo_image"), "maker")
+        if new_logo:
+            delete_upload(logo)
+            logo = new_logo
+        elif request.form.get("remove_logo"):
+            delete_upload(logo)
+            logo = None
         db.execute(
-            "UPDATE manufacturer SET name=?, base_fee=?, status=?, country=? "
-            "WHERE id=?",
+            "UPDATE manufacturer SET name=?, base_fee=?, status=?, country=?, "
+            "logo_image=? WHERE id=?",
             (
                 request.form.get("name", "").strip(),
                 request.form.get("base_fee", 0, type=float),
                 request.form.get("status", "active"),
                 request.form.get("country", "").strip() or None,
+                logo,
                 mid,
             ),
         )
@@ -6045,7 +6082,14 @@ def edit_manufacturer(mid):
 
 @app.route("/manufacturers/<int:mid>/delete", methods=["POST"])
 def delete_manufacturer(mid):
-    return _safe_delete("manufacturer", "id", mid, "list_manufacturers")
+    row = get_flask_db().execute(
+        "SELECT logo_image FROM manufacturer WHERE id = ?", (mid,)).fetchone()
+    resp = _safe_delete("manufacturer", "id", mid, "list_manufacturers")
+    # Its badge goes with it, and only if the row really went.
+    if row and row["logo_image"] and get_flask_db().execute(
+            "SELECT 1 FROM manufacturer WHERE id = ?", (mid,)).fetchone() is None:
+        delete_upload(row["logo_image"])
+    return resp
 
 
 # ===========================================================================

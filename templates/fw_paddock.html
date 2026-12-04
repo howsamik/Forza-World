@@ -1,0 +1,163 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}{{ label }}{% if pick_series %} of {{ pick_series.name }}{% endif %} · Paddock · Forza World{% endblock %}
+{# A Paddock list (PLAN.md 4.6): one design for Drivers, CEOs, Directors,
+   Constructors, Manufacturers and Circuits. The head with its tiles and the
+   find box, the nationalities, and the rows in two views: Figures, a table
+   sorted by a click on a column; Career, every season across in the
+   colours of the team. 1.6 gives the flags, the sorting, the figures, the
+   tiles and the nationalities; 2.0 the career view; Astra the dot. #}
+{% set part = v.part %}
+{% set where = pick_series.name if pick_series else 'every championship' %}
+{% macro href(r) -%}
+{%- if part == 'drivers' %}{{ url_for('fw.driver', did=r.id) }}
+{%- elif part in ('ceos', 'directors') %}{{ url_for('fw.person', part=part, sid=r.id) }}
+{%- elif part == 'constructors' %}{{ url_for('fw.constructor', fid=r.id) }}
+{%- elif part == 'manufacturers' %}{{ url_for('fw.manufacturer', mid=r.id) }}
+{%- else %}{{ url_for('fw.circuit', cid=r.id) }}{% endif %}
+{%- endmacro %}
+{% macro n(x) -%}{% if x %}{{ x }}{% else %}{{ m.nil() }}{% endif %}{%- endmacro %}
+{% macro who(r, flagged=False) -%}
+{% if part == 'constructors' %}<span class="who-row">{{ m.nameplate(r.paint, r.name, href(r), r.gone, r.country if flagged else None) }}</span>
+{%- else %}{{ m.pname(href(r), r.name, r.gone, r.country if flagged else None) }}{% endif %}
+{%- endmacro %}
+{% block main %}
+<header class="head pd-head" data-part="head">
+  <h1>{{ label }}</h1>
+  <p class="lede">
+    {%- if part == 'drivers' %}Every driver of {{ where }}: what they won, and every season they raced in the colours of the team they drove for.
+    {%- elif part == 'ceos' %}The CEOs of {{ where }}: who ran each team, and what the team won while they were in post.
+    {%- elif part == 'directors' %}The Technical Directors of {{ where }}: who built each car, and what the team won while they were in post.
+    {%- elif part == 'constructors' %}Every constructor of {{ where }}, with the names it raced under. A team that took over another's garage sits straight under it.
+    {%- elif part == 'manufacturers' %}The manufacturers of {{ where }}: whom they supplied, and what those teams won.
+    {%- else %}The circuits of {{ where }}: the track, its lap record, and the rounds held there.{% endif %}</p>
+  <div class="tiles pd-tiles" data-part="tiles">
+    {% for t in v.tiles %}
+    {% set on = v.only == t.key %}
+    {% set link = t.href if t.href else (here_with(only=None if on else t.key) if t.key in ('active', 'benched', 'retired', 'grid', 'succession', 'supplied', 'supplying', 'raced', 'records') else None) %}
+    {% if link %}<a class="tile{% if on or (t.href and t.key == part) %} on{% endif %}" href="{{ link }}"{% if on %} aria-current="true"{% endif %}>{% else %}<div class="tile">{% endif %}
+      <b>{{ t.n }}</b><span>{{ t.label }}</span>{% if t.sub %}<small>{{ t.sub }}</small>{% endif %}
+    {% if link %}</a>{% else %}</div>{% endif %}
+    {% endfor %}
+  </div>
+</header>
+
+<section class="panel pd-nat" aria-labelledby="h-nat" data-part="nationalities">
+  <div class="panel-head"><h2 id="h-nat">{{ 'Nationalities' if part in ('drivers', 'ceos', 'directors') else 'Countries' }}</h2>
+    {% if v.nat %}<a class="crumb" href="{{ here_with(nat=None) }}">Every {{ 'nationality' if part in ('drivers', 'ceos', 'directors') else 'country' }}</a>{% endif %}</div>
+  {% if v.nations %}
+  <ul class="flags">
+    {% for c in v.nations %}
+    <li><a class="flagc{% if v.nat == c.code %} on{% endif %}" href="{{ here_with(nat=None if v.nat == c.code else c.code) }}" title="{{ c.name }}"{% if v.nat == c.code %} aria-current="true"{% endif %}>{{ m.flag(c.code, 20) }}<span class="vh">{{ c.name }}</span><b>{{ c.n }}</b></a></li>
+    {% endfor %}
+  </ul>
+  {% elif part == 'circuits' %}<p class="empty">A circuit carries no country in the record.</p>
+  {% else %}<p class="empty">Nobody here has a {{ 'nationality' if part in ('drivers', 'ceos', 'directors') else 'country' }} set yet.</p>{% endif %}
+</section>
+
+<section class="panel pd-list" aria-labelledby="h-rows" data-part="{{ view }}">
+  <div class="panel-head">
+    <h2 id="h-rows">{% if v.only_label or v.nat %}{{ v.rows|length }} of {{ v.all }}{% else %}{{ v.all }}{% endif %}
+      <span class="dim">{% if v.only_label %}{{ v.only_label|lower }}{% endif %}{% if v.nat %} from {{ fwd.country_name(v.nat) }}{% endif %}</span></h2>
+    {% if v.only_label or v.nat %}<a class="crumb" href="{{ here_with(only=None, nat=None) }}">Show all {{ v.all }}</a>{% endif %}
+    <div class="pd-tools">
+      <div class="filter" data-part="find">
+        <label class="vh" for="pd-find">Find in {{ label|lower }}</label>
+        <input class="in" id="pd-find" type="search" placeholder="Find {{ label|lower }}" autocomplete="off" data-filter="#pd-rows > tr" data-count="#pd-shown">
+        <span class="dim"><span id="pd-shown">{{ v.rows|length }}</span> shown</span>
+      </div>
+      <nav class="seg" aria-label="View" data-part="views">
+        <a class="{% if view == 'figures' %}on{% endif %}" href="{{ here_with(view=None) }}"{% if view == 'figures' %} aria-current="page"{% endif %}>Figures</a>
+        <a class="{% if view == 'career' %}on{% endif %}" href="{{ here_with(view='career') }}"{% if view == 'career' %} aria-current="page"{% endif %}>Career</a>
+      </nav>
+      {% if part in ('drivers', 'constructors') and fwd.all_series() %}<a class="crumb" href="{{ url_for('fw.compare', slug=(pick_series or fwd.all_series()[0]).slug, kind=part) }}">Compare two</a>{% endif %}
+    </div>
+  </div>
+
+  {% if v.rows and view == 'figures' %}
+  <div class="scroll">
+  <table class="t pd-t pd-{{ part }}">
+    <thead><tr>
+      {% for c in v.cols %}
+      {% set on = v.sort.lstrip('-') == c.key %}
+      {% set down = v.sort.startswith('-') %}
+      <th scope="col" class="pd-{{ c.key }}{% if c.num %} num{% endif %}"{% if on %} aria-sort="{{ ('ascending' if down else 'descending') if c.num else ('descending' if down else 'ascending') }}"{% endif %}{% if c.title %} title="{{ c.title }}"{% endif %}>
+        <a class="sorter{% if on %} on{% endif %}" href="{{ here_with(sort=('-' ~ c.key) if on and not down else c.key) }}">{{ c.label }}{% if on %}<i class="arrow{% if (c.num and not down) or (not c.num and down) %} dn{% endif %}" aria-hidden="true"></i>{% endif %}</a></th>
+      {% endfor %}
+    </tr></thead>
+    <tbody id="pd-rows">
+    {% for r in v.rows %}
+    {% set f = r.f %}
+    <tr>
+      {% for c in v.cols %}{% set k = c.key %}
+      {% if k == 'name' %}<td class="pd-name">{{ who(r) }}
+        {% if part == 'constructors' and r.names %}<span class="pd-also">{{ r.names|join(', ') }}</span>{% endif %}
+        {% if part == 'constructors' and r.parent %}<span class="pd-also">After {{ fwd.franchises()[r.parent].original_name }}</span>{% endif %}</td>
+      {% elif k == 'country' %}<td class="pd-country">{% if r.country %}{{ m.flag(r.country, 20) }}<span class="vh">{{ f.country }}</span>{% else %}{{ m.nil('Not set') }}{% endif %}</td>
+      {% elif k == 'logo' %}<td class="pd-logo">{{ m.badge(r.logo, r.name, r.paint) }}</td>
+      {% elif k == 'no' %}<td class="num pd-no">{% if r.no is not none %}{{ m.plate(r.paint, r.no) }}{% if r.clash %}<span class="differs" title="Another driver carried {{ r.no }} in a season this driver raced">!</span>{% endif %}{% else %}{{ m.nil() }}{% endif %}</td>
+      {% elif k == 'status' %}<td><span class="pd-st st-{{ r.status }}">{{ (r.status or 'not set')|capitalize }}</span></td>
+      {% elif k == 'role' %}<td class="sub">{{ r.role }}</td>
+      {% elif k == 'team' %}<td>{% if r.now %}<a class="team" href="{{ url_for('fw.constructor', fid=r.now.franchise_id) }}">{{ m.chip(r.now.paint) }}<span>{{ r.now.team }}</span></a>{% else %}{{ m.nil('In no post now') }}{% endif %}</td>
+      {% elif k == 'prestige' and part != 'circuits' %}<td class="num pd-pres"><span>{{ r.tier }}</span><b>{{ f.prestige }}</b>{% if r.override %}<span class="dim" title="The tier was set by hand on the person's form">set by hand</span>{% endif %}</td>
+      {% elif k == 'best' %}<td class="num">{% if r.best %}{{ m.medalpos(r.best) }}{% if r.best_n > 1 %}<small class="xn">×{{ r.best_n }}</small>{% endif %}{% else %}{{ m.nil() }}{% endif %}</td>
+      {% elif k == 'licence' %}<td class="num">{{ n(f.licence) }}</td>
+      {% elif k == 'wins' %}<td class="num strong">{{ n(f.wins) }}{% if part == 'drivers' %}{{ m.flagmark(r.flag) }}{% endif %}</td>
+      {% elif k == 'series' %}<td>{% for s in r.series %}{{ m.sbadge(s) }}{% else %}{{ m.nil() }}{% endfor %}</td>
+      {% elif k == 'fee' %}<td class="num">{{ f.fee|money }}</td>
+      {% elif k == 'tag' %}<td class="sub">{{ f.tag or '' }}{% if not f.tag %}{{ m.nil() }}{% endif %}</td>
+      {% elif k == 'layout' %}<td class="pd-map">{% if r.map %}<img src="{{ r.map }}" alt="The map of {{ r.name }}" loading="lazy">{% else %}{{ m.nil('No map stored') }}{% endif %}</td>
+      {% elif k in ('type', 'pit') %}<td class="sub">{% if f[k] %}{{ f[k]|capitalize }}{% else %}{{ m.nil() }}{% endif %}</td>
+      {% elif k == 'length' %}<td class="num">{% if f.length %}{{ f.length }} km{% else %}{{ m.nil() }}{% endif %}</td>
+      {% elif k == 'complexity' %}<td class="sub pd-scale">{% if f.complexity %}{{ fwd.core.COMPLEXITY_LABELS.get(f.complexity, f.complexity) }}{% else %}{{ m.nil() }}{% endif %}</td>
+      {% elif k == 'difficulty' %}<td class="sub pd-scale">{% if f.difficulty %}{{ fwd.core.DIFFICULTY_LABELS.get(f.difficulty, f.difficulty) }}{% else %}{{ m.nil() }}{% endif %}</td>
+      {% elif k == 'prestige' %}<td class="num">{% if f.prestige %}<span class="stars" title="{{ f.prestige }} out of 5">{{ f.prestige }}<small>/5</small></span>{% else %}{{ m.nil() }}{% endif %}</td>
+      {% elif k == 'record' %}<td>{% if r.c.lap_record_time %}<b>{{ r.c.lap_record_time }}</b><span class="sub pd-sub">{% if r.c.record_by %}{{ r.c.record_by }}{% endif %}{% if r.record_year is not none %}, year {{ r.record_year }}{% if r.c.lap_record_quarter %} Q{{ r.c.lap_record_quarter }}{% endif %}{% endif %}</span>{% else %}{{ m.nil('No lap record') }}{% endif %}</td>
+      {% elif k == 'king' %}<td class="num">{% if r.king %}<a class="who" href="{{ url_for('fw.driver', did=r.king[0].id) }}">{{ r.king[0].full_name }}</a> <b>×{{ r.king[1] }}</b>{% else %}{{ m.nil() }}{% endif %}</td>
+      {% elif c.num %}<td class="num">{{ n(f[k]) }}</td>
+      {% else %}<td>{{ f[k] or '' }}</td>{% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% elif v.rows %}
+  {% set all = not pick_series %}
+  <div class="hg-scroll">
+  <table class="hg pd-c{% if all %} pd-all{% endif %}">
+    <thead><tr>
+      <th class="hg-who" scope="col"><a class="sorter{% if v.sort.lstrip('-') == 'name' %} on{% endif %}" href="{{ here_with(sort='name') }}">{{ v.cols|selectattr('key', 'equalto', 'name')|map(attribute='label')|first }}</a></th>
+      {% for col in v.columns %}<th scope="col" class="hg-s{% if col.open %} open{% endif %}">{% if col.href %}<a href="{{ col.href }}" title="{{ col.title }}">{{ col.label }}</a>{% else %}<span title="{{ col.title }}">{{ col.label }}</span>{% endif %}</th>{% endfor %}
+    </tr></thead>
+    <tbody id="pd-rows">
+    {% for r in v.rows %}
+    <tr>
+      <th scope="row" class="hg-who">{{ who(r, flagged=True) }}<span class="vh">{{ r.f.country }} {{ r.names|join(' ') if r.names is defined else '' }}</span></th>
+      {% for col in v.columns %}<td>{{ m.ccells(r.career.get(col.key), all) }}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% if not v.rows %}
+  <p class="empty">{% if v.only_label or v.nat %}Nothing here matches this choice. <a href="{{ here_with(only=None, nat=None) }}">Show all</a>.{% elif pick_series %}Nobody here has a part in {{ pick_series.name }} yet.{% else %}None in the record yet.{% endif %}</p>
+  {% endif %}
+
+  <div class="key">
+    {% if view == 'career' %}
+    {% if part == 'circuits' %}
+    <span><i class="hc" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>4</b></i> The round held there, in the colours of the winner's team</span>
+    {% else %}
+    <span><i class="hc" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>4</b></i> {% if part == 'drivers' %}Place in the drivers' championship, in the team's colours{% elif part == 'manufacturers' %}Place of its best team that season, in that team's colours{% else %}Place in the constructors' championship, in the team's colours{% endif %}</span>
+    <span><i class="hc champ" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>1</b></i> Champion</span>
+    {% if part != 'drivers' %}<span><i class="hc champ crown" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>1</b></i> Crown Championship</span>{% endif %}
+    {% endif %}
+    {% if not pick_series %}<span><i class="hc pd-key-all" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2);--sc:var(--ink-3)"><b></b></i> With every championship the columns are years, and the line on top is the championship's colour</span>{% endif %}
+    {% endif %}
+    <span>{{ m.nil() }} Nothing here</span>
+    {% if part != 'circuits' %}<span><span class="pn gone"><span>Grey</span></span> {% if part == 'drivers' or part in ('ceos', 'directors') %}retired{% else %}no longer racing{% endif %}</span>{% endif %}
+  </div>
+</section>
+{% endblock %}

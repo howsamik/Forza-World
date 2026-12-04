@@ -1018,6 +1018,10 @@ def _migrate(conn, cur):
         # the entry changing — a title sponsor joining the name, say, as
         # in NEOM CycloneFox Motorsport or NEOM Audi Sport.
         ("team_entry",   "entry_name",     "TEXT"),
+        # A manufacturer's badge (3.0, PLAN.md section 10: "a logo for a
+        # manufacturer"), uploaded on its form in Race control. Empty, the
+        # Paddock draws a stand-in from the name.
+        ("manufacturer", "logo_image",     "TEXT"),
     ] + [
         # Marks a row as part of the invented test fill, so it can be found
         # and removed before real data arrives. Rows created through the app

@@ -1,49 +1,88 @@
 {% extends "fw_base.html" %}
 {% import "fw_m.html" as m with context %}
+{# A CEO or a Technical Director (PLAN.md 4.7, after 1.6's page): the head
+   with role, prestige and team now; the posts held, as a strip and as a
+   list; the seasons in post with their results; achievements; the news. #}
 {% set p = v.p %}
-{% block title %}{{ p.full_name }} · Forza World{% endblock %}
+{% set list_label = 'CEOs' if v.part == 'ceos' else 'Directors' %}
+{% block title %}{{ p.full_name }} · {{ list_label }} · Forza World{% endblock %}
 {% block main %}
-<header class="head">
-  {{ m.edit(url_for('edit_staff', sid=p.id)) }}
-  <p class="crumb"><a href="{{ url_for('fw.staff', slug=series.slug) }}">Staff</a></p>
-  <h1>{{ p.full_name }}</h1>
-  <p class="lede">{{ m.flag(p.nationality, 18) }}{{ v.role }}{% if p.status %}, {{ p.status }}{% endif %}. Standing: <b>{{ v.tier }}</b>.
-    {% if v.record.seasons %}In post for <b>{{ m.plural(v.record.seasons, 'season') }}</b>:
-    {{ m.plural(v.record.wcc, "constructors' title") }}, {{ m.plural(v.record.wdc, "drivers' title") }}, {{ m.plural(v.record.wins, 'win') }}, {{ m.plural(v.record.podiums, 'podium') }}.{% endif %}
-    {% if v.founded %}Founded <a href="{{ url_for('fw.constructor', slug=series.slug, fid=v.founded.id) }}">{{ v.founded.original_name }}</a>.{% endif %}</p>
-  {% if p.achievements %}<p class="lede">{{ p.achievements }}</p>{% endif %}
+<header class="head pd-item" data-part="head">
+  <div class="pd-acts">{{ m.edit(url_for('edit_staff', sid=p.id)) }}</div>
+  <p class="crumb"><a href="{{ url_for('fw.people', part=v.part) }}">{{ list_label }}</a></p>
+  <div class="head-row">
+    <h1 class="pn-h{% if p.status == 'retired' %} gone{% endif %}">{{ p.full_name }}</h1>
+  </div>
+  <dl class="pd-facts">
+    <div><dt>Role</dt><dd>{{ v.role }}</dd></div>
+    <div><dt>Nationality</dt><dd>{% if p.nationality %}{{ m.flag(p.nationality, 18) }}{{ fwd.country_name(p.nationality) }}{% else %}{{ m.nil('Not set') }}{% endif %}</dd></div>
+    <div><dt>Status</dt><dd><span class="pd-st st-{{ p.status or 'none' }}">{{ (p.status or 'not set')|capitalize }}</span></dd></div>
+    <div><dt>Prestige</dt><dd><span class="pd-pres"><b>{{ v.tier }}</b> {{ v.prestige }}</span>{% if v.override %} <span class="dim" title="The tier is set by hand on the form">set by hand</span>{% endif %}</dd></div>
+    <div><dt>Experience</dt><dd>{% if p.experience_rating is not none %}{{ p.experience_rating }} of 10{% else %}{{ m.nil('Not set') }}{% endif %}</dd></div>
+    <div class="pd-wide"><dt>Team now</dt><dd>{% if v.now %}{{ m.nameplate(v.now.paint, v.now.team, url_for('fw.constructor', fid=v.now.franchise_id)) }} <span class="dim">{{ v.now.role }} since {{ v.now.y_from or 'an unknown year' }}{% if v.now.y_from %} Q{{ v.now.start_quarter }}{% endif %}</span>{% else %}<span class="dim">No post held now</span>{% endif %}</dd></div>
+  </dl>
 </header>
-<div class="cols">
-  {% if v.rows %}
-  <section class="panel" aria-labelledby="h-sea">
-    <div class="panel-head"><h2 id="h-sea">Seasons in post</h2></div>
-    <table class="t">
-      <thead><tr><th>Season</th><th>Team</th><th class="num">Place</th><th>Titles</th><th class="num">Wins</th><th class="num">Podiums</th></tr></thead>
-      <tbody>
-        {% for r in v.rows %}
-        <tr><td>{{ m.seasonlink(r.series, r.season) }}</td><td>{{ m.team(r.te, r.series.slug) }}</td>
-            <td class="num">{{ m.medalpos(r.rank, r.champ) }}</td>
-            <td class="sub">{% if r.champ and r.wdc %}Both{% elif r.champ %}Constructors'{% elif r.wdc %}Drivers'{% endif %}</td>
-            <td class="num">{{ r.wins or '' }}</td><td class="num">{{ r.podiums or '' }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </section>
-  {% endif %}
+
+<section class="panel" aria-labelledby="h-figs" data-part="figures">
+  <div class="panel-head"><h2 id="h-figs">In post</h2><span class="dim">What the teams won while {{ p.full_name }} was there: the prestige is worked out from it</span></div>
+  {{ m.figures([('Seasons in post', v.record.seasons), ("Constructors' titles", v.record.wcc), ("Drivers' titles", v.record.wdc), ('Wins', v.record.wins), ('Podiums', v.record.podiums)], 'pd-figs') }}
+</section>
+
+<section class="panel" aria-labelledby="h-posts" data-part="posts">
+  <div class="panel-head"><h2 id="h-posts">Posts held</h2><span class="dim">{{ m.plural(v.posts|length, 'post') }}</span></div>
+  <div data-part="strip">{{ m.thin(v.strip, 'The posts of ' ~ p.full_name ~ ' on the years') }}</div>
   {% if v.posts %}
-  <section class="panel" aria-labelledby="h-posts">
-    <div class="panel-head"><h2 id="h-posts">Posts</h2></div>
-    <table class="t">
-      <thead><tr><th>Team</th><th>Post</th><th>From</th><th>To</th></tr></thead>
-      <tbody>
-        {% for a in v.posts %}
-        <tr><td>{{ m.chip(a.paint) }}<a class="who" href="{{ url_for('fw.constructor', slug=series.slug, fid=a.franchise_id) }}">{{ a.team }}</a></td>
-            <td class="sub">{{ a.role }}</td><td class="sub">{{ a.y_from or '' }}</td><td class="sub">{{ a.y_to or 'today' }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </section>
-  {% endif %}
-</div>
-<p class="note"><a class="crumb" href="{{ url_for('edit_staff', sid=p.id) }}">Edit this person</a></p>
+  <div class="scroll">
+  <table class="t pd-t">
+    <thead><tr><th>Team</th><th>Role</th><th>From</th><th>To</th></tr></thead>
+    <tbody>
+      {% for a in v.posts %}
+      <tr{% if a.end_year_id %} class="pd-other"{% endif %}>
+        <td>{{ m.nameplate(a.paint, a.team, url_for('fw.constructor', fid=a.franchise_id)) }}</td>
+        <td class="sub">{{ a.role }}</td>
+        <td>{% if a.y_from %}{{ a.y_from }} Q{{ a.start_quarter }}{% else %}{{ m.nil('Not known') }}{% endif %}</td>
+        <td>{% if a.end_year_id %}{{ a.y_to }} Q{{ a.end_quarter or 4 }}{% else %}<span class="state live">In post</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">No post on record.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="h-sea" data-part="seasons">
+  <div class="panel-head"><h2 id="h-sea">Seasons in post</h2><span class="dim">Every season a post covered, with what the team made of it</span></div>
+  {% if v.rows %}
+  <div class="scroll">
+  <table class="t pd-t">
+    <thead><tr><th style="width:150px">Season</th><th>Team</th><th class="num">Place</th><th class="num">Wins</th><th class="num">Podiums</th><th>Titles</th></tr></thead>
+    <tbody>
+      {% for r in v.rows %}
+      <tr>
+        <td>{{ m.seasonlink(r.series, r.season) }}</td>
+        <td>{{ m.nameplate(r.te, r.te.name, url_for('fw.constructor', fid=r.te.franchise_id)) }}</td>
+        <td class="num">{% if r.rank %}{{ m.medalpos(r.rank, r.champ) }}{% else %}{{ m.nil() }}{% endif %}</td>
+        <td class="num">{{ r.wins or m.nil() }}</td>
+        <td class="num">{{ r.podiums or m.nil() }}</td>
+        <td>{% if r.champ and r.wdc %}<a class="crown-tag" href="{{ url_for('fw.glossary') }}#crown-championship">Crown Championship</a>{% elif r.champ %}Constructors' title{% elif r.wdc %}Drivers' title{% else %}{{ m.nil() }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">No season covered: no post overlaps a season its team entered.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="h-ach" data-part="achievements">
+  <div class="panel-head"><h2 id="h-ach">Achievements</h2></div>
+  {% if v.founded %}<p class="pd-founded">Founded {{ m.nameplate(fwd.franchise_paint(v.founded.id), v.founded.original_name, url_for('fw.constructor', fid=v.founded.id)) }}</p>{% endif %}
+  {% if p.achievements %}
+  <div class="prose">{% for line in p.achievements.split('\n') if line.strip() %}<p>{{ line.strip() }}</p>{% endfor %}</div>
+  {% elif not v.founded %}<p class="empty">None written down yet.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="h-news" data-part="news">
+  <div class="panel-head"><h2 id="h-news">In the news</h2><span class="dim">{{ m.plural(v.news|length, 'post') }} naming {{ p.full_name }}, newest first</span></div>
+  {{ m.news(v.news, p.full_name) }}
+</section>
 {% endblock %}

@@ -5,7 +5,7 @@
 {% block main %}
 {{ f.head(manufacturer.name, url_for('list_manufacturers'), 'Engine makers') }}
 
-<form class="form" method="post" action="{{ url_for('edit_manufacturer', mid=manufacturer.id) }}">
+<form class="form" method="post" enctype="multipart/form-data" action="{{ url_for('edit_manufacturer', mid=manufacturer.id) }}">
   <section class="panel" aria-labelledby="h-k">
     <div class="panel-head"><h2 id="h-k">The engine maker</h2><a class="crumb" href="{{ url_for('manufacturer_profile', mid=manufacturer.id) }}">Open its page</a></div>
     <div class="fgrid">
@@ -13,6 +13,7 @@
       {{ f.country('country', 'Country', manufacturer.country) }}
       {{ f.select('status', 'Status', [('active', 'Active'), ('withdrawn', 'Withdrawn')], manufacturer.status) }}
       {{ f.money('base_fee', 'Supply fee', manufacturer.base_fee, 'What a season of engines costs a customer team.') }}
+      {{ f.file('logo_image', 'Badge', manufacturer.logo_image, 'remove_logo', 'Shown on its page and in the Paddock. Without one, a badge is drawn from the name.') }}
     </div>
   </section>
   {{ f.bar('Save ' ~ manufacturer.name, url_for('list_manufacturers')) }}
