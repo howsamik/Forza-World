@@ -1,7 +1,7 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
 {% block wspart %}contracts{% endblock %}
-{% block title %}Edit the contract of {{ contract.driver_name }} · Workshop · Forza World{% endblock %}
+{% block title %}Edit the contract of {{ contract.driver_name }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head(contract.driver_name ~ ' at ' ~ contract.team_name, url_for('list_contracts'), 'Contracts', fwd.season_label(fwd.entries().get(contract.team_entry_id, {}).get('season_id'))) }}
 

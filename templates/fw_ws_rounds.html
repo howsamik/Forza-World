@@ -2,7 +2,7 @@
 {% import "fw_f.html" as f with context %}
 {% block wspart %}seasons{% endblock %}
 {% set label = (scope.champ_name ~ ', season ' ~ scope.season_number) if scope else 'Every season' %}
-{% block title %}Rounds, {{ label }} · Workshop · Forza World{% endblock %}
+{% block title %}Rounds, {{ label }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head('Rounds', url_for('season_manage', sid=scope.id) if scope else url_for('fw.seasons'), 'The season desk' if scope else 'Seasons', label ~ '. The desk builds a whole calendar at once; this page changes one round at a time.') }}
 

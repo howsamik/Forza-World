@@ -1,7 +1,7 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
 {% block wspart %}news{% endblock %}
-{% block title %}Edit {{ channel.name }} · Workshop · Forza World{% endblock %}
+{% block title %}Edit {{ channel.name }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head(channel.name, url_for('list_channels'), 'Papers') }}
 <form class="form" method="post" action="{{ url_for('edit_channel', chid=channel.id) }}">

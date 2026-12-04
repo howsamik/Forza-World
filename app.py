@@ -6,7 +6,7 @@ Flask backend with CRUD routes, edit routes, and core season-end financial logic
 import re
 import sqlite3
 from flask import (Flask, g, render_template, request, redirect, url_for,
-                   flash, abort, session)
+                   flash, abort, session, jsonify)
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from types import SimpleNamespace
 from database import init_db, DATABASE_PATH, SEEDABLE_TABLES
@@ -3262,8 +3262,10 @@ def circuit_iteration(name):
     return int(m.group(1)) if m else 1
 
 
-@app.route("/championships")
+@app.route("/workshop/championships")
 def list_championships():
+    """Race control's list of the championships and their eras. Its 1.6
+    address, /championships, is the reading page of 3.0 (fw_views)."""
     db = get_flask_db()
     rows = db.execute(CHAMP_SQL + " ORDER BY tier, sort_order, name").fetchall()
     columns = {t: [] for t in LEAGUES}
@@ -3272,6 +3274,42 @@ def list_championships():
     return render_template("fw_ws_series_list.html", championships=rows,
                            columns=columns, league_rules=league_rules(),
                            counts=hero_counts(db))
+
+
+@app.route("/championships/tiers", methods=["POST"])
+def set_championship_tiers():
+    """The league columns of the Championships page, after a drag (1.6,
+    restored for 3.0). Body: {"columns": {tier: [championship ids]}}.
+
+    Every column is sent, not just the two that changed, so the order and
+    the tier are written together and a stale page cannot half-apply. A
+    championship that is not sent keeps its league and its place."""
+    data = request.get_json(silent=True) or {}
+    cols = data.get("columns") or {}
+    if not isinstance(cols, dict):
+        return jsonify(ok=False, updated=0), 400
+    db = get_flask_db()
+    known = {r["id"] for r in db.execute("SELECT id FROM championship")}
+    updated = 0
+    for tier, ids in cols.items():
+        try:
+            tier = int(tier)
+        except (TypeError, ValueError):
+            continue
+        if tier not in LEAGUES or not isinstance(ids, list):
+            continue
+        for order, cid in enumerate(ids):
+            try:
+                cid = int(cid)
+            except (TypeError, ValueError):
+                continue
+            if cid not in known:
+                continue
+            db.execute("UPDATE championship SET tier = ?, sort_order = ? WHERE id = ?",
+                       (tier, order, cid))
+            updated += 1
+    db.commit()
+    return jsonify(ok=True, updated=updated)
 
 
 @app.route("/championships/<int:cid>")

@@ -1,39 +1,122 @@
 {% extends "fw_base.html" %}
 {% import "fw_m.html" as m with context %}
 {% block title %}Forza World{% endblock %}
+{# Home (PLAN.md 4.1). 1.6's dashboard, in one composed layout: no layout
+   editor, no wallpaper, no moving background, no quick links. #}
 {% block main %}
-{% for c in cards %}
-{% set s = c.series %}
-<section class="panel series-card" style="--c: {{ s.colour }}; --i: {{ s.ink }}" aria-labelledby="h-{{ s.slug }}">
-  <div class="series-title">
-    <i class="series-flag"></i>
-    <h1 id="h-{{ s.slug }}"><a href="{{ url_for('fw.series', slug=s.slug) }}">{{ s.name }}</a></h1>
-    <a class="enter" href="{{ url_for('fw.series', slug=s.slug) }}">Open {{ s.name }}</a>
-  </div>
-  <p class="lede">{{ s.blurb }}
-    <b>{{ m.plural(c.facts.seasons, 'season') }}</b>, <b>{{ m.plural(c.facts.rounds, 'round') }}</b>,
-    {{ m.plural(c.facts.drivers, 'driver') }} and {{ m.plural(c.facts.constructors, 'constructor') }}.</p>
+<header class="hero" data-part="wordmark">
+  <h1 class="wordmark">Forza World</h1>
+  {{ m.figures((('Championships', counts.championships), ('Circuits', counts.circuits),
+                ('Constructors', counts.constructors), ('Drivers', counts.drivers),
+                ('Races raced', counts.races_run)), 'figs-hero') }}
+</header>
 
-  <div class="ribbon" style="--n: {{ c.roll|length }}" role="img" aria-label="The champions of {{ s.name }}, season by season">
-    <span class="lab">Season</span>
-    {% for r in c.roll %}<span class="hd"><a href="{{ url_for('fw.season', slug=s.slug, n=r.season.n) }}">{{ r.season.n }}</a></span>{% endfor %}
-    <span class="lab">Constructors</span>
-    {% for r in c.roll %}{% if r.wcc %}<a class="hc" style="--c:{{ r.wcc.cp }};--i:{{ r.wcc.ink }};--s:{{ r.wcc.cs or r.wcc.cp }}" href="{{ url_for('fw.season', slug=s.slug, n=r.season.n) }}" title="Season {{ r.season.n }}: {{ r.wcc.name }}"></a>{% else %}<span class="void"></span>{% endif %}{% endfor %}
-    <span class="lab">Drivers</span>
-    {% for r in c.roll %}{% if r.wdc %}<a class="hc" style="--c:{{ r.wdc_te.cp }};--i:{{ r.wdc_te.ink }};--s:{{ r.wdc_te.cs or r.wdc_te.cp }}" href="{{ url_for('fw.driver', slug=s.slug, did=r.wdc.id) }}" title="Season {{ r.season.n }}: {{ r.wdc.full_name }}, {{ r.wdc_te.name }}"><b>{{ r.no if r.no is not none else '' }}</b></a>{% else %}<span class="void"></span>{% endif %}{% endfor %}
-  </div>
-  <p class="note">The two titles of every season, in the colours of the team that won them. The number is the champion's car.</p>
-
-  <div class="champs">
-    {% if c.reigning %}
-    <div><span class="label">Champion, season {{ c.reigning.season.n }}</span>{{ m.plate(c.reigning.wdc_te, c.reigning.no) }}{{ m.who(c.reigning.wdc, s.slug) }}</div>
-    {% if c.reigning.wcc %}<div><span class="label">Constructors</span>{{ m.nameplate(c.reigning.wcc, c.reigning.wcc.name, url_for('fw.constructor', slug=s.slug, fid=c.reigning.wcc.franchise_id)) }}</div>{% endif %}
-    {% endif %}
-    {% if c.open %}
-    <div><span class="label">Running</span><a class="who" href="{{ url_for('fw.season', slug=s.slug, n=c.open.n) }}">Season {{ c.open.n }}</a>
-      <span class="dim">{% if c.open.rounds %}{{ m.plural(c.open.rounds, 'round') }} on the calendar{% else %}no round on the calendar yet{% endif %}</span></div>
-    {% endif %}
-  </div>
+<section class="cards" aria-label="The championships" data-part="cards">
+  {% for c in cards %}{{ m.champcard(c) }}{% else %}
+  <p class="panel empty">No championship yet. <a href="{{ url_for('list_championships', add=1) }}">Add the first one in Race control</a>.</p>
+  {% endfor %}
 </section>
-{% endfor %}
+
+<section class="panel" aria-labelledby="h-time" data-part="timeline">
+  <div class="panel-head"><h2 id="h-time">Timeline</h2><a class="crumb" href="{{ url_for('fw.timeline') }}">The full timeline</a></div>
+  {{ m.strip(strip) }}
+  <p class="note">Every championship against the years of the world, split by era. The marked year is the current one.</p>
+</section>
+
+<div class="cols" data-part="coming-up">
+  <section class="panel" aria-labelledby="h-up">
+    <div class="panel-head"><h2 id="h-up">Coming up</h2></div>
+    {% if up.next %}
+    <ul class="ups">
+      {% for r in up.next %}{% set s = r.series %}
+      <li class="up" style="--c: {{ s.colour }}; --i: {{ s.ink }}">
+        <a class="up-map" href="{{ url_for('fw.circuit', slug=s.slug, cid=r.circuit_id) }}" aria-label="{{ r.circuit }}">
+          {% if r.layout %}<img src="{{ url_for('uploaded_file', filename=r.layout) }}" alt="">
+          {% else %}{# No map on file: a drawn stand-in (1.6's), not a grey box. #}
+          <svg viewBox="0 0 320 150" class="map-stand" role="img" aria-label="No map of {{ r.circuit }} yet">
+            <path d="M52 116 C22 116 18 74 44 62 C74 48 96 78 126 66 C154 55 148 26 180 24 C216 22 236 44 262 44 C292 44 300 78 276 96 C250 116 216 100 186 108 C154 117 118 116 52 116 Z" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-opacity=".22"/>
+            <path d="M52 116 C22 116 18 74 44 62 C74 48 96 78 126 66 C154 55 148 26 180 24 C216 22 236 44 262 44 C292 44 300 78 276 96 C250 116 216 100 186 108 C154 117 118 116 52 116 Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 7"/>
+            <rect x="46" y="106" width="4" height="20" fill="currentColor"/>
+          </svg>{% endif %}
+        </a>
+        <div class="up-body">
+          <p class="up-where">{{ m.sbadge(s) }}<a href="{{ url_for('fw.season', slug=s.slug, n=r.season.n) }}">{{ s.name }}, season {{ r.season.n }}</a>, round {{ r.rnd }} of {{ r.season.rounds }}</p>
+          <h3><a href="{{ url_for('fw.round_', slug=s.slug, n=r.season.n, rnd=r.rnd) }}">{{ r.circuit }}</a></h3>
+          <p class="up-facts">
+            {% if r.km %}<span>{{ '%.2f'|format(r.km) }} km</span>{% endif %}
+            {% if r.laps %}<span>{{ r.laps }} laps</span>{% endif %}
+            {% if r.weather %}<span>{{ r.weather }}</span>{% endif %}
+            {% if r.tod %}<span>{{ r.tod }}</span>{% endif %}
+            {% if r.complexity_label %}<span>{{ r.complexity_label }}</span>{% endif %}
+            {% if r.difficulty_label %}<span>{{ r.difficulty_label }}</span>{% endif %}
+          </p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    {# Three causes, and they are not the same thing (1.6). #}
+    <p class="empty">
+      {% if up.no_calendar %}{% for r in up.no_calendar %}{{ r.series.name }} season {{ r.season.n }}{% if not loop.last %}, {% endif %}{% endfor %}
+      {{ 'is' if up.no_calendar|length == 1 else 'are' }} running with no round on the calendar yet.
+      <a href="{{ url_for('season_manage', sid=up.no_calendar[0].season.id) }}#calendar">Build the calendar in Race control</a>.
+      {% elif up.running %}Every round of every running season has a result.
+      {% else %}No season is running.{% endif %}
+    </p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="h-run" data-part="running">
+    <div class="panel-head"><h2 id="h-run">Running seasons</h2></div>
+    {% if up.running %}
+    <table class="t">
+      <thead><tr><th>Championship</th><th>Season</th><th class="num">Teams</th><th class="num">Rounds run</th></tr></thead>
+      <tbody>
+        {% for r in up.running %}
+        <tr><td>{{ m.sbadge(r.series) }}<a class="who" href="{{ url_for('fw.series', slug=r.series.slug) }}">{{ r.series.name }}</a></td>
+            <td><a href="{{ url_for('fw.season', slug=r.series.slug, n=r.season.n) }}">Season {{ r.season.n }}</a></td>
+            <td class="num">{{ r.teams }}</td>
+            <td class="num">{{ r.season.run }} of {{ r.season.rounds }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="empty">No season is running.</p>{% endif %}
+  </section>
+</div>
+
+<section class="tiles" aria-label="The world in figures" data-part="tiles">
+  <div class="tile"><b>{{ counts.circuits }}</b><span>Circuits</span></div>
+  <div class="tile"><b>{{ counts.drivers }}</b><span>Drivers</span></div>
+  <div class="tile"><b>{{ counts.constructors }}</b><span>Constructors</span></div>
+  <div class="tile"><b>{{ counts.manufacturers }}</b><span>Manufacturers</span></div>
+  <div class="tile"><b>{{ counts.rounds_year }}</b><span>Races this year</span>{% if counts.year is not none %}<small>Year {{ counts.year }}</small>{% endif %}</div>
+  <div class="tile"><b>{{ counts.rounds }}</b><span>Rounds scheduled</span><small>{{ counts.races_run }} with a result{% if counts.rounds > counts.races_run %}, {{ counts.rounds - counts.races_run }} to run{% endif %}</small></div>
+</section>
+
+<section class="panel" aria-labelledby="h-news" data-part="newsstand">
+  <div class="panel-head"><h2 id="h-news">Newsstand</h2></div>
+  <div class="stand">
+    {% for p in stand %}
+    <article class="cover" style="--p: {{ p.colour }}; --pi: {{ p.ink }}" aria-labelledby="pp-{{ p.id }}">
+      <header class="cover-head">
+        <h3 id="pp-{{ p.id }}">{{ p.name }}</h3>
+        <p>{{ p.tagline }}</p>
+      </header>
+      {% if p.stories %}
+      {% set lead = p.stories[0] %}
+      <p class="cover-when">{{ lead.year or '' }}{% if lead.champ %}{% if lead.year %}, {% endif %}{{ lead.champ }}{% if lead.sn %} season {{ lead.sn }}{% endif %}{% endif %}</p>
+      <p class="cover-lead">{{ lead.description }}</p>
+      <ul class="cover-more">
+        {% for n in p.stories[1:] %}<li>{{ n.description }}<span class="dim">{{ n.year or '' }}{% if n.champ %}{% if n.year %}, {% endif %}{{ n.champ }}{% if n.sn %} season {{ n.sn }}{% endif %}{% endif %}</span></li>{% endfor %}
+      </ul>
+      {% else %}
+      <p class="cover-lead dim">{{ p.remit or 'Nothing filed here yet.' }}</p>
+      <p class="dim">Nothing filed here yet.</p>
+      {% endif %}
+      <p class="cover-foot">{{ m.plural(p.total, 'post') }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  <p class="note">Each paper's latest headlines, the newest year first.</p>
+</section>
 {% endblock %}

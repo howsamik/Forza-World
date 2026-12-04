@@ -2,7 +2,7 @@
 {% import "fw_f.html" as f with context %}
 {% import "fw_m.html" as m with context %}
 {% block wspart %}settings{% endblock %}
-{% block title %}Settings · Workshop · Forza World{% endblock %}
+{% block title %}Settings · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.listhead('Settings', 'The names of the standings, the money switch, and the two catalogues every era and season chooses from: rules and penalties. Day and Night is the button at the top of every page.') }}
 
@@ -31,7 +31,7 @@
     </div>
     {% endif %}
   </section>
-  {{ f.bar('Save the settings', url_for('fw.workshop'), 'Back to the Workshop') }}
+  {{ f.bar('Save the settings', url_for('fw.workshop'), 'Back to Race control') }}
 </form>
 
 <section class="panel" id="rules" aria-labelledby="h-rules">

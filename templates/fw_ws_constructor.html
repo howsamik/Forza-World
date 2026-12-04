@@ -2,7 +2,7 @@
 {% import "fw_f.html" as f with context %}
 {% import "fw_m.html" as m with context %}
 {% block wspart %}constructors{% endblock %}
-{% block title %}Edit {{ franchise.original_name }} · Workshop · Forza World{% endblock %}
+{% block title %}Edit {{ franchise.original_name }} · Race control · Forza World{% endblock %}
 {% set seasons = fwd.entries_of(franchise.id) %}
 {% block main %}
 {{ f.head(franchise.original_name, url_for('list_franchises'), 'Constructors') }}

@@ -169,7 +169,9 @@ def all_series():
             seen.add(s)
             slugs[r["id"]] = s
         out = []
-        rows = sorted(rows, key=lambda r: (r["sort_order"] or 0, r["tier"] or 99, r["id"]))
+        # The ladder's order (3.0, from 1.6): league first, then the order
+        # the cards were dragged into on the Championships page.
+        rows = sorted(rows, key=lambda r: (_tier(r["tier"]), r["sort_order"] or 0, r["id"]))
         paint = series_colours(rows)
         for r in rows:
             col = paint[r["id"]]
@@ -180,6 +182,8 @@ def all_series():
                 "code": last if len(last) <= 2 else "".join(w[0] for w in r["name"].split())[:3].upper(),
                 "blurb": r["flavour_text"] or "",
                 "car": car_picture(r),
+                "tier": _tier(r["tier"]), "league": league_name(r["tier"]),
+                "rules_text": r["rules_text"] or "",
                 "seasons": _seasons_of(r["id"]),
             })
         return out
@@ -190,12 +194,30 @@ def _seasons_of(cid):
     rows = db().execute("""
         SELECT s.id, s.season_number AS n, s.is_completed AS done, s.summary,
                y.name AS year, y.year_number AS yn, e.name AS era, e.id AS era_id,
+               s.year_id, s.end_year_id, s.start_quarter AS sq, s.end_quarter AS eq,
                (SELECT COUNT(*) FROM race r
-                 WHERE r.season_id = s.id AND r.is_cancelled = 0) AS rounds
+                 WHERE r.season_id = s.id AND r.is_cancelled = 0) AS rounds,
+               (SELECT COUNT(*) FROM race r
+                 WHERE r.season_id = s.id AND r.is_cancelled = 0
+                   AND EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = r.id)) AS run
         FROM season s JOIN era e ON e.id = s.era_id
         LEFT JOIN year y ON y.id = s.year_id
         WHERE e.championship_id = ? ORDER BY s.season_number""", (cid,)).fetchall()
     return [dict(r, done=bool(r["done"]), series_id=cid) for r in rows]
+
+
+def _tier(tier):
+    """A championship's league level, 1 to 5; one that is not a level
+    counts as the third, as 1.6 counted it."""
+    leagues = getattr(core, "LEAGUES", None) or {}
+    return tier if tier in leagues else 3
+
+
+def league_name(tier):
+    """'Masterclass', 'Extra' ...: the name of a league level (app.LEAGUES).
+    Its 1.6 colour is not used: a championship wears its own (PLAN.md 4.2)."""
+    leagues = getattr(core, "LEAGUES", None) or {}
+    return leagues.get(_tier(tier), ("",))[0]
 
 
 def series_by_slug(slug):
@@ -439,7 +461,13 @@ def driver_grid(series, sort="debut"):
 
 
 def roll_of_honour(series):
-    """One line per season: who took the two titles, and by how much."""
+    """One line per season: who took the two titles, and by how much. Built
+    once a request: Home, a championship's banner, its row of champions and
+    its timeline all read it."""
+    return _memo(("roll", series["id"]), lambda: _roll_of_honour(series))
+
+
+def _roll_of_honour(series):
     T, D, E = _titles(), drivers(), entries()
     out = []
     for se in series["seasons"]:
@@ -1137,7 +1165,11 @@ def staff_view(sid):
 # ---------------------------------------------------------------------------
 def eras_view(series):
     """The eras of a series, each with its car, its scoring and its rules,
-    and what any of its seasons changed for itself."""
+    and what any of its seasons changed for itself. Built once a request."""
+    return _memo(("eras", series["id"]), lambda: _eras_view(series))
+
+
+def _eras_view(series):
     out = []
     for e in db().execute(
             "SELECT era.*, y.year_number AS start_no FROM era "
@@ -1395,3 +1427,449 @@ def paper_choices():
     return [(r["id"], r["name"]) for r in db().execute(
         "SELECT id, name FROM news_channel ORDER BY sort_order, name")]
 
+
+
+# ---------------------------------------------------------------------------
+#  3.0, stage 1: the front (PLAN.md sections 3 and 4.1 to 4.3)
+# ---------------------------------------------------------------------------
+# The logic of the 1.6 pages Sam wanted back is restored here from the
+# project's history (1.6 is commit d4bb0d0): its home page (`index`), its
+# Championships page (`list_championships`) and its championship hub
+# (`championship_hub`). Places, points and titles still come from the
+# lookups above, so the new tables cannot disagree with the rest.
+
+# Eras are told apart by colour on the timeline (PLAN.md 4.8), in the order
+# they began within their championship. 1.6's run (app.ERA_PALETTE: cool
+# early, hot late, which Formula X's generations follow), with its purple
+# taken out: no purple (the user, 2026-11-30).
+ERA_COLOURS = ("#4fc3f7", "#a3e635", "#f87171", "#ffd166", "#ff8a2b", "#e5322d",
+               "#2dd4bf", "#94a3b8")
+
+
+def era_colours(series):
+    """{era id: colour} for the eras of one championship."""
+    return {e["era"]["id"]: ERA_COLOURS[i % len(ERA_COLOURS)]
+            for i, e in enumerate(eras_view(series))}
+
+
+def champ_figures(series):
+    """The six figures of a championship, by 1.6's one select for them
+    (app.CHAMP_SQL): seasons, eras, constructors, drivers, races raced,
+    circuits, and how many of its seasons are running."""
+    def build():
+        return {r["id"]: dict(r) for r in db().execute(core.CHAMP_SQL)}
+    return _memo("champ_figures", build).get(series["id"], {})
+
+
+def running_season(series):
+    """The season of a championship that is running, the latest if more
+    than one is, or None."""
+    return next((se for se in reversed(series["seasons"]) if not se["done"]), None)
+
+
+def champ_card(series):
+    """What a championship's card says, on Home and on Championships."""
+    done = [r for r in roll_of_honour(series) if r["wdc"]]
+    return {"series": series, "figures": champ_figures(series),
+            "reigning": done[-1] if done else None, "running": running_season(series)}
+
+
+def world_counts():
+    """The figures of the whole world: the five under the wordmark (1.6's
+    hero_counts) and the tiles of Home (1.6's dashboard counts)."""
+    out = dict(core.hero_counts(db()))
+    q = lambda sql, *args: db().execute(sql, args).fetchone()[0]
+    now = db().execute("SELECT id, year_number FROM year ORDER BY year_number DESC, id DESC LIMIT 1").fetchone()
+    out.update({
+        "constructors": out.pop("franchises"),
+        "manufacturers": q("SELECT COUNT(*) FROM manufacturer"),
+        "rounds": q("SELECT COUNT(*) FROM race WHERE is_cancelled = 0"),
+        "rounds_year": q("SELECT COUNT(*) FROM race r JOIN season s ON s.id = r.season_id "
+                         "WHERE s.year_id = ? AND r.is_cancelled = 0", now["id"] if now else -1),
+        "year": core.year_label(now["year_number"]) if now else None,
+    })
+    return out
+
+
+def _years():
+    return _memo("years", lambda: [dict(r) for r in db().execute(
+        "SELECT id, name, year_number AS yn FROM year ORDER BY year_number, id")])
+
+
+def season_span(se, yidx):
+    """(start, end) of a season in years from the first year, by its
+    quarters: a season from Q3 of the fifth year sits at 4.5. 1.6's
+    timeline_model placed them so. None for a season with no year."""
+    if se["year_id"] not in yidx:
+        return None
+    a = yidx[se["year_id"]] + ((se["sq"] or 1) - 1) / 4.0
+    ey = se["end_year_id"] if se["end_year_id"] in yidx else se["year_id"]
+    b = yidx[ey] + (se["eq"] or 4) / 4.0
+    return a, max(b, a + 0.25)
+
+
+def _era_runs(placed, colours, era_names):
+    """Seasons in time order, joined where the era does not change: the
+    bar of one championship split by era."""
+    runs = []
+    for se, (a, b) in placed:
+        last = runs[-1] if runs else None
+        if last and last["era_id"] == se["era_id"] and a - last["b"] < 0.01:
+            last["b"] = max(last["b"], b)
+            last["last"] = se["n"]
+        else:
+            runs.append({"era_id": se["era_id"], "name": era_names.get(se["era_id"], se["era"]),
+                         "colour": colours.get(se["era_id"], NO_COLOUR), "a": a, "b": b,
+                         "first": se["n"], "last": se["n"]})
+    return runs
+
+
+def timeline_strip(only=None):
+    """The timeline at its slim size (PLAN.md 4.8, "one piece, three sizes").
+
+    Years across. Without `only`, every championship is one bar split by
+    era (Home). With `only`, one championship's years, every season a
+    block in its era's colour (a championship's page). Positions are
+    percentages of the years shown."""
+    years = _years()
+    yidx = {y["id"]: i for i, y in enumerate(years)}
+    lanes, lo, hi = [], None, None
+    for s in ([only] if only else all_series()):
+        colours = era_colours(s)
+        names = {e["era"]["id"]: e["era"]["name"] for e in eras_view(s)}
+        placed = sorted(((se, season_span(se, yidx)) for se in s["seasons"]),
+                        key=lambda x: x[1][0] if x[1] else 0)
+        placed = [(se, sp) for se, sp in placed if sp]
+        for _se, (a, b) in placed:
+            lo = a if lo is None else min(lo, a)
+            hi = b if hi is None else max(hi, b)
+        legend = [{"id": e["era"]["id"], "name": e["era"]["name"], "colour": colours[e["era"]["id"]],
+                   "first": e["first"], "last": e["last"]} for e in eras_view(s)]
+        lanes.append({"series": s, "placed": placed, "runs": _era_runs(placed, colours, names),
+                      "legend": legend, "colours": colours})
+    first = int(lo) if (only and lo is not None) else 0
+    last = (int(hi - 0.001) if (only and hi is not None) else len(years) - 1)
+    shown = years[first:last + 1] if years else []
+    n = max(len(shown), 1)
+
+    def pos(a, b):
+        return {"left": round((a - first) / n * 100, 3), "width": round((b - a) / n * 100, 3)}
+
+    for lane in lanes:
+        colours = lane.pop("colours")
+        lane["runs"] = [dict(r, ink=ink_on(r["colour"]), **pos(r["a"], r["b"])) for r in lane["runs"]]
+        lane["blocks"] = [dict(pos(a, b), season=se, colour=colours.get(se["era_id"], NO_COLOUR),
+                               ink=ink_on(colours.get(se["era_id"], NO_COLOUR)))
+                          for se, (a, b) in lane.pop("placed")]
+    now = len(years) - 1 - first
+    return {"years": [dict(y, label=core.year_label(y["yn"]) if core else y["yn"]) for y in shown],
+            "lanes": lanes, "now": now if 0 <= now < n else None,
+            "now_left": round(now / n * 100, 3) if 0 <= now < n else None, "n": n}
+
+
+def season_overviews(series):
+    """{season id: what a click on its block opens}: the champions, the
+    top three, the rounds, the headline posts filed under it, and the way
+    to the season (PLAN.md 4.8, item 3, after 1.6's timeline)."""
+    D, E = drivers(), entries()
+    numbers = lineups()[1]
+    posts = {}
+    for r in db().execute("""
+            SELECT n.season_id, n.description, ch.name AS paper, ch.color AS paper_colour
+            FROM news_log n JOIN season s ON s.id = n.season_id JOIN era e ON e.id = s.era_id
+            LEFT JOIN news_channel ch ON ch.id = n.channel_id
+            WHERE e.championship_id = ? ORDER BY n.id DESC""", (series["id"],)):
+        if core.is_headline(r["description"]) and len(posts.setdefault(r["season_id"], [])) < 3:
+            posts[r["season_id"]].append(dict(r, paper_colour=colour(r["paper_colour"])))
+    out = {}
+    for line in roll_of_honour(series):
+        se = line["season"]
+        d_rows = engine.compute_standings(se["id"])[0]
+        top = [{"driver": D.get(d["id"]), "te": E.get(d["te"]), "points": d["points"],
+                "rank": d["rank"], "no": numbers.get((d["te"], d["id"]))} for d in d_rows[:3]]
+        out[se["id"]] = {"line": line, "top": top, "posts": posts.get(se["id"], [])}
+    return out
+
+
+def coming_up():
+    """The next unraced round of every running season, and the running
+    seasons themselves with their teams and rounds done (1.6's "Coming up"
+    and "Live sessions"). "Next" is the lowest round with no result."""
+    order = {s["id"]: i for i, s in enumerate(all_series())}
+    by_id = {s["id"]: s for s in all_series()}
+    nxt = []
+    for r in db().execute("""
+            SELECT race.id, race.round_number AS rnd, race.laps_count AS laps,
+                   race.weather_tag AS weather, race.time_of_day AS tod,
+                   circuit.id AS circuit_id, circuit.name AS circuit, circuit.gp_tag AS tag,
+                   circuit.length_km AS km, circuit.layout_image AS layout,
+                   circuit.complexity_score AS complexity, circuit.difficulty_score AS difficulty,
+                   season.id AS sid, era.championship_id AS cid
+            FROM race
+            JOIN season ON season.id = race.season_id
+            JOIN era ON era.id = season.era_id
+            JOIN circuit ON circuit.id = race.circuit_id
+            WHERE season.is_completed = 0 AND race.is_cancelled = 0
+              AND NOT EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = race.id)
+              AND race.round_number = (
+                  SELECT MIN(r3.round_number) FROM race r3
+                  WHERE r3.season_id = season.id AND r3.is_cancelled = 0
+                    AND NOT EXISTS (SELECT 1 FROM race_result rr2 WHERE rr2.race_id = r3.id))"""):
+        s = by_id.get(r["cid"])
+        se = next((x for x in s["seasons"] if x["id"] == r["sid"]), None) if s else None
+        if se is None:
+            continue
+        nxt.append(dict(r, series=s, season=se, weather=weather_label(r["weather"]),
+                        tod=(r["tod"] or "").strip().capitalize(),
+                        complexity_label=core.COMPLEXITY_LABELS.get(r["complexity"], ""),
+                        difficulty_label=core.DIFFICULTY_LABELS.get(r["difficulty"], "")))
+    nxt.sort(key=lambda r: order.get(r["series"]["id"], 99))
+    running = []
+    for s in all_series():
+        for se in s["seasons"]:
+            if not se["done"]:
+                running.append({"series": s, "season": se,
+                                "teams": len(entries_by_season().get(se["id"], []))})
+    return {"next": nxt, "running": running,
+            "no_calendar": [r for r in running if not r["season"]["rounds"]]}
+
+
+def newsstand(per=3):
+    """Each paper with its latest headlines, newest year first (1.6's
+    newsstand). Every paper comes back, whether or not it has run anything:
+    an empty masthead is a paper that exists."""
+    out = []
+    for ch in db().execute("SELECT * FROM news_channel ORDER BY sort_order, name"):
+        rows = db().execute("""
+            SELECT n.id, n.description, n.championship_id, n.season_id,
+                   y.name AS year, c.name AS champ, s.season_number AS sn
+            FROM news_log n
+            LEFT JOIN year y ON y.id = n.year_id
+            LEFT JOIN championship c ON c.id = n.championship_id
+            LEFT JOIN season s ON s.id = n.season_id
+            WHERE n.channel_id = ?
+            ORDER BY y.year_number IS NULL, y.year_number DESC, n.id DESC
+            LIMIT ?""", (ch["id"], per * 8)).fetchall()
+        stories = [dict(r) for r in rows if core.is_headline(r["description"])][:per]
+        total = db().execute("SELECT COUNT(*) FROM news_log WHERE channel_id = ?",
+                             (ch["id"],)).fetchone()[0]
+        out.append({"id": ch["id"], "name": ch["name"], "tagline": ch["tagline"] or "",
+                    "remit": ch["remit"] or "", "colour": colour(ch["color"]),
+                    "ink": ink_on(ch["color"]), "stories": stories, "total": total})
+    return out
+
+
+def championship_view(series, sort="grid"):
+    """One championship whole: the 1.6 hub's tables, restored.
+
+    Constructors and drivers each against every season, with 1.6's figures
+    (one-twos, double podiums, super wins, best place, best finish, fastest
+    laps, retirements) and 2.0's titles, wins, podiums and starts from the
+    grids above. 1.6's order by default: who is on the grid now, as they
+    finished the last season; then the rest, the latest to leave first."""
+    import collections
+    seasons = series["seasons"]
+    sids = [se["id"] for se in seasons]
+    by_sid = {se["id"]: se for se in seasons}
+    D, E = drivers(), entries()
+    latest = seasons[-1] if seasons else None
+    done_ns = [se["n"] for se in seasons if se["done"]]
+    last_done = done_ns[-1] if done_ns else None
+    cgrid = {r["id"]: r for r in constructor_grid(series, "name")}
+    dgrid = {r["id"]: r for r in driver_grid(series, "name")}
+
+    res = db().execute("""
+        SELECT rr.race_id, rr.team_entry_id AS te, rr.driver_id AS did, rr.finish_position AS pos,
+               rr.status, rr.fastest_lap AS fl, rr.start_position AS start,
+               r.season_id AS sid, r.circuit_id AS cid, r.round_number AS rnd, te.franchise_id AS fid
+        FROM race_result rr JOIN race r ON r.id = rr.race_id
+        JOIN season s ON s.id = r.season_id JOIN era e ON e.id = s.era_id
+        JOIN team_entry te ON te.id = rr.team_entry_id
+        WHERE e.championship_id = ?""", (series["id"],)).fetchall()
+
+    cx = {fid: {"p1": 0, "p2": 0, "p3": 0, "super": 0, "one_two": 0, "dbl": 0,
+                "sids": set(), "by_race": {}} for fid in cgrid}
+    tex = collections.defaultdict(lambda: {"wins": 0, "podiums": 0})
+    dx = {}
+    for r in res:
+        d = dx.setdefault(r["did"], {"p1": 0, "p2": 0, "p3": 0, "super": 0, "fl": 0, "dnf": 0,
+                                     "best": None, "best_n": 0, "sids": set()})
+        c = cx.get(r["fid"])
+        d["sids"].add(r["sid"])
+        if c is not None:
+            c["sids"].add(r["sid"])
+        if r["status"] == "DNF":
+            d["dnf"] += 1
+        # A season whose fastest laps are on record as totals counts those
+        # (added below), not its races.
+        if r["fl"] and not engine.fl_points_on_record(r["sid"]):
+            d["fl"] += 1
+        pos = r["pos"]
+        if r["status"] != "classified" or not pos:
+            continue
+        if pos <= 3:
+            d["p%d" % pos] += 1
+            tex[r["te"]]["podiums"] += 1
+            if pos == 1:
+                tex[r["te"]]["wins"] += 1
+            if c is not None:
+                c["p%d" % pos] += 1
+        if engine.is_super_win(engine.super_win_rule(r["sid"]), pos, r["status"], r["fl"], r["start"]):
+            # A driver's are counted in the roster where it covers the
+            # season; a constructor has no such record.
+            if not engine.super_wins_on_record(r["did"], r["sid"]):
+                d["super"] += 1
+            if c is not None:
+                c["super"] += 1
+        if d["best"] is None or pos < d["best"]:
+            d["best"], d["best_n"] = pos, 1
+        elif pos == d["best"]:
+            d["best_n"] += 1
+        if c is not None:
+            c["by_race"].setdefault(r["race_id"], []).append(pos)
+    for sid in sids:
+        for did, n in engine.fl_points_on_record(sid).items():
+            if did in dx:
+                dx[did]["fl"] += n
+
+    # --- constructors
+    on_grid_now = {te["franchise_id"] for te in entries_by_season().get(latest["id"], [])} if latest else set()
+    constructors = []
+    for fid, row in cgrid.items():
+        x = cx[fid]
+        for positions in x.pop("by_race").values():
+            x["one_two"] += 1 in positions and 2 in positions
+            x["dbl"] += len([p for p in positions if p <= 3]) >= 2
+        x["unknown"] = sum(1 for sid in x.pop("sids") if not engine.super_wins_known(sid))
+        f = franchises().get(fid) or {}
+        names = []
+        for se in seasons:
+            cell = row["cells"].get(se["n"])
+            if not cell:
+                continue
+            te = cell["te"]
+            if names and names[-1]["name"] == te["name"]:
+                run = names[-1]
+            else:
+                run = {"name": te["name"], "cells": {}, "titles": 0, "wins": 0, "podiums": 0}
+                names.append(run)
+            run["cells"][se["n"]] = cell
+            run["te"], run["last"] = te, se["n"]
+            run.setdefault("first", se["n"])
+            run["titles"] += cell["champ"]
+            run["wins"] += tex[te["id"]]["wins"]
+            run["podiums"] += tex[te["id"]]["podiums"]
+        constructors.append(dict(row, x=x, names=names if len(names) > 1 else [],
+                                 active=fid in on_grid_now and f.get("status") != "defunct"))
+
+    # --- drivers
+    contracted_now = set()
+    if latest:
+        seats = lineups()[0]
+        for te in entries_by_season().get(latest["id"], []):
+            contracted_now |= {s["did"] for s in seats.get(te["id"], [])}
+    used = {}
+    for r in db().execute("""
+            SELECT c.driver_id, c.race_number, COUNT(*) AS n FROM contract c
+            JOIN team_entry te ON te.id = c.team_entry_id JOIN season s ON s.id = te.season_id
+            JOIN era e ON e.id = s.era_id
+            WHERE e.championship_id = ? AND c.race_number IS NOT NULL
+            GROUP BY c.driver_id, c.race_number ORDER BY n DESC""", (series["id"],)):
+        used.setdefault(r["driver_id"], r["race_number"])
+    drivers_out = []
+    for did, row in dgrid.items():
+        x = dx.get(did) or {"p1": 0, "p2": 0, "p3": 0, "super": 0, "fl": 0, "dnf": 0,
+                            "best": None, "best_n": 0, "sids": set()}
+        rec = engine.career_record(did, "super_wins")
+        x["in_roster"] = rec is not None and any(engine.in_record_span(sid, rec["through_season_id"]) for sid in sids)
+        if x["in_roster"]:
+            x["super"] += int(rec["value"])
+        x["unknown"] = sum(1 for sid in x.pop("sids") if not engine.super_wins_known(sid)
+                           and not engine.super_wins_on_record(did, sid))
+        placed = [c["rank"] for n, c in row["cells"].items() if c["rank"] and n in done_ns]
+        x["wdc"] = min(placed) if placed else None
+        x["wdc_n"] = placed.count(x["wdc"]) if placed else 0
+        info = D.get(did) or {}
+        x["no"] = used.get(did, info.get("preferred_number"))
+        x["flag"] = engine.record_flag("driver", did, "wins", "podiums", "fastest_laps",
+                                       "retirements", "super_wins") if x["in_roster"] else ""
+        drivers_out.append(dict(row, x=x, active=did in contracted_now))
+
+    def grid_key(r):
+        if r["active"]:
+            c = r["cells"].get(last_done)
+            return (0, (c["rank"] if c and c["rank"] else 998), 0, r["name"].lower())
+        last = max(r["cells"]) if r["cells"] else 0
+        c = r["cells"].get(last)
+        return (1, -last, (c["rank"] if c and c["rank"] else 999), r["name"].lower())
+
+    if sort == "grid":
+        constructors.sort(key=grid_key)
+        drivers_out.sort(key=grid_key)
+    else:
+        corder = {r["id"]: i for i, r in enumerate(_ordered({r["id"]: r for r in constructors}, sort))}
+        constructors.sort(key=lambda r: corder[r["id"]])
+        if sort == "debut":
+            drivers_out.sort(key=lambda r: (r["first"], -r["seasons"], r["name"].lower()))
+        else:
+            dorder = {r["id"]: i for i, r in enumerate(_ordered({r["id"]: r for r in drivers_out}, sort))}
+            drivers_out.sort(key=lambda r: dorder[r["id"]])
+
+    # --- circuits, with the rounds held at each
+    wins_at, rounds_at = {}, {}
+    winner = {}
+    for r in res:
+        if r["status"] == "classified" and r["pos"] == 1:
+            winner.setdefault(r["race_id"], r)
+    for r in db().execute("""
+            SELECT r.id, r.circuit_id AS cid, r.round_number AS rnd, r.laps_count AS laps,
+                   r.is_cancelled AS cancelled, r.season_id AS sid
+            FROM race r JOIN season s ON s.id = r.season_id JOIN era e ON e.id = s.era_id
+            WHERE e.championship_id = ? ORDER BY s.season_number, r.round_number""", (series["id"],)):
+        w = winner.get(r["id"])
+        rounds_at.setdefault(r["cid"], []).append({
+            "season": by_sid.get(r["sid"]), "rnd": r["rnd"], "laps": r["laps"], "cancelled": r["cancelled"],
+            "winner": D.get(w["did"]) if w else None, "te": E.get(w["te"]) if w else None})
+        if w:
+            wins_at.setdefault(r["cid"], collections.Counter())[w["did"]] += 1
+    circuits = []
+    if rounds_at:
+        marks = ",".join("?" * len(rounds_at))
+        for c in db().execute(f"""
+                SELECT c.*, d.full_name AS record_by, y.year_number AS record_yn
+                FROM circuit c LEFT JOIN driver d ON d.id = c.lap_record_driver_id
+                LEFT JOIN year y ON y.id = c.lap_record_year_id
+                WHERE c.id IN ({marks}) ORDER BY c.name""", list(rounds_at)):
+            held = rounds_at[c["id"]]
+            laps = collections.Counter(h["laps"] for h in held if h["laps"])
+            top = wins_at.get(c["id"])
+            latest_win = next((h for h in reversed(held) if h["winner"]), None)
+            circuits.append(dict(
+                c, iteration=core.circuit_iteration(c["name"]),
+                seasons=core.season_ranges([h["season"]["n"] for h in held if h["season"]]),
+                held=held, rounds=sum(1 for h in held if not h["cancelled"]),
+                laps=laps.most_common(1)[0][0] if laps else None,
+                record_year=core.year_label(c["record_yn"]) if c["record_yn"] is not None else None,
+                king=(D.get(top.most_common(1)[0][0]), top.most_common(1)[0][1]) if top else None,
+                latest_win=latest_win))
+
+    # --- the points records of this championship
+    best_d = []
+    for r in dgrid.values():
+        scored = [(c["points"], n, c["te"]) for n, c in r["cells"].items() if c["points"] is not None]
+        if scored:
+            pts, n, te = max(scored, key=lambda x: (x[0], -x[1]))
+            best_d.append({"id": r["id"], "name": r["name"], "points": pts, "n": n, "te": te})
+    best_c = []
+    for r in cgrid.values():
+        scored = [(c["points"], n, c["te"]) for n, c in r["cells"].items() if c["points"] is not None]
+        if scored:
+            pts, n, te = max(scored, key=lambda x: (x[0], -x[1]))
+            best_c.append({"id": r["id"], "name": te["name"], "points": pts, "n": n, "te": te})
+    best_d.sort(key=lambda x: (-x["points"], x["name"].lower()))
+    best_c.sort(key=lambda x: (-x["points"], x["name"].lower()))
+
+    return {"constructors": constructors, "drivers": drivers_out, "circuits": circuits,
+            "records": {"drivers": best_d[:10], "constructors": best_c[:10]},
+            "on_grid": {"constructors": sum(1 for r in constructors if r["active"]),
+                        "drivers": sum(1 for r in drivers_out if r["active"])}}

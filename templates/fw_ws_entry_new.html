@@ -4,7 +4,7 @@
 {% block wspart %}constructors{% endblock %}
 {% set where = (season.champ_name ~ ', season ' ~ season.season_number) if season else '' %}
 {% set home = back or (url_for('season_manage', sid=season.id) if season else url_for('list_franchises')) %}
-{% block title %}Enter a constructor{% if where %}, {{ where }}{% endif %} · Workshop · Forza World{% endblock %}
+{% block title %}Enter a constructor{% if where %}, {{ where }}{% endif %} · Race control · Forza World{% endblock %}
 {% block main %}
 {% if pick %}
 {{ f.head('Enter a constructor', home, 'Back', ('Whose season is it? Choose the constructor entering ' ~ where ~ '.') if season else 'Whose season is it? Choose the constructor, then the season it is entering.') }}

@@ -4432,7 +4432,7 @@ class TestTheWorkshop(SeasonEntryWorld):
 
     def test_the_workshop_lists_every_season_and_every_part(self):
         html = self._html("/workshop")
-        self.assertIn('aria-label="Workshop"', html)
+        self.assertIn('aria-label="Race control"', html)
         self.assertIn('href="/formula-x/season1/manage"', html)
         for href in ("/drivers", "/franchises", "/circuits", "/staff", "/manufacturers",
                      "/championships", "/news", "/bulk", "/health", "/settings"):
@@ -4487,7 +4487,7 @@ class TestTheSharedPieces(SeasonEntryWorld):
         self.assertIn("ask.showModal()", js)
 
     def test_the_tab_says_forza_world(self):
-        self.assertIn("<title>Drivers · Workshop · Forza World</title>", self._html("/drivers"))
+        self.assertIn("<title>Drivers · Race control · Forza World</title>", self._html("/drivers"))
 
 
 class TestRegisteringASeasonEntry(SeasonEntryWorld):
@@ -4654,7 +4654,7 @@ class TestEditingASeasonEntry(SeasonEntryWorld):
 
     def test_it_says_what_it_edits(self):
         html = self._html("/teams/1/edit")
-        self.assertIn("<title>Edit Alpha GP, Formula X, season 1 · Workshop · Forza World</title>", html)
+        self.assertIn("<title>Edit Alpha GP, Formula X, season 1 · Race control · Forza World</title>", html)
         self.assertIn("Save the entry", html)
         self.assertNotIn("Edit team entry", html)
         self.assertIn('href="/franchises/1/edit#seasons">Alpha</a>', html)

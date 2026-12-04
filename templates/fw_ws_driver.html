@@ -1,7 +1,7 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
 {% block wspart %}drivers{% endblock %}
-{% block title %}Edit {{ driver.full_name }} · Workshop · Forza World{% endblock %}
+{% block title %}Edit {{ driver.full_name }} · Race control · Forza World{% endblock %}
 {% set away = back or url_for('list_drivers') %}
 {% block main %}
 {{ f.head(driver.full_name, url_for('list_drivers'), 'Drivers') }}

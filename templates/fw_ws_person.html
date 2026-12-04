@@ -2,7 +2,7 @@
 {% import "fw_f.html" as f with context %}
 {% import "fw_m.html" as m with context %}
 {% block wspart %}staff{% endblock %}
-{% block title %}Edit {{ person.full_name }} · Workshop · Forza World{% endblock %}
+{% block title %}Edit {{ person.full_name }} · Race control · Forza World{% endblock %}
 {% set known = (person.role or '')|lower in STAFF_ROLES %}
 {% set af = appt_form or {} %}
 {% block main %}

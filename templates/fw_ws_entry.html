@@ -4,7 +4,7 @@
 {% block wspart %}constructors{% endblock %}
 {% set label = team.champ_name ~ ', season ' ~ team.season_number %}
 {% set lineup = fwd.lineup_of(team.id) %}
-{% block title %}Edit {{ team.team_name }}, {{ label }} · Workshop · Forza World{% endblock %}
+{% block title %}Edit {{ team.team_name }}, {{ label }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head(team.team_name, url_for('edit_franchise', fid=team.franchise_id) ~ '#seasons', team.franchise_name, label ~ '. One season of ' ~ team.franchise_name ~ ': its name, engine, car and livery that year.') }}
 

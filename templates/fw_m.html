@@ -135,3 +135,94 @@
 {% macro extras(x) -%}
 {% if x %}<span class="extras">{{ plural(x.fl, 'fastest lap') }}, {{ plural(x.supers, 'super win') }}.{% if x.unknown %}<span class="unsure" title="Not counted in {{ plural(x.unknown, 'season') }}: their rounds record no fastest lap" aria-label="Not counted in {{ plural(x.unknown, 'season') }}">?</span>{% endif %}</span>{% endif %}
 {%- endmacro %}
+
+{# ------------------------------------------------------------------ 3.0 #}
+
+{# The dot of an empty cell (PLAN.md section 6, Astra's): nothing here, on purpose. #}
+{% macro nil(text='Nothing') -%}<i class="nil" aria-label="{{ text }}"></i>{%- endmacro %}
+
+{# A championship's running state, in words. #}
+{% macro running(c) -%}
+{% if c.running %}{% set o = c.running %}<span class="state live">Season {{ o.n }} running</span>
+<span class="dim">{% if not o.rounds %}no round on the calendar yet{% else %}{{ o.run }} of {{ plural(o.rounds, 'round') }} run{% endif %}</span>
+{%- else %}<span class="state">No season running</span>{% endif %}
+{%- endmacro %}
+
+{# The reigning champions of a championship: the drivers' champion with
+   the champion's car number, and the constructors' champion in livery. #}
+{% macro reigning(c) -%}
+{% set s = c.series %}{% set r = c.reigning %}
+<dl class="reign">
+  <div><dt>Drivers' champion{% if r %}, season {{ r.season.n }}{% endif %}</dt>
+    <dd>{% if r %}{{ plate(r.wdc_te, r.no) }}{{ who(r.wdc, s.slug) }}{% else %}<span class="dim">No season finished yet</span>{% endif %}</dd></div>
+  <div><dt>Constructors' champion</dt>
+    <dd>{% if r and r.wcc %}{{ nameplate(r.wcc, r.wcc.name, url_for('fw.constructor', slug=s.slug, fid=r.wcc.franchise_id)) }}{% elif r %}<span class="dim">Not decided</span>{% else %}<span class="dim">No season finished yet</span>{% endif %}</dd></div>
+  {% if r and r.crown %}<div class="reign-crown"><dt class="vh">Both titles</dt><dd><a href="{{ url_for('fw.glossary') }}#crown-championship" class="crown-tag">Crown Championship</a></dd></div>{% endif %}
+</dl>
+{%- endmacro %}
+
+{# A championship as a card (PLAN.md 4.1 item 2 and 4.2 item 2): its car in
+   its colour, name, league, running state, the reigning champions and the
+   way in. `desc` adds the one-sentence description. #}
+{% macro champcard(c, desc=False) -%}
+{% set s = c.series %}
+<article class="cc" style="--c: {{ s.colour }}; --i: {{ s.ink }}" aria-labelledby="cc-{{ s.slug }}" data-id="{{ s.id }}">
+  <a class="cc-pic" href="{{ url_for('fw.series', slug=s.slug) }}" tabindex="-1" aria-hidden="true">{{ car(s) }}</a>
+  <div class="cc-body">
+    <p class="cc-league">{{ sbadge(s) }}<span data-league>{{ s.league }}</span></p>
+    <h2 id="cc-{{ s.slug }}"><a href="{{ url_for('fw.series', slug=s.slug) }}">{{ s.name }}</a></h2>
+    <p class="cc-run">{{ running(c) }}</p>
+    {% if desc %}<p class="cc-desc">{% if s.blurb %}{{ s.blurb }}{% else %}{{ plural(c.figures.season_count or 0, 'season') }} across {{ plural(c.figures.era_count or 0, 'era') }}, {{ plural(c.figures.team_count or 0, 'constructor') }} and {{ plural(c.figures.race_count or 0, 'race') }}.{% endif %}</p>{% endif %}
+    {{ reigning(c) }}
+    <a class="enter" href="{{ url_for('fw.series', slug=s.slug) }}">Enter {{ s.name }}</a>
+  </div>
+</article>
+{%- endmacro %}
+
+{# Figures as a row: [(label, value)]. #}
+{% macro figures(items, cls='') -%}
+<dl class="figs {{ cls }}">
+  {% for label, value in items %}<div><dt>{{ label }}</dt><dd>{{ value if value is not none else 0 }}</dd></div>{% endfor %}
+</dl>
+{%- endmacro %}
+
+{# The timeline at its slim size (fw_data.timeline_strip). Without `one`,
+   every championship is one bar split by era. With `one`, a championship's
+   own years, every season a block in its era's colour, and a click on a
+   block opens that season's overview beneath (fw.js). #}
+{% macro strip(st, one=None) -%}
+<div class="strip{% if one %} strip-one{% endif %}" style="--n: {{ st.n }}">
+  <div class="strip-row strip-years" aria-hidden="true">
+    <span class="strip-lab">Year</span>
+    <div class="strip-ys">{% for y in st.years %}<span{% if loop.index0 == st.now %} class="now"{% endif %}>{{ y.label }}</span>{% endfor %}</div>
+  </div>
+  {% for lane in st.lanes %}
+  {% set s = lane.series %}
+  <div class="strip-row">
+    <a class="strip-lab strip-name" href="{{ url_for('fw.series', slug=s.slug) }}">{{ sbadge(s) }}<span>{{ s.name }}</span></a>
+    <div class="strip-track">
+      {% if st.now_left is not none %}<i class="strip-now" style="left: {{ st.now_left }}%; width: {{ 100 / st.n }}%" title="The current year"></i>{% endif %}
+      {% if one %}
+      {% for b in lane.blocks %}{% set se = b.season %}
+      <a class="strip-b{% if not se.done %} open{% endif %}" style="left: {{ b.left }}%; width: {{ b.width }}%; --e: {{ b.colour }}; --ei: {{ b.ink }}"
+         href="{{ url_for('fw.season', slug=s.slug, n=se.n) }}" data-ov="ov-{{ se.id }}" aria-controls="ov-{{ se.id }}" aria-expanded="false"
+         title="Season {{ se.n }}, {{ se.era }}{% if se.year %}, {{ se.year }}{% endif %}{% if not se.done %} (running){% endif %}"><b>{{ se.n }}</b></a>
+      {% endfor %}
+      {% else %}
+      {% for r in lane.runs %}
+      <a class="strip-b" style="left: {{ r.left }}%; width: {{ r.width }}%; --e: {{ r.colour }}; --ei: {{ r.ink }}"
+         href="{{ url_for('fw.series', slug=s.slug) }}#timeline" title="{{ s.name }}, {{ r.name }}: season {{ r.first }}{% if r.last != r.first %} to {{ r.last }}{% endif %}"><span>{{ r.name }}</span></a>
+      {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <p class="empty">No season is placed on the years yet.</p>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{# The era key under a strip. #}
+{% macro erakey(legend) -%}
+<ul class="erakey">{% for e in legend %}<li><i style="--e: {{ e.colour }}"></i>{{ e.name }}{% if e.first is not none %} <span class="dim">{{ e.first }}{% if e.last != e.first %} to {{ e.last }}{% endif %}</span>{% endif %}</li>{% endfor %}</ul>
+{%- endmacro %}

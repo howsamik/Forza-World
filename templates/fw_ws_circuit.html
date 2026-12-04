@@ -1,7 +1,7 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
 {% block wspart %}circuits{% endblock %}
-{% block title %}Edit {{ circuit.name }} · Workshop · Forza World{% endblock %}
+{% block title %}Edit {{ circuit.name }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head(circuit.name, url_for('list_circuits'), 'Circuits') }}
 

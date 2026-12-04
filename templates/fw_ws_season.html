@@ -2,7 +2,7 @@
 {% import "fw_f.html" as f with context %}
 {% block wspart %}seasons{% endblock %}
 {% set label = fwd.season_label(season.id) or ('Season ' ~ season.season_number) %}
-{% block title %}Edit {{ label }} · Workshop · Forza World{% endblock %}
+{% block title %}Edit {{ label }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head(label, url_for('season_manage', sid=season.id), 'The season desk', 'A season plays by its era. This form holds only what the season does differently: an empty field means "as the era has it".') }}
 

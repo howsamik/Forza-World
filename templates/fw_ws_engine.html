@@ -1,7 +1,7 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
 {% block wspart %}engines{% endblock %}
-{% block title %}Edit {{ manufacturer.name }} · Workshop · Forza World{% endblock %}
+{% block title %}Edit {{ manufacturer.name }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head(manufacturer.name, url_for('list_manufacturers'), 'Engine makers') }}
 

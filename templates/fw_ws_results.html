@@ -4,7 +4,7 @@
 {% block wspart %}seasons{% endblock %}
 {% set label = season.champ_name ~ ', season ' ~ season.season_number %}
 {% set here = url_for('season_results', sid=season.id) %}
-{% block title %}Results, {{ label }} · Workshop · Forza World{% endblock %}
+{% block title %}Results, {{ label }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head('Enter results', url_for('season_manage', sid=season.id), 'The season desk', label ~ '. One round at a time: its conditions and its whole grid are saved together.') }}
 

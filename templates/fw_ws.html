@@ -4,7 +4,7 @@
 {% block lane %}
 {% if false %}{% block wspart %}{% endblock %}{% endif %}
 {%- set ws = ws if ws is defined and ws else self.wspart()|trim -%}
-<nav class="lane" aria-label="Workshop">
+<nav class="lane" aria-label="Race control">
   <div class="lane-in">
     {% for key, text, href in (
       ('home', 'Overview', url_for('fw.workshop')),

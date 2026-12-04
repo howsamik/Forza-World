@@ -2,11 +2,11 @@
 {% import "fw_f.html" as f with context %}
 {% import "fw_m.html" as m with context %}
 {% block wspart %}series{% endblock %}
-{% block title %}Series and eras · Workshop · Forza World{% endblock %}
+{% block title %}Series and eras · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.listhead('Series and eras', 'A series is a championship. It is divided into eras, each with its car, its scoring and its rules, and every season plays by its era unless the season says otherwise.') }}
 
-<details class="more add"{% if not all_series %} open{% endif %}>
+<details class="more add" id="add"{% if not all_series or request.args.get('add') %} open{% endif %}>
   <summary>Add a series</summary>
   <form class="panel form" method="post" action="{{ url_for('add_championship') }}">
     <div class="fgrid">

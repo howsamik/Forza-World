@@ -9,7 +9,7 @@
 <section class="panel" aria-labelledby="h-g{{ loop.index }}">
   <div class="panel-head"><h2 id="h-g{{ loop.index }}">{{ title }}</h2></div>
   <dl class="terms">
-    {% for term, meaning in terms %}<div><dt>{{ term }}</dt><dd>{{ meaning }}</dd></div>{% endfor %}
+    {% for term, meaning in terms %}<div id="{{ fwd.slugify(term.split(' (')[0]) }}"><dt>{{ term }}</dt><dd>{{ meaning }}</dd></div>{% endfor %}
   </dl>
 </section>
 {% endfor %}

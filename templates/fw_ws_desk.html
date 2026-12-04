@@ -5,7 +5,7 @@
 {% set label = season.champ_name ~ ', season ' ~ season.season_number %}
 {% set here = url_for('season_manage', sid=season.id) %}
 {% set grid = fwd.entries_by_season().get(season.id, [])|sort(attribute='name') %}
-{% block title %}{{ label }}, the desk · Workshop · Forza World{% endblock %}
+{% block title %}{{ label }}, the desk · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head(label, url_for('fw.seasons'), 'Seasons', season.year_name ~ '. ' ~ ('Finished' if season.is_completed else 'Running') ~ ': ' ~ live ~ (' round' if live == 1 else ' rounds') ~ ', ' ~ raced ~ ' with results' ~ ((', ' ~ (rounds|length - live) ~ ' cancelled') if rounds|length > live else '') ~ '; ' ~ entries ~ (' constructor' if entries == 1 else ' constructors') ~ ' entered.') }}
 <p class="acts" style="margin-bottom:var(--s5)">
