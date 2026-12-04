@@ -123,7 +123,14 @@ rows, places gained) are not built; plan package 5E.
     scroll sideways. Driver cells are painted in the team's colour.
   - The progressive leaderboards are **hidden for now** (still in Show
     or hide), pending the race result slider.
-  - **Race result slider** — **Later.** See Build order § 6.
+  - **Race result slider** — **Built** 3.0 (stage 3), as the title fight's
+    handle: drag it to any run round and both tables show as they stood
+    after it, with how far each place moved.
+  - 3.0 (stage 3): the season moved to `/championships/<slug>/season/<n>`,
+    with 1.6's grid of entered teams (now cards with arrivals and
+    departures since the season before), its awards and stewards, 2.0's
+    results, constructors, car and rules, calendar and news. A round has
+    its own page with the tables after it.
 - **per-season scoring** — the points scheme, the fastest-lap point and
   penalty points are properties of the season, not of the app — **Built**
 - **penalty threshold** — the penalty points that earn a ban from the
@@ -564,7 +571,10 @@ A horizontal, left-to-right timeline split by years, each year divided into
 Q1–Q4. Every season of every championship is drawn as a bar spanning its start
 and end quarter; overlapping seasons stack in layers, earliest at the bottom.
 Clicking a bar opens that season. Horizontally scrollable, fading at both ends.
-— **Built**
+— **Built**. 3.0 (stage 3): rebuilt flat, with no fade: two zooms, Overview
+(a bar per championship split by era) and Seasons (every season a block, both
+champions under it); a click opens the season's overview; the current year
+ringed; each championship's era key.
 
 ---
 

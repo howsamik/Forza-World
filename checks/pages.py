@@ -32,10 +32,11 @@ SKIP = re.compile(r"^/(uploads|fonts|static)/|^/export/(csv|database)\b|^/favico
 # Where a link came from, not where it goes. A page links to itself with
 # these set to its own address, so following them unnormalised never ends.
 VOLATILE = ("back", "row", "shine")
-# A list's own settings: its order, a flag, a tile, a view (the Paddock).
+# A list's own settings: its order, a flag, a tile, a view (the Paddock),
+# the Timeline's zoom.
 # Each is opened on its own; a mix of two is the same rows again, and every
 # mix of them on the real data is more pages than the walk's whole limit.
-VIEWS = ("sort", "nat", "only", "view")
+VIEWS = ("sort", "nat", "only", "view", "zoom")
 REDIRECTS = (301, 302, 303, 307, 308)
 
 # A POST form is "a save of what is on screen" when it goes to one of

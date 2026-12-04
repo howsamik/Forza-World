@@ -7,6 +7,8 @@ here: the series colours (rule 2), the italics (rules 6 and 7) and the ports
 the car pictures (below). Stage 1 rebuilt the front: the frame, Home,
 Championships and a championship ("The front", below). Stage 2 built the
 Paddock: six lists and the five pages behind them ("The Paddock", below).
+Stage 3 built seasons and time: a season, a round and the Timeline
+("Seasons and time", below).
 
 Open this before touching a page: `fw_views.py`, `fw_data.py`, `fw_work.py`,
 `templates/fw_*.html`, `static/fw/`. It is the design document of the app.
@@ -264,6 +266,80 @@ Each can be reversed; the pull request asks Sam about them.
 - On a circuit, a pole is a start from first place. The record holds no start
   positions yet, so that column is a row of dots.
 
+## Seasons and time (3.0, stage 3)
+
+`PLAN.md` sections 4.4, 4.5 and 4.8, built on 2026-12-04.
+
+- **A season** (`/championships/<series>/season/<n>`, `fw_season.html`,
+  `fw_data.season_view`) has twelve parts, each marked `data-part`, and every
+  season has all of them, emptier when less is recorded: the head (both
+  champions and whether they made a Crown Championship), figures, results,
+  the title fight, constructors, the Grid with arrivals and departures,
+  awards, stewards, car and rules, calendar, in the news. 2.0's address
+  forwards here, and 1.6's `/<series>/season<n>` comes straight here.
+- **The title fight** (`fw_data._title_fight`) is 1.6's season progression,
+  hidden in 1.6 while "a per-round scrubber" was worked out, and 2.0's chart.
+  The tables after every run round are on the page, one `<tbody data-step>`
+  each, built by `engine.compute_standings(upto=)`; the handle (a range input
+  laid over the chart) shows one and moves a line and a dot on each driver's
+  line (`fw.js`). Without the script the final tables show and the handle is
+  hidden. After the full distance the constructors stand in their recorded
+  order (`engine.constructor_ranks`), as everywhere else. Where the season's
+  fastest-lap points are on record only as season totals, the lines leave
+  them out until the last step, and the note says so.
+- **The Grid** (`_grid`) is 1.6's entered teams as cards in their livery: the
+  badge, car and engine, the line-up by contract role, the CEO and Technical
+  Director in post that season (`app.staff_season_entries`), and the
+  budget while the money rules are on. Under it, **since the season before**
+  (`_comings`): who arrived, who left, who changed team, which entry raced
+  under a new name. The first season of a championship says it has nothing to
+  compare with.
+- **Awards and stewards** are 1.6's (`app.season_board`): champion,
+  constructors' champion, most wins, the fastest lapper; penalties by round
+  and the bans they caused, a ban served this season, and an entry made
+  despite one.
+- **Car and rules** (`fw_data.season_rules`) shows the scoring first, then
+  every field of the car and every rule, "Not set" where the season and its
+  era have nothing, and the season's own notes.
+- **A round** (`/championships/<series>/season/<n>/round/<r>`, `fw_round.html`,
+  `fw_data.round_view`): the classification with grid places, the fastest lap
+  and the circuit's lap record, the penalties, and both tables as they stood
+  after the round with how far each place moved since the round before
+  (`_tables_after`). A cancelled round and one not run keep every panel, each
+  saying why it is empty.
+- **The Timeline** (`/timeline`, `fw_timeline.html`, `fw_data.timeline_view`)
+  is the strip of Home at full size: the same years, lanes and era colours.
+  Two zooms, as in 1.6, in the address (`?zoom=overview`, `?zoom=seasons`)
+  and switched at once by `fw.js`. *Overview*: each championship one bar split
+  by era, a thin line between two seasons. *Seasons*: wider than the page and
+  scrolled sideways, opening on the current year; every season a block, the
+  era names under the bar, and both champions under each season (2.0's rows:
+  the drivers' champion with the car's number, the constructors' champion on
+  its livery). A click on a season opens its overview under the lanes
+  (`fw_m.seasonov`, the one a championship's page opens). The current year is
+  ringed, and each championship's era key sits under the lanes. A season with
+  no year is named there rather than placed.
+- **`TestSeasonsAndTime` names every planned part** of the three pages: a
+  season finished, one running with nothing run, the first of a
+  championship; a round run, not run and cancelled; the Timeline in both
+  zooms and in an empty world.
+- **The page walk treats `zoom` as a list setting** (`checks/pages.py`
+  `VIEWS`), opened one at a time.
+
+### Rulings made while building stage 3
+
+Each can be reversed; the pull request asks Sam about them.
+
+- 1.6's FL and Pen columns stay on a season's results, and drivers under
+  contract who never started are listed under the starters.
+- The Seasons zoom keeps 2.0's two rows of champions under the seasons.
+- A season's overview lists the constructors' top three as well as the
+  drivers' (1.6 showed both podiums).
+- A grid card names the CEO and Technical Director in post that season.
+- Results cells keep 2.0's colours (gold, silver, bronze, green in the
+  points, red for a retirement) until Sam answers the open question of
+  `PLAN.md` section 11, whether results give up red and green.
+
 ## The Workshop: forms
 
 Every form was written from nothing on one set of pieces, `templates/fw_f.html`.
@@ -298,12 +374,12 @@ wording are new.
 | `/` | Home (3.0): the wordmark and world figures, a card per championship, the slim timeline, coming up, running seasons, figure tiles, the newsstand |
 | `/championships` | Championships (3.0): the cards, New championship, the five leagues |
 | `/championships/<series>` | A championship (3.0): banner, figures, champions, timeline with each season's overview, constructors, drivers, circuits, records, eras and rules. `/<series>/` and `/<series>/eras` forward here |
-| `/<series>/season/<n>` | Results, constructors with line-ups, stewards (penalty points and bans), car and rules, calendar, the title fight, stories |
-| `/<series>/season/<n>/round/<r>` | A round's classification and the championship after it |
+| `/championships/<series>/season/<n>` | A season (3.0): head, figures, results, the title fight with its handle, constructors, the Grid with arrivals and departures, awards, stewards, car and rules, calendar, in the news. 2.0's `/<series>/season/<n>` and 1.6's `/<series>/season<n>` forward here |
+| `/championships/<series>/season/<n>/round/<r>` | A round (3.0): classification, fastest lap, penalties, both tables after it. 2.0's `/<series>/season/<n>/round/<r>` forwards here |
 | `/paddock/drivers`, `/ceos`, `/directors`, `/constructors`, `/manufacturers`, `/circuits` | The Paddock (3.0): six lists, each in two views (Figures, Career), narrowed by the series switch, a tile or a flag. `/paddock` opens Drivers |
 | `/paddock/drivers/<id>`, `/ceos/<id>`, `/directors/<id>`, `/constructors/<id>`, `/manufacturers/<id>`, `/circuits/<id>` | The page of one, the same in every championship. 2.0's `/<series>/drivers` and the like, and 1.6's `/drivers/<id>`, forward here |
 | `/<series>/records`, `/compare`, `/news` | All-time and single-season tables; two drivers or two constructors side by side; the stories, by paper |
-| `/timeline`, `/glossary`, `/search.json` | Every season of both series by year; what the words mean; the search box's index |
+| `/timeline`, `/glossary`, `/search.json` | The Timeline (3.0): every championship on the years, in two zooms (`?zoom=overview`, `?zoom=seasons`), a season's overview a click away; what the words mean; the search box's index |
 | `/workshop`, `/workshop/seasons` | The Workshop's overview and every season with the ways into it |
 | `/drivers`, `/franchises`, `/circuits`, `/staff`, `/manufacturers`, `/workshop/championships`, `/contracts`, `/loans`, `/news`, `/channels` | Race control's lists, each with its `/<id>/edit` form |
 | `/<series>/season<n>/manage`, `/results`, `/end`, `/carry` | The season desk and its three tools |
