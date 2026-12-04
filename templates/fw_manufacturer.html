@@ -46,7 +46,7 @@
   <div class="panel-head"><h2 id="h-cust">Customers</h2><span class="dim">Every team it supplied, every year across, both series: the place in the constructors' table, in the team's colours</span></div>
   {% if v.customers %}
   <div class="hg-scroll">
-  <table class="hg pd-c pd-all">
+  <table class="hg pd-c pd-all" style="--cols: {{ v.columns|length }}">
     <thead><tr><th class="hg-who" scope="col">Team</th>{% for col in v.columns %}<th scope="col" class="hg-s"><span title="{{ col.title }}">{{ col.label }}</span></th>{% endfor %}</tr></thead>
     <tbody>
       {% for r in v.customers %}

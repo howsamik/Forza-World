@@ -30,7 +30,7 @@
 
 <section class="panel" aria-labelledby="h-posts" data-part="posts">
   <div class="panel-head"><h2 id="h-posts">Posts held</h2><span class="dim">{{ m.plural(v.posts|length, 'post') }}</span></div>
-  <div data-part="strip">{{ m.thin(v.strip, 'The posts of ' ~ p.full_name ~ ' on the years') }}</div>
+  <div class="pd-gap" data-part="strip">{{ m.thin(v.strip, 'The posts of ' ~ p.full_name ~ ' on the years') }}</div>
   {% if v.posts %}
   <div class="scroll">
   <table class="t pd-t">

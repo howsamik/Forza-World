@@ -24,8 +24,8 @@
        everywhere.
      - Italics are for the wordmark (the mark in the bar, the word on
        Home), and for the digits of the slanted number plate and series
-       badge. One 2.0 use waits on Sam: an italic name for a driver or team
-       that no longer races. TestTheLookOf3 holds the list.
+       badge. A driver or team that no longer races is upright and grey
+       (Sam, 2026-12-04). TestTheLookOf3 holds the list.
      - The slant is for number plates and championship badges.
      - Every colour and size below the root is a token.
      - Motion: only what answers the hand, 120 ms, and none when the
@@ -252,7 +252,9 @@ h3 { font-weight: 700; font-size: 15px; line-height: 1.3; }
 .np { display: flex; align-items: center; min-height: 30px; padding: 2px var(--s3) 2px 14px; border-radius: 7px; background: linear-gradient(90deg, var(--s) 0 5px, var(--a) 5px 8px, var(--c) 8px); color: var(--i); font-weight: 750; font-stretch: 94%; box-shadow: inset 0 0 0 1px var(--edge); line-height: 1.15; }
 .np span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .np .flag-svg { margin-left: 2px; }
-.np.gone { font-style: italic; font-weight: 550; }
+/* No longer racing: upright and grey (Sam, 2026-12-04). The plate keeps
+   its colour stripes, so the team is still known by them. */
+.np.gone { background: linear-gradient(90deg, var(--s) 0 5px, var(--a) 5px 8px, var(--surface-2) 8px); color: var(--ink-3); font-weight: 650; }
 .np:hover { text-decoration: none; box-shadow: inset 0 0 0 2px var(--ink); }
 .np-big { min-height: 112px; padding: var(--s5) var(--s5) var(--s5) 44px; border-radius: var(--r-panel); background: linear-gradient(90deg, var(--s) 0 14px, var(--a) 14px 22px, var(--c) 22px); color: var(--i); box-shadow: inset 0 0 0 1px var(--edge); display: grid; gap: var(--s2); align-content: center; }
 .np-big .crumb, .np-big .crumb a { color: inherit; }
@@ -299,7 +301,7 @@ h3 { font-weight: 700; font-size: 15px; line-height: 1.3; }
 .hc.crown b { box-shadow: 0 0 0 1.5px var(--gold-ink), 0 0 0 3px var(--gold), 0 0 0 4.5px var(--gold-ink); }
 .hg-driver { display: flex; align-items: center; min-height: 30px; font-weight: 650; }
 .hg-driver span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hg-driver.gone { font-style: italic; font-weight: 450; color: var(--ink-2); }
+.hg-driver.gone { font-weight: 450; color: var(--ink-3); }
 .hg tbody tr:hover .hg-driver { text-decoration: underline; text-underline-offset: 3px; }
 .key { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin-top: var(--s4); font-size: 13px; color: var(--ink-2); align-items: center; }
 .key > span { display: inline-flex; align-items: center; gap: var(--s2); }
@@ -824,3 +826,157 @@ details.held li.off a { text-decoration: line-through; }
 .cir td { white-space: nowrap; }
 .cir td:first-child { white-space: normal; min-width: 180px; }
 .cir td .sub { display: block; }
+
+/* ===================================================== 3.0, stage 2: the Paddock
+   The six lists (PLAN.md 4.6) and the five pages behind them (4.7). */
+
+/* a name that links to its page: grey and upright when it no longer races */
+.pn { display: inline-flex; align-items: center; min-width: 0; font-weight: 650; white-space: nowrap; }
+.pn span { overflow: hidden; text-overflow: ellipsis; }
+.pn.gone { color: var(--ink-3); font-weight: 550; }
+h1.gone, .pn-h.gone { color: var(--ink-3); font-weight: 650; }
+
+/* the head of a list: counts that narrow it when chosen */
+.pd-head .tiles { margin: var(--s2) 0 0; }
+a.tile { color: inherit; box-shadow: inset 0 0 0 1px transparent; }
+a.tile:hover { text-decoration: none; box-shadow: inset 0 0 0 1px var(--ink); }
+a.tile.on { background: var(--ink); color: var(--surface); }
+a.tile.on span, a.tile.on small { color: inherit; opacity: .8; }
+
+/* nationalities: a flag with its count */
+.flags { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.flagc { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border-radius: var(--r-pill); background: var(--surface-2); font-size: 13.5px; }
+.flagc .flag-svg { margin: 0; }
+.flagc b { font-weight: 700; color: var(--ink-2); }
+.flagc:hover { text-decoration: none; box-shadow: inset 0 0 0 1px var(--ink); }
+.flagc.on { background: var(--ink); color: var(--surface); }
+.flagc.on b { color: inherit; }
+.pd-nat .panel-head { margin-bottom: var(--s3); }
+
+/* the list: find, the two views, the sortable head */
+.pd-list .panel-head h2 .dim { font-weight: 600; font-size: 16px; margin-left: 4px; }
+.pd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin-left: auto; }
+.pd-tools .filter { flex-wrap: nowrap; }
+.pd-tools .filter .in { width: 240px; }
+.pd-t th { vertical-align: bottom; }
+.pd-t .sorter { display: inline-flex; align-items: center; gap: 4px; color: inherit; white-space: nowrap; }
+.pd-t .sorter:hover { color: var(--ink); text-decoration: none; }
+.pd-t .sorter.on { color: var(--ink); font-weight: 750; }
+.arrow { display: inline-block; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 5px solid currentColor; }
+.arrow.dn { border-bottom: 0; border-top: 5px solid currentColor; }
+.pd-t td { white-space: nowrap; }
+.pd-t td.strong { font-weight: 800; }
+.pd-t .pd-name { white-space: normal; min-width: 180px; }
+.pd-t .pd-name .np { display: inline-flex; max-width: 100%; }
+.pd-also { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-3); white-space: normal; }
+.pd-country, .pd-logo { width: 44px; }
+.pd-country .flag-svg { margin: 0; }
+.pd-no .plate { font-size: 14px; }
+.pd-no .differs { margin-left: 4px; }
+.pd-st { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--ink-2); }
+.pd-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.pd-st.st-active::before { background: var(--good); }
+.pd-st.st-benched::before { background: var(--warn); }
+.pd-st.st-retired, .pd-st.st-defunct { color: var(--ink-3); }
+.pd-st.st-retired::before, .pd-st.st-defunct::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.pd-pres { white-space: nowrap; }
+.pd-pres span, .pd-pres b + span { color: var(--ink-3); font-size: 12.5px; margin-right: 6px; }
+.pd-pres b { font-weight: 800; }
+td.pd-pres .dim { display: block; font-size: 11.5px; }
+.pd-scale { white-space: nowrap; }
+.stars { font-weight: 750; }
+.stars small { color: var(--ink-3); font-weight: 600; margin-left: 1px; }
+.pd-map { width: 92px; }
+.pd-map img { display: block; width: 84px; height: 40px; object-fit: contain; }
+.pd-t .pd-sub { display: block; font-size: 12.5px; }
+
+/* a badge: the logo stored, else one drawn from the name in livery */
+.badge { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; object-fit: contain; background: var(--surface-2); vertical-align: middle; flex: none; }
+.badge-drawn { background: linear-gradient(var(--c) 0 78%, var(--s) 78% 100%); color: var(--i); box-shadow: inset 0 0 0 1px var(--edge); font-size: 12.5px; font-stretch: var(--narrow); }
+.badge-drawn b { font-weight: 850; letter-spacing: .02em; }
+span.badge:not(.badge-drawn) { color: var(--ink-3); }
+.badge-big { width: 72px; height: 72px; border-radius: 16px; font-size: 26px; }
+
+/* the career view: a cell a season, two when a year held two championships */
+.pd-c { min-width: max(760px, calc(244px + var(--cols, 20) * 30px)); }
+.pd-c .hg-s { font-size: 12px; font-weight: 600; }
+.pd-c .hg-s.open { color: var(--ink); }
+.pd-c .hg-who { width: 244px; }
+.pd-c tbody tr:hover th, .pd-c tbody tr:hover td { background: var(--surface-2); }
+.pd-c tbody th, .pd-c tbody td { border-bottom: 1px solid var(--line); }
+.cc2 { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; }
+.cc2 .hc { height: 28px; }
+.cc2.split .hc { font-size: 11.5px; }
+.cc2.split .hc.champ b { width: 16px; height: 16px; }
+.pd-all .hc, .hc.pd-key-all { position: relative; }
+.pd-all .hc::before, .hc.pd-key-all::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: var(--r-cell) var(--r-cell) 0 0; background: var(--sc); }
+.hc.bare { background: var(--surface-2); color: var(--ink-2); }
+.hc.off { background: transparent; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); text-decoration: line-through; }
+.hc.live b { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+
+/* a page behind a list */
+.pd-item { gap: var(--s3); }
+.pd-acts { display: flex; justify-content: flex-end; gap: var(--s2); margin-bottom: calc(-30px - var(--s3)); position: relative; z-index: 1; }
+.pd-acts .edit-pill { margin: 0; }
+.pill { display: inline-flex; align-items: center; height: 30px; padding: 0 var(--s4); border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2); font-weight: 650; font-size: 13.5px; }
+.pill:hover { color: var(--ink); text-decoration: none; box-shadow: inset 0 0 0 1px var(--ink); }
+@media (max-width: 620px) { .pd-acts { margin-bottom: 0; justify-content: flex-start; } }
+.np-h { display: inline-flex; align-items: center; min-height: 64px; padding: 6px var(--s5) 6px 30px; border-radius: 14px; background: linear-gradient(90deg, var(--s) 0 10px, var(--c) 10px); color: var(--i); box-shadow: inset 0 0 0 1px var(--edge); }
+.np-h.gone { background: linear-gradient(90deg, var(--s) 0 10px, var(--surface) 10px); color: var(--ink-3); }
+.pd-facts { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); padding: var(--s4) var(--s5); border-radius: var(--r-panel); background: var(--surface); }
+.pd-facts > div { display: grid; gap: 3px; align-content: start; min-width: 0; }
+.pd-facts dt { color: var(--ink-3); font-size: 13px; }
+.pd-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s2); font-weight: 650; font-size: 15.5px; }
+.pd-facts dd .flag-svg { margin-right: 0; }
+.pd-facts .pd-wide { flex: 1 1 100%; }
+.pd-teams .np { font-size: 14px; }
+.pd-figs { padding: var(--s1) 0; }
+.panel > .extras { display: block; margin-top: var(--s3); color: var(--ink-3); font-size: 13.5px; }
+.pd-h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: var(--s5) 0 var(--s2); font-size: 16px; }
+.pd-h3 .sb { margin-right: 0; }
+.pd-h3 .dim { font-weight: 500; font-size: 13.5px; }
+.panel-head + .pd-h3 { margin-top: 0; }
+.pd-t td > .np { display: inline-flex; max-width: 100%; }
+.pd-narrow { max-width: 880px; }
+.pd-t .pd-other td { color: var(--ink-3); }
+.pd-t .pd-other .np, .pd-t .pd-other .plate { opacity: .7; }
+.pd-lineage { display: flex; flex-wrap: wrap; gap: var(--s4) var(--s7); }
+.pd-lineage > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.pd-lineage .label { color: var(--ink-2); font-size: 14px; }
+.livery { display: inline-flex; gap: 2px; }
+.livery i { width: 16px; height: 16px; border-radius: 4px; background: var(--c); box-shadow: inset 0 0 0 1px var(--edge); }
+.pd-founded { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); color: var(--ink-2); }
+.pd-circ { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--s4); align-items: stretch; }
+.pd-circ .pd-facts { align-content: start; }
+.pd-mapbig { display: grid; place-items: center; min-height: 170px; padding: var(--s3); border-radius: var(--r-panel); background: var(--surface); }
+.pd-mapbig img { display: block; width: 100%; max-height: 220px; object-fit: contain; }
+.pd-nomap { color: var(--ink-3); font-size: 13.5px; text-align: center; max-width: 24ch; }
+.pd-record { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s4); }
+.pd-record > b { font-weight: 800; font-stretch: 112%; font-size: 30px; line-height: 1.05; }
+@media (max-width: 900px) { .pd-circ { grid-template-columns: minmax(0, 1fr); } }
+
+/* the timeline at its thinnest: one career on the world's years */
+.thin { display: grid; gap: 5px; }
+.thin-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--s3); align-items: center; }
+.thin-lab { display: flex; align-items: center; min-width: 0; font-size: 13px; font-weight: 650; color: var(--ink-2); white-space: nowrap; }
+.thin-lab > span { overflow: hidden; text-overflow: ellipsis; }
+.thin-track { position: relative; height: 26px; border-radius: var(--r-cell); background: var(--surface-2); }
+.thin-b { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; padding: 0 4px; overflow: hidden; white-space: nowrap; border-radius: var(--r-cell); background: linear-gradient(var(--c) 0 calc(100% - 3px), var(--s) calc(100% - 3px) 100%); color: var(--i); box-shadow: inset 0 0 0 1px var(--edge), 0 0 0 1px var(--surface); font-size: 12px; font-weight: 700; font-stretch: 88%; }
+.thin-b.plain { background: var(--ink-3); color: var(--surface); }
+.thin-b span { overflow: hidden; text-overflow: ellipsis; }
+.thin-b.champ span { display: grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--gold); color: var(--gold-ink); box-shadow: 0 0 0 1.5px var(--gold-ink); font-weight: 850; }
+a.thin-b:hover { text-decoration: none; box-shadow: inset 0 0 0 2px var(--ink); z-index: 1; }
+@media (max-width: 760px) { .thin-row { grid-template-columns: 64px minmax(0, 1fr); } .thin-lab > span { display: none; } }
+
+/* In the news: the posts that name it */
+.posts { display: grid; gap: var(--s3); max-width: 90ch; }
+.post { display: grid; gap: 3px; padding-left: var(--s3); box-shadow: inset 3px 0 0 var(--p); }
+.post-by { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s3); font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
+.post-by b { color: var(--ink); font-weight: 750; }
+.post-by .sb { font-size: 11px; margin-right: 6px; }
+.post-text { font-size: 14.5px; line-height: 1.5; text-wrap: pretty; }
+.more-posts { margin-top: var(--s4); }
+.more-posts summary { cursor: pointer; font-weight: 650; color: var(--ink-2); }
+.more-posts summary:hover { color: var(--ink); }
+.more-posts[open] summary { margin-bottom: var(--s3); }
+.pd-gap { margin-bottom: var(--s5); }

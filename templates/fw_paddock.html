@@ -57,8 +57,8 @@
 
 <section class="panel pd-list" aria-labelledby="h-rows" data-part="{{ view }}">
   <div class="panel-head">
-    <h2 id="h-rows">{% if v.only_label or v.nat %}{{ v.rows|length }} of {{ v.all }}{% else %}{{ v.all }}{% endif %}
-      <span class="dim">{% if v.only_label %}{{ v.only_label|lower }}{% endif %}{% if v.nat %} from {{ fwd.country_name(v.nat) }}{% endif %}</span></h2>
+    <h2 id="h-rows">{% if v.only_label or v.nat %}{{ v.rows|length }} of {{ v.all }}{% else %}{{ v.all }}{% endif %} {{ label|lower if v.all != 1 else label[:-1]|lower }}
+      {%- if v.only_label or v.nat %}<span class="dim">{% if v.only_label %}{{ v.only_label|lower }}{% endif %}{% if v.only_label and v.nat %},{% endif %}{% if v.nat %} from {{ fwd.country_name(v.nat) }}{% endif %}</span>{% endif %}</h2>
     {% if v.only_label or v.nat %}<a class="crumb" href="{{ here_with(only=None, nat=None) }}">Show all {{ v.all }}</a>{% endif %}
     <div class="pd-tools">
       <div class="filter" data-part="find">
@@ -125,7 +125,7 @@
   {% elif v.rows %}
   {% set all = not pick_series %}
   <div class="hg-scroll">
-  <table class="hg pd-c{% if all %} pd-all{% endif %}">
+  <table class="hg pd-c{% if all %} pd-all{% endif %}" style="--cols: {{ v.columns|length }}">
     <thead><tr>
       <th class="hg-who" scope="col"><a class="sorter{% if v.sort.lstrip('-') == 'name' %} on{% endif %}" href="{{ here_with(sort='name') }}">{{ v.cols|selectattr('key', 'equalto', 'name')|map(attribute='label')|first }}</a></th>
       {% for col in v.columns %}<th scope="col" class="hg-s{% if col.open %} open{% endif %}">{% if col.href %}<a href="{{ col.href }}" title="{{ col.title }}">{{ col.label }}</a>{% else %}<span title="{{ col.title }}">{{ col.label }}</span>{% endif %}</th>{% endfor %}

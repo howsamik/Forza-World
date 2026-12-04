@@ -30,7 +30,7 @@
 {%- endmacro %}
 
 {# A team's name on its own colours, the way a row of the old spreadsheet
-   wore them. Italic when the team no longer races. #}
+   wore them. Grey and upright when the team no longer races. #}
 {% macro nameplate(te, name, href, gone=False, code=None) -%}
 <a class="np{% if gone %} gone{% endif %}" href="{{ href }}"
    style="--c:{{ te.cp if te else '#8a929c' }};--i:{{ te.ink if te else '#000000' }};--s:{{ (te.cs or te.cp) if te else '#8a929c' }};--a:{{ (te.ca or te.cs or te.cp) if te else '#8a929c' }}">{% if code %}{{ flag(code, 15) }}{% endif %}<span>{{ name }}</span></a>
@@ -257,7 +257,7 @@
     <span class="thin-lab">{% if lane.series %}{{ sbadge(lane.series) }}{% endif %}<span>{{ lane.label }}</span></span>
     <div class="thin-track">
       {% for b in lane.blocks %}
-      <a class="thin-b{% if not b.te %} plain{% endif %}" style="left: {{ b.left }}%; width: {{ b.width }}%;{% if b.te %} --c:{{ b.te.cp }};--i:{{ b.te.ink }};--s:{{ b.te.cs or b.te.cp }}{% endif %}"
+      <a class="thin-b{% if not b.te %} plain{% endif %}{% if b.champ %} champ{% endif %}" style="left: {{ b.left }}%; width: {{ b.width }}%;{% if b.te %} --c:{{ b.te.cp }};--i:{{ b.te.ink }};--s:{{ b.te.cs or b.te.cp }}{% endif %}"
          {% if b.href %}href="{{ b.href }}"{% endif %} title="{{ b.title }}"><span>{{ b.text }}</span></a>
       {% endfor %}
     </div>
@@ -276,8 +276,12 @@
 </li>
 {%- endmacro %}
 
+{# The ten newest show; the rest wait behind one click. #}
 {% macro news(posts, whom) -%}
-{% if posts %}<ul class="posts">{% for p in posts %}{{ post(p) }}{% endfor %}</ul>
+{% if posts %}<ul class="posts">{% for p in posts[:10] %}{{ post(p) }}{% endfor %}</ul>
+{%- if posts|length > 10 %}
+<details class="more-posts"><summary>{{ posts|length - 10 }} older {{ 'post' if posts|length == 11 else 'posts' }}</summary>
+<ul class="posts">{% for p in posts[10:] %}{{ post(p) }}{% endfor %}</ul></details>{% endif %}
 {%- else %}<p class="empty">No post names {{ whom }}.</p>{% endif %}
 {%- endmacro %}
 

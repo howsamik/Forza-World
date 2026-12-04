@@ -48,7 +48,7 @@
     {% if v.drivers %}
     <table class="t pd-t"><tbody>
       {% for r in v.drivers %}
-      <tr><td>{{ m.plate(r.te, loop.index) }}</td><td>{{ m.pname(url_for('fw.driver', did=r.driver.id), r.driver.full_name, r.driver.status == 'retired', r.driver.nationality) }}</td><td class="num strong">{{ r.n }}</td></tr>
+      <tr><td>{{ m.chip(r.te) }}{{ m.pname(url_for('fw.driver', did=r.driver.id), r.driver.full_name, r.driver.status == 'retired', r.driver.nationality) }}</td><td class="num strong">{{ r.n }}</td></tr>
       {% endfor %}
     </tbody></table>
     {% else %}<p class="empty">Nobody has won here yet.</p>{% endif %}

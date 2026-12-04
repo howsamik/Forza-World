@@ -36,9 +36,10 @@
     <div><dt>Constructors' titles</dt><dd>{{ fig.titles }}</dd></div>
     <div><dt>Drivers' titles</dt><dd>{{ v.all.driver_titles }}</dd></div>
     <div><dt><a href="{{ url_for('fw.glossary') }}#crown-championship">Crown Championships</a></dt><dd>{{ fig.crowns }}</dd></div>
-    <div><dt>Super wins</dt><dd>{{ fig.super }}</dd></div>
+    {% set x = fwd.extra_figures('constructor', f.id) %}
+    <div><dt>Fastest laps</dt><dd>{{ x.fl if x else 0 }}</dd></div>
+    <div><dt>Super wins{% if x and x.unknown %} <span class="unsure" title="Not counted in {{ m.plural(x.unknown, 'season') }}: their rounds record no fastest lap">?</span>{% endif %}</dt><dd>{{ x.supers if x else fig.super }}</dd></div>
   </dl>
-  {{ m.extras(fwd.extra_figures('constructor', f.id)) }}
 </section>
 
 <section class="panel" aria-labelledby="h-line" data-part="lineage">
@@ -61,7 +62,7 @@
       {% for r in v.runs %}
       <tr>
         <td>{{ m.chip(r.te) }} <b>{{ r.name }}</b></td>
-        <td>{{ m.sbadge(r.series) }} {{ r.first.n }}{% if r.last.n != r.first.n %}&ndash;{{ r.last.n }}{% endif %}</td>
+        <td>{{ m.sbadge(r.series) }} {% if r.last.n != r.first.n %}Seasons {{ r.first.n }}&ndash;{{ r.last.n }}{% else %}Season {{ r.first.n }}{% endif %}</td>
         <td class="num">{{ r.seasons }}</td>
         <td class="num">{{ r.wins or m.nil() }}</td>
         <td class="num">{{ r.podiums or m.nil() }}</td>
@@ -100,7 +101,7 @@
 <section class="panel" aria-labelledby="h-ent" data-part="entries">
   <div class="panel-head"><h2 id="h-ent">Season entries</h2><span class="dim">One season each: the name, the engine, the car, the finish, the drivers, the livery</span></div>
   {% for t in v.totals %}
-  <h3 class="pd-sub">{{ m.sbadge(t.series) }}{{ t.series.name }}</h3>
+  <h3 class="pd-h3">{{ m.sbadge(t.series) }}{{ t.series.name }}</h3>
   <div class="scroll">
   <table class="t pd-t">
     <thead><tr><th style="width:92px">Season</th><th>Entered as</th><th>Engine</th><th>Car</th><th class="num">Place</th><th class="num">Wins</th><th class="num">Podiums</th><th>Drivers</th><th>Livery</th></tr></thead>
@@ -126,9 +127,9 @@
 
 <section class="panel" aria-labelledby="h-over" data-part="over-time">
   <div class="panel-head"><h2 id="h-over">Over time</h2><span class="dim">Its names and its people on the world's years</span></div>
-  <h3 class="pd-sub">Names</h3>
+  <h3 class="pd-h3">Names</h3>
   {{ m.thin(v.names_strip, 'The names of ' ~ f.original_name ~ ' on the years') }}
-  <h3 class="pd-sub">Staff</h3>
+  <h3 class="pd-h3">Staff</h3>
   {{ m.thin(v.staff_strip, 'The staff of ' ~ f.original_name ~ ' on the years') }}
 </section>
 

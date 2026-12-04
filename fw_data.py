@@ -2609,7 +2609,8 @@ def _season_spans(cells, label_of=lambda c: c["t"]):
             continue
         out.setdefault(c["series"]["id"], {"label": c["series"]["name"], "series": c["series"],
                                            "spans": []})["spans"].append({
-            "a": sp[0], "b": sp[1], "te": c["te"], "text": label_of(c), "title": c["title"],
+            "a": sp[0], "b": sp[1], "te": c["te"], "text": label_of(c), "champ": c["champ"],
+            "title": c["title"] + (", champion" if c["champ"] else ""),
             "href": url_for("fw.season", slug=c["series"]["slug"], n=c["season"]["n"])})
     return [out[s["id"]] for s in all_series() if s["id"] in out]
 
@@ -2678,6 +2679,7 @@ def driver_page(did):
     figs = dict(row["f"]) if row else {}
     figs["best"] = row["best"] if row else None
     figs["best_n"] = row["best_n"] if row else 0
+    figs["unknown"] = row["unknown"] if row else 0
     cells = []
     for t in v["totals"]:
         for r in t["rows"]:
@@ -2685,6 +2687,7 @@ def driver_page(did):
                                 title="%s, %s season %d%s" % (
                                     r["te"]["name"] if r["te"] else "", r["series"]["name"], r["season"]["n"],
                                     ": %s" % _ordinal(r["rank"]) if r["rank"] else ": entered")))
+    v["totals"].sort(key=lambda t: _series_order(t["series"]))
     v.update(figs=figs, flag=v["flag"], strip=thin_strip(_season_spans(cells)),
              contracts=_contracts(did), number=_number_carried(d["preferred_number"]),
              clash=sorted(core._number_conflicts().get(did, set())) if core else [],
@@ -2847,6 +2850,7 @@ def constructor_page(fid):
     staff = thin_strip([staff_lanes[r] for r in order])
     names_ever = {f["original_name"]} | {r["te"]["name"] for r in v["rows"]} \
         | {r["te"]["entry_name"] for r in v["rows"] if r["te"]["entry_name"]}
+    v["totals"].sort(key=lambda t: _series_order(t["series"]))
     v.update(fig=fig, logo=_upload(f["logo_image"]), runs=runs, names_strip=names, staff_strip=staff,
              news=in_the_news(names_ever), home=home_series("constructor", fid),
              all=dict(v["all"], one_two=fig["one_two"], crowns=fig["crowns"], super=fig["super"]))
@@ -2864,7 +2868,7 @@ def manufacturer_page(mid):
     if m is None:
         return None
     fig = maker_figures().get(mid)
-    E, F = entries(), franchises()
+    F = franchises()
     by_series, customers, engines = [], {}, []
     cells = []
     for s in all_series():
@@ -2908,8 +2912,7 @@ def manufacturer_page(mid):
         n = sum(1 for x in cells if x["season"]["id"] == c["season"]["id"])
         picked.append(dict(c, title="%s season %d: %s" % (
             c["series"]["name"], c["season"]["n"], "%d teams supplied" % n if n > 1 else c["title"])))
-    used_years = {c["season"]["year_id"] for c in cells}
-    columns = [col for col in career_columns(None) if col["key"] in used_years]
+    columns = career_columns(None)
     names = set() if m["name"] == NO_MAKER else {m["name"]}
     return {"m": m, "logo": _upload(m.get("logo_image")), "fig": fig, "series": by_series,
             "customers": rows, "columns": columns, "engines": engines,

@@ -4208,7 +4208,11 @@ class TestForzaWorld2(SeasonEntryWorld):
     def test_an_unknown_series_or_season_is_not_found(self):
         self.assertEqual(self.client.get("/no-such-series/").status_code, 404)
         self.assertEqual(self.client.get("/%s/season/999" % self._slug()).status_code, 404)
-        self.assertEqual(self.client.get("/%s/drivers/99999" % self._slug()).status_code, 404)
+        for kind in ("drivers", "ceos", "directors", "constructors", "manufacturers", "circuits"):
+            self.assertEqual(self.client.get("/paddock/%s/99999" % kind).status_code, 404, kind)
+        # 2.0's address of a driver forwards to the Paddock, where one not there is not found.
+        self.assertEqual(self.client.get("/%s/drivers/99999" % self._slug(),
+                                         follow_redirects=True).status_code, 404)
 
     def test_a_colour_that_is_not_a_colour_never_reaches_the_page(self):
         import fw_data
@@ -4221,16 +4225,19 @@ class TestForzaWorld2(SeasonEntryWorld):
         """A bookmark, and every save that ends on a 1.6 address, lands on
         the page that replaced it."""
         slug = self._slug()
-        for old, new in (("/index", "/"), ("/drivers/1", "/%s/drivers/1" % slug),
-                         ("/franchises/1", "/%s/constructors/1" % slug),
-                         ("/teams/1", "/%s/constructors/1" % slug),
-                         ("/manufacturers/1", "/%s/engines/1" % slug),
+        for old, new in (("/index", "/"), ("/drivers/1", "/paddock/drivers/1"),
+                         ("/franchises/1", "/paddock/constructors/1"),
+                         ("/teams/1", "/paddock/constructors/1"),
+                         ("/manufacturers/1", "/paddock/manufacturers/1"),
+                         ("/%s/drivers/1" % slug, "/paddock/drivers/1"),
+                         ("/%s/engines/1" % slug, "/paddock/manufacturers/1"),
+                         ("/%s/drivers" % slug, "/paddock/drivers?series=%s" % slug),
                          ("/championships/1", "/championships/%s" % slug),
                          ("/%s/" % slug, "/championships/%s" % slug),
                          ("/%s/eras" % slug, "/championships/%s#eras" % slug),
                          ("/%s/season1" % slug, "/%s/season/1" % slug),
                          ("/fw/%s/season/1" % slug, "/%s/season/1" % slug),
-                         ("/world", "/workshop"), ("/paddock", "/workshop")):
+                         ("/world", "/workshop"), ("/paddock", "/paddock/drivers")):
             r = self.client.get(old)
             self.assertEqual(r.status_code, 302, old)
             self.assertTrue(r.headers["Location"].endswith(new), "%s -> %s" % (old, r.headers["Location"]))
@@ -4238,9 +4245,10 @@ class TestForzaWorld2(SeasonEntryWorld):
 
     def test_every_page_of_a_thing_offers_the_way_to_its_form(self):
         slug = self._slug()
-        for url, href in (("/%s/drivers/1" % slug, "/drivers/1/edit"),
-                          ("/%s/constructors/1" % slug, "/franchises/1/edit"),
-                          ("/%s/engines/1" % slug, "/manufacturers/1/edit"),
+        for url, href in (("/paddock/drivers/1", "/drivers/1/edit"),
+                          ("/paddock/constructors/1", "/franchises/1/edit"),
+                          ("/paddock/manufacturers/1", "/manufacturers/1/edit"),
+                          ("/paddock/circuits/1", "/circuits/1/edit"),
                           ("/%s/season/1" % slug, "/%s/season1/manage" % slug),
                           ("/championships/%s" % slug, "/championships/1/edit")):
             self.assertIn('class="edit-pill" href="%s' % href, self._html(url), url)
@@ -4345,13 +4353,12 @@ class TestTheLookOf3(SeasonEntryWorld):
 
     def test_italics_only_where_the_plan_keeps_them(self):
         """Headings are wide and upright; italics stay in the wordmark (the
-        mark in the bar, the word on Home) and the slanted plates. One 2.0
-        use waits on Sam (an italic name for one that no longer races):
-        take it off this list when it goes."""
+        mark in the bar, the word on Home) and the slanted plates. A name
+        that no longer races is upright and grey (Sam, 2026-12-04)."""
         here = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(here, "static", "fw", "fw.css"), encoding="utf-8") as f:
             italic = self._italic(f.read())
-        allowed = {".mark", ".wordmark", ".plate b", ".sb b", ".np.gone", ".hg-driver.gone"}
+        allowed = {".mark", ".wordmark", ".plate b", ".sb b"}
         self.assertEqual(sorted(italic - allowed), [])
         self.assertIn(".mark", italic, "the wordmark keeps its italic")
 
@@ -4477,15 +4484,19 @@ class TestTheFront(SeasonEntryWorld):
         self.assertIn('aria-current="true"><i class="dotc" aria-hidden="true"></i>Formula S', tl)
         # The choice is kept, so the doors of the next page open on it.
         home = self._html("/")
-        self.assertIn('class="door" href="/formula-s/drivers">Paddock', home)
+        self.assertIn('class="door" href="/paddock/drivers">Paddock', home)
         self.assertIn('class="door" href="/formula-s/records">Hall of fame', home)
+        self.assertIn('aria-current="true"><i class="dotc" aria-hidden="true"></i>Formula S',
+                      self._html("/paddock/drivers"), "the Paddock opens on the series chosen")
         self._html("/timeline?series=all")
-        self.assertIn('class="door" href="/formula-x/drivers">Paddock', self._html("/"))
+        self.assertIn('class="door" href="/paddock/drivers">Paddock', self._html("/"))
+        self.assertIn('href="/paddock/drivers?series=all" aria-current="true">All',
+                      self._html("/paddock/drivers"))
 
     def test_a_switch_to_a_series_that_is_not_there_is_ignored(self):
         self._html("/timeline?series=formula-s")
         self._html("/timeline?series=nowhere")
-        self.assertIn('class="door" href="/formula-s/drivers">Paddock', self._html("/"))
+        self.assertIn('class="door" href="/formula-s/records">Hall of fame', self._html("/"))
 
     def test_search_finds_championships_papers_and_manufacturers(self):
         self.db.execute("INSERT INTO news_channel (id, name, tagline) VALUES (1, 'Helios', 'The record')")
@@ -4636,6 +4647,276 @@ class TestTheFront(SeasonEntryWorld):
         page = self._html("/championships")
         self.assertEqual(self._missing(page, self.CHAMPIONSHIPS), [])
         self.assertEqual(page.count('<li class="rung-empty">'), 5)
+
+
+class TestThePaddock(SeasonEntryWorld):
+    """Stage 2 of 3.0 (PLAN.md sections 4.6 and 4.7): the six lists of the
+    Paddock and the five pages behind them. Each list and each page names
+    the parts the plan gives it with a data-part mark, and these tests hold
+    every part to its page, so a part that goes missing fails the suite."""
+
+    LISTS = ("drivers", "ceos", "directors", "constructors", "manufacturers", "circuits")
+    LIST = ("head", "tiles", "nationalities", "find", "views")
+    DRIVER = ("head", "compare", "figures", "strip", "seasons", "rounds", "licence", "numbers", "news")
+    PERSON = ("head", "figures", "posts", "strip", "seasons", "achievements", "news")
+    CONSTRUCTOR = ("head", "compare", "figures", "lineage", "names", "by-championship", "entries",
+                   "over-time", "history", "news")
+    MANUFACTURER = ("head", "figures", "strip", "customers", "by-championship", "engines", "news")
+    CIRCUIT = ("head", "map", "record", "drivers", "teams", "rounds")
+
+    PNG = TestGalleries.PNG
+
+    _missing = staticmethod(TestTheFront._missing)
+
+    def setUp(self):
+        super().setUp()
+        db = self.db
+        db.execute("INSERT INTO staff (id, full_name, role) VALUES (1, 'Cara Boss', 'CEO')")
+        db.execute("INSERT INTO staff (id, full_name, role) VALUES (2, 'Dev Wrench', 'engineer')")
+        for sid, fid in ((1, 1), (2, 2)):
+            db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id) "
+                       "VALUES (?, ?, (SELECT role FROM staff WHERE id = ?), 1)", (sid, fid, sid))
+        db.commit()
+
+    def _rows(self, html):
+        return html.split('id="pd-rows"', 1)[1].split("</tbody>", 1)[0]
+
+    # -- the lists -------------------------------------------------------
+    def test_every_list_carries_its_parts_in_both_views(self):
+        for part in self.LISTS:
+            for view in ("figures", "career"):
+                html = self._html("/paddock/%s?view=%s" % (part, view))
+                self.assertEqual(self._missing(html, self.LIST + (view,)), [], (part, view))
+
+    def test_the_door_opens_on_drivers_and_the_lane_holds_the_six(self):
+        r = self.client.get("/paddock")
+        self.assertTrue(r.headers["Location"].endswith("/paddock/drivers"), r.headers["Location"])
+        html = self._html("/paddock/drivers")
+        for part, label in (("drivers", "Drivers"), ("ceos", "CEOs"), ("directors", "Directors"),
+                            ("constructors", "Constructors"), ("manufacturers", "Manufacturers"),
+                            ("circuits", "Circuits")):
+            self.assertIn('href="/paddock/%s"' % part, html, label)
+
+    def test_each_list_links_every_row_to_its_page(self):
+        for part, ids in (("drivers", (1, 2)), ("constructors", (1, 2, 3)),
+                          ("manufacturers", (1, 2)), ("circuits", (1,)),
+                          ("ceos", (1,)), ("directors", (2,))):
+            rows = self._rows(self._html("/paddock/%s" % part))
+            for i in ids:
+                self.assertIn('href="/paddock/%s/%d"' % (part, i), rows, (part, i))
+
+    def test_a_ceo_and_a_director_stand_in_their_own_lists(self):
+        self.assertNotIn('href="/paddock/directors/1"', self._rows(self._html("/paddock/directors")))
+        self.assertNotIn('href="/paddock/ceos/2"', self._rows(self._html("/paddock/ceos")))
+        r = self.client.get("/paddock/directors/1")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/paddock/ceos/1"))
+
+    def test_a_click_on_a_column_sorts_and_a_second_turns_it(self):
+        self.db.execute("INSERT INTO driver (id, full_name) VALUES (3, 'Cy')")
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (1, 2, 1, 2, 'classified')")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        ada, bo = 'href="/paddock/drivers/1"', 'href="/paddock/drivers/2"'
+        rows = self._rows(self._html("/paddock/drivers?sort=wins"))
+        self.assertLess(rows.index(ada), rows.index(bo), "the most wins first")
+        html = self._html("/paddock/drivers?sort=wins")
+        self.assertIn('href="/paddock/drivers?sort=-wins"', html, "a second click turns it")
+        self.assertIn('aria-sort="descending"', html)
+        rows = self._rows(self._html("/paddock/drivers?sort=-wins"))
+        self.assertLess(rows.index(bo), rows.index(ada))
+        rows = self._rows(self._html("/paddock/drivers?sort=name"))
+        self.assertLess(rows.index(ada), rows.index(bo))
+        # A driver with no start goes last whichever way, and a column
+        # that is not there falls back to the first season.
+        for sort in ("wins", "-wins"):
+            rows = self._rows(self._html("/paddock/drivers?sort=" + sort))
+            self.assertGreater(rows.index('href="/paddock/drivers/3"'), rows.index(bo), sort)
+        self.assertEqual(self.client.get("/paddock/drivers?sort=nonsense").status_code, 200)
+
+    def test_a_tile_and_a_flag_narrow_the_list_and_say_so(self):
+        self.db.execute("UPDATE driver SET status = 'retired', nationality = 'GB' WHERE id = 2")
+        self.db.commit()
+        html = self._html("/paddock/drivers?only=retired")
+        rows = self._rows(html)
+        self.assertIn('href="/paddock/drivers/2"', rows)
+        self.assertNotIn('href="/paddock/drivers/1"', rows)
+        self.assertIn("1 of 2 drivers", html)
+        self.assertIn('class="tile on"', html)
+        rows = self._rows(self._html("/paddock/drivers?nat=GB"))
+        self.assertIn('href="/paddock/drivers/2"', rows)
+        self.assertNotIn('href="/paddock/drivers/1"', rows)
+        # A choice that is not offered is ignored, not an empty list.
+        rows = self._rows(self._html("/paddock/drivers?only=nothing&nat=ZZ"))
+        self.assertIn('href="/paddock/drivers/1"', rows)
+
+    def test_a_name_that_no_longer_races_is_grey_and_upright(self):
+        self.db.execute("UPDATE driver SET status = 'retired' WHERE id = 2")
+        self.db.commit()
+        rows = self._rows(self._html("/paddock/drivers"))
+        self.assertIn('class="pn gone" href="/paddock/drivers/2"', rows)
+        self.assertIn('class="pn" href="/paddock/drivers/1"', rows)
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "static", "fw", "fw.css"), encoding="utf-8") as f:
+            css = f.read()
+        rule = re.search(r"\.pn\.gone \{([^}]*)\}", css).group(1)
+        self.assertIn("color: var(--ink-3)", rule)
+        self.assertNotIn("italic", rule)
+
+    def test_the_switch_narrows_a_list_to_one_championship(self):
+        self.db.execute("INSERT INTO driver (id, full_name) VALUES (3, 'Cy')")
+        self.db.commit()
+        everyone = self._rows(self._html("/paddock/drivers?series=all"))
+        self.assertIn('href="/paddock/drivers/3"', everyone, "All shows every driver")
+        fx = self._html("/paddock/drivers?series=formula-x&view=career")
+        self.assertNotIn('href="/paddock/drivers/3"', self._rows(fx), "one series: those who raced in it")
+        # Its seasons are the columns; with All, the years.
+        self.assertIn('href="/formula-x/season/5"', fx)
+        # The switch keeps the view and drops a narrowing that may not hold there.
+        fx = self._html("/paddock/drivers?series=formula-x&view=career&nat=GB&only=retired")
+        switch = fx.split('class="switch seg"', 1)[1].split("</div>", 1)[0]
+        self.assertIn('href="/paddock/drivers?view=career&amp;series=formula-s"', switch)
+
+    def test_a_manufacturer_list_leaves_out_the_placeholder_maker(self):
+        self.db.execute("INSERT INTO manufacturer (id, name) VALUES (3, 'Unspecified')")
+        self.db.commit()
+        self.assertNotIn('href="/paddock/manufacturers/3"', self._rows(self._html("/paddock/manufacturers")))
+        self.assertIn("stands for", self._html("/paddock/manufacturers/3"))
+
+    # -- the pages ---------------------------------------------------------
+    def test_every_page_carries_its_parts(self):
+        for url, parts in (("/paddock/drivers/1", self.DRIVER), ("/paddock/ceos/1", self.PERSON),
+                           ("/paddock/directors/2", self.PERSON),
+                           ("/paddock/constructors/1", self.CONSTRUCTOR),
+                           ("/paddock/manufacturers/1", self.MANUFACTURER),
+                           ("/paddock/circuits/1", self.CIRCUIT)):
+            self.assertEqual(self._missing(self._html(url), parts), [], url)
+
+    def test_a_page_with_nothing_recorded_keeps_every_part(self):
+        """The same structure whatever the data: an empty part says why."""
+        db = self.db
+        db.execute("INSERT INTO driver (id, full_name) VALUES (3, 'Cy')")
+        db.execute("INSERT INTO staff (id, full_name, role) VALUES (3, 'Eve Idle', 'engineer')")
+        db.execute("INSERT INTO manufacturer (id, name) VALUES (3, 'Nobody Motors')")
+        db.execute("INSERT INTO circuit (id, name) VALUES (2, 'Unraced')")
+        db.commit()
+        for url, parts in (("/paddock/drivers/3", self.DRIVER), ("/paddock/directors/3", self.PERSON),
+                           ("/paddock/constructors/3", self.CONSTRUCTOR),
+                           ("/paddock/manufacturers/3", self.MANUFACTURER),
+                           ("/paddock/circuits/2", self.CIRCUIT)):
+            html = self._html(url)
+            self.assertEqual(self._missing(html, parts), [], url)
+            self.assertIn('class="empty"', html, url)
+
+    def test_the_parts_check_catches_a_page_without_its_news(self):
+        """The check above, shown failing on purpose."""
+        html = self._html("/paddock/drivers/1").replace('data-part="news"', "")
+        self.assertEqual(self._missing(html, self.DRIVER), ["news"])
+
+    def test_a_driver_shows_each_season_with_its_team_and_rounds(self):
+        html = self._html("/paddock/drivers/1")
+        seasons = html.split('data-part="seasons"', 1)[1].split('data-part="licence"', 1)[0]
+        for n in (1, 2, 5):
+            self.assertIn('href="/formula-x/season/%d"' % n, seasons)
+        self.assertIn('href="/formula-s/season/1"', seasons)
+        self.assertIn('href="/paddock/constructors/1"', seasons)
+        self.assertIn('class="rc rc-p1"', seasons, "the win, round by round")
+        strip = html.split('data-part="strip"', 1)[1].split("</section>", 1)[0]
+        self.assertIn('class="thin-b', strip)
+        self.assertIn('href="/formula-x/season/1"', strip)
+
+    def test_a_constructor_shows_its_lineage_names_and_staff(self):
+        self.db.execute("UPDATE franchise SET parent_franchise_id = 1 WHERE id = 3")
+        self.db.commit()
+        html = self._html("/paddock/constructors/1")
+        lineage = html.split('data-part="lineage"', 1)[1].split("</section>", 1)[0]
+        self.assertIn('href="/paddock/constructors/3"', lineage, "who took it over")
+        names = html.split('data-part="names"', 1)[1].split("</section>", 1)[0]
+        for name in ("Alpha GP", "Alpha", "Alpha Junior"):
+            self.assertIn("<b>%s</b>" % name, names)
+        self.assertIn("Seasons 1&ndash;2", names, "a run of seasons under one name is one line")
+        over = html.split('data-part="over-time"', 1)[1].split("</section>", 1)[0]
+        self.assertIn('href="/paddock/ceos/1"', over)
+        heir = self._html("/paddock/constructors/3").split('data-part="lineage"', 1)[1]
+        self.assertIn('href="/paddock/constructors/1"', heir.split("</section>", 1)[0], "whom it took over from")
+
+    def test_a_manufacturer_grid_has_every_team_it_supplied(self):
+        html = self._html("/paddock/manufacturers/1")
+        grid = html.split('data-part="customers"', 1)[1].split("</section>", 1)[0]
+        self.assertIn('href="/paddock/constructors/1"', grid)
+        self.assertNotIn('href="/paddock/constructors/2"', grid, "Beta ran Thrust")
+        self.assertIn('href="/formula-s/season/1"', grid, "both series on one grid")
+        self.assertIn('href="/formula-x/season/1"', grid)
+
+    def test_a_circuit_lists_every_round_and_its_winner(self):
+        html = self._html("/paddock/circuits/1")
+        rounds = html.split('data-part="rounds"', 1)[1].split("</section>", 1)[0]
+        self.assertIn('href="/formula-x/season/1/round/1"', rounds)
+        self.assertIn('href="/formula-s/season/1/round/1"', rounds)
+        self.assertIn('href="/paddock/drivers/1"', rounds, "Ada won here")
+        kings = html.split('data-part="drivers"', 1)[1].split("</section>", 1)[0]
+        self.assertIn('href="/paddock/drivers/1"', kings)
+
+    def test_a_person_shows_posts_and_team_now(self):
+        html = self._html("/paddock/ceos/1")
+        head = html.split('data-part="head"', 1)[1].split("</header>", 1)[0]
+        self.assertIn("Team now", head)
+        self.assertIn('href="/paddock/constructors/1"', head)
+        posts = html.split('data-part="posts"', 1)[1].split("</section>", 1)[0]
+        self.assertIn('class="thin-b', posts)
+        self.assertIn("In post", posts)
+
+    def test_every_page_offers_its_form_and_compare(self):
+        for url, href in (("/paddock/drivers/1", "/drivers/1/edit"), ("/paddock/ceos/1", "/staff/1/edit"),
+                          ("/paddock/constructors/1", "/franchises/1/edit"),
+                          ("/paddock/manufacturers/1", "/manufacturers/1/edit"),
+                          ("/paddock/circuits/1", "/circuits/1/edit")):
+            self.assertIn('class="edit-pill" href="%s' % href, self._html(url), url)
+        for url, kind in (("/paddock/drivers/1", "drivers"), ("/paddock/constructors/1", "constructors")):
+            self.assertIn('href="/formula-x/compare?kind=%s&amp;a=1"' % kind, self._html(url))
+
+    # -- in the news ---------------------------------------------------------
+    def test_the_news_names_a_driver_in_full_and_as_a_word(self):
+        db = self.db
+        db.execute("INSERT INTO news_channel (id, name) VALUES (1, 'Helios')")
+        for i, text in ((1, "ADA wins at Track"), (2, "An adagio for Bo"), (3, "Alpha GP signs Bo")):
+            db.execute("INSERT INTO news_log (id, year_id, championship_id, description, channel_id) "
+                       "VALUES (?, 1, 1, ?, 1)", (i, text))
+        db.commit()
+        news = self._html("/paddock/drivers/1").split('data-part="news"', 1)[1]
+        self.assertIn("ADA wins at Track", news, "any case")
+        self.assertNotIn("adagio", news, "a whole word only")
+        team = self._html("/paddock/constructors/1").split('data-part="news"', 1)[1]
+        self.assertIn("Alpha GP signs Bo", team, "under any name it raced under")
+
+    # -- the manufacturer's badge ------------------------------------------------
+    def test_a_manufacturer_badge_goes_on_and_comes_off(self):
+        import io as _io
+        form = {"name": "Power", "status": "active", "base_fee": "0", "country": ""}
+        self.client.post("/manufacturers/1/edit", data=dict(form, logo_image=(_io.BytesIO(self.PNG), "b.png")),
+                         content_type="multipart/form-data")
+        logo = self.db.execute("SELECT logo_image FROM manufacturer WHERE id = 1").fetchone()[0]
+        self.assertTrue(logo and logo.startswith("maker_"), logo)
+        self.assertTrue(os.path.isfile(os.path.join(ifma_app.UPLOAD_DIR, logo)))
+        self.assertIn('<img class="badge badge-big" src="/uploads/%s"' % logo, self._html("/paddock/manufacturers/1"))
+        # A save without a new picture keeps it; "remove" takes it off.
+        self.client.post("/manufacturers/1/edit", data=form)
+        self.assertEqual(self.db.execute("SELECT logo_image FROM manufacturer WHERE id = 1").fetchone()[0], logo)
+        self.client.post("/manufacturers/1/edit", data=dict(form, remove_logo="1"))
+        self.assertIsNone(self.db.execute("SELECT logo_image FROM manufacturer WHERE id = 1").fetchone()[0])
+        self.assertFalse(os.path.isfile(os.path.join(ifma_app.UPLOAD_DIR, logo)))
+        self.assertIn('class="badge badge-drawn badge-big"', self._html("/paddock/manufacturers/1"))
+
+    def test_search_leads_to_the_paddock(self):
+        rows = json.loads(self._html("/search.json"))
+        found = {(r["k"], r["n"]): r["u"] for r in rows}
+        self.assertEqual(found[("Driver", "Ada")], "/paddock/drivers/1")
+        self.assertEqual(found[("Constructor", "Alpha")], "/paddock/constructors/1")
+        self.assertEqual(found[("Manufacturer", "Power")], "/paddock/manufacturers/1")
+        self.assertEqual(found[("Staff", "Cara Boss")], "/paddock/ceos/1")
+        self.assertEqual(found[("Staff", "Dev Wrench")], "/paddock/directors/2")
+        self.assertEqual(found[("Circuit", "Track")], "/paddock/circuits/1")
 
 
 class TestTheWorkshop(SeasonEntryWorld):
@@ -5676,7 +5957,7 @@ class TestEveryPageAnswers(FullWorld):
         self.assertEqual(problems, [], _report(problems))
         # It did walk: the dashboard, a season, a lineage, a season entry.
         opened = {page_checks.page_key(u) for u in pages}
-        for url in ("/", "/formula-x/season/1", "/formula-x/constructors/1", "/formula-x/drivers/1",
+        for url in ("/", "/formula-x/season/1", "/paddock/constructors/1", "/paddock/drivers/1",
                     "/workshop", "/franchises/1/edit", "/teams/1/edit", "/formula-x/season1/manage"):
             self.assertTrue(url in opened, url + " was never opened")
         self.assertGreater(len(pages), 60)
