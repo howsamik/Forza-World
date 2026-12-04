@@ -47,6 +47,15 @@ Four stages, one commit each, every commit after the checks passed.
 - **Old code that only tests still call** is left in `app.py`. It is correct; nothing shows it.
 - **No push.** Everything is committed locally. There is no remote copy.
 
+## 3.0, stage by stage
+
+Built in this repository by the plan in `PLAN.md`, one pull request a stage.
+
+| Stage | What | State |
+|---|---|---|
+| 0 | Port 8082, version 3.0, the championship colours, upright headings, the two car pictures | Pull request open, waiting for Sam |
+| 1 | The front: the frame with six doors, the series switch and Race control; Home; Championships with the leagues; a championship | Pull request open, waiting for Sam |
+
 ## 5. Ideas kept for later
 
 Each is yours to start.

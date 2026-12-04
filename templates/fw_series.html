@@ -20,7 +20,7 @@
   </div>
 </header>
 
-<div data-part="figures">
+<div class="panel figs-panel" data-part="figures">
 {{ m.figures((('Seasons', f.season_count), ('Eras', f.era_count), ('Constructors', f.team_count),
               ('Drivers', f.driver_count), ('Races raced', f.race_count), ('Circuits', f.circuit_count))) }}
 </div>
@@ -123,11 +123,11 @@
     <tr>
       <th scope="row" class="hg-who">
         <span class="who-row">{{ m.nameplate(r.paint, r.name, url_for('fw.constructor', slug=series.slug, fid=r.id), r.status != 'active', r.country) }}
-        {% if r.names %}<button class="names" type="button" aria-expanded="false" aria-controls="names-{{ r.id }}" data-names="names-{{ r.id }}" title="The names it raced under">{{ r.names|length }}</button>{% endif %}</span>
+        {% if r.names %}<button class="names" type="button" aria-expanded="false" data-names="names-{{ r.id }}" title="The names it raced under">{{ r.names|length }}</button>{% endif %}</span>
       </th>
       <td class="num fig">{{ n(r.titles) }}</td>
       <td class="num fig">{{ n(r.crowns) }}</td>
-      <td class="num fig">{{ n(r.x.super) }}{% if r.x.unknown %}<span class="unsure" title="Not counted in {{ m.plural(r.x.unknown, 'season') }}: their rounds record no fastest lap">?</span>{% endif %}</td>
+      <td class="num fig">{% if r.x.super or not r.x.unknown %}{{ n(r.x.super) }}{% endif %}{% if r.x.unknown %}<span class="unsure" title="Not counted in {{ m.plural(r.x.unknown, 'season') }}: their rounds record no fastest lap">?</span>{% endif %}</td>
       <td class="num fig strong">{{ n(r.wins) }}</td>
       <td class="num fig" title="{{ r.x.p1 }} first, {{ r.x.p2 }} second, {{ r.x.p3 }} third">{{ n(r.podiums) }}</td>
       <td class="num fig">{{ n(r.x.one_two) }}</td>
@@ -153,7 +153,7 @@
     <span><i class="hc champ" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>1</b></i> Champion</span>
     <span><i class="hc champ crown" style="--c:var(--surface-2);--i:var(--ink);--s:var(--surface-2)"><b>1</b></i> Crown Championship</span>
     <span>{{ m.nil() }} Not entered</span>
-    <span><i class="key-out"></i> Not on the grid now</span>
+    <span><i class="key-out"></i> Below the line: not on the grid now</span>
     <span><i>Italic</i> no longer racing</span>
   </div>
 </section>
@@ -176,7 +176,7 @@
       <th class="num fig" scope="col">Wins</th>
       <th class="num fig" scope="col">Podiums</th>
       <th class="num fig" scope="col">Fastest laps</th>
-      <th class="num fig" scope="col">Retirements</th>
+      <th class="num fig fig-w" scope="col">Retirements</th>
       <th class="num fig fig-last" scope="col">Starts</th>
       {{ heads() }}
     </tr></thead>
@@ -187,7 +187,7 @@
       <td class="num fig">{% if r.x.no is not none %}{{ r.x.no }}{% else %}{{ m.nil() }}{% endif %}</td>
       <td class="num fig">{% if r.x.wdc %}{{ m.medalpos(r.x.wdc) }}{% if r.x.wdc_n > 1 %}<small class="xn">×{{ r.x.wdc_n }}</small>{% endif %}{% else %}{{ m.nil() }}{% endif %}</td>
       <td class="num fig">{{ n(r.titles) }}</td>
-      <td class="num fig">{{ n(r.x.super) }}{% if r.x.unknown %}<span class="unsure" title="Not counted in {{ m.plural(r.x.unknown, 'season') }}: their rounds record no fastest lap">?</span>{% endif %}</td>
+      <td class="num fig">{% if r.x.super or not r.x.unknown %}{{ n(r.x.super) }}{% endif %}{% if r.x.unknown %}<span class="unsure" title="Not counted in {{ m.plural(r.x.unknown, 'season') }}: their rounds record no fastest lap">?</span>{% endif %}</td>
       <td class="num fig">{% if r.x.best %}{{ m.medalpos(r.x.best) }}{% if r.x.best_n > 1 %}<small class="xn">×{{ r.x.best_n }}</small>{% endif %}{% else %}{{ m.nil() }}{% endif %}</td>
       <td class="num fig strong">{{ n(r.wins) }}</td>
       <td class="num fig" title="{{ r.x.p1 }} first, {{ r.x.p2 }} second, {{ r.x.p3 }} third">{{ n(r.podiums) }}</td>
@@ -208,7 +208,7 @@
   <div class="panel-head"><h2 id="h-cir">Circuits</h2><span class="dim">{{ m.plural(v.circuits|length, 'circuit') }} raced on</span></div>
   {% if v.circuits %}
   <div class="scroll">
-  <table class="t">
+  <table class="t cir">
     <thead><tr><th>Circuit</th><th>Tag</th><th>Version</th><th>Type</th><th>Pit lane</th><th class="num">Length</th>
       <th class="num">Difficulty</th><th class="num">Complexity</th><th class="num">Rating</th>
       <th>Rounds held</th><th class="num">Laps</th><th>Lap record</th><th>Most wins</th></tr></thead>
@@ -228,8 +228,8 @@
           <ul>{% for h in c.held %}<li{% if h.cancelled %} class="off"{% endif %}><a href="{{ url_for('fw.round_', slug=series.slug, n=h.season.n, rnd=h.rnd) }}">Season {{ h.season.n }}, round {{ h.rnd }}</a>
             {% if h.cancelled %}<span class="dim">cancelled</span>{% elif h.winner %}{{ m.chip(h.te) }}<span>{{ h.winner.full_name }}</span>{% else %}<span class="dim">not run yet</span>{% endif %}</li>{% endfor %}</ul></details></td>
         <td class="num">{% if c.laps %}{{ c.laps }}{% else %}{{ m.nil() }}{% endif %}</td>
-        <td>{% if c.lap_record_time %}<b>{{ c.lap_record_time }}</b>{% if c.record_by %} <span class="sub">{{ c.record_by }}{% if c.record_year is not none %}, year {{ c.record_year }}{% endif %}</span>{% endif %}{% else %}{{ m.nil() }}{% endif %}</td>
-        <td>{% if c.king %}{{ m.who(c.king[0], series.slug) }} <b>×{{ c.king[1] }}</b>{% if c.latest_win %}<span class="sub"> latest: {{ c.latest_win.winner.full_name }}, season {{ c.latest_win.season.n }}</span>{% endif %}{% else %}{{ m.nil() }}{% endif %}</td>
+        <td>{% if c.lap_record_time %}<b>{{ c.lap_record_time }}</b>{% if c.record_by %}<span class="sub">{{ c.record_by }}{% if c.record_year is not none %}, year {{ c.record_year }}{% endif %}</span>{% endif %}{% else %}{{ m.nil() }}{% endif %}</td>
+        <td>{% if c.king %}{{ m.who(c.king[0], series.slug) }} <b>×{{ c.king[1] }}</b>{% if c.latest_win %}<span class="sub">Latest: {{ c.latest_win.winner.full_name }}, season {{ c.latest_win.season.n }}</span>{% endif %}{% else %}{{ m.nil() }}{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -269,7 +269,7 @@
 </div>
 
 <section class="panel" id="eras" aria-labelledby="h-eras" data-part="eras">
-  <div class="panel-head"><h2 id="h-eras">Eras and rules</h2><a class="crumb" href="{{ url_for('list_championships') }}">Edit the eras</a></div>
+  <div class="panel-head"><h2 id="h-eras">Eras and rules</h2><a class="crumb" href="{{ url_for('list_eras') }}">Edit the eras</a></div>
   <p class="lede">An era is a run of seasons under one car, one points scoring and one set of rules. {{ series.name }} has had {{ m.plural(eras|length, 'era') }}.</p>
   {% if series.rules_text %}<div class="prose rulebook"><h3>The rulebook</h3><p>{{ series.rules_text }}</p></div>{% endif %}
   {% for e in eras %}

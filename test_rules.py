@@ -4180,8 +4180,8 @@ class TestForzaWorld2(SeasonEntryWorld):
             series = fw_data.all_series()
         self.assertTrue(series)
         s = series[0]
-        html = self._html("/%s/" % s["slug"])
-        self.assertIn('class="hg hg-c"', html)
+        html = self._html("/championships/%s" % s["slug"])
+        self.assertIn('class="hg ht"', html)
         for se in s["seasons"]:
             self.assertIn('href="/%s/season/%d"' % (s["slug"], se["n"]), html)
 
@@ -4225,7 +4225,9 @@ class TestForzaWorld2(SeasonEntryWorld):
                          ("/franchises/1", "/%s/constructors/1" % slug),
                          ("/teams/1", "/%s/constructors/1" % slug),
                          ("/manufacturers/1", "/%s/engines/1" % slug),
-                         ("/championships/1", "/%s/" % slug),
+                         ("/championships/1", "/championships/%s" % slug),
+                         ("/%s/" % slug, "/championships/%s" % slug),
+                         ("/%s/eras" % slug, "/championships/%s#eras" % slug),
                          ("/%s/season1" % slug, "/%s/season/1" % slug),
                          ("/fw/%s/season/1" % slug, "/%s/season/1" % slug),
                          ("/world", "/workshop"), ("/paddock", "/workshop")):
@@ -4240,7 +4242,7 @@ class TestForzaWorld2(SeasonEntryWorld):
                           ("/%s/constructors/1" % slug, "/franchises/1/edit"),
                           ("/%s/engines/1" % slug, "/manufacturers/1/edit"),
                           ("/%s/season/1" % slug, "/%s/season1/manage" % slug),
-                          ("/%s/" % slug, "/championships/1/edit")):
+                          ("/championships/%s" % slug, "/championships/1/edit")):
             self.assertIn('class="edit-pill" href="%s' % href, self._html(url), url)
 
     def test_the_parts_of_a_series_all_answer(self):
@@ -4338,18 +4340,18 @@ class TestTheLookOf3(SeasonEntryWorld):
             by_name = {s["name"]: s for s in fw_data.all_series()}
         self.assertEqual(by_name["Formula X"]["colour"], "#e2231a")
         self.assertEqual(by_name["Formula S"]["colour"], "#12915a")
-        html = self._html("/%s/" % by_name["Formula S"]["slug"])
+        html = self._html("/championships/%s" % by_name["Formula S"]["slug"])
         self.assertIn("--series: #12915a", html)
 
     def test_italics_only_where_the_plan_keeps_them(self):
-        """Headings are wide and upright; italics stay in the wordmark and
-        the slanted plates. Two 2.0 uses wait on a stage (the series tab of
-        the bar, stage 1; an italic name for one that no longer races, a
-        question for Sam): take them off this list when they go."""
+        """Headings are wide and upright; italics stay in the wordmark (the
+        mark in the bar, the word on Home) and the slanted plates. One 2.0
+        use waits on Sam (an italic name for one that no longer races):
+        take it off this list when it goes."""
         here = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(here, "static", "fw", "fw.css"), encoding="utf-8") as f:
             italic = self._italic(f.read())
-        allowed = {".mark", ".plate b", ".sb b", ".book", ".np.gone", ".hg-driver.gone"}
+        allowed = {".mark", ".wordmark", ".plate b", ".sb b", ".np.gone", ".hg-driver.gone"}
         self.assertEqual(sorted(italic - allowed), [])
         self.assertIn(".mark", italic, "the wordmark keeps its italic")
 
@@ -4423,6 +4425,217 @@ class TestTheCarPictures(SeasonEntryWorld):
             self.assertIn(".js .car[data-paint]:not(.painted) { visibility: hidden; }", f.read())
         self.assertIn('r.classList.add("js")', self._html("/"),
                       "the mark is set before the first paint")
+
+
+class TestTheFront(SeasonEntryWorld):
+    """Stage 1 of 3.0 (PLAN.md sections 3, 4.1, 4.2 and 4.3): the frame,
+    Home, Championships and a championship. Each page names the parts the
+    plan lists for it with a data-part mark, and these tests hold every
+    part to its page, so a part that goes missing fails the suite."""
+
+    HOME = ("wordmark", "cards", "timeline", "coming-up", "running", "tiles", "newsstand")
+    CHAMPIONSHIPS = ("title", "cards", "new", "leagues")
+    CHAMPIONSHIP = ("banner", "figures", "champions", "timeline", "constructors", "drivers",
+                    "circuits", "records", "eras")
+
+    @staticmethod
+    def _missing(html, parts):
+        """The planned parts a page does not carry."""
+        return [p for p in parts if 'data-part="%s"' % p not in html]
+
+    def test_the_parts_check_reports_a_missing_part(self):
+        """The check the three tests below rest on, shown failing on purpose."""
+        html = '<header data-part="wordmark"></header><section data-part="cards"></section>'
+        self.assertEqual(self._missing(html, ("wordmark", "cards", "newsstand")), ["newsstand"])
+        self.assertEqual(self._missing(html, ("wordmark", "cards")), [])
+
+    # -- the frame (PLAN.md 3) ---------------------------------------------
+
+    def test_the_frame_has_six_doors_search_and_race_control(self):
+        html = self._html("/")
+        doors = re.findall(r'<a class="door[^"]*" href="[^"]*"[^>]*>([^<]+)</a>', html)
+        self.assertEqual(doors, ["Home", "Championships", "Paddock", "Timeline", "Hall of fame", "Newsroom"])
+        self.assertIn('<a class="door on" href="/" aria-current="true">Home</a>', html)
+        self.assertIn('id="find"', html)
+        self.assertIn('class="find-key" aria-hidden="true">/</kbd>', html)
+        self.assertIn('id="theme"', html)
+        self.assertIn('>Race control</a>', html)
+        page = self._html("/championships/formula-x")
+        self.assertIn('class="door on" href="/championships" aria-current="true">Championships', page)
+
+    def test_the_championships_door_lists_every_championship_and_its_seasons(self):
+        html = self._html("/championships/formula-x")
+        self.assertIn('href="/championships">All championships</a>', html)
+        self.assertIn('class="lane-a lane-s on" style="--c: #e2231a" href="/championships/formula-x"', html)
+        self.assertIn('href="/championships/formula-s"', html)
+        for n in (1, 2, 5):
+            self.assertIn('href="/formula-x/season/%d"' % n, html)
+
+    def test_the_series_switch_narrows_and_is_remembered(self):
+        tl = self._html("/timeline?series=formula-s")
+        self.assertIn('class="switch seg"', tl)
+        self.assertIn('aria-current="true"><i class="dotc" aria-hidden="true"></i>Formula S', tl)
+        # The choice is kept, so the doors of the next page open on it.
+        home = self._html("/")
+        self.assertIn('class="door" href="/formula-s/drivers">Paddock', home)
+        self.assertIn('class="door" href="/formula-s/records">Hall of fame', home)
+        self._html("/timeline?series=all")
+        self.assertIn('class="door" href="/formula-x/drivers">Paddock', self._html("/"))
+
+    def test_a_switch_to_a_series_that_is_not_there_is_ignored(self):
+        self._html("/timeline?series=formula-s")
+        self._html("/timeline?series=nowhere")
+        self.assertIn('class="door" href="/formula-s/drivers">Paddock', self._html("/"))
+
+    def test_search_finds_championships_papers_and_manufacturers(self):
+        self.db.execute("INSERT INTO news_channel (id, name, tagline) VALUES (1, 'Helios', 'The record')")
+        self.db.commit()
+        rows = json.loads(self._html("/search.json"))
+        found = {(r["k"], r["n"]): r["u"] for r in rows}
+        self.assertEqual(found[("Championship", "Formula X")], "/championships/formula-x")
+        self.assertEqual(found[("Championship", "Formula S")], "/championships/formula-s")
+        self.assertIn(("Paper", "Helios"), found)
+        self.assertIn(("Manufacturer", "Power"), found)
+        self.assertNotIn("Engine maker", {r["k"] for r in rows})
+
+    # -- Home (PLAN.md 4.1) --------------------------------------------------
+
+    def test_home_has_its_planned_parts(self):
+        html = self._html("/")
+        self.assertEqual(self._missing(html, self.HOME), [])
+        for label in ("Championships", "Circuits", "Constructors", "Drivers", "Races raced"):
+            self.assertIn("<dt>%s</dt>" % label, html, "a world figure")
+        for label in ("Circuits", "Drivers", "Constructors", "Races this year", "Rounds scheduled",
+                      "Rounds with a result"):
+            self.assertIn("<span>%s</span>" % label, html, "a tile")
+        for name in ("Formula X", "Formula S"):
+            self.assertIn(">Enter %s</a>" % name, html, "the way into a championship")
+        self.assertIn("Drivers' champion, season 1", html, "the reigning champions on the card")
+        self.assertIn("Season 5 running", html)
+
+    def test_home_shows_the_next_round_of_each_running_season(self):
+        html = self._html("/")
+        self.assertEqual(html.count('<li class="up"'), 2, "Formula X season 5 and Formula S season 1")
+        self.assertIn('href="/formula-x/season/5/round/1">Track</a>', html)
+        # Once every running round has a result, it says so instead.
+        for race_id in (3, 4):
+            self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, finish_position, "
+                            "status) VALUES (?, 1, ?, 1, 'classified')", (race_id, race_id))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        html = self._html("/")
+        self.assertNotIn('<li class="up"', html)
+        self.assertIn("Every round of every running season has a result.", html)
+
+    # -- Championships (PLAN.md 4.2) -----------------------------------------
+
+    def test_championships_has_its_planned_parts(self):
+        html = self._html("/championships")
+        self.assertEqual(self._missing(html, self.CHAMPIONSHIPS), [])
+        self.assertIn("<title>Championships · Forza World</title>", html)
+        self.assertIn('href="/workshop/championships?add=1#add"', html, "New championship opens its form")
+        for league in ("Masterclass", "Professional", "Extra", "4th League", "Experimental"):
+            self.assertIn("<h3>%s</h3>" % league, html)
+        for label in ("Class", "Licence points for the title", "Prize"):
+            self.assertIn("<dt>%s</dt>" % label, html)
+        ladder = html[html.index('id="ladder"'):]
+        self.assertLess(ladder.index('data-tier="1"'), ladder.index('data-id="1"'))
+        self.assertLess(ladder.index('data-tier="3"'), ladder.index('data-id="2"'))
+        self.assertLess(ladder.index('data-id="1"'), ladder.index('data-tier="2"'))
+
+    def test_the_race_control_list_of_championships_moved_beside_it(self):
+        html = self._html("/workshop/championships")
+        self.assertIn("Race control", html)
+        self.assertIn('action="/championships/add"', html)
+
+    def test_a_drag_moves_a_championship_and_orders_the_cards(self):
+        r = self.client.post("/championships/tiers", json={"columns": {"1": [2, 1], "3": []}})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json(), {"ok": True, "updated": 2})
+        rows = {row["id"]: (row["tier"], row["sort_order"]) for row in
+                self.db.execute("SELECT id, tier, sort_order FROM championship")}
+        self.assertEqual(rows, {1: (1, 1), 2: (1, 0)})
+        html = self._html("/championships")
+        cards = html[html.index('data-part="cards"'):]
+        self.assertLess(cards.index('data-id="2"'), cards.index('data-id="1"'), "Formula S's card first now")
+
+    def test_a_drag_writes_nothing_it_does_not_understand(self):
+        before = [tuple(row) for row in self.db.execute("SELECT id, tier, sort_order FROM championship")]
+        for body in ({"columns": {"9": [1]}}, {"columns": {"x": [1]}}, {"columns": {"1": "2"}},
+                     {"columns": {"1": [99, "y"]}}, {}, {"columns": []}):
+            self.client.post("/championships/tiers", json=body)
+        after = [tuple(row) for row in self.db.execute("SELECT id, tier, sort_order FROM championship")]
+        self.assertEqual(before, after)
+        self.assertEqual(self.client.post("/championships/tiers", json={"columns": []}).status_code, 400)
+        self.assertEqual(self.client.post("/championships/tiers", json=[1]).status_code, 400)
+
+    # -- a championship (PLAN.md 4.3) ----------------------------------------
+
+    def test_a_championship_has_its_planned_parts(self):
+        html = self._html("/championships/formula-x")
+        self.assertEqual(self._missing(html, self.CHAMPIONSHIP), [])
+        self.assertIn('class="edit-pill" href="/championships/1/edit"', html)
+        for label in ("Seasons", "Eras", "Constructors", "Drivers", "Races raced", "Circuits"):
+            self.assertIn("<dt>%s</dt>" % label, html, "a figure")
+        cons = html[html.index('data-part="constructors"'):html.index('data-part="drivers"')]
+        for head in ("Titles", "Wins", "Podiums", "1–2", "Double podiums"):
+            self.assertRegex(cons, r'scope="col"( title="[^"]*")?>%s</th>' % re.escape(head))
+        drv = html[html.index('data-part="drivers"'):html.index('data-part="circuits"')]
+        for head in ("No.", "Best place", "Titles", "Wins", "Podiums", "Fastest laps", "Retirements", "Starts"):
+            self.assertRegex(drv, r'scope="col"( title="[^"]*")?>%s</th>' % re.escape(head))
+        self.assertIn('class="nil"', cons, "a dot where a constructor did not enter")
+        self.assertIn('href="/formula-x/records">Hall of fame</a>', html)
+        self.assertIn("GEN 1", html[html.index('data-part="eras"'):])
+
+    def test_every_season_block_opens_its_overview(self):
+        html = self._html("/championships/formula-x")
+        for sid in (1, 2, 3):
+            self.assertIn('data-ov="ov-%d"' % sid, html)
+            self.assertIn('<div class="ov" id="ov-%d" hidden>' % sid, html)
+        self.assertIn("Open season 5", html)
+
+    def test_seasons_of_one_year_share_its_width(self):
+        """Formula X's three seasons are all in year 1 with no quarters: a
+        third of the year each, not three blocks on top of each other."""
+        import fw_data
+        with ifma_app.app.test_request_context("/"):
+            fx = fw_data.series_by_slug("formula-x")
+            blocks = fw_data.timeline_strip(fx)["lanes"][0]["blocks"]
+        self.assertEqual([(b["season"]["n"], b["left"], b["width"]) for b in blocks],
+                         [(1, 0.0, 33.333), (2, 33.333, 33.333), (5, 66.667, 33.333)])
+
+    def test_the_grid_order_puts_who_is_racing_now_first(self):
+        """Alpha is entered in the running season 5, Beta raced season 1 only."""
+        html = self._html("/championships/formula-x")
+        cons = html[html.index('data-part="constructors"'):html.index('data-part="drivers"')]
+        self.assertLess(cons.index("<span>Alpha</span>"), cons.index("<span>Beta</span>"))
+        self.assertIn('<tbody class="grp out">', cons, "Beta is below the line")
+        by_name = self._html("/championships/formula-x?sort=name")
+        self.assertIn('class="on" href="/championships/formula-x?sort=name#constructors"', by_name)
+
+    def test_a_constructor_s_names_are_grouped_beneath_it(self):
+        html = self._html("/championships/formula-x")
+        self.assertIn('data-names="names-1"', html, "Alpha raced as Alpha GP, then as Alpha")
+        rows = re.findall(r'<tr class="alias-row" data-of="names-1">.*?<span class="alias-name">.*?</i>([^<]+)<', html, re.S)
+        self.assertEqual(rows, ["Alpha GP", "Alpha"])
+        self.assertNotIn('data-names="names-2"', html, "Beta raced under one name")
+
+    def test_the_2_0_addresses_of_a_championship_forward(self):
+        r = self.client.get("/formula-x/?sort=wins")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/championships/formula-x?sort=wins"))
+
+    def test_an_empty_world_still_shows_the_leagues_and_the_way_to_add(self):
+        for table in ("race_result", "contract", "race", "team_entry", "season", "era", "championship"):
+            self.db.execute("DELETE FROM %s" % table)
+        self.db.commit()
+        home = self._html("/")
+        self.assertEqual(self._missing(home, ("wordmark", "cards", "timeline", "coming-up", "running",
+                                              "tiles", "newsstand")), [])
+        self.assertIn("No championship yet.", home)
+        page = self._html("/championships")
+        self.assertEqual(self._missing(page, self.CHAMPIONSHIPS), [])
+        self.assertEqual(page.count('<li class="rung-empty">'), 5)
 
 
 class TestTheWorkshop(SeasonEntryWorld):

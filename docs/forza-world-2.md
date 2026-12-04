@@ -4,7 +4,8 @@
 until a stage reaches a page it is drawn as below. Stage 0 changed three rules
 here: the series colours (rule 2), the italics (rules 6 and 7) and the ports
 (How it is built). Each is corrected in place and marked "3.0". It also added
-the car pictures (below).
+the car pictures (below). Stage 1 rebuilt the front: the frame, Home,
+Championships and a championship ("The front", below).
 
 Open this before touching a page: `fw_views.py`, `fw_data.py`, `fw_work.py`,
 `templates/fw_*.html`, `static/fw/`. It is the design document of the app.
@@ -121,6 +122,66 @@ colour along a driver's row is a change of team.
   is hidden until it is repainted (the `js` mark on the page), so it is never
   seen in another series' colour. Both repaint in about a third of a second.
 
+## The front (3.0, stage 1)
+
+`PLAN.md` sections 3, 4.1, 4.2 and 4.3, built on 2026-12-04.
+
+- **The bar** holds the mark, six reading doors (Home, Championships,
+  Paddock, Timeline, Hall of fame, Newsroom), search, Day and Night, and the
+  button into Race control. `fw_views.DOORS` lists the doors and `DOOR_OF`
+  says which door a page belongs to. The 2.0 series tabs in the bar are gone:
+  a championship is reached through the Championships door, whose second row
+  lists every championship and, on one, its seasons.
+- **The series switch** sits in the second row of Paddock, Timeline, Hall of
+  fame and Newsroom. `?series=<slug>` (or `all`) picks; the choice is kept in
+  the `fw_series` cookie, so the doors of the next page open on it. A slug that
+  is not a championship is ignored. Until stages 2, 4 and 5 build those doors,
+  they open the 2.0 pages of the chosen series.
+- **"Workshop" is called Race control** on every page (PLAN.md section 3). Its
+  addresses stay as they were until stage 6, except one: its list of
+  championships moved from `/championships` to `/workshop/championships`, so
+  the reading page can take `/championships`.
+- **Every planned part carries `data-part`** (`wordmark`, `cards`, `timeline`
+  and so on), and `TestTheFront` names them, so a part that goes missing fails.
+- **Pieces built once** (`fw_m.html`): `champcard` (a championship as a card),
+  `reigning` (the reigning champions), `running`, `figures`, `strip` (the slim
+  timeline; a championship's own with a block per season), `erakey`, and `nil`,
+  the dot of an empty cell.
+- **Era colours** (`fw_data.ERA_COLOURS`): 1.6's eight, without its purple, in
+  the order of the eras. They mean an era and nothing else.
+- **The slim timeline** (`fw_data.timeline_strip`): years across. On Home every
+  championship is one bar split by era; on a championship, every season is a
+  block, placed by its quarters, and seasons that share a stretch of time
+  share its width. A click on a block opens that season's overview beneath
+  (`fw_data.season_overviews`): champions, top three, rounds run, up to three
+  headline posts, the way into the season. Without the script it is a link.
+- **The leagues** on Championships are 1.6's ladder: drag a championship to
+  another league or within one, and every column is posted to
+  `/championships/tiers` (`set_championship_tiers`), which writes `tier` and
+  `sort_order` together and ignores what it does not know. The league sets the
+  licence class, as the championship form always did; neither rebuilds licence
+  totals already counted.
+- **A championship's tables** (`fw_data.championship_view`) are 1.6's hub
+  tables in 2.0's grid: figures first, then every season across in livery.
+  Default order "The grid": who is on the grid now, as they finished the last
+  finished season; below a line, the rest, the latest to leave first. A
+  constructor's other names are grouped beneath it and open in place.
+
+### Rulings made while building stage 1
+
+Each can be reversed; the pull request asks Sam about them.
+
+- 1.6's extra figures stay on a championship's tables (crowns, super wins,
+  best finish), beside the ones the plan lists.
+- 2.0's "Won by" column and its two leaders tables (most wins, most
+  successful constructors) are not on a championship page: the margin is in
+  the hover of the champions' row and in a season's overview; the leaders
+  belong to the Hall of fame (stage 4).
+- 2.0's ribbon of champions on Home moved to the championship page, where
+  the plan puts it. Home shows the reigning champions on each card.
+- The newsstand's covers are drawn plainly, in each paper's colour, until the
+  Newsroom (stage 5) draws its own.
+
 ## The Workshop: forms
 
 Every form was written from nothing on one set of pieces, `templates/fw_f.html`.
@@ -152,18 +213,18 @@ wording are new.
 
 | Address | Shows |
 |---|---|
-| `/` | Both series: the two titles of every season as a ribbon of liveries, the reigning champions |
-| `/<series>/` | The series whole: the constructors' grid, the champions of every season, the leaders |
+| `/` | Home (3.0): the wordmark and world figures, a card per championship, the slim timeline, coming up, running seasons, figure tiles, the newsstand |
+| `/championships` | Championships (3.0): the cards, New championship, the five leagues |
+| `/championships/<series>` | A championship (3.0): banner, figures, champions, timeline with each season's overview, constructors, drivers, circuits, records, eras and rules. `/<series>/` and `/<series>/eras` forward here |
 | `/<series>/season/<n>` | Results, constructors with line-ups, stewards (penalty points and bans), car and rules, calendar, the title fight, stories |
 | `/<series>/season/<n>/round/<r>` | A round's classification and the championship after it |
 | `/<series>/drivers`, `/drivers/<id>` | The drivers' grid; a driver season by season and round by round |
 | `/<series>/constructors`, `/engines`, `/staff` | The constructors' grid, the engine makers, the people; each with its own page per item |
 | `/<series>/circuits`, `/circuits/<id>` | Where the series raced; every race at one circuit |
-| `/<series>/eras` | Each era's car, scoring and rules, and what a season changed for itself |
 | `/<series>/records`, `/compare`, `/news` | All-time and single-season tables; two drivers or two constructors side by side; the stories, by paper |
 | `/timeline`, `/glossary`, `/search.json` | Every season of both series by year; what the words mean; the search box's index |
 | `/workshop`, `/workshop/seasons` | The Workshop's overview and every season with the ways into it |
-| `/drivers`, `/franchises`, `/circuits`, `/staff`, `/manufacturers`, `/championships`, `/contracts`, `/loans`, `/news`, `/channels` | Workshop lists, each with its `/<id>/edit` form |
+| `/drivers`, `/franchises`, `/circuits`, `/staff`, `/manufacturers`, `/workshop/championships`, `/contracts`, `/loans`, `/news`, `/channels` | Race control's lists, each with its `/<id>/edit` form |
 | `/<series>/season<n>/manage`, `/results`, `/end`, `/carry` | The season desk and its three tools |
 | `/bulk`, `/health`, `/health/records`, `/settings`, `/export` | Bulk grids, Data health, your own records, Settings, Export |
 

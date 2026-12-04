@@ -1,7 +1,8 @@
 /* Forza World - the little the pages need a script for: the search box,
    the day/night switch, two keys for stepping through seasons and rounds,
-   and the car pictures repainted in their series' colour. Every page reads
-   without it. */
+   the car pictures repainted in their series' colour, a season's overview
+   opened from the timeline, a constructor's names opened in place, and the
+   leagues dragged into order. Every page reads without it. */
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -296,6 +297,103 @@
     img.addEventListener("load", function () { paintCar(img); }, { once: true });
     img.addEventListener("error", function () { img.classList.add("painted"); }, { once: true });
   });
+
+  /* ---- a championship's timeline: a season's block opens its overview ----
+     Without the script the block is a link to the season. */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("a[data-ov]");
+    if (!b || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    var panel = document.getElementById(b.dataset.ov);
+    if (!panel) return;
+    e.preventDefault();
+    var opening = panel.hidden;
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-ov][aria-expanded="true"]'), function (x) {
+      x.setAttribute("aria-expanded", "false");
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".ov:not([hidden])"), function (p) { p.hidden = true; });
+    if (opening) { panel.hidden = false; b.setAttribute("aria-expanded", "true"); }
+  });
+
+  /* ---- a constructor's other names: grouped beneath it, opened in place ---- */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("button[data-names]");
+    if (!b) return;
+    var open = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+    Array.prototype.forEach.call(document.querySelectorAll('tr[data-of="' + b.dataset.names + '"]'), function (tr) {
+      tr.classList.toggle("open", open);
+    });
+  });
+
+  /* ---- the five leagues: drag a championship to another league, or
+     within one to order the cards (1.6's, restored for 3.0). Every column
+     is sent, so the league and the order are written together. ---- */
+  var ladder = document.getElementById("ladder");
+  if (ladder) {
+    var said = document.getElementById("ladder-said"), held = null;
+    var say = function (text) { if (said) said.textContent = text; };
+    var columns = function () {
+      var out = {};
+      Array.prototype.forEach.call(ladder.querySelectorAll(".rung"), function (rung) {
+        out[rung.dataset.tier] = Array.prototype.map.call(rung.querySelectorAll(".lp"), function (p) { return p.dataset.id; });
+      });
+      return out;
+    };
+    var save = function () {
+      var body = columns();
+      fetch(ladder.dataset.endpoint, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ columns: body })
+      }).then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function () {
+          // The card of a championship that moved says its new league.
+          Array.prototype.forEach.call(ladder.querySelectorAll(".rung"), function (rung) {
+            var name = rung.querySelector("h3").textContent;
+            body[rung.dataset.tier].forEach(function (id) {
+              var lg = document.querySelector('.cc[data-id="' + id + '"] [data-league]');
+              if (lg) lg.textContent = name;
+            });
+          });
+          say("Saved. The leagues and their order are as you see them.");
+        })
+        .catch(function () {
+          say("The change could not be saved. The page will reload to show the leagues as they are stored.");
+          setTimeout(function () { location.reload(); }, 1800);
+        });
+    };
+    Array.prototype.forEach.call(ladder.querySelectorAll(".lp"), function (p) {
+      p.addEventListener("click", function (e) {      // a drag must not also open the page
+        if (p.classList.contains("moved")) { e.preventDefault(); p.classList.remove("moved"); }
+      });
+      p.addEventListener("dragstart", function (e) {
+        held = p; p.classList.add("dragging");
+        e.dataTransfer.effectAllowed = "move";
+        try { e.dataTransfer.setData("text/plain", p.dataset.id); } catch (err) { /* old browsers */ }
+      });
+      p.addEventListener("dragend", function () {
+        if (held) { held.classList.remove("dragging"); held.classList.add("moved"); }
+        Array.prototype.forEach.call(ladder.querySelectorAll(".rung"), function (r) { r.classList.remove("over"); });
+        held = null;
+      });
+    });
+    Array.prototype.forEach.call(ladder.querySelectorAll(".rung"), function (rung) {
+      var list = rung.querySelector(".rung-body"), empty = rung.querySelector(".rung-empty");
+      rung.addEventListener("dragenter", function (e) { if (held) { e.preventDefault(); rung.classList.add("over"); } });
+      rung.addEventListener("dragleave", function (e) { if (!rung.contains(e.relatedTarget)) rung.classList.remove("over"); });
+      rung.addEventListener("dragover", function (e) {
+        if (!held) return;
+        e.preventDefault(); e.dataTransfer.dropEffect = "move";
+        var after = null, pills = list.querySelectorAll(".lp");
+        for (var i = 0; i < pills.length; i++) {
+          if (pills[i] === held) continue;
+          var r = pills[i].getBoundingClientRect();
+          if (e.clientY < r.top + r.height / 2) { after = pills[i]; break; }
+        }
+        list.insertBefore(held, after || empty);
+      });
+      rung.addEventListener("drop", function (e) { e.preventDefault(); rung.classList.remove("over"); save(); });
+    });
+  }
 
   /* ---- keys: "/" finds, the arrows step to the season or round beside ---- */
   document.addEventListener("keydown", function (e) {

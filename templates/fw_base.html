@@ -1,7 +1,7 @@
 {% if false %}{% block tabname %}{% endblock %}{% endif %}
 {%- set tab = tab if tab is defined and tab else self.tabname()|trim -%}
 {%- set door = DOOR_OF.get(tab, '') -%}
-{%- set here = series if series is defined and series else None -%}
+{%- set at_series = series if series is defined and series else None -%}
 <!doctype html>
 <html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
 <head>
@@ -21,7 +21,7 @@
 })();
 </script>
 </head>
-<body{% if here %} style="--series: {{ here.colour }}; --series-ink: {{ here.ink }}"{% endif %}>
+<body{% if at_series %} style="--series: {{ at_series.colour }}; --series-ink: {{ at_series.ink }}"{% endif %}>
 <a class="skip" href="#main">Skip to the page</a>
 
 {# The frame of 3.0 (PLAN.md section 3): the mark, the six reading doors,
@@ -31,11 +31,11 @@
     <a class="mark" href="{{ url_for('fw.home') }}" aria-label="Forza World, home"><img src="{{ url_for('static', filename='fw/icon.svg') }}" alt="" width="26" height="26"><span>Forza World</span></a>
     <nav class="doors" aria-label="Forza World">
       {% for key, label in DOORS %}
-      <a class="door{% if door == key %} on{% endif %}" href="{{ door_href(key, here) }}"{% if door == key %} aria-current="true"{% endif %}>{{ label }}</a>
+      <a class="door{% if door == key %} on{% endif %}" href="{{ door_href(key, at_series) }}"{% if door == key %} aria-current="true"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
     <div class="find" role="search">
-      <label class="vh" for="find">Find a driver, a person, a team, a manufacturer, a circuit, a season or a paper</label>
+      <label class="vh" for="find">Find a championship, a driver, a person, a team, a manufacturer, a circuit, a season or a paper</label>
       <input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="Find anything"
              data-src="{{ url_for('fw.search_json') }}" aria-controls="find-list" aria-expanded="false">
       <kbd class="find-key" aria-hidden="true">/</kbd>
@@ -54,16 +54,16 @@
   <div class="lane-in">
     <a class="lane-a{% if tab == 'championships' %} on{% endif %}" href="{{ url_for('fw.championships') }}"{% if tab == 'championships' %} aria-current="page"{% endif %}>All championships</a>
     {% for s in all_series %}
-    {% set on = here and here.id == s.id %}
+    {% set on = at_series and at_series.id == s.id %}
     <a class="lane-a lane-s{% if on %} on{% endif %}" style="--c: {{ s.colour }}" href="{{ url_for('fw.series', slug=s.slug) }}"{% if on and tab == 'overview' %} aria-current="page"{% endif %}><i class="dotc" aria-hidden="true"></i>{{ s.name }}</a>
     {% endfor %}
-    {% if here %}
+    {% if at_series %}
     <div class="lane-seasons">
       <span class="lane-label" id="lane-seasons">Season</span>
       <ol aria-labelledby="lane-seasons">
-        {% for s in here.seasons %}
+        {% for s in at_series.seasons %}
         <li><a class="sn{% if se is defined and se.id == s.id %} on{% endif %}{% if not s.done %} open{% endif %}"
-               href="{{ url_for('fw.season', slug=here.slug, n=s.n) }}"
+               href="{{ url_for('fw.season', slug=at_series.slug, n=s.n) }}"
                title="Season {{ s.n }}{% if s.year %}, {{ s.year }}{% endif %}{% if not s.done %} (running){% endif %}"
                {% if se is defined and se.id == s.id %}aria-current="page"{% endif %}>{{ s.n }}</a></li>
         {% endfor %}
@@ -76,24 +76,24 @@
 {% set part = sub if (sub is defined and sub) else tab %}
 <nav class="lane" aria-label="{{ dict(DOORS)[door] }}">
   <div class="lane-in">
-    {% if door == 'paddock' and here %}
+    {% if door == 'paddock' and at_series %}
     {% for key, text, endpoint in (('drivers', 'Drivers', 'fw.drivers'), ('staff', 'Staff', 'fw.staff'),
                                    ('constructors', 'Constructors', 'fw.constructors'),
                                    ('engines', 'Manufacturers', 'fw.engines'), ('circuits', 'Circuits', 'fw.circuits')) %}
-    <a class="lane-a{% if part == key %} on{% endif %}" href="{{ url_for(endpoint, slug=here.slug) }}">{{ text }}</a>
+    <a class="lane-a{% if part == key %} on{% endif %}" href="{{ url_for(endpoint, slug=at_series.slug) }}">{{ text }}</a>
     {% endfor %}
-    {% elif door == 'hall' and here %}
-    <a class="lane-a{% if part == 'records' %} on{% endif %}" href="{{ url_for('fw.records', slug=here.slug) }}">Records</a>
-    <a class="lane-a{% if part == 'compare' %} on{% endif %}" href="{{ url_for('fw.compare', slug=here.slug) }}">Compare</a>
-    {% elif door == 'newsroom' and here %}
-    <a class="lane-a on" href="{{ url_for('fw.news', slug=here.slug) }}">Posts</a>
+    {% elif door == 'hall' and at_series %}
+    <a class="lane-a{% if part == 'records' %} on{% endif %}" href="{{ url_for('fw.records', slug=at_series.slug) }}">Records</a>
+    <a class="lane-a{% if part == 'compare' %} on{% endif %}" href="{{ url_for('fw.compare', slug=at_series.slug) }}">Compare</a>
+    {% elif door == 'newsroom' and at_series %}
+    <a class="lane-a on" href="{{ url_for('fw.news', slug=at_series.slug) }}">Posts</a>
     {% endif %}
     {# The switch. On a page of one series it changes the series; with
        every series on the page (the timeline) it narrows them, and "All" is
        one of the choices. #}
-    {% set pick = here.slug if here else series_pick() %}
+    {% set pick = at_series.slug if at_series else series_pick() %}
     <div class="switch seg" role="group" aria-label="Series">
-      {% if not here %}<a class="{% if pick == 'all' %}on{% endif %}" href="{{ switch_href('all') }}"{% if pick == 'all' %} aria-current="true"{% endif %}>All</a>{% endif %}
+      {% if not at_series %}<a class="{% if pick == 'all' %}on{% endif %}" href="{{ switch_href('all') }}"{% if pick == 'all' %} aria-current="true"{% endif %}>All</a>{% endif %}
       {% for s in all_series %}
       <a class="{% if pick == s.slug %}on{% endif %}" style="--c: {{ s.colour }}" href="{{ switch_href(s.slug) }}"{% if pick == s.slug %} aria-current="true"{% endif %}><i class="dotc" aria-hidden="true"></i>{{ s.name }}</a>
       {% endfor %}

@@ -22,11 +22,10 @@
      - One family, Archivo, used by width: wide and upright for headings,
        narrow for table heads, normal for reading. Digits are tabular
        everywhere.
-     - Italics are for the wordmark, and for the digits of the slanted
-       number plate and series badge. Two 2.0 uses wait on a stage: the
-       series tab in the bar (the frame, stage 1), and an italic name for
-       a driver or team that no longer races (a question for Sam).
-       TestTheLookOf3 holds the list.
+     - Italics are for the wordmark (the mark in the bar, the word on
+       Home), and for the digits of the slanted number plate and series
+       badge. One 2.0 use waits on Sam: an italic name for a driver or team
+       that no longer races. TestTheLookOf3 holds the list.
      - The slant is for number plates and championship badges.
      - Every colour and size below the root is a token.
      - Motion: only what answers the hand, 120 ms, and none when the
@@ -168,13 +167,6 @@ h3 { font-weight: 700; font-size: 15px; line-height: 1.3; }
 .mast-in { max-width: var(--page); margin: 0 auto; padding: 0 var(--s5); height: 56px; display: flex; align-items: stretch; gap: var(--s5); }
 .mark { align-self: center; font-weight: 900; font-style: italic; font-stretch: var(--wide); font-size: 19px; letter-spacing: .01em; text-transform: uppercase; white-space: nowrap; }
 .mark:hover { text-decoration: none; }
-.books { display: flex; align-items: stretch; gap: 2px; }
-.book { display: flex; align-items: center; padding: 0 var(--s5); font-weight: 750; font-style: italic; font-stretch: 112%; font-size: 16px; color: var(--mast-ink-2); white-space: nowrap; position: relative; isolation: isolate; }
-.book::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg); background: transparent; transition: background-color var(--fast); }
-.book:hover { text-decoration: none; color: var(--mast-ink); }
-.book:hover::before { background: var(--mast-field); }
-.book.on { color: var(--i); }
-.book.on::before { background: var(--c); }
 .find { margin-left: auto; align-self: center; position: relative; width: min(340px, 30vw); }
 .find input { width: 100%; height: 34px; border: 1px solid transparent; border-radius: 17px; background: var(--mast-field); color: var(--mast-ink); padding: 0 34px 0 14px; font-size: 14px; }
 .find input::placeholder { color: var(--mast-ink-2); opacity: 1; }
@@ -408,9 +400,6 @@ h1.gone { font-weight: 600; }
 .key .rc + .rc { margin-left: -6px; }
 
 /* ------------------------------------------------- pieces added 2026-12-01 */
-.book-all { font-weight: 650; font-style: normal; font-stretch: 100%; font-size: 14.5px; }
-.book-all.on { color: var(--mast-ink); box-shadow: inset 0 -3px 0 var(--mast-ink); }
-.book-all.on::before { background: transparent; }
 .tool.on { background: var(--mast-ink); color: var(--mast); }
 .seg.sub { align-self: start; justify-self: start; }
 .differs { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--warn); color: var(--warn-ink); font-weight: 800; font-size: 12px; cursor: help; vertical-align: 1px; }
@@ -523,8 +512,8 @@ dialog.ask .acts { justify-content: flex-end; display: flex; }
 @media (max-width: 760px) {
   .wrap { padding: var(--s4) var(--s3) var(--s6); }
   .mast-in { height: auto; flex-wrap: wrap; padding: var(--s2) var(--s3); gap: var(--s2) var(--s3); }
-  .books { order: 3; width: 100%; height: 40px; }
-  .book { padding: 0 var(--s4); }
+  .doors { order: 3; width: 100%; height: 40px; overflow-x: auto; }
+  .door { padding: 0 var(--s3); }
   .find { flex: 1; width: auto; }
   .lane-in { padding: 0 var(--s3); column-gap: var(--s4); }
   h1 { font-size: 30px; }
@@ -619,3 +608,219 @@ textarea.in { font-family: inherit; line-height: 1.5; }
 .bar { display: block; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--ink); border-radius: 3px; }
 p.acts { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+
+/* ===================================================== 3.0, stage 1: the front
+   The frame (PLAN.md 3), Home (4.1), Championships (4.2) and a
+   championship (4.3). */
+
+/* the bar: the mark, six doors, search, Day and Night, Race control */
+.mast-in { gap: var(--s4); }
+.mark { display: flex; align-items: center; gap: 10px; }
+.mark img { display: block; flex: none; }
+.doors { display: flex; align-items: stretch; gap: 2px; }
+.door { display: flex; align-items: center; padding: 0 var(--s3); font-weight: 650; font-stretch: 104%; font-size: 14.5px; color: var(--mast-ink-2); white-space: nowrap; box-shadow: inset 0 -3px 0 transparent; }
+.door:hover { color: var(--mast-ink); text-decoration: none; box-shadow: inset 0 -3px 0 var(--mast-field); }
+.door.on { color: var(--mast-ink); box-shadow: inset 0 -3px 0 var(--mast-ink); }
+.find { flex: 0 1 300px; min-width: 150px; width: auto; }
+.tool.race { background: var(--mast-ink); border-color: var(--mast-ink); color: var(--mast); }
+.tool.race:hover { background: transparent; color: var(--mast-ink); }
+.tool.race.on { box-shadow: 0 0 0 2px var(--mast), 0 0 0 3.5px var(--mast-ink); }
+@media (max-width: 1240px) { .mark span { display: none; } }
+
+/* the second row: a championship's own dot, and the series switch */
+.dotc { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px var(--edge); margin-right: 8px; flex: none; }
+.lane-a.lane-s.on { box-shadow: inset 0 -3px 0 var(--c); }
+.switch { margin-left: auto; align-self: center; }
+.switch a { display: inline-flex; align-items: center; }
+
+/* the empty cell: a dot, never a blank and never a dash */
+.nil { display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: var(--ink-3); opacity: .6; vertical-align: middle; }
+.hg td > .nil { display: block; margin: 0 auto; }
+
+/* figures: a number over its name */
+.figs { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); }
+.figs div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.figs dt { color: var(--ink-2); font-size: 14px; font-weight: 600; }
+.figs dd { font-weight: 800; font-stretch: 112%; font-size: 30px; line-height: 1.05; }
+.figs-hero dd { font-size: 40px; }
+.figs-panel { padding: var(--s4) var(--s5); }
+
+/* Home */
+.hero { display: grid; gap: var(--s5); margin: var(--s2) 0 var(--s6); }
+.wordmark { font-weight: 900; font-style: italic; font-stretch: var(--wide); font-size: clamp(44px, 6.4vw, 92px); line-height: .92; text-transform: uppercase; letter-spacing: -.005em; }
+
+/* a championship as a card */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--s5); margin-bottom: var(--s5); }
+.cc { background: var(--surface); border-radius: var(--r-panel); overflow: hidden; display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.cc-pic { display: block; }
+.cc-pic .car { border-radius: 0; }
+.cc-body { padding: var(--s4) var(--s5) var(--s5); display: grid; gap: var(--s3); align-content: start; }
+.cc-league { display: flex; align-items: center; font-size: 13.5px; font-weight: 650; color: var(--ink-2); }
+.cc h2 { font-size: 30px; font-weight: 800; font-stretch: var(--wide); line-height: 1.04; }
+.cc h2 a:hover { text-decoration: none; }
+.cc-run { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s3); font-size: 14px; }
+.cc-desc { color: var(--ink-2); font-size: 14.5px; max-width: 62ch; text-wrap: pretty; }
+.cc .enter { justify-self: start; margin-top: var(--s1); }
+.cc-new { display: grid; place-content: center; justify-items: center; gap: var(--s2); min-height: 300px; padding: var(--s5); background: transparent; border: 2px dashed var(--field-line); text-align: center; color: var(--ink-2); grid-template-rows: none; }
+.cc-new:hover { text-decoration: none; border-color: var(--ink); color: var(--ink); }
+.cc-plus { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 30px; line-height: 1; }
+.cc-new-l { font-weight: 750; font-size: 18px; color: var(--ink); }
+
+/* the reigning champions */
+.reign { display: grid; gap: var(--s2); padding: var(--s3) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.reign > div { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: var(--s3); align-items: center; min-height: 32px; }
+.reign dt { color: var(--ink-3); font-size: 13px; }
+.reign dd { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.reign dd .np { min-width: 0; }
+.reign dd .who { overflow: hidden; text-overflow: ellipsis; }
+.crown-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-pill); background: var(--gold); color: var(--gold-ink); font-weight: 750; font-size: 12.5px; }
+a.crown-tag:hover { text-decoration: none; box-shadow: inset 0 0 0 1.5px var(--gold-ink); }
+@media (max-width: 620px) { .reign > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* the timeline, slim (fw_m.strip) */
+.tls { display: grid; gap: 6px; }
+.tls-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--s3); align-items: center; }
+.tls-lab { font-size: 13px; color: var(--ink-3); font-weight: 600; }
+.tls-name { display: flex; align-items: center; min-width: 0; color: var(--ink); font-weight: 650; font-size: 14px; white-space: nowrap; }
+.tls-name span { overflow: hidden; text-overflow: ellipsis; }
+.tls-ys { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); font-size: 12px; font-weight: 600; color: var(--ink-3); text-align: center; }
+.tls-ys .now { color: var(--ink); font-weight: 800; }
+.tls-track { position: relative; height: 30px; border-radius: var(--r-cell); background: var(--surface-2); }
+.tls-one .tls-track { height: 36px; }
+.tls-now { position: absolute; top: -3px; bottom: -3px; border-radius: var(--r-cell); box-shadow: inset 0 0 0 1.5px var(--ink); pointer-events: none; z-index: 2; }
+.tls-b { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; padding: 0 6px; overflow: hidden; white-space: nowrap; border-radius: var(--r-cell); background: var(--e); color: var(--ei); box-shadow: inset 0 0 0 1px var(--edge), 0 0 0 1px var(--surface); font-size: 12.5px; font-weight: 650; }
+.tls-b span { overflow: hidden; text-overflow: ellipsis; }
+.tls-b b { font-weight: 750; font-stretch: 88%; }
+.tls-b:hover { text-decoration: none; box-shadow: inset 0 0 0 2px var(--ink); z-index: 1; }
+.tls-b.open::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.tls-b[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 2px var(--ink); z-index: 1; }
+.erakey { display: flex; flex-wrap: wrap; gap: 4px var(--s4); font-size: 13px; color: var(--ink-2); }
+.erakey li { display: inline-flex; align-items: center; gap: 6px; }
+.erakey i { width: 12px; height: 12px; border-radius: 3px; background: var(--e); box-shadow: inset 0 0 0 1px var(--edge); }
+@media (max-width: 760px) { .tls-row { grid-template-columns: 64px minmax(0, 1fr); } .tls-name span { display: none; } }
+
+/* a season's overview, opened from its block */
+.ov { margin-top: var(--s4); padding: var(--s4) var(--s5); border-radius: 14px; background: var(--surface-2); }
+.ov h4 { margin: 0 0 var(--s2); font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.ov-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-bottom: var(--s4); }
+.ov-head h3 { font-size: 19px; font-weight: 750; font-stretch: 106%; }
+.ov-head h3 .dim { font-weight: 600; font-size: 15px; }
+.ov-head .enter { margin-left: auto; height: 34px; }
+.ov-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5); align-items: start; }
+.ov .reign { border: 0; padding: 0; }
+.ov-top li { display: flex; align-items: center; gap: var(--s2); padding: 3px 0; }
+.ov-top li .dim { margin-left: auto; font-size: 13px; }
+.ov-top + .dim { margin-top: var(--s2); font-size: 13px; }
+.ov-posts { display: grid; gap: var(--s2); }
+.ov-posts li { display: grid; gap: 1px; padding-left: 10px; box-shadow: inset 3px 0 0 var(--p); font-size: 14px; }
+.ov-posts .dim { font-size: 12.5px; font-weight: 600; }
+@media (max-width: 1000px) { .ov-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* Coming up, and the figure tiles */
+.ups { display: grid; gap: var(--s4); }
+.up { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s4); align-items: center; }
+.up-map { display: grid; place-items: center; aspect-ratio: 320 / 150; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); overflow: hidden; }
+.up-map img { width: 100%; height: 100%; object-fit: contain; }
+.map-stand { width: 100%; height: auto; }
+.up-body { display: grid; gap: 4px; min-width: 0; }
+.up-where { display: flex; flex-wrap: wrap; align-items: center; font-size: 13.5px; color: var(--ink-2); }
+.up h3 { font-size: 20px; font-weight: 750; font-stretch: 106%; }
+.up-facts { display: flex; flex-wrap: wrap; gap: 4px var(--s3); font-size: 13.5px; color: var(--ink-2); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--s4); margin-bottom: var(--s5); }
+.tile { display: grid; gap: 2px; align-content: start; padding: var(--s4) var(--s5); border-radius: var(--r-panel); background: var(--surface); }
+.tile b { font-weight: 800; font-stretch: 112%; font-size: 32px; line-height: 1.05; }
+.tile span { font-weight: 650; color: var(--ink-2); }
+.tile small { font-size: 12.5px; color: var(--ink-3); }
+@media (max-width: 620px) { .up { grid-template-columns: 110px minmax(0, 1fr); } }
+
+/* the newsstand: each paper's cover, in its own colour */
+.stand { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--s4); }
+.cover { display: grid; grid-template-rows: auto auto auto 1fr auto; gap: var(--s2); padding-bottom: var(--s4); border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.cover-head { padding: var(--s3) var(--s4); background: var(--p); color: var(--pi); }
+.cover-head h3 { font-size: 22px; font-weight: 850; font-stretch: var(--wide); line-height: 1.05; }
+.cover-head p { font-size: 12.5px; opacity: .88; }
+.cover-when, .cover-lead, .cover-more, .cover-foot { padding: 0 var(--s4); }
+.cover-when { font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+.cover-lead { font-size: 17px; font-weight: 750; line-height: 1.3; text-wrap: pretty; }
+.cover-more { display: grid; align-content: start; gap: var(--s2); font-size: 13.5px; color: var(--ink-2); }
+.cover-more li { display: grid; gap: 2px; padding-top: var(--s2); border-top: 1px solid var(--line); }
+.cover-more .dim { font-size: 12px; }
+.cover-foot { align-self: end; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+
+/* Championships: the five leagues */
+.ladder { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s3); margin-top: var(--s4); }
+.rung { display: grid; grid-template-rows: auto 1fr; gap: var(--s3); padding: var(--s3); border-radius: 14px; background: var(--surface-2); }
+.rung-head { padding: var(--s1) var(--s1) 0; }
+.rung-head h3 { font-size: 16px; font-weight: 750; font-stretch: 106%; }
+.rung-rules { display: grid; gap: 2px; margin-top: var(--s2); font-size: 13px; }
+.rung-rules div { display: flex; justify-content: space-between; gap: var(--s2); }
+.rung-rules dt { color: var(--ink-3); }
+.rung-rules dd { font-weight: 700; text-align: right; }
+.rung-body { display: grid; gap: 6px; align-content: start; min-height: 60px; padding: 3px; border-radius: 12px; }
+.rung.over .rung-body { box-shadow: inset 0 0 0 2px var(--ink); }
+.lp { border-radius: 10px; background: var(--surface); box-shadow: inset 4px 0 0 var(--c), 0 0 0 1px var(--line); cursor: grab; }
+.lp a { display: flex; align-items: center; padding: 10px 12px 10px 16px; font-weight: 650; }
+.lp a:hover { text-decoration: none; }
+.lp.dragging { opacity: .45; }
+.rung-empty { padding: 12px; border: 1.5px dashed var(--field-line); border-radius: 10px; color: var(--ink-3); font-size: 13px; text-align: center; }
+.lp ~ .rung-empty { display: none; }
+#ladder-said:empty { display: none; }
+@media (max-width: 1100px) { .ladder { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
+
+/* a championship */
+.banner { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; margin-bottom: var(--s5); border-radius: var(--r-panel); background: var(--surface); overflow: hidden; }
+.banner-pic { order: 2; }
+.banner-pic .car { border-radius: 0; }
+.banner-text { display: grid; gap: var(--s3); padding: var(--s5) var(--s5) var(--s5) var(--s6); }
+.banner h1 { font-size: clamp(36px, 4.4vw, 60px); }
+.banner .edit-pill { position: absolute; top: var(--s4); right: var(--s4); margin: 0; z-index: 3; }
+@media (max-width: 900px) { .banner { grid-template-columns: minmax(0, 1fr); } .banner-pic { order: 0; } .banner-text { padding: var(--s4) var(--s5) var(--s5); } }
+.ribbon { margin-top: var(--s4); }
+.ribbon .void { display: grid; place-items: center; }
+.ribbon .hc b { min-width: 0; }
+
+/* the two history tables: figures, then every season across */
+.ht { min-width: 1180px; }
+.ht .hg-who { width: 228px; }
+.ht .fig { width: 50px; padding: 0 5px; text-align: right; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.ht thead .fig { white-space: normal; line-height: 1.12; font-stretch: var(--narrow); vertical-align: bottom; }
+.ht .fig-last { padding-right: var(--s3); box-shadow: inset -1px 0 0 var(--line); }
+.ht thead .fig-last { box-shadow: none; }
+.ht .fig.strong { font-weight: 800; }
+.ht.hd-d .fig { width: 58px; }
+.ht.hd-d .fig-w { width: 76px; }
+.ht .fig .nil { vertical-align: 3px; }
+.ht tbody th, .ht tbody td { padding-top: 2px; padding-bottom: 2px; border-bottom: 1px solid var(--line); }
+.ht tbody tr:not(.out) + tr.out > *,
+.ht tbody.grp:not(.out) + tbody.grp.out > tr:first-child > * { border-top: 2px solid var(--rule); }
+.ht tbody tr:hover > * { background: var(--surface-2); }
+.who-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.who-row .np, .who-row .hg-driver { flex: 1; min-width: 0; }
+.names { flex: none; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border: 1px solid var(--field-line); border-radius: 12px; background: var(--surface); color: var(--ink-2); font-size: 12px; font-weight: 700; cursor: pointer; }
+.names:hover { border-color: var(--ink); color: var(--ink); }
+.names[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.js .alias-row:not(.open) { display: none; }
+.alias-row th, .alias-row td { background: var(--surface-2); }
+.alias-row .hc { height: 24px; }
+.alias-name { display: flex; align-items: baseline; gap: 6px; padding-left: var(--s3); font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; }
+.alias-name .chip { align-self: center; }
+.alias-name .dim { font-size: 12.5px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+.xn { margin-left: 2px; font-size: 11.5px; font-weight: 600; color: var(--ink-3); }
+.key-out { display: inline-block; width: 30px; height: 0; border-top: 2px solid var(--rule); }
+details.held summary { display: flex; gap: var(--s2); align-items: baseline; white-space: nowrap; cursor: pointer; font-weight: 600; }
+details.held ul { display: grid; gap: 3px; margin-top: 6px; font-size: 13px; }
+details.held li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+details.held li.off a { text-decoration: line-through; }
+
+/* eras and rules */
+.era { padding: var(--s5) 0 var(--s2); border-top: 1px solid var(--line); }
+.era:first-of-type { margin-top: var(--s4); }
+.era-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-bottom: var(--s3); }
+.era-head h3 { font-size: 17px; font-weight: 750; font-stretch: 106%; display: flex; align-items: center; }
+.era-head .crumb { margin-left: auto; }
+.era-dot { display: inline-block; width: 12px; height: 12px; margin-right: 10px; border-radius: 3px; background: var(--e); box-shadow: inset 0 0 0 1px var(--edge); }
+.era .lede { margin-bottom: var(--s3); }
+.rulebook { margin: var(--s4) 0; }
+.cir td { white-space: nowrap; }
+.cir td:first-child { white-space: normal; min-width: 180px; }
+.cir td .sub { display: block; }

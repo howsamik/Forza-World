@@ -3284,8 +3284,8 @@ def set_championship_tiers():
     Every column is sent, not just the two that changed, so the order and
     the tier are written together and a stale page cannot half-apply. A
     championship that is not sent keeps its league and its place."""
-    data = request.get_json(silent=True) or {}
-    cols = data.get("columns") or {}
+    data = request.get_json(silent=True)
+    cols = data.get("columns", {}) if isinstance(data, dict) else None
     if not isinstance(cols, dict):
         return jsonify(ok=False, updated=0), 400
     db = get_flask_db()

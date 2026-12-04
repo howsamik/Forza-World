@@ -40,8 +40,15 @@ portrait cards (car photo or blueprint dissolving into the glass, logo on a
 frosted island, live pip, name, league, flavour text, Enter), and five league
 columns of frosted pills. Dragging a pill between columns changes the series'
 league level and so its payouts; dragging within a column orders it. — **Built**
+3.0 (stage 1): restored at `/championships` without the glass: a card per
+championship (its car in its colour, league, running state, description,
+reigning champions, Enter), a New championship card, and the five leagues
+as a plain ladder with class, licence points and prize.
 
-**Championship hub** (`/championships/<id>`) — name with the live pill, league,
+**Championship hub** (`/championships/<id>`; 3.0: `/championships/<slug>`,
+stage 1, with 2.0's champions' row and grouped names, each season's overview
+opened from its block, and the eras and rules on the page; the showcar list
+is left out, the picture takes its place) — name with the live pill, league,
 flavour text and the series' own counts; then a timeline with the eras washed
 under the season bars; a constructors table (crowns, super wins, wins, podiums
 with the medal breakdown, one-twos, double podiums) with a season-by-season
@@ -617,7 +624,9 @@ use the same columns. — **Built** 2026-09-18.
 
 Customisable dashboards: every view is an 8-column widget grid where widgets
 can be dragged, resized and removed, remembered per view. Optional top
-navigation. — **Built**
+navigation. — **Built** in 1.6; 3.0 leaves the layout editor out (`PLAN.md`
+4.1) and composes Home once: world figures, the championship cards, the slim
+timeline, coming up, running seasons, figure tiles, the newsstand.
 
 ---
 

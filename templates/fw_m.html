@@ -191,26 +191,26 @@
    own years, every season a block in its era's colour, and a click on a
    block opens that season's overview beneath (fw.js). #}
 {% macro strip(st, one=None) -%}
-<div class="strip{% if one %} strip-one{% endif %}" style="--n: {{ st.n }}">
-  <div class="strip-row strip-years" aria-hidden="true">
-    <span class="strip-lab">Year</span>
-    <div class="strip-ys">{% for y in st.years %}<span{% if loop.index0 == st.now %} class="now"{% endif %}>{{ y.label }}</span>{% endfor %}</div>
+<div class="tls{% if one %} tls-one{% endif %}" style="--n: {{ st.n }}">
+  <div class="tls-row tls-years" aria-hidden="true">
+    <span class="tls-lab">Year</span>
+    <div class="tls-ys">{% for y in st.years %}<span{% if loop.index0 == st.now %} class="now"{% endif %}>{{ y.label }}</span>{% endfor %}</div>
   </div>
   {% for lane in st.lanes %}
   {% set s = lane.series %}
-  <div class="strip-row">
-    <a class="strip-lab strip-name" href="{{ url_for('fw.series', slug=s.slug) }}">{{ sbadge(s) }}<span>{{ s.name }}</span></a>
-    <div class="strip-track">
-      {% if st.now_left is not none %}<i class="strip-now" style="left: {{ st.now_left }}%; width: {{ 100 / st.n }}%" title="The current year"></i>{% endif %}
+  <div class="tls-row">
+    <a class="tls-lab tls-name" href="{{ url_for('fw.series', slug=s.slug) }}">{{ sbadge(s) }}<span>{{ s.name }}</span></a>
+    <div class="tls-track">
+      {% if st.now_left is not none %}<i class="tls-now" style="left: {{ st.now_left }}%; width: {{ 100 / st.n }}%" title="The current year"></i>{% endif %}
       {% if one %}
       {% for b in lane.blocks %}{% set se = b.season %}
-      <a class="strip-b{% if not se.done %} open{% endif %}" style="left: {{ b.left }}%; width: {{ b.width }}%; --e: {{ b.colour }}; --ei: {{ b.ink }}"
+      <a class="tls-b{% if not se.done %} open{% endif %}" style="left: {{ b.left }}%; width: {{ b.width }}%; --e: {{ b.colour }}; --ei: {{ b.ink }}"
          href="{{ url_for('fw.season', slug=s.slug, n=se.n) }}" data-ov="ov-{{ se.id }}" aria-controls="ov-{{ se.id }}" aria-expanded="false"
          title="Season {{ se.n }}, {{ se.era }}{% if se.year %}, {{ se.year }}{% endif %}{% if not se.done %} (running){% endif %}"><b>{{ se.n }}</b></a>
       {% endfor %}
       {% else %}
       {% for r in lane.runs %}
-      <a class="strip-b" style="left: {{ r.left }}%; width: {{ r.width }}%; --e: {{ r.colour }}; --ei: {{ r.ink }}"
+      <a class="tls-b" style="left: {{ r.left }}%; width: {{ r.width }}%; --e: {{ r.colour }}; --ei: {{ r.ink }}"
          href="{{ url_for('fw.series', slug=s.slug) }}#timeline" title="{{ s.name }}, {{ r.name }}: season {{ r.first }}{% if r.last != r.first %} to {{ r.last }}{% endif %}"><span>{{ r.name }}</span></a>
       {% endfor %}
       {% endif %}

@@ -88,9 +88,9 @@
   <div class="tile"><b>{{ counts.circuits }}</b><span>Circuits</span></div>
   <div class="tile"><b>{{ counts.drivers }}</b><span>Drivers</span></div>
   <div class="tile"><b>{{ counts.constructors }}</b><span>Constructors</span></div>
-  <div class="tile"><b>{{ counts.manufacturers }}</b><span>Manufacturers</span></div>
   <div class="tile"><b>{{ counts.rounds_year }}</b><span>Races this year</span>{% if counts.year is not none %}<small>Year {{ counts.year }}</small>{% endif %}</div>
-  <div class="tile"><b>{{ counts.rounds }}</b><span>Rounds scheduled</span><small>{{ counts.races_run }} with a result{% if counts.rounds > counts.races_run %}, {{ counts.rounds - counts.races_run }} to run{% endif %}</small></div>
+  <div class="tile"><b>{{ counts.rounds }}</b><span>Rounds scheduled</span></div>
+  <div class="tile"><b>{{ counts.races_run }}</b><span>Rounds with a result</span><small>{% if counts.rounds > counts.races_run %}{{ counts.rounds - counts.races_run }} still to run{% else %}None left to run{% endif %}</small></div>
 </section>
 
 <section class="panel" aria-labelledby="h-news" data-part="newsstand">
@@ -110,11 +110,13 @@
         {% for n in p.stories[1:] %}<li>{{ n.description }}<span class="dim">{{ n.year or '' }}{% if n.champ %}{% if n.year %}, {% endif %}{{ n.champ }}{% if n.sn %} season {{ n.sn }}{% endif %}{% endif %}</span></li>{% endfor %}
       </ul>
       {% else %}
-      <p class="cover-lead dim">{{ p.remit or 'Nothing filed here yet.' }}</p>
-      <p class="dim">Nothing filed here yet.</p>
+      {% if p.remit %}<p class="cover-when">{{ p.remit }}</p>{% endif %}
+      <p class="cover-lead dim">Nothing filed here yet.</p>
       {% endif %}
       <p class="cover-foot">{{ m.plural(p.total, 'post') }}</p>
     </article>
+    {% else %}
+    <p class="empty">No paper yet. <a href="{{ url_for('list_channels') }}">Start one in Race control</a>.</p>
     {% endfor %}
   </div>
   <p class="note">Each paper's latest headlines, the newest year first.</p>

@@ -10,6 +10,7 @@ with the scoring or with the 1.6 pages. This module only gathers rows and
 shapes them for a template. It never imports app.py: the database comes
 through engine.get_flask_db(), the same connection the request already has.
 """
+import collections
 import os
 import re
 
@@ -921,6 +922,8 @@ def search_index(url_for):
     home = {s["id"]: s for s in series}
     raced = {}
     for s in series:
+        out.append({"k": "Championship", "n": s["name"], "s": s["league"],
+                    "u": url_for("fw.series", slug=s["slug"])})
         for se in s["seasons"]:
             out.append({"k": "Season", "n": "%s season %d" % (s["name"], se["n"]),
                         "s": se["year"] or "",
@@ -958,7 +961,7 @@ def search_index(url_for):
         for m in engines_view(s).values():
             if ("m", m["id"]) not in raced:
                 raced[("m", m["id"])] = s
-                out.append({"k": "Engine maker", "n": m["name"], "s": "",
+                out.append({"k": "Manufacturer", "n": m["name"], "s": "",
                             "u": url_for("fw.engine", slug=s["slug"], mid=m["id"])})
     for c in db().execute("""
             SELECT c.id, c.name, c.gp_tag,
@@ -970,6 +973,18 @@ def search_index(url_for):
         if s:
             out.append({"k": "Circuit", "n": c["name"], "s": c["gp_tag"] or "",
                         "u": url_for("fw.circuit", slug=s["slug"], cid=c["id"])})
+    # A paper opens on the news of the championship it writes about most,
+    # narrowed to itself, until the Newsroom (stage 5) gives it a page.
+    for p in db().execute("""
+            SELECT ch.id, ch.name, ch.tagline,
+                   (SELECT n.championship_id FROM news_log n WHERE n.channel_id = ch.id
+                     GROUP BY n.championship_id ORDER BY COUNT(*) DESC, n.championship_id
+                     LIMIT 1) AS cid
+            FROM news_channel ch"""):
+        s = home.get(p["cid"], first)
+        if s:
+            out.append({"k": "Paper", "n": p["name"], "s": p["tagline"] or "",
+                        "u": url_for("fw.news", slug=s["slug"], paper=p["id"])})
     return out
 
 
@@ -1482,7 +1497,6 @@ def world_counts():
     now = db().execute("SELECT id, year_number FROM year ORDER BY year_number DESC, id DESC LIMIT 1").fetchone()
     out.update({
         "constructors": out.pop("franchises"),
-        "manufacturers": q("SELECT COUNT(*) FROM manufacturer"),
         "rounds": q("SELECT COUNT(*) FROM race WHERE is_cancelled = 0"),
         "rounds_year": q("SELECT COUNT(*) FROM race r JOIN season s ON s.id = r.season_id "
                          "WHERE s.year_id = ? AND r.is_cancelled = 0", now["id"] if now else -1),
@@ -1558,9 +1572,21 @@ def timeline_strip(only=None):
     for lane in lanes:
         colours = lane.pop("colours")
         lane["runs"] = [dict(r, ink=ink_on(r["colour"]), **pos(r["a"], r["b"])) for r in lane["runs"]]
-        lane["blocks"] = [dict(pos(a, b), season=se, colour=colours.get(se["era_id"], NO_COLOUR),
-                               ink=ink_on(colours.get(se["era_id"], NO_COLOUR)))
-                          for se, (a, b) in lane.pop("placed")]
+        # Seasons that share the same stretch of time (no quarters stored,
+        # two in one year) share its width, in their order, rather than
+        # lying on top of each other.
+        placed = lane.pop("placed")
+        same = collections.Counter(sp for _se, sp in placed)
+        seen = collections.Counter()
+        blocks = []
+        for se, (a, b) in placed:
+            k, i = same[(a, b)], seen[(a, b)]
+            seen[(a, b)] += 1
+            part = (b - a) / k
+            blocks.append(dict(pos(a + i * part, a + (i + 1) * part), season=se,
+                               colour=colours.get(se["era_id"], NO_COLOUR),
+                               ink=ink_on(colours.get(se["era_id"], NO_COLOUR))))
+        lane["blocks"] = blocks
     now = len(years) - 1 - first
     return {"years": [dict(y, label=core.year_label(y["yn"]) if core else y["yn"]) for y in shown],
             "lanes": lanes, "now": now if 0 <= now < n else None,
@@ -1667,7 +1693,6 @@ def championship_view(series, sort="grid"):
     laps, retirements) and 2.0's titles, wins, podiums and starts from the
     grids above. 1.6's order by default: who is on the grid now, as they
     finished the last season; then the rest, the latest to leave first."""
-    import collections
     seasons = series["seasons"]
     sids = [se["id"] for se in seasons]
     by_sid = {se["id"]: se for se in seasons}
