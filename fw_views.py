@@ -223,7 +223,7 @@ def series(slug):
                            card=data.champ_card(s), roll=data.roll_of_honour(s),
                            v=data.championship_view(s, sort), strip=data.timeline_strip(s),
                            overviews=data.season_overviews(s), eras=data.eras_view(s),
-                           era_colours=data.era_colours(s))
+                           era_colours=data.era_colours(s), leaders=data.leaders(s, 5))
 
 
 @bp.route("/<slug>/")

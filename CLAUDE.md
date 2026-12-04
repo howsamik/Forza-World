@@ -32,20 +32,18 @@ data as that, not as test rows.
 - `fw_views.py`, `fw_work.py` — the blueprint `fw`: the reading pages at the
   root, and the Workshop's own two pages. `fw_data.py` gathers what they show,
   from `engine.py`; it never imports `app.py`.
-- `engine.py` — the scoring code: rules lookup, points schemes, standings with
-  countback, constructor ranks, titles, the super-win rule, licence points,
-  the penalty ledger and bans, and the rebuilds of every total derived from
-  results. Moved out of `app.py` unchanged on 2026-11-16. `app.py` imports
-  its names and hands it the database connection with `engine.bind()`; a
-  script or test that wants it imports `app` first. New scoring code goes
-  here, not in `app.py`. Its last section, "Recorded figures", reads the
-  user's own records (`docs/standings.md`).
+- `engine.py` — the scoring code: rules lookup, points schemes, standings with countback,
+  constructor ranks, titles, the super-win rule, licence points, the penalty ledger and bans, and
+  the rebuilds of every total derived from results. Moved out of `app.py` unchanged on 2026-11-16.
+  `app.py` imports its names and hands it the database connection with `engine.bind()`; a script or
+  test that wants it imports `app` first. New scoring code goes here, not in `app.py`. Its last
+  section, "Recorded figures", reads the user's own records (`docs/standings.md`).
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
 - `templates/` — 66 Jinja2 templates, all `fw_*.html`. Reading pages extend
   `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
   in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 612 tests: standings, titles, forms,
+- `test_rules.py` — the unittest suite, 613 tests: standings, titles, forms,
   the handlers, and the three whole-app checks below. `docs/tests-removed-2.0.md`
   lists the 1.6 tests that went with the pages they described.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
@@ -235,6 +233,8 @@ Each topic file records why. When a rule in one stops being true, correct it the
 
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
+
+**2026-12-04, the user, on stage 1:** 1.6's extra figures stay on a championship's tables; 2.0's champions and leaders tables stay, full in the Hall of fame and smaller on a championship; retired names are grey and upright, never italic; a league move keeps 1.6's licence behaviour, marked for a rethink (`PLAN.md` section 11, `docs/licence.md`).
 
 **2026-12-04, the user:** 2.0 judged a downgrade from 1.6; **Forza World 3.0**
 is planned in `PLAN.md` and agreed: world first with a series switch, seven

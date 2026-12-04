@@ -30,7 +30,7 @@
 {%- endmacro %}
 
 {# A team's name on its own colours, the way a row of the old spreadsheet
-   wore them. Grey and upright when the team no longer races. #}
+   wore them. Grey when the team no longer races (Sam, 2026-12-04). #}
 {% macro nameplate(te, name, href, gone=False, code=None) -%}
 <a class="np{% if gone %} gone{% endif %}" href="{{ href }}"
    style="--c:{{ te.cp if te else '#8a929c' }};--i:{{ te.ink if te else '#000000' }};--s:{{ (te.cs or te.cp) if te else '#8a929c' }};--a:{{ (te.ca or te.cs or te.cp) if te else '#8a929c' }}">{% if code %}{{ flag(code, 15) }}{% endif %}<span>{{ name }}</span></a>

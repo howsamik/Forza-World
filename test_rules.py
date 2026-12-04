@@ -4353,8 +4353,8 @@ class TestTheLookOf3(SeasonEntryWorld):
 
     def test_italics_only_where_the_plan_keeps_them(self):
         """Headings are wide and upright; italics stay in the wordmark (the
-        mark in the bar, the word on Home) and the slanted plates. A name
-        that no longer races is upright and grey (Sam, 2026-12-04)."""
+        mark in the bar, the word on Home) and the slanted plates. A driver
+        or team that no longer races is grey and upright (Sam, 2026-12-04)."""
         here = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(here, "static", "fw", "fw.css"), encoding="utf-8") as f:
             italic = self._italic(f.read())
@@ -4443,7 +4443,7 @@ class TestTheFront(SeasonEntryWorld):
     HOME = ("wordmark", "cards", "timeline", "coming-up", "running", "tiles", "newsstand")
     CHAMPIONSHIPS = ("title", "cards", "new", "leagues")
     CHAMPIONSHIP = ("banner", "figures", "champions", "timeline", "constructors", "drivers",
-                    "circuits", "records", "eras")
+                    "circuits", "records", "leaders", "eras")
 
     @staticmethod
     def _missing(html, parts):
@@ -4597,6 +4597,21 @@ class TestTheFront(SeasonEntryWorld):
         self.assertIn('class="nil"', cons, "a dot where a constructor did not enter")
         self.assertIn('href="/formula-x/records">Hall of fame</a>', html)
         self.assertIn("GEN 1", html[html.index('data-part="eras"'):])
+
+    def test_a_championship_keeps_2_0_s_champions_and_leaders_smaller(self):
+        """Sam, 2026-12-04: 2.0's champions table (with the margin) and its
+        two leaders tables stay, as a smaller element; the full ones belong
+        to the Hall of fame."""
+        html = self._html("/championships/formula-x")
+        part = html[html.index('data-part="leaders"'):html.index('data-part="eras"')]
+        for title in ("Every champion", "Most wins", "Most successful constructors"):
+            self.assertIn(">%s</h2>" % title, part)
+        self.assertIn(">Won by</th>", part)
+        rows = re.findall(r'<td class="pos"><a href="/formula-x/season/(\d+)">', part)
+        self.assertEqual(rows, ["5", "2", "1"], "newest season first")
+        self.assertIn("Running, no round run yet.", part, "season 5 has a round and no result")
+        self.assertIn('href="/paddock/drivers/1">Ada</a>', part, "Ada, the only winner, leads the wins")
+        self.assertNotIn('class="more-rows"', part, "three seasons need no second list")
 
     def test_every_season_block_opens_its_overview(self):
         html = self._html("/championships/formula-x")

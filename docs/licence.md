@@ -17,6 +17,17 @@ rules, which is what the user's own ruleset says ("S2 Class Racing / Pro
 League"). Formula X also carries it, set to `X`, which its level gives
 anyway; it changes nothing until Formula X moves league.
 
+**A league move recounts nothing at once, and everything at the next
+recount** (stage 1 of 3.0, 2026-12-04). Dragging a championship to another
+league on `/championships`, like the championship form, writes only `tier`.
+`recompute_slp()` reads the class from the championship as it stands, so
+after any saved result, a season's end or a re-open, every finished season
+of a championship without `slp_rules_preset` is priced at its new class,
+past seasons included (on a copy: clearing Formula X's preset and moving it
+to league 2 changed 43 of 79 totals). Formula X and Formula S both carry a
+preset, so for them a move changes nothing. The user kept 1.6's behaviour
+and marked it as possibly needing a rethink (`PLAN.md` section 11).
+
 There is now exactly ONE source of Super Licence points. `process_season_end`
 used to award `tier{n}_champion_points` — 100, 80, 60, 40, 20 — and ADD it
 to `driver.total_slp`, which was a second ladder on a different scale that
