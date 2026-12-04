@@ -244,6 +244,11 @@ colour along a driver's row is a change of team.
   while the money rules are on.
 - **`TestThePaddock` names every planned part** (`data-part`) of each list and
   page, also on a page with nothing recorded.
+- **The page walk opens a list's settings one at a time** (`checks/pages.py`,
+  `mixed`): an order, a flag, a tile or a view, never a mix of two. Every mix
+  on the real data was more pages than the walk's limit, and
+  `check.py --real --all` never ended; it now opens all 6,968 in about three
+  minutes.
 
 ### Rulings made while building stage 2
 

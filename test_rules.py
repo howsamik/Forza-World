@@ -5986,6 +5986,23 @@ class TestEveryPageAnswers(FullWorld):
             self.assertTrue(url in opened, url + " was never opened")
         self.assertGreater(len(pages), 60)
 
+    def test_the_walk_opens_a_lists_settings_one_at_a_time(self):
+        """Every mix of a list's order, flags and tiles is more pages than the
+        walk's limit on the real data; each setting is opened on its own."""
+        pages, _problems = page_checks.walk(ifma_app.app, self.client)
+        lists = [u for u in pages if u.startswith("/paddock/")]
+        for setting in ("sort=", "only=", "view="):     # the small world has no flags
+            self.assertTrue(any(setting in u for u in lists), setting + " never opened")
+        self.assertEqual([u for u in pages if page_checks.mixed(u)], [])
+        # Seen failing on purpose: without the rule, the walk follows the mixes.
+        keep = page_checks.VIEWS
+        page_checks.VIEWS = ()
+        try:
+            pages, _problems = page_checks.walk(ifma_app.app, self.client)
+        finally:
+            page_checks.VIEWS = keep
+        self.assertTrue([u for u in pages if page_checks.mixed(u)])
+
     def test_the_walk_reports_a_page_that_crashes(self):
         """A guard that has not been seen working is not a guard."""
         def _boom():

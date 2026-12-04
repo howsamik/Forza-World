@@ -32,6 +32,10 @@ SKIP = re.compile(r"^/(uploads|fonts|static)/|^/export/(csv|database)\b|^/favico
 # Where a link came from, not where it goes. A page links to itself with
 # these set to its own address, so following them unnormalised never ends.
 VOLATILE = ("back", "row", "shine")
+# A list's own settings: its order, a flag, a tile, a view (the Paddock).
+# Each is opened on its own; a mix of two is the same rows again, and every
+# mix of them on the real data is more pages than the walk's whole limit.
+VIEWS = ("sort", "nat", "only", "view")
 REDIRECTS = (301, 302, 303, 307, 308)
 
 # A POST form is "a save of what is on screen" when it goes to one of
@@ -121,6 +125,11 @@ def page_key(url):
     return parts.path + ("?" + urlencode(q) if q else "")
 
 
+def mixed(url):
+    """An address that mixes two or more of a list's settings."""
+    return sum(1 for k, _v in parse_qsl(urlsplit(url).query) if k in VIEWS) > 1
+
+
 def _endpoint(app, path, method="GET"):
     adapter = app.url_map.bind("localhost")
     try:
@@ -133,7 +142,8 @@ def _endpoint(app, path, method="GET"):
 
 def walk(app, client, per_endpoint=None, limit=20000, progress=None):
     """GET every page reachable from the dashboard, and every address
-    that takes no argument. GET only: nothing is posted.
+    that takes no argument. GET only: nothing is posted. A list's settings
+    are opened one at a time, not mixed (`mixed`).
 
     `per_endpoint` caps how many pages of one kind are opened (the 99th
     driver profile is the first one again, with other numbers in it).
@@ -173,7 +183,8 @@ def walk(app, client, per_endpoint=None, limit=20000, progress=None):
                     problems.append((url, "redirects off the app: " + target, source))
                     continue
                 local = parts.path + ("?" + parts.query if parts.query else "")
-                if local and not SKIP.search(local) and page_key(local) not in seen:
+                if local and not SKIP.search(local) and not mixed(local) \
+                        and page_key(local) not in seen:
                     seen.add(page_key(local))
                     queue.append((local, url))
                 continue
@@ -190,7 +201,7 @@ def walk(app, client, per_endpoint=None, limit=20000, progress=None):
                 if not href.startswith("/") or href.startswith("//"):
                     continue
                 href = href.split("#")[0]
-                if not href or SKIP.search(href) or page_key(href) in seen:
+                if not href or SKIP.search(href) or mixed(href) or page_key(href) in seen:
                     continue
                 seen.add(page_key(href))
                 queue.append((href, url))
