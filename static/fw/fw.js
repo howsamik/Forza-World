@@ -1,7 +1,8 @@
 /* Forza World - the little the pages need a script for: the search box,
    the day/night switch, two keys for stepping through seasons and rounds,
    the car pictures repainted in their series' colour, a season's overview
-   opened from the timeline, a constructor's names opened in place, and the
+   opened from the timeline, the timeline's two zooms, the handle of a
+   season's title fight, a constructor's names opened in place, and the
    leagues dragged into order. Every page reads without it. */
 (function () {
   "use strict";
@@ -312,6 +313,41 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll(".ov:not([hidden])"), function (p) { p.hidden = true; });
     if (opening) { panel.hidden = false; b.setAttribute("aria-expanded", "true"); }
+  });
+
+  /* ---- a season's title fight: the handle picks a round, and the tables
+     beside the chart become the ones of that round (PLAN.md 4.4, item 3).
+     Without the script the final table shows and the handle is hidden. ---- */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-fight]"), function (fight) {
+    var input = fight.querySelector(".fight-handle");
+    if (!input) return;
+    var xs = JSON.parse(fight.dataset.xs || "[]"), caps = JSON.parse(fight.dataset.caps || "[]");
+    var line = fight.querySelector(".fight-line");
+    var dots = Array.prototype.map.call(fight.querySelectorAll(".fight-dot"), function (d) {
+      return { el: d, ys: JSON.parse(d.dataset.ys || "[]") };
+    });
+    var bodies = fight.querySelectorAll("tbody[data-step]");
+    var cap = document.querySelector("[data-fight-cap]");
+    var shown = -1;
+    function show(k) {
+      if (k === shown || k < 0 || k >= xs.length) return;
+      shown = k;
+      if (line) line.style.left = xs[k] + "%";
+      dots.forEach(function (d) { d.el.style.left = xs[k] + "%"; d.el.style.top = d.ys[k] + "%"; });
+      Array.prototype.forEach.call(bodies, function (b) { b.hidden = +b.dataset.step !== k; });
+      var c = caps[k] || ["", ""];
+      if (cap) {
+        cap.textContent = c[0];
+        if (c[1]) {
+          var dim = document.createElement("span");
+          dim.className = "dim"; dim.textContent = ", " + c[1];
+          cap.appendChild(dim);
+        }
+      }
+      input.setAttribute("aria-valuetext", c[0] + (c[1] ? ", " + c[1] : ""));
+    }
+    input.addEventListener("input", function () { show(+input.value); });
+    show(+input.value);
   });
 
   /* ---- a constructor's other names: grouped beneath it, opened in place ---- */

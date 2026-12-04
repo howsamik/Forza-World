@@ -42,34 +42,7 @@
 <section class="panel" id="timeline" aria-labelledby="h-tl" data-part="timeline">
   <div class="panel-head"><h2 id="h-tl">Timeline</h2>{{ m.erakey(strip.lanes[0].legend if strip.lanes else []) }}</div>
   {{ m.strip(strip, one=series) }}
-  {% for se in seasons %}{% set o = overviews.get(se.id) %}{% set line = o.line if o else none %}
-  <div class="ov" id="ov-{{ se.id }}" hidden>
-    <div class="ov-head">
-      <h3>Season {{ se.n }}{% if se.year %} <span class="dim">{{ se.year }}</span>{% endif %}</h3>
-      <span class="dim">{{ se.era }}</span>
-      <span class="state{% if not se.done %} live{% endif %}">{% if se.done %}Finished{% else %}Running{% endif %}</span>
-      <a class="enter" href="{{ url_for('fw.season', slug=series.slug, n=se.n) }}">Open season {{ se.n }}</a>
-    </div>
-    <div class="ov-cols">
-      <dl class="reign">
-        <div><dt>Drivers' champion</dt><dd>{% if line and line.wdc %}{{ m.plate(line.wdc_te, line.no) }}{{ m.who(line.wdc, series.slug) }}{% if line.margin is not none %} <span class="dim">by {{ m.plural(line.margin, 'point') }}</span>{% endif %}{% else %}<span class="dim">{% if se.done %}Not decided{% else %}Not decided yet{% endif %}</span>{% endif %}</dd></div>
-        <div><dt>Constructors' champion</dt><dd>{% if line and line.wcc %}{{ m.nameplate(line.wcc, line.wcc.name, url_for('fw.constructor', slug=series.slug, fid=line.wcc.franchise_id)) }}{% else %}<span class="dim">{% if se.done %}Not decided{% else %}Not decided yet{% endif %}</span>{% endif %}</dd></div>
-        {% if line and line.crown %}<div><dt class="vh">Both titles</dt><dd><span class="crown-tag">Crown Championship</span></dd></div>{% endif %}
-      </dl>
-      <div>
-        <h4>Top three</h4>
-        {% if o and o.top %}<ol class="ov-top">{% for t in o.top %}<li>{{ m.medalpos(t.rank) }}{{ m.plate(t.te, t.no) }}{{ m.who(t.driver, series.slug) }}<span class="dim">{{ m.plural(t.points, 'point') }}</span></li>{% endfor %}</ol>
-        {% else %}<p class="dim">No round run yet.</p>{% endif %}
-        <p class="dim">{{ se.run }} of {{ m.plural(se.rounds, 'round') }} run</p>
-      </div>
-      <div>
-        <h4>In the news</h4>
-        {% if o and o.posts %}<ul class="ov-posts">{% for p in o.posts %}<li style="--p: {{ p.paper_colour }}"><span class="dim">{{ p.paper or 'No paper' }}</span>{{ p.description }}</li>{% endfor %}</ul>
-        {% else %}<p class="dim">No post is filed under this season.</p>{% endif %}
-      </div>
-    </div>
-  </div>
-  {% endfor %}
+  {% for se in seasons %}{{ m.seasonov(series, se, overviews.get(se.id)) }}{% endfor %}
   <p class="note">Every season a block in its era's colour. Choose one to see its overview.</p>
 </section>
 

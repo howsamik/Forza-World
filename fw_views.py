@@ -195,11 +195,14 @@ def search_json():
 
 @bp.route("/timeline")
 def timeline():
-    v = data.timeline_view()
+    """The timeline (PLAN.md 4.8): years across, a lane for each
+    championship, in two zooms. The zoom lives in the address, as a list's
+    order does (Sam, 2026-12-04); the series switch narrows the lanes."""
     pick = series_pick()
-    if pick != "all":
-        v["lanes"] = [lane for lane in v["lanes"] if lane["series"]["slug"] == pick]
-    return render_template("fw_timeline.html", v=v, tab="timeline")
+    zoom = request.args.get("zoom", "overview")
+    zoom = zoom if zoom in data.ZOOMS else "overview"
+    v = data.timeline_view(pick if pick != "all" else None)
+    return render_template("fw_timeline.html", v=v, tab="timeline", zoom=zoom)
 
 
 @bp.route("/glossary")
@@ -233,8 +236,11 @@ def series_2_0(slug):
     return redirect(url_for("fw.series", slug=s["slug"], **request.args))
 
 
-@bp.route("/<slug>/season/<int:n>")
+@bp.route("/championships/<slug>/season/<int:n>")
 def season(slug, n):
+    """A season (PLAN.md 4.4): the head, the results, the title fight with
+    its handle, the constructors, the grid with arrivals and departures,
+    the awards, the stewards, the car and rules, the calendar, the news."""
     s = _series(slug)
     v = data.season_view(s, n)
     if v is None:
@@ -243,13 +249,29 @@ def season(slug, n):
                            rules=data.season_rules(v["season"]))
 
 
-@bp.route("/<slug>/season/<int:n>/round/<int:rnd>")
+@bp.route("/championships/<slug>/season/<int:n>/round/<int:rnd>")
 def round_(slug, n, rnd):
+    """A round (PLAN.md 4.5): the classification, the fastest lap, the
+    penalties and both tables as they stood after it."""
     s = _series(slug)
     v = data.round_view(s, n, rnd)
     if v is None:
         abort(404)
     return render_template("fw_round.html", series=s, tab="season", v=v, se=v["season"])
+
+
+@bp.route("/<slug>/season/<int:n>")
+def season_2_0(slug, n):
+    """2.0's address of a season, forwarded (PLAN.md section 3)."""
+    s = _series(slug)
+    return redirect(url_for("fw.season", slug=s["slug"], n=n, **request.args))
+
+
+@bp.route("/<slug>/season/<int:n>/round/<int:rnd>")
+def round_2_0(slug, n, rnd):
+    """2.0's address of a round, forwarded."""
+    s = _series(slug)
+    return redirect(url_for("fw.round_", slug=s["slug"], n=n, rnd=rnd, **request.args))
 
 
 # ---------------------------------------------------------------- Paddock
