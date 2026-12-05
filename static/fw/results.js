@@ -106,12 +106,39 @@
       }
     });
     if (places.length && places[0] !== 1) notes.push("nobody is placed first");
+    var over = tooMany();
+    over.forEach(function (t) {
+      notes.push(t.team + " has " + t.n + " drivers in this round, and the season races " + cars + " per team");
+    });
     var box = byId("rr-notes");
     box.hidden = !notes.length;
     box.textContent = notes.length ? "Before you save: " + notes.join("; ") + "." : "";
+    return over;
   }
   form.addEventListener("input", refresh);
   form.addEventListener("change", refresh);
+
+  // Cars per team (PLAN.md 4.13): a team with more drivers in the round
+  // than the season's rule allows is not saved. Said before the save, so
+  // nothing typed is lost; the server refuses it too.
+  var table = q(form, "table.rr"), cars = table ? parseInt(table.dataset.cars, 10) || 2 : 2;
+  function tooMany() {
+    var by = {}, out = [];
+    rows.forEach(function (r) {
+      var st = q(r, ".rr-status").value, pen = q(r, ".pen-pick"), pts = q(r, ".rr-penpts"), note = q(r, ".pen-note");
+      var on = q(r, ".rr-pos").value !== "" || (st && st !== "-") || (pen && pen.value) ||
+               (pts && parseInt(pts.value, 10)) || (note && note.value.trim());
+      if (on) (by[r.dataset.te] = by[r.dataset.te] || { team: r.dataset.team, n: 0 }).n += 1;
+    });
+    Object.keys(by).forEach(function (k) { if (by[k].n > cars) out.push(by[k]); });
+    return out;
+  }
+  form.addEventListener("submit", function (e) {
+    if (refresh().length) {
+      e.preventDefault();
+      byId("rr-notes").scrollIntoView({ block: "center" });
+    }
+  });
 
   // Down and up the Finish column with Enter and the arrow keys.
   body.addEventListener("keydown", function (e) {

@@ -279,10 +279,11 @@ def lineups():
         seats, numbers = {}, {}
         for r in db().execute("""
                 SELECT ct.team_entry_id AS te, ct.driver_id AS did, ct.race_number AS no,
-                       ct.role, d.full_name AS name, d.nationality AS nat
+                       ct.role, d.full_name AS name, d.nationality AS nat,
+                       ct.first_round, ct.last_round
                 FROM contract ct JOIN driver d ON d.id = ct.driver_id
-                ORDER BY ct.team_entry_id, ct.priority_order, ct.id"""):
-            seats.setdefault(r["te"], []).append(dict(r))
+                ORDER BY ct.team_entry_id, ct.priority_order, COALESCE(ct.first_round, 0), ct.id"""):
+            seats.setdefault(r["te"], []).append(dict(r, rounds=rounds_words(r["first_round"], r["last_round"])))
             numbers[(r["te"], r["did"])] = r["no"]
         return seats, numbers
     return _memo("lineups", build)
@@ -731,7 +732,8 @@ def _grid(teams, money):
     for t in teams:
         te, fr = t["te"], t["franchise"] or {}
         signed = [{"id": c["did"], "name": c["name"], "no": c["no"], "nat": c["nat"],
-                   "role": c["role"] or ("Lead" if k == 0 else "Second" if k == 1 else "Reserve")}
+                   "role": c["role"] or ("Lead" if k == 0 else "Second" if k == 1 else "Reserve"),
+                   "rounds": c["rounds"]}
                   for k, c in enumerate(seats.get(te["id"], []))]
         ids = {s["id"] for s in signed}
         signed += [{"id": s["id"], "name": s["name"], "no": s["no"], "nat": (drivers().get(s["id"]) or {}).get("nationality"),
@@ -3149,14 +3151,18 @@ def _contracts(did):
             continue
         s, se = idx[r["season_id"]]
         rows.append({"series": s, "season": se, "te": E.get(r["team_entry_id"]), "role": r["role"],
-                     "no": r["race_number"], "salary": r["salary"], "years": r["duration_years"]})
-    rows.sort(key=lambda r: (_series_order(r["series"]), r["season"]["n"]))
+                     "no": r["race_number"], "salary": r["salary"], "years": r["duration_years"],
+                     "rounds": rounds_words(r["first_round"], r["last_round"]),
+                     "at": r["first_round"] or 0})
+    rows.sort(key=lambda r: (_series_order(r["series"]), r["season"]["n"], r["at"]))
     runs = []
     for r in rows:
+        # A contract for some rounds of a season is a line of its own
+        # (3.0 stage 7): it says which rounds.
         key = (r["series"]["id"], r["te"]["franchise_id"] if r["te"] else None,
-               r["te"]["name"] if r["te"] else None, r["no"], r["role"])
+               r["te"]["name"] if r["te"] else None, r["no"], r["role"], r["rounds"])
         last = runs[-1] if runs else None
-        if last and last["key"] == key and r["season"]["n"] == last["last"]["n"] + 1:
+        if last and last["key"] == key and not r["rounds"] and r["season"]["n"] == last["last"]["n"] + 1:
             last["last"] = r["season"]
             last["seasons"] += 1
             last["te"] = r["te"]
@@ -3862,6 +3868,38 @@ def _last_signed(se):
     return found
 
 
+def rounds_words(first, last):
+    """A contract's rounds in words (app.rounds_words): None when it is the
+    whole season, so a page says nothing about an ordinary contract."""
+    if first is None and last is None:
+        return None
+    if first is None:
+        return "until round %d" % last
+    if last is None:
+        return "from round %d" % first
+    return "round %d" % first if first == last else "rounds %d to %d" % (first, last)
+
+
+def open_rounds(held, rounds):
+    """The runs of rounds of a seat nobody holds (3.0 stage 7): [(first,
+    last)], None at an open end, given the contracts in it (with "first"
+    and "last") and the season's round numbers. A seat nobody holds is
+    [(None, None)]; one held until round 6 of 10 is [(7, None)]."""
+    end = rounds[-1] if rounds else None
+    start = rounds[0] if rounds else 1
+    out, cursor = [], start
+    for c in sorted(held, key=lambda c: c["first"] or 0):
+        a = c["first"] or start
+        if a > cursor:
+            out.append((None if cursor == start else cursor, a - 1))
+        if c["last"] is None:
+            return out
+        cursor = max(cursor, c["last"] + 1)
+    if end is None or cursor <= end:
+        out.append((None if cursor == start else cursor, None))
+    return out
+
+
 def market_view(series, n):
     """The Driver market of one season (PLAN.md 4.11): every team as a card
     in its livery with its seats (lead, second, reserves), the free agents
@@ -3881,39 +3919,66 @@ def market_view(series, n):
     ranks = engine.constructor_ranks(sid)[0] if se["done"] and teams else {}
     teams.sort(key=lambda e: (ranks.get(e["id"], 10 ** 6), e["name"].lower()))
     by_te = {}
+    rounds = [r["rnd"] for r in season_races(sid)]
+    end = rounds[-1] if rounds else None
     # Rounds raced under each contract: such a contract stays with its team
-    # (app._raced_for), so the market offers no release for it.
-    raced = {(r[0], r[1]): r[2] for r in db().execute("""
-            SELECT rr.driver_id, rr.team_entry_id, COUNT(*) FROM race_result rr
+    # (app._raced_for), so the market offers no release for it, only a
+    # release after a round (3.0 stage 7, PLAN.md 4.13).
+    raced = {}
+    for r in db().execute("""
+            SELECT rr.driver_id, rr.team_entry_id, race.round_number FROM race_result rr
             JOIN race ON race.id = rr.race_id WHERE race.season_id = ?
-            GROUP BY rr.driver_id, rr.team_entry_id""", (sid,))}
+            ORDER BY race.round_number""", (sid,)):
+        raced.setdefault((r[0], r[1]), []).append(r[2])
     for r in db().execute("""
             SELECT c.* FROM contract c JOIN team_entry te ON te.id = c.team_entry_id
-            WHERE te.season_id = ? ORDER BY c.priority_order IS NULL, c.priority_order, c.id""", (sid,)):
+            WHERE te.season_id = ? ORDER BY c.priority_order IS NULL, c.priority_order,
+            COALESCE(c.first_round, 0), c.id""", (sid,)):
         d = D.get(r["driver_id"]) or {}
+        mine = [n for n in raced.get((r["driver_id"], r["team_entry_id"]), [])
+                if engine.covers(r["first_round"], r["last_round"], n)]
+        # After which rounds it can end: from the last round raced under it
+        # (or its first) up to the round before its last.
+        lo = max([r["first_round"] or (rounds[0] if rounds else 1)] + mine[-1:])
+        hi = (r["last_round"] if r["last_round"] is not None else end)
+        after = [n for n in rounds if lo <= n and hi is not None and n < hi]
         by_te.setdefault(r["team_entry_id"], []).append({
             "id": r["id"], "did": r["driver_id"], "name": d.get("full_name") or "?",
             "nat": d.get("nationality"), "status": d.get("status") or "active",
             "no": r["race_number"], "role": r["role"], "seat": r["priority_order"],
             "salary": r["salary"], "years": r["duration_years"], "te_id": r["team_entry_id"],
-            "raced": raced.get((r["driver_id"], r["team_entry_id"]), 0)})
+            "first": r["first_round"], "last": r["last_round"],
+            "rounds": rounds_words(r["first_round"], r["last_round"]),
+            "raced": len(mine), "upto": mine[-1] if mine else None, "after": after})
     cards = []
     for te in teams:
         cs = by_te.get(te["id"], [])
         seats = []
         for key, label in SEATS:
-            c = next((c for c in cs if str(c["seat"]) == key), None)
-            seats.append({"key": key, "label": label, "c": c, "value": "%d:%s" % (te["id"], key)})
+            held = [c for c in cs if str(c["seat"]) == key]
+            gaps = [{"first": a, "last": b, "words": rounds_words(a, b),
+                     "value": "%d:%s:%s:%s" % (te["id"], key, a or "", b or "")}
+                    for a, b in open_rounds(held, rounds)]
+            seats.append({"key": key, "label": label, "held": held, "open": gaps,
+                          "c": held[0] if held else None, "value": "%d:%s" % (te["id"], key)})
         fr = franchises().get(te["franchise_id"]) or {}
         cards.append({"te": te, "seats": seats, "reserves": [c for c in cs if c["seat"] is None],
                       "reserve_value": "%d:r" % te["id"], "rank": ranks.get(te["id"]),
                       "logo": _upload(te["logo"]) or _upload(fr.get("logo_image")),
                       "country": fr.get("country"), "staff": staff.get(te["id"], [])})
-    signed = {c["did"] for cs in by_te.values() for c in cs}
+    # A free agent has no contract that runs to the season's end: a driver
+    # released after a round is free from the next (3.0 stage 7).
+    ends = {}
+    for cs in by_te.values():
+        for c in cs:
+            ends.setdefault(c["did"], []).append(c["last"])
+    signed = {did for did, lasts in ends.items()
+              if any(x is None or (end is not None and x >= end) for x in lasts)}
     last = _last_signed(se)
     free = [{"id": d["id"], "name": d["full_name"], "nat": d["nationality"],
              "no": d["preferred_number"], "status": d["status"] or "active",
-             "last": last.get(d["id"])}
+             "last": last.get(d["id"]),
+             "from": (max(ends[d["id"]]) + 1) if d["id"] in ends else None}
             for d in sorted(D.values(), key=lambda d: (d["full_name"] or "").lower())
             if d["id"] not in signed]
     known = [k for k, _l in DRIVER_STATES]
@@ -3922,18 +3987,26 @@ def market_view(series, n):
               for k, label in DRIVER_STATES]
     # Every place a driver can go: each seat, taken or not, and a reserve's
     # place at each team.
-    targets = []
+    targets, slots = [], []
     for card in cards:
         name = card["te"]["name"]
         for s in card["seats"]:
+            whole = [h for h in s["held"] if h["first"] is None and h["last"] is None]
             targets.append({"value": s["value"], "label": "%s, %s seat" % (name, s["label"].lower()),
-                            "taken": s["c"]["name"] if s["c"] else None})
+                            "taken": " and ".join(h["name"] for h in s["held"]) or None,
+                            "swap": whole[0]["name"] if whole and len(s["held"]) == 1 else None})
+            for gap in s["open"]:
+                slots.append({"value": gap["value"], "label": "%s, %s seat%s" % (
+                    name, s["label"].lower(), "" if gap["first"] is None and gap["last"] is None
+                    else ", " + gap["words"])})
         targets.append({"value": card["reserve_value"], "label": "%s, a reserve" % name, "taken": None})
+        slots.append({"value": card["reserve_value"], "label": "%s, a reserve" % name})
     contracts = [c for cs in by_te.values() for c in cs]
     return {"series": series, "se": se, "i": i, "cards": cards, "free": groups,
-            "free_n": len(free), "targets": targets, "contracts": len(contracts),
+            "free_n": len(free), "targets": targets, "slots": slots, "contracts": len(contracts),
+            "rounds": rounds,
             "seats": 2 * len(cards),
-            "open": sum(1 for c in cards for s in c["seats"] if not s["c"]),
+            "open": sum(1 for c in cards for s in c["seats"] if not s["held"]),
             "reserves": sum(len(c["reserves"]) for c in cards),
             "moves": _comings(series, i),
             "drivers": sorted(D.values(), key=lambda d: (d["full_name"] or "").lower()),

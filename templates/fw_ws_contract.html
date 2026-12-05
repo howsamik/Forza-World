@@ -17,6 +17,24 @@
       {{ f.number('duration_years', 'Seasons it runs', contract.duration_years, required=True, attrs='min="1"') }}
     </div>
   </section>
+  {# The rounds it covers (PLAN.md 4.13): empty at both ends, the whole
+     season, as every contract was before. A round raced under it cannot
+     be left out. #}
+  {% set have = (rounds + [contract.first_round, contract.last_round])|reject('none')|unique|sort|list %}
+  <section class="panel" aria-labelledby="h-r" data-part="rounds">
+    <div class="panel-head"><h2 id="h-r">The rounds it covers</h2><span class="dim">{% if raced %}Raced {{ 'round' if raced|length == 1 else 'rounds' }} {{ raced|join(', ') }} under it{% else %}No round raced under it yet{% endif %}</span></div>
+    <div class="fgrid">
+      <label class="f"><span class="f-l">From</span>
+        <select class="in" name="first_round"><option value="">The first round</option>
+          {% for n in have %}<option value="{{ n }}"{% if n == contract.first_round %} selected{% endif %}>Round {{ n }}</option>{% endfor %}</select>
+        <span class="f-h">A driver who joined in mid-season is signed from the round they first raced.</span></label>
+      <label class="f"><span class="f-l">Until</span>
+        <select class="in" name="last_round"><option value="">The last round</option>
+          {% for n in have %}<option value="{{ n }}"{% if n == contract.last_round %} selected{% endif %}>Round {{ n }}</option>{% endfor %}</select>
+        <span class="f-h">A driver released in mid-season leaves after this round.</span></label>
+    </div>
+    {% if not rounds %}<p class="f-h">The season has no calendar yet, so there is no round to choose.</p>{% endif %}
+  </section>
   {{ f.bar('Save the contract', market) }}
 </form>
 

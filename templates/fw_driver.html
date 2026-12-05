@@ -110,7 +110,7 @@
     <tbody>
       {% for c in v.contracts %}
       <tr>
-        <td>{{ m.sbadge(c.series) }} {% if c.last.n != c.first.n %}Seasons {{ c.first.n }}&ndash;{{ c.last.n }}{% else %}Season {{ c.first.n }}{% endif %}</td>
+        <td>{{ m.sbadge(c.series) }} {% if c.last.n != c.first.n %}Seasons {{ c.first.n }}&ndash;{{ c.last.n }}{% else %}Season {{ c.first.n }}{% endif %}{% if c.rounds %} <span class="sub" data-part="rounds">{{ c.rounds }}</span>{% endif %}</td>
         <td>{% if c.te %}{{ m.nameplate(c.te, c.te.name, url_for('fw.constructor', fid=c.te.franchise_id)) }}{% else %}{{ m.nil() }}{% endif %}</td>
         <td>{% if c.no is not none %}{{ m.plate(c.te, c.no) }}{% else %}{{ m.nil('No number') }}{% endif %}</td>
         <td class="sub">{{ c.role or m.nil('Not set') }}</td>

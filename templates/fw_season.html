@@ -228,7 +228,7 @@
         {% if v.money %}<div><dt>Budget</dt><dd>{{ g.budget|money }}</dd></div>{% endif %}
       </dl>
       <ul class="gc-seats">
-        {% for s in g.seats %}<li><span class="gc-role">{{ s.role }}</span>{{ m.plate(te, s.no) }}<a class="who" href="{{ url_for('fw.driver', did=s.id) }}">{{ s.name }}</a></li>
+        {% for s in g.seats %}<li><span class="gc-role">{{ s.role }}</span>{{ m.plate(te, s.no) }}<a class="who" href="{{ url_for('fw.driver', did=s.id) }}">{{ s.name }}</a>{% if s.rounds %} <span class="gc-rounds" data-part="rounds">{{ s.rounds }}</span>{% endif %}</li>
         {% else %}<li class="dim">No driver signed</li>{% endfor %}
       </ul>
       <p class="gc-staff">{% for p in g.staff %}<span><span class="dim">{{ p.role }}</span> <a href="{{ url_for('fw.person', part=p.part, sid=p.id) }}">{{ p.name }}</a></span>{% else %}<span class="dim">Nobody in post on record</span>{% endfor %}</p>

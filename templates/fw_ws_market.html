@@ -10,7 +10,7 @@
 
 {# One driver in a seat: the plate, the name, and what can be done there. #}
 {% macro held(c, te, here) -%}
-<span class="mk-who">{{ m.plate(te, c.no) }}<a class="who{% if c.status == 'retired' %} gone{% endif %}" href="{{ url_for('fw.driver', did=c.did) }}">{{ c.name }}</a></span>
+<span class="mk-who">{{ m.plate(te, c.no) }}<a class="who{% if c.status == 'retired' %} gone{% endif %}" href="{{ url_for('fw.driver', did=c.did) }}">{{ c.name }}</a>{% if c.rounds %}<span class="mk-rounds" data-part="rounds">{{ c.rounds }}</span>{% endif %}</span>
 <details class="mk-do">
   <summary aria-label="Change the seat of {{ c.name }}">Change</summary>
   <div class="mk-pop">
@@ -18,16 +18,24 @@
       <input type="hidden" name="contract_id" value="{{ c.id }}"><input type="hidden" name="back" value="{{ here }}">
       <label class="vh" for="mv-{{ c.id }}">Move {{ c.name }} to</label>
       <select class="in" id="mv-{{ c.id }}" name="seat"><option value="">Move to</option>
-        {% for t in v.targets %}{% if t.value != (te.id ~ ':' ~ (c.seat if c.seat else 'r')) %}<option value="{{ t.value }}">{{ t.label }}{% if t.taken %} (swap with {{ t.taken }}){% endif %}</option>{% endif %}{% endfor %}</select>
+        {% for t in v.targets %}{% if t.value != (te.id ~ ':' ~ (c.seat if c.seat else 'r')) %}<option value="{{ t.value }}">{{ t.label }}{% if t.swap %} (swap with {{ t.swap }}){% elif t.taken %} (held by {{ t.taken }}){% endif %}</option>{% endif %}{% endfor %}</select>
       <button class="btn btn-sm" type="submit">Move</button>
     </form>
     <span class="mk-pop-row">
-      <a class="btn btn-quiet btn-sm" href="{{ url_for('edit_contract', cid=c.id, back=here) }}">Number and terms</a>
+      <a class="btn btn-quiet btn-sm" href="{{ url_for('edit_contract', cid=c.id, back=here) }}">Number, terms and rounds</a>
       {% if not c.raced %}<form method="post" action="{{ url_for('market_release', cid=c.id) }}" data-confirm="Release {{ c.name }} from {{ te.name }}? The contract goes." data-confirm-yes="Release">
         <input type="hidden" name="back" value="{{ here }}">
         <button class="btn btn-quiet btn-sm" type="submit">Release</button></form>{% endif %}
     </span>
-    {% if c.raced %}<p class="mk-raced">Raced {{ m.plural(c.raced, 'round') }} for {{ te.name }}, so the contract stays with the team: it can move to another seat here, not be released.</p>{% endif %}
+    {% if c.after %}<form class="inline-form" method="post" action="{{ url_for('market_release', cid=c.id) }}" data-part="release-after">
+      <input type="hidden" name="back" value="{{ here }}">
+      <label class="vh" for="ra-{{ c.id }}">Release {{ c.name }} after round</label>
+      <select class="in" id="ra-{{ c.id }}" name="after"><option value="">Release after round</option>
+        {% for n in c.after %}<option value="{{ n }}">After round {{ n }}</option>{% endfor %}</select>
+      <button class="btn btn-sm" type="submit">Release</button>
+    </form>{% endif %}
+    {% if c.raced %}<p class="mk-raced">Raced {{ m.plural(c.raced, 'round') }} for {{ te.name }}, the last in round {{ c.upto }}: the contract keeps those rounds. {% if c.after %}Release {{ c.name }} after a round, and the seat opens from the next.{% else %}It runs to the season's last round, so there is no round left to release after.{% endif %}</p>{% endif %}
+    <a class="mk-fix" href="{{ url_for('replace_driver', te_id=te.id, wrong=c.did) }}">Entered by mistake? Replace {{ c.name }}</a>
   </div>
 </details>
 {%- endmacro %}
@@ -37,11 +45,16 @@
 {% for g in v.free %}{% if g.rows %}<optgroup label="{{ g.label }}">{% for d in g.rows %}<option value="{{ d.id }}">{{ d.name }}{% if d.no is not none %} ({{ d.no }}){% endif %}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}
 {%- endmacro %}
 
-{% macro sign(value, label, here, idn) -%}
+{# whole: the seat is open the whole season, so the signing may start
+   from a later round; an open part of a seat carries its rounds. #}
+{% macro sign(value, label, here, idn, whole=False) -%}
 <form class="inline-form mk-sign" method="post" action="{{ url_for('market_sign') }}">
   <input type="hidden" name="seat" value="{{ value }}"><input type="hidden" name="back" value="{{ here }}">
   <label class="vh" for="sg-{{ idn }}">Sign a driver: {{ label }}</label>
   <select class="in" id="sg-{{ idn }}" name="driver_id"><option value="">Choose a free agent</option>{{ agents() }}</select>
+  {% if whole and v.rounds|length > 1 %}<label class="vh" for="sf-{{ idn }}">From which round</label>
+  <select class="in mk-from" id="sf-{{ idn }}" name="first_round"><option value="">Whole season</option>
+    {% for n in v.rounds[1:] %}<option value="{{ n }}">From round {{ n }}</option>{% endfor %}</select>{% endif %}
   <button class="btn btn-sm" type="submit">Sign</button>
 </form>
 {%- endmacro %}
@@ -49,7 +62,7 @@
 {% block main %}
 <header class="head" data-part="head">
   <h1>Driver market</h1>
-  <p class="lede">One season at a time: every team with its seats, the drivers free to sign, and who came and went since the season before. A contract puts a driver in a team for one season, and it is what the results screen lists.</p>
+  <p class="lede">One season at a time: every team with its seats, the drivers free to sign, and who came and went since the season before. A contract puts a driver in a team for a season, or for the rounds it names, and it is what the results screen lists.</p>
 </header>
 
 <nav class="mk-seasons" aria-label="Seasons" data-part="seasons">
@@ -105,9 +118,14 @@
         </div>
         <ul class="mk-seats">
           {% for s in card.seats %}
-          <li class="mk-seat{% if not s.c %} open{% endif %}"><span class="gc-role">{{ s.label }}</span>
-            {% if s.c %}{{ held(s.c, te, here) }}
-            {% else %}{{ sign(s.value, te.name ~ ', ' ~ s.label|lower ~ ' seat', here, te.id ~ '-' ~ s.key) }}{% endif %}</li>
+          {% for c in s.held %}
+          <li class="mk-seat"><span class="gc-role">{{ s.label }}</span>{{ held(c, te, here) }}</li>
+          {% endfor %}
+          {% for g in s.open %}
+          {% set whole = g.first is none and g.last is none %}
+          <li class="mk-seat open"><span class="gc-role">{{ s.label }}{% if not whole %} <span class="mk-rounds">open {{ g.words }}</span>{% endif %}</span>
+            {{ sign(g.value, te.name ~ ', ' ~ s.label|lower ~ ' seat' ~ ('' if whole else ', ' ~ g.words), here, te.id ~ '-' ~ s.key ~ '-' ~ loop.index, whole) }}</li>
+          {% endfor %}
           {% endfor %}
           {% for c in card.reserves %}
           <li class="mk-seat"><span class="gc-role">{{ c.role if c.role and c.role != 'Reserve' else 'Reserve' }}</span>{{ held(c, te, here) }}</li>
@@ -129,7 +147,7 @@
 
   <aside class="panel mk-free" aria-labelledby="h-free" data-part="free">
     <div class="panel-head"><h2 id="h-free">Free agents</h2><span class="dim">{{ m.plural(v.free_n, 'driver') }} with no contract in season {{ se.n }}</span></div>
-    {% set open_targets = v.targets|rejectattr('taken')|list %}
+    {% set open_targets = v.slots %}
     {% for g in v.free %}
     {% if g.key == 'retired' %}<details class="mk-group"><summary>{{ g.label }} <span class="dim">{{ g.rows|length }}</span></summary>{% else %}<h3 class="mk-group-h">{{ g.label }} <span class="dim">{{ g.rows|length }}</span></h3>{% endif %}
     {% if g.rows %}
@@ -137,7 +155,7 @@
       {% for d in g.rows %}
       <li>
         <span class="mk-who">{{ m.flag(d.nat, 15) }}<a class="who{% if d.status == 'retired' %} gone{% endif %}" href="{{ url_for('fw.driver', did=d.id) }}">{{ d.name }}</a>{% if d.no is not none %}<span class="dim">{{ d.no }}</span>{% endif %}</span>
-        <span class="dim mk-last">{% if d.last %}Last at {{ d.last.te.name }}, {{ d.last.series.name }} season {{ d.last.n }}{% else %}Never signed before{% endif %}</span>
+        <span class="dim mk-last">{% if d['from'] %}Free from round {{ d['from'] }}{% elif d.last %}Last at {{ d.last.te.name }}, {{ d.last.series.name }} season {{ d.last.n }}{% else %}Never signed before{% endif %}</span>
         {% if v.cards %}
         <form class="inline-form mk-sign" method="post" action="{{ url_for('market_sign') }}">
           <input type="hidden" name="driver_id" value="{{ d.id }}"><input type="hidden" name="back" value="{{ here }}">
@@ -176,7 +194,7 @@
       <tbody>
         {% for card in v.cards %}{% set te = card.te %}
         {% set rows = [] %}
-        {% for s in card.seats %}{% set _ = rows.append((s.label, s.c, te.id ~ '_' ~ s.key)) %}{% endfor %}
+        {% for s in card.seats %}{% for c in s.held %}{% set _ = rows.append((s.label ~ (', ' ~ c.rounds if c.rounds else ''), c, none)) %}{% else %}{% set _ = rows.append((s.label, none, te.id ~ '_' ~ s.key)) %}{% endfor %}{% endfor %}
         {% for c in card.reserves %}{% set _ = rows.append((c.role or 'Reserve', c, none)) %}{% endfor %}
         {% set _ = rows.append(('New reserve', none, te.id ~ '_r')) %}
         {% for label, c, slot in rows %}
