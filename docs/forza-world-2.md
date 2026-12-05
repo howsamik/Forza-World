@@ -519,8 +519,9 @@ Each can be reversed; the pull request asks Sam about them.
 - Most mentioned stays at eight names, following the year at the top.
 - A post will also link the CEOs and Technical Directors it names, built in
   stage 6 with the same matching. Manufacturers too ("link them as well"):
-  how a name shared by a manufacturer and a team (Ferrari, Honda, Jaguar and
-  seven more) is linked is asked separately.
+  a name a manufacturer shares with a team (Ferrari, Honda, Jaguar and seven
+  more) links the team; a name only a manufacturer has links the
+  manufacturer (Sam's choice, 2026-12-05).
 - An issue stays a paper's year, led by its newest headline, until the
   Newsdesk's pin (stage 6).
 - The name filter stays as built: a full name finds the posts naming that

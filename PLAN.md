@@ -192,7 +192,7 @@ The names in a post are found by matching its text against every driver and ever
 
 **Left out** From 1.6: the "Latest picks" ranked by hotness, dragging stories into an order, and categories as tabs (all 477 posts are "info").
 
-**Added by Sam, 2026-12-05, for stage 6:** a post also links the CEOs, Technical Directors and manufacturers it names, by the same matching. Ten manufacturers share a name with a team (section 11).
+**Added by Sam, 2026-12-05, for stage 6:** a post also links the CEOs, Technical Directors and manufacturers it names, by the same matching. A name a manufacturer shares with a team (Ferrari, Honda, Jaguar, McLaren, Toyota and five more) links the team; a name only a manufacturer has (Audi, Lotus, Cadillac) links the manufacturer.
 
 ### 4.11 Race control
 
@@ -296,7 +296,6 @@ None of these blocks stage 1.
 
 - The colours of championships after Endurance: yours to name when they exist.
 - **Licence points after a league move: may need a rethink** (Sam, 2026-12-04). Moving a championship to another league changes its licence class, as 1.6 did, and recounts nothing at that moment. At the next recount (any saved result, a season's end, a re-open) every finished season of a championship whose class comes from its league is priced at the new class, past ones included. Formula X and Formula S each carry a class of their own, so for them a move changes no licence points. Kept as 1.6 had it; to look at again in stage 6 (Race control).
-- **A name shared by a manufacturer and a team** in a post (Ferrari, Honda, Jaguar, McLaren, Toyota and five more): which page it links to (asked 2026-12-05, for stage 6).
 - **Longest-name matching** in the Newsroom and "In the news" (stage 5): Sam asked for it explained on 2026-12-05; kept as built until he answers.
 - Whether dragging a list into a custom order comes back.
 - Whether a season entry needs a page of its own again.
