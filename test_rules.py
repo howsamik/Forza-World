@@ -9591,6 +9591,7 @@ class TestContractsAndCorrections(SeasonEntryWorld):
         html = self._html("/race-control/market/formula-x/5")
         self.assertIn('data-part="substitute"', self._part(html, "board"))
         self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:1:2:2", "substitute": "1"})
+        self.assertIn(("ok", "Signed Cy to Alpha as a substitution in the lead seat, round 2."), self._flashes())
         row = self.db.execute("SELECT role, priority_order, first_round, last_round FROM contract "
                               "WHERE driver_id = 3").fetchone()
         self.assertEqual(tuple(row), ("Substitution", 1, 2, 2))
@@ -9623,5 +9624,8 @@ class TestContractsAndCorrections(SeasonEntryWorld):
         form = self._html("/race-control/entries/3/edit")
         self.assertIn('data-part="seat-names"', form)
         self.assertIn('<option value="1" selected>', self._part(form, "seat-names", "</label>"))
+        self.client.post("/race-control/market/5/release")
+        self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:1::"})
+        self.assertIn(("ok", "Signed Cy to Alpha in seat #1."), self._flashes())
         self.client.post("/race-control/market/seats/3", data={"numbered": ""})
         self.assertIsNone(self._entry(3)["numbered_seats"])

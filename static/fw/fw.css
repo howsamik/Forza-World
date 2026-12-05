@@ -1725,5 +1725,9 @@ dialog.lm-dlg .form-bar { margin-top: var(--s5); display: flex; gap: var(--s3); 
 .rp-apply { margin-bottom: var(--s5); }
 /* A substitution, ticked when a driver is signed for some rounds of a seat
    (Sam, on stage 7) */
-.mk-subq { flex-basis: 100%; display: flex; align-items: center; gap: var(--s2); font-size: 13px; color: var(--ink-2); }
+.mk-seat.open .mk-sign { flex-wrap: wrap; }
+.mk-seat.open .mk-sign .in { flex: 1 1 0; }
+.mk-seat.open .mk-sign .mk-from { flex: 0 1 140px; }
+.mk-subq { flex: 1 0 100%; display: flex; align-items: center; gap: var(--s2); font-size: 13px; color: var(--ink-2); }
+.mk-seat.open .gc-role .mk-rounds { white-space: normal; }
 .mk-names summary { font-size: 13px; }

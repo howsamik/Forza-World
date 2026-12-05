@@ -7389,8 +7389,22 @@ def _read_seat(value):
     return slot[:2] if slot else None
 
 
-def _seat_words(team_name, seat):
-    return "%s as %s" % (team_name, {1: "lead driver", 2: "second driver"}.get(seat, "a reserve"))
+def _seat_words(team_name, seat, numbered=False, sub=False):
+    """"Alpha as lead driver", "Alpha in seat #1", "Alpha as a substitution
+    in the lead seat": a seat said as the team names it (Sam, on stage 7)."""
+    if seat not in (1, 2):
+        return "%s as a reserve" % team_name
+    if sub:
+        return "%s as a substitution in %s" % (
+            team_name, ("seat #%d" % seat) if numbered else ("the %s seat" % SEAT_ROLES[seat].lower()))
+    if numbered:
+        return "%s in seat #%d" % (team_name, seat)
+    return "%s as %s driver" % (team_name, SEAT_ROLES[seat].lower())
+
+
+def _numbered(db, te_id):
+    row = db.execute("SELECT numbered_seats FROM team_entry WHERE id = ?", (te_id,)).fetchone()
+    return bool(row and row[0])
 
 
 def _market_back(te_id=None):
@@ -7461,14 +7475,12 @@ def market_sign():
               "from a later round, or sign a reserve." % (
                   held[0]["full_name"], rounds_words(held[0]["first_round"], held[0]["last_round"])), "warn")
         return redirect(_market_back(te_id))
-    words = _seat_words(te["team_name"], prio)
-    if first is not None or last is not None:
-        words += ", " + rounds_words(first, last)
     # A driver standing in for the regular one (Sam, on stage 7): the
     # seat reads Substitution. Only a seat has a regular driver to stand in for.
     role = SUBSTITUTION if request.form.get("substitute") and prio is not None else SEAT_ROLES[prio]
-    if role == SUBSTITUTION:
-        words += ", as a substitution"
+    words = _seat_words(te["team_name"], prio, _numbered(db, te_id), role == SUBSTITUTION)
+    if first is not None or last is not None:
+        words += ", " + rounds_words(first, last)
     for text, kind in sign_contract(db, driver_id, te_id, role, prio,
                                     done="Signed %s to %s." % (drv["full_name"], words),
                                     first=first, last=last):
@@ -7550,9 +7562,12 @@ def market_move():
         db.rollback()
         flash("Nothing was moved: the seats did not fit together.", "warn")
         return redirect(_market_back(c["team_entry_id"]))
-    said = "Moved %s to %s." % (c["full_name"], _seat_words(te["team_name"], prio))
+    said = "Moved %s to %s." % (c["full_name"], _seat_words(
+        te["team_name"], prio, _numbered(db, te_id), _role_for(prio, c["role"]) == SUBSTITUTION))
     if other is not None:
-        said += " %s takes the seat left: %s." % (other["full_name"], _seat_words(c["team_name"], c["priority_order"]))
+        said += " %s takes the seat left: %s." % (other["full_name"], _seat_words(
+            c["team_name"], c["priority_order"], _numbered(db, c["team_entry_id"]),
+            _role_for(c["priority_order"], other["role"]) == SUBSTITUTION))
     flash(said, "ok")
     for text, kind in _contract_warnings(db, c["driver_id"], te_id, None, c["first_round"], c["last_round"]):
         flash(text, kind)
@@ -7694,7 +7709,7 @@ def bulk_contracts():
                 if not raw.isdigit() or int(raw) not in names:
                     continue
                 signs.append((int(raw), te_id, prio, SEAT_ROLES[prio], number(k + "_no"),
-                              "signed %s to %s" % (names[int(raw)], _seat_words(teams[te_id], prio)),
+                              "signed %s to %s" % (names[int(raw)], _seat_words(teams[te_id], prio, _numbered(db, te_id))),
                               None, None))
         warnings = []
         for did, te_id, prio, role, no, words, first, last in signs:
