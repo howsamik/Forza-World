@@ -413,6 +413,13 @@ Bind a driver to a team entry:
 - role: lead, second, reserve, test, or a custom role. Reserve greys out seat
   priority. — **Built**
 
+**The Driver market** (`/race-control/market/<series>/<n>`) — **Built** 3.0
+(stage 6), replacing the contracts list of 642 rows. One season at a time:
+every team a card in its livery with its lead, second and reserve seats;
+sign, move (a taken seat swaps) and release in place; the free agents
+beside, with where each last raced; arrivals and departures against the
+season before; every seat as one table for bulk work; Loans as a tab.
+
 ---
 
 ## 7. Staff — CEOs and Technical Directors
@@ -565,6 +572,15 @@ the page is read. The same post sits under "In the news" on a driver, a
 constructor and a season. 1.6's hot picks, the dragged order and the
 category tabs are left out of the reading pages (`PLAN.md` 4.10); the
 categories and the order are still stored and edited in Race control.
+3.0 (stage 6): a post also links the CEOs, Technical Directors and
+manufacturers it names; a name a manufacturer shares with a team links the
+team.
+
+**The Newsdesk** (`/race-control/newsdesk`) — **Built** 3.0 (stage 6),
+replacing 2.0's stories and papers lists: write a post (paper, text, year,
+championship, season, kind); the papers with their line, colour, latest
+lead and cover picture; every post, narrowed to a paper; a pin that makes a
+post its paper's lead headline of that year on the covers.
 
 **Categories:** WCC win, WDC win, record, transfer, new entry (driver, track,
 team), leave sport (driver, track, team), engine change, rule or regulation
@@ -640,6 +656,12 @@ terms. — **Built**
 ---
 
 ## 12. Settings
+
+3.0 (stage 6): one column of cards with a jump list beside it, under Race
+control (`/race-control/settings`). Every Workshop page moved under
+`/race-control`, with an Overview (running seasons and their next round,
+seasons with no calendar, the open data checks, four shortcuts) and The
+record (every list); the season desk gained the staff check. — **Built**
 
 Team prize money per league level. — **Built**. Points scoring is no longer
 a setting: it belongs to eras and seasons.

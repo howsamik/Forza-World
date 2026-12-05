@@ -68,7 +68,7 @@
   <section class="panel" aria-labelledby="h-checks" data-part="checks">
     <div class="panel-head"><h2 id="h-checks">Open data checks</h2><a class="btn btn-quiet btn-sm" href="{{ url_for('data_health') }}">Data health</a></div>
     {% if v.checks %}
-    <p class="f-h">{% if v.contradictions %}{{ m.plural(v.contradictions, 'contradiction') }} to put right. {% else %}Nothing contradicts itself. {% endif %}Each check below has something to do; the ones that find nothing are on Data health.</p>
+    <p class="f-h">{% if v.contradictions %}{{ m.plural(v.contradictions, 'contradiction') }} to put right. {% endif %}Each check below has something to do; the ones that find nothing are on Data health.</p>
     <ul class="rc-checks">
       {% for c in v.checks %}
       <li><span class="hz {{ 'bad' if c.contradiction else 'todo' }}" aria-hidden="true"></span><span class="rc-check-l">{{ c.label }}</span>

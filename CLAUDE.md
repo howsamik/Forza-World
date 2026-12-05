@@ -27,10 +27,10 @@ data as that, not as test rows.
   thing the app needs to run (`requirements.txt`). Developer tools are in
   `requirements-dev.txt` and are not dependencies of the app.
 - **SQLite**, one file: `ifma.db`, next to the app. Not in git.
-- `app.py` — every handler: what a form saves and what a Workshop page is
-  given (about 8,300 lines). The 1.6 reading addresses forward from here.
-- `fw_views.py`, `fw_work.py` — the blueprint `fw`: the reading pages at the
-  root, and the Workshop's own two pages. `fw_data.py` gathers what they show,
+- `app.py` — every handler: what a form saves and what a Race control page is given
+  (about 8,700 lines), at `/race-control/...`; the 1.6 and 2.0 addresses forward from here.
+- `fw_views.py`, `fw_work.py` — the blueprint `fw`: the reading pages at the root, and
+  Race control's Overview, record and market. `fw_data.py` gathers what they show,
   from `engine.py`; it never imports `app.py`.
 - `engine.py` — the scoring code: rules lookup, points schemes, standings with countback,
   constructor ranks, titles, the super-win rule, licence points, the penalty ledger and bans, and
@@ -39,11 +39,11 @@ data as that, not as test rows.
   test that wants it imports `app` first. New scoring code goes here, not in `app.py`. Its last
   section, "Recorded figures", reads the user's own records (`docs/standings.md`).
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
-- `templates/` — 68 Jinja2 templates, all `fw_*.html`. Reading pages extend
+- `templates/` — 69 Jinja2 templates, all `fw_*.html`. Reading pages extend
   `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
   in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 682 tests: standings, titles, forms, the handlers, and
+- `test_rules.py` — the unittest suite, 706 tests: standings, titles, forms, the handlers, and
   the three whole-app checks below. `docs/tests-removed-2.0.md` lists the 1.6 tests that went.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for
@@ -296,4 +296,4 @@ yet") and is built by a Claude Code project, a stage per pull request.
 ## Known problems — do not "fix" these unasked
 
 - The handlers all live in `app.py`; splitting them further is not wanted unasked.
-- `app.py` still holds 1.6 reading-page functions only tests call, and three handlers no page posts to (`docs/forza-world-2.md`). `FEATURES.md` and the older topic files name 1.6 pages; their rules still hold.
+- `app.py` still holds 1.6 reading-page functions only tests call, and four handlers no page posts to (`docs/forza-world-2.md`; the fourth, `add_contract`, since the Driver market). `FEATURES.md` and the older topic files name 1.6 pages; their rules still hold.

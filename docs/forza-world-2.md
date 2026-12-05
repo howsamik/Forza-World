@@ -504,7 +504,7 @@ Each can be reversed; the pull request asks Sam about them.
   lead, and a way into the Newsroom.
 - **The Newsroom's second row** holds The feed, each paper (with its colour
   as a dot) and the series switch. Race control's stories and papers forms
-  are where they were (stage 6 moves them).
+  became the Newsdesk in stage 6.
 - **The page walk opens the Newsroom's settings one at a time** (`paper`,
   `year`, `name` in `checks/pages.py`), like the Paddock's.
 - **`TestTheNewsroom` names every planned part** (`data-part`: head, covers,
@@ -543,6 +543,115 @@ Each can be reversed; the pull request asks Sam about them.
 - 1.6's hot picks, the dragged order and the category tabs stay out
   (`PLAN.md` 4.10, Left out).
 
+## Race control (3.0, stage 6)
+
+`PLAN.md` section 4.11, built on 2026-12-05.
+
+- **Every Workshop address starts with `/race-control`** (`PLAN.md` section
+  3). Each handler carries both rules, the old one first and the new one
+  second, so `url_for` builds the new one and a form posted to an old address
+  still saves. A GET to an old address forwards to the new one with its query
+  (`_forward_old_addresses` in `app.py`); a reading address that 1.6 shared
+  with a handler (`/drivers/<id>`) is not Race control's and goes where it
+  went before. The 2.0 test literals were moved to the new addresses.
+- **The frame** (`fw_ws.html`): nine lanes, Overview, Seasons, Driver market,
+  Newsdesk, The record, Bulk entry, Data health, Export, Settings. The
+  record's own lists are a second row under The record.
+- **Overview** (`/race-control`, `fw_workshop.html`,
+  `fw_data.overview_view`): four shortcuts (enter the next round's results,
+  the Driver market, write a post, add a season to a championship); every
+  running season with its next round, how many rounds have a result, and a
+  way to its desk and its market; running seasons with no calendar; and the
+  data checks that have something to do, with their counts and a way to
+  each. A check that finds nothing stays on Data health.
+- **The record** (`/race-control/record`, `fw_ws_record.html`): one card for
+  each list of 2.0, with its count: drivers, CEOs and Technical Directors,
+  constructors and their season entries, manufacturers, circuits,
+  championships with their eras and seasons, rounds.
+- **The Driver market** (`/race-control/market/<series>/<n>`,
+  `fw_ws_market.html`, `fw_data.market_view`) replaces the contracts list of
+  642 rows. One season at a time, chosen from a strip of every season; with
+  no season named it opens the running one. Every team of the season is a
+  card in its livery: badge, engine, the lead and second seats with each
+  driver's number, its reserves, who is in post, and its season entry. A
+  seat is changed in place: "Change" moves the driver to another seat of the
+  same season (a taken seat swaps, the number and terms go with each
+  driver), opens the contract's own form, or releases the driver. An open
+  seat and "Add a reserve" sign a free agent. The free agents are beside the
+  board, grouped active, benched and retired, each with where they last
+  raced and a seat to sign them to. Under the board, the arrivals and
+  departures against the season before (`fw_m.comings`, the Grid's own). The
+  **Table** tab is every seat of the season as one form for bulk work
+  (`bulk_contracts`): a row nobody changed does nothing, Empty releases,
+  another driver replaces, a changed number or term is written, and two
+  drivers put in one seat save nothing at all. The **Loans** tab is 2.0's
+  loans page. `/race-control/contracts` forwards to the market
+  (`?team_entry_id=` to that season, on that team's card).
+- **Releasing a driver deletes the contract.** A result already raced stays,
+  and the season's Grid then lists the driver as having raced with no
+  contract. A finished season can be changed in the market; it says so.
+- **The Newsdesk** (`/race-control/newsdesk`, `fw_ws_news.html`,
+  `fw_data.newsdesk_view`) is 2.0's stories and papers lists on one page.
+  Write a post: paper, text, year (chosen, never set for you), championship,
+  season, kind. Beside it the papers: badge, name, line, the headline its
+  latest issue leads with, its posts, whether its cover is a picture, and a
+  form to add one with its colour. Under them every post, narrowed to a paper
+  or to posts under none, each with its year, paper, championship and season;
+  its text opens its form. **The pin** (`lead_news`): a post pinned leads its
+  paper's issue of its year on the covers, on the paper's page and on Home,
+  in place of the newest headline (`fw_data.issue_lead`). One pin to an
+  issue: pinning another moves it. A post under no paper, or one that is not
+  a headline, cannot lead. A pinned post filed under another paper or year
+  leaves the pin behind. The mark is `news_log.is_lead`, the one column this
+  stage adds (`PLAN.md` section 10). `/race-control/newsdesk/papers` forwards
+  to the Newsdesk's papers.
+- **A paper's form takes its cover picture** (`artwork`): with none, its badge
+  and cover are drawn in its style; a picture takes the badge's place and
+  sits on its cover. The handler already read it; the form now offers it.
+- **A post links the CEOs, Technical Directors and manufacturers it names**
+  (Sam, 2026-12-05), by the same matching as drivers and teams
+  (`fw_data._mention_index`, `MENTION_KINDS`). When one name belongs to two
+  kinds, a driver comes first, then a team, a person, a manufacturer: a name
+  a manufacturer shares with a team links the team. A person's and a
+  manufacturer's "In the news" now reads the same links. Most mentioned still
+  counts drivers and teams.
+- **Settings** (`fw_ws_settings.html`): as in 2.0, as one column of cards with
+  a jump list beside it that stays in view: names of the standings, money
+  (on or off), the rules (how many), the penalties (how many), the record
+  itself.
+- **The season desk's staff check** (`fw_data.staff_check`, `PLAN.md` 4.4 moved
+  it from the season page): every team entered, with the CEOs and Technical
+  Directors whose posts cover the season, and "Nobody in post" or "No
+  Technical Director" where a role is empty, with the way to appoint
+  someone. "End here" closes a post still open at the end of that season,
+  behind a question, and returns to the desk, as 1.6's did.
+- **`TestRaceControl` names every planned part** (`data-part`: on the
+  Overview head, shortcuts, running, no-calendar, checks; on the market head,
+  seasons, figures, tabs, board, free, comings, arrivals, and table on its
+  Table; on Settings jump and cards; on the desk staff-check), with the
+  market's sign, move, swap, release and table, the forwards, and every form
+  in Race control posting to a `/race-control` address. The Newsdesk's parts
+  (head, compose, papers, posts, paper-filter, kinds), its pin and the
+  paper's cover are tested with the Newsroom's posts in `TestTheNewsroom`.
+
+### Rulings made while building stage 6
+
+Each can be reversed; the pull request asks Sam about them.
+
+- Releasing a driver deletes the contract rather than marking it ended: a
+  contract is one season, so there is nothing left of it to keep.
+- The market's table saves at once, as the other bulk pages do, and lists
+  every change it made. It is not previewed first.
+- A finished season's market can still be changed, with a note on the page:
+  this is a history, and who was signed can be put right years later.
+- A name that is both a driver's and a CEO's links the driver.
+- A shortcut with nothing to point at says so: with no round waiting, "Enter
+  results" opens Seasons.
+- 2.0's contracts list (`fw_ws_contracts.html`) went with the market. Its
+  "Sign a driver" handler (`add_contract`) has no page now: the market signs
+  through `market_sign`, and both call `sign_contract`, so the warnings about
+  a number or a seat count are the same.
+
 ## The Workshop: forms
 
 Every form was written from nothing on one set of pieces, `templates/fw_f.html`.
@@ -564,9 +673,11 @@ wording are new.
 - **A field that only matters with the money rules on** (`f.money`) is shown when
   they are on and travels as a hidden field when they are off, so a save never
   blanks it.
-- **The season desk** (`/<series>/season<n>/manage`) is where a season is worked
-  on: who is entered, the calendar, ending or re-opening, deleting. Entering
-  results, the rules and car of the season, and carrying a grid open from it.
+- **The season desk** (`/race-control/seasons/<series>/<n>`, 2.0's
+  `/<series>/season<n>/manage`) is where a season is worked on: who is
+  entered, who is in post, the calendar, ending or re-opening, deleting.
+  Entering results, the rules and car of the season, and carrying a grid open
+  from it.
 - **Reading pages link to the form behind them** with one quiet "Edit" pill at
   the top right. Nothing else on a reading page edits.
 
@@ -585,10 +696,12 @@ wording are new.
 | `/newsroom`, `/newsroom/<paper>` | The Newsroom (3.0): the covers, the papers as accounts, the years, the feed of every post, Most mentioned; one paper's page. 2.0's `/<series>/news` forwards here |
 | `/<series>/compare` | Two drivers or two constructors side by side |
 | `/timeline`, `/glossary`, `/search.json` | The Timeline (3.0): every championship on the years, in two zooms (`?zoom=overview`, `?zoom=seasons`), a season's overview a click away; what the words mean; the search box's index |
-| `/workshop`, `/workshop/seasons` | The Workshop's overview and every season with the ways into it |
-| `/drivers`, `/franchises`, `/circuits`, `/staff`, `/manufacturers`, `/workshop/championships`, `/contracts`, `/loans`, `/news`, `/channels` | Race control's lists, each with its `/<id>/edit` form |
-| `/<series>/season<n>/manage`, `/results`, `/end`, `/carry` | The season desk and its three tools |
-| `/bulk`, `/health`, `/health/records`, `/settings`, `/export` | Bulk grids, Data health, your own records, Settings, Export |
+| `/race-control`, `/race-control/seasons` | Race control (3.0): the Overview; every season with the ways into it. 2.0's `/workshop` and `/workshop/seasons` forward here |
+| `/race-control/market/<series>/<n>` | The Driver market (3.0): one season's teams and seats, the free agents, arrivals and departures; `?view=table` every seat as one form; the Loans tab is `/race-control/loans`. 2.0's `/contracts` forwards here |
+| `/race-control/newsdesk` | The Newsdesk (3.0): write a post, the papers, every post with its pin, the kinds of story. 2.0's `/news` and `/channels` forward here |
+| `/race-control/record`, `/race-control/drivers`, `/constructors`, `/circuits`, `/staff`, `/manufacturers`, `/championships`, `/rounds` | The record (3.0) and its lists, each with its `/<id>/edit` form. 2.0's `/drivers`, `/franchises` and the rest forward here |
+| `/race-control/seasons/<series>/<n>`, `/results`, `/end`, `/carry` | The season desk and its three tools. 2.0's `/<series>/season<n>/manage` and the rest forward here |
+| `/race-control/bulk`, `/health`, `/health/records`, `/settings`, `/export` | Bulk grids, Data health, your own records, Settings, Export. 2.0's `/bulk` and the rest forward here |
 
 Keys: `/` goes to the search box; the left and right arrows step to the season
 or round beside the open one.
@@ -599,6 +712,8 @@ Each is a choice Claude made alone; any of them can be reversed.
 
 - **The Workshop keeps the 1.6 addresses** (`/drivers`, not `/workshop/drivers`).
   About 500 tests post to them, and every handler redirects to them by name.
+  3.0, stage 6: every one moved under `/race-control` (`PLAN.md` section 3);
+  the old ones forward, and a form posted to one still saves.
 - **No pictures galleries and no showcar drawings.** The record holds none, and
   the new pages have no place for them. The upload handlers for galleries remain
   without a page; the series form no longer offers a showcar.
