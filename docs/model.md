@@ -191,5 +191,12 @@ driver raced: the release after a round, the contract's form and a
 replacement all refuse it. The results screen lists, in each round, the
 contracts that cover it (`round_contracts`).
 
+A contract's `role` may be "Substitution": a driver standing in for the
+regular one for some rounds, marked by hand. It keeps its seat
+(`priority_order`); only the word shown changes. A season entry may name
+its seats #1 and #2 in place of Lead and Second (`team_entry.numbered_seats`,
+1; empty for Lead and Second), for a team whose drivers are equal. Like the
+livery it belongs to the season, and carrying the grid copies it.
+
 `staff.driver_id` is the driver a CEO or Technical Director is: set only when
 confirmed, on `/race-control/identities` or the person's form.

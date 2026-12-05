@@ -758,6 +758,19 @@ Each can be reversed; the pull request asks Sam about them.
   first, the years as a bar under the paper filter with "All years" at its
   end (`newsdesk_view(paper, year)`, `?year=`). Sam picks between this and
   the whole page from the screenshots.
+- **A substitution** (Sam, 2026-12-05, on stage 7): the role `Substitution`
+  (`CONTRACT_ROLES`). Signing a driver to a seat for some rounds offers a
+  tick, "A substitution: stands in for the regular driver" (`substitute`);
+  the contract's form offers it as a role. `fw_data.role_shown()` says
+  "Substitution" in place of the seat's name on the market, the Grid, the
+  driver's contracts and the season entry's form. Moving the contract to
+  another seat keeps it; carrying the grid gives the carried contract its
+  seat's role again. A reserve is never a substitution.
+- **Seats named #1 and #2** (Sam, 2026-12-05, on stage 7):
+  `team_entry.numbered_seats`, empty for Lead and Second, 1 for #1 and #2.
+  Set on the market card ("Seats", `market_seat_names`) and on the season
+  entry's form ("Its two seats"); carrying the grid copies it.
+  `fw_data.seat_name()` is the one place a seat is named.
 - **`TestContractsAndCorrections`** names the parts: on the market
   release-after and rounds, the contract form's rounds, the results screen's
   cars, the replace page's head, choose, preview, results, contract, laps,
@@ -781,6 +794,11 @@ Each can be reversed; the pull request asks Sam about them.
   it; a reserve listed but not entered does not.
 - A driver who has raced for a team is moved to another only by signing them
   there from the next round, so the rounds they raced stay with the first.
+- A substitution is marked by hand, not guessed from a short contract: a
+  driver signed from round 7 to the end may be a new regular driver.
+- A substitution keeps its seat (Lead or Second underneath, `priority_order`),
+  so the results screen and the order on the Grid are as before; only the
+  word shown changes.
 - "Posts held" and "As a driver" show on every driver and person page,
   empty when there is no link, as the house rule on structure asks.
 

@@ -1723,3 +1723,7 @@ dialog.lm-dlg::backdrop { background: rgb(0 0 0 / .5); }
 dialog.lm-dlg h2 { font-size: 20px; margin-bottom: var(--s1); }
 dialog.lm-dlg .form-bar { margin-top: var(--s5); display: flex; gap: var(--s3); justify-content: flex-end; }
 .rp-apply { margin-bottom: var(--s5); }
+/* A substitution, ticked when a driver is signed for some rounds of a seat
+   (Sam, on stage 7) */
+.mk-subq { flex-basis: 100%; display: flex; align-items: center; gap: var(--s2); font-size: 13px; color: var(--ink-2); }
+.mk-names summary { font-size: 13px; }

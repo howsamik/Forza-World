@@ -47,7 +47,7 @@
 
 {# whole: the seat is open the whole season, so the signing may start
    from a later round; an open part of a seat carries its rounds. #}
-{% macro sign(value, label, here, idn, whole=False) -%}
+{% macro sign(value, label, here, idn, whole=False, seat=False) -%}
 <form class="inline-form mk-sign" method="post" action="{{ url_for('market_sign') }}">
   <input type="hidden" name="seat" value="{{ value }}"><input type="hidden" name="back" value="{{ here }}">
   <label class="vh" for="sg-{{ idn }}">Sign a driver: {{ label }}</label>
@@ -56,6 +56,7 @@
   <select class="in mk-from" id="sf-{{ idn }}" name="first_round"><option value="">Whole season</option>
     {% for n in v.rounds[1:] %}<option value="{{ n }}">From round {{ n }}</option>{% endfor %}</select>{% endif %}
   <button class="btn btn-sm" type="submit">Sign</button>
+  {% if seat and (not whole or v.rounds|length > 1) %}<label class="mk-subq" data-part="substitute"><input type="checkbox" name="substitute" value="1"> A substitution: stands in for the regular driver</label>{% endif %}
 </form>
 {%- endmacro %}
 
@@ -119,12 +120,12 @@
         <ul class="mk-seats">
           {% for s in card.seats %}
           {% for c in s.held %}
-          <li class="mk-seat"><span class="gc-role">{{ s.label }}</span>{{ held(c, te, here) }}</li>
+          <li class="mk-seat{% if c.sub %} sub{% endif %}"><span class="gc-role">{{ c.shown if c.sub else s.label }}</span>{{ held(c, te, here) }}</li>
           {% endfor %}
           {% for g in s.open %}
           {% set whole = g.first is none and g.last is none %}
           <li class="mk-seat open"><span class="gc-role">{{ s.label }}{% if not whole %} <span class="mk-rounds">open {{ g.words }}</span>{% endif %}</span>
-            {{ sign(g.value, te.name ~ ', ' ~ s.label|lower ~ ' seat' ~ ('' if whole else ', ' ~ g.words), here, te.id ~ '-' ~ s.key ~ '-' ~ loop.index, whole) }}</li>
+            {{ sign(g.value, te.name ~ ', ' ~ (('seat ' ~ s.label) if te.numbered else (s.label|lower ~ ' seat')) ~ ('' if whole else ', ' ~ g.words), here, te.id ~ '-' ~ s.key ~ '-' ~ loop.index, whole, True) }}</li>
           {% endfor %}
           {% endfor %}
           {% for c in card.reserves %}
@@ -137,6 +138,17 @@
         </details>
         <p class="gc-staff">{% for p in card.staff %}<span><span class="dim">{{ p.role }}</span> <a href="{{ url_for('fw.person', part=p.part, sid=p.id) }}">{{ p.name }}</a></span>{% else %}<span class="dim">Nobody in post on record</span>{% endfor %}
           <a class="mk-entry" href="{{ url_for('edit_team', tid=te.id, back=here) }}">The season entry</a></p>
+        <details class="mk-add mk-names" data-part="seat-names">
+          <summary>Seats: {{ '#1 and #2' if te.numbered else 'Lead and Second' }}</summary>
+          <form class="inline-form" method="post" action="{{ url_for('market_seat_names', te_id=te.id) }}">
+            <input type="hidden" name="back" value="{{ here }}">
+            <label class="vh" for="sn-{{ te.id }}">How {{ te.name }} names its two seats</label>
+            <select class="in" id="sn-{{ te.id }}" name="numbered">
+              <option value=""{% if not te.numbered %} selected{% endif %}>Lead and Second</option>
+              <option value="1"{% if te.numbered %} selected{% endif %}>#1 and #2, the two drivers equal</option></select>
+            <button class="btn btn-sm" type="submit">Save</button>
+          </form>
+        </details>
       </article>
       {% endfor %}
     </div>
@@ -194,7 +206,7 @@
       <tbody>
         {% for card in v.cards %}{% set te = card.te %}
         {% set rows = [] %}
-        {% for s in card.seats %}{% for c in s.held %}{% set _ = rows.append((s.label ~ (', ' ~ c.rounds if c.rounds else ''), c, none)) %}{% else %}{% set _ = rows.append((s.label, none, te.id ~ '_' ~ s.key)) %}{% endfor %}{% endfor %}
+        {% for s in card.seats %}{% for c in s.held %}{% set _ = rows.append(((c.shown if c.sub else s.label) ~ (', ' ~ c.rounds if c.rounds else ''), c, none)) %}{% else %}{% set _ = rows.append((s.label, none, te.id ~ '_' ~ s.key)) %}{% endfor %}{% endfor %}
         {% for c in card.reserves %}{% set _ = rows.append((c.role or 'Reserve', c, none)) %}{% endfor %}
         {% set _ = rows.append(('New reserve', none, te.id ~ '_r')) %}
         {% for label, c, slot in rows %}

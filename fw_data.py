@@ -256,7 +256,7 @@ def entries():
                  "maker_id": r["manufacturer_id"], "maker_country": r["maker_country"],
                  "car": r["car_model"], "engine": r["engine_model"],
                  "recorded": r["wcc_position"], "logo": r["logo_image"],
-                 "budget": r["current_budget"]}
+                 "budget": r["current_budget"], "numbered": bool(r["numbered_seats"])}
             e.update(_paint(r))
             out[r["id"]] = e
         return out
@@ -272,6 +272,30 @@ def entries_by_season():
     return _memo("entries_by_season", build)
 
 
+SUBSTITUTION = "Substitution"
+
+
+def seat_name(seat, numbered=False):
+    """What a seat is called: Lead and Second, or #1 and #2 for a team whose
+    two drivers are equal (team_entry.numbered_seats, Sam on stage 7); a
+    place without a seat is a Reserve's."""
+    if str(seat) in ("1", "2"):
+        return "#%s" % seat if numbered else ("Lead" if str(seat) == "1" else "Second")
+    return "Reserve"
+
+
+def role_shown(role, seat, numbered=False):
+    """A contract's role as a page shows it. A driver standing in for some
+    rounds is a Substitution, whatever the seat; in a team of numbered seats
+    a lead or a second is #1 or #2; any other role as it is stored."""
+    r = (role or "").strip()
+    if r.lower() == SUBSTITUTION.lower():
+        return SUBSTITUTION
+    if numbered and str(seat) in ("1", "2") and r in ("", "Lead", "Second"):
+        return seat_name(seat, True)
+    return r or seat_name(seat, numbered)
+
+
 def lineups():
     """{team_entry id: [driver on its books, in seat order]} and the car
     number each driver carried, {(team_entry id, driver id): number}."""
@@ -279,7 +303,7 @@ def lineups():
         seats, numbers = {}, {}
         for r in db().execute("""
                 SELECT ct.team_entry_id AS te, ct.driver_id AS did, ct.race_number AS no,
-                       ct.role, d.full_name AS name, d.nationality AS nat,
+                       ct.role, ct.priority_order AS seat, d.full_name AS name, d.nationality AS nat,
                        ct.first_round, ct.last_round
                 FROM contract ct JOIN driver d ON d.id = ct.driver_id
                 ORDER BY ct.team_entry_id, ct.priority_order, COALESCE(ct.first_round, 0), ct.id"""):
@@ -732,9 +756,9 @@ def _grid(teams, money):
     for t in teams:
         te, fr = t["te"], t["franchise"] or {}
         signed = [{"id": c["did"], "name": c["name"], "no": c["no"], "nat": c["nat"],
-                   "role": c["role"] or ("Lead" if k == 0 else "Second" if k == 1 else "Reserve"),
+                   "role": role_shown(c["role"], c["seat"], te.get("numbered")),
                    "rounds": c["rounds"]}
-                  for k, c in enumerate(seats.get(te["id"], []))]
+                  for c in seats.get(te["id"], [])]
         ids = {s["id"] for s in signed}
         signed += [{"id": s["id"], "name": s["name"], "no": s["no"], "nat": (drivers().get(s["id"]) or {}).get("nationality"),
                     "role": "Raced, no contract"} for s in t["seats"] if s["id"] not in ids]
@@ -3174,7 +3198,9 @@ def _contracts(did):
         if r["season_id"] not in idx:
             continue
         s, se = idx[r["season_id"]]
-        rows.append({"series": s, "season": se, "te": E.get(r["team_entry_id"]), "role": r["role"],
+        te = E.get(r["team_entry_id"])
+        rows.append({"series": s, "season": se, "te": te,
+                     "role": role_shown(r["role"], r["priority_order"], te and te["numbered"]),
                      "no": r["race_number"], "salary": r["salary"], "years": r["duration_years"],
                      "rounds": rounds_words(r["first_round"], r["last_round"]),
                      "at": r["first_round"] or 0})
@@ -3971,6 +3997,9 @@ def market_view(series, n):
             "id": r["id"], "did": r["driver_id"], "name": d.get("full_name") or "?",
             "nat": d.get("nationality"), "status": d.get("status") or "active",
             "no": r["race_number"], "role": r["role"], "seat": r["priority_order"],
+            "shown": role_shown(r["role"], r["priority_order"],
+                                (entries().get(r["team_entry_id"]) or {}).get("numbered")),
+            "sub": (r["role"] or "").strip().lower() == SUBSTITUTION.lower(),
             "salary": r["salary"], "years": r["duration_years"], "te_id": r["team_entry_id"],
             "first": r["first_round"], "last": r["last_round"],
             "rounds": rounds_words(r["first_round"], r["last_round"]),
@@ -3979,7 +4008,8 @@ def market_view(series, n):
     for te in teams:
         cs = by_te.get(te["id"], [])
         seats = []
-        for key, label in SEATS:
+        for key, _label in SEATS:
+            label = seat_name(key, te["numbered"])
             held = [c for c in cs if str(c["seat"]) == key]
             gaps = [{"first": a, "last": b, "words": rounds_words(a, b),
                      "value": "%d:%s:%s:%s" % (te["id"], key, a or "", b or "")}
@@ -4017,12 +4047,13 @@ def market_view(series, n):
         name = card["te"]["name"]
         for s in card["seats"]:
             whole = [h for h in s["held"] if h["first"] is None and h["last"] is None]
-            targets.append({"value": s["value"], "label": "%s, %s seat" % (name, s["label"].lower()),
+            seat_words = ("seat %s" % s["label"]) if card["te"]["numbered"] else ("%s seat" % s["label"].lower())
+            targets.append({"value": s["value"], "label": "%s, %s" % (name, seat_words),
                             "taken": " and ".join(h["name"] for h in s["held"]) or None,
                             "swap": whole[0]["name"] if whole and len(s["held"]) == 1 else None})
             for gap in s["open"]:
-                slots.append({"value": gap["value"], "label": "%s, %s seat%s" % (
-                    name, s["label"].lower(), "" if gap["first"] is None and gap["last"] is None
+                slots.append({"value": gap["value"], "label": "%s, %s%s" % (
+                    name, seat_words, "" if gap["first"] is None and gap["last"] is None
                     else ", " + gap["words"])})
         targets.append({"value": card["reserve_value"], "label": "%s, a reserve" % name, "taken": None})
         slots.append({"value": card["reserve_value"], "label": "%s, a reserve" % name})

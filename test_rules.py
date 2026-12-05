@@ -5390,6 +5390,19 @@ class TestCarryingTheGrid(SeasonEntryWorld):
         self.assertEqual(sorted(map(int, ticked)), sorted(self.cid.values()))
         self.assertEqual(len(re.findall(r'name="enter" value="\d+" checked', html)), 2)
 
+    def test_it_carries_the_seat_names_and_not_a_substitution(self):
+        """Sam, on stage 7: a team that names its seats #1 and #2 keeps them
+        next season; a substitution was for its rounds, so the carried
+        contract takes its seat's name again."""
+        self.db.execute("UPDATE team_entry SET numbered_seats = 1 WHERE id = 3")
+        self.db.execute("UPDATE contract SET role = 'Substitution' WHERE id = ?", (self.cid[2],))
+        self.db.commit()
+        self.client.post("/race-control/seasons/5/carry", data=self._form())
+        self.assertEqual(self._new(1)["numbered_seats"], 1)
+        self.assertIsNone(self._new(2)["numbered_seats"])
+        self.assertEqual(self._signed()[2]["role"], "Second")
+        self.assertEqual(self._signed()[1]["role"], "Lead")
+
     def test_untouched_it_carries_every_constructor_and_driver(self):
         r = self.client.post("/race-control/seasons/5/carry", data=self._form())
         self.assertEqual(r.status_code, 302)
@@ -9011,7 +9024,15 @@ class TestRaceControl(SeasonEntryWorld):
     TABLE = ("head", "seasons", "figures", "tabs", "table")
     SETTINGS = ("jump", "cards")
     _missing = staticmethod(TestTheFront._missing)
-    _part = staticmethod(TestTheNewsroom._part)
+
+    @staticmethod
+    def _part(html, part):
+        """One part of a page. The board holds marks of its own (a seat's
+        rounds, a substitution, the seat names), so it runs to the end of its
+        section; any other part to the next part's mark."""
+        if part == "board":
+            return html.split('data-part="board"', 1)[1].split("</section>", 1)[0]
+        return TestTheNewsroom._part(html, part)
 
     def _flashes(self):
         with self.client.session_transaction() as s:
@@ -9562,3 +9583,45 @@ class TestContractsAndCorrections(SeasonEntryWorld):
         rows = self._html("/race-control/newsdesk?year=all").split('<tbody id="rows">', 1)[1]
         self.assertIn("An old story", rows)
         self.assertIn("A new story", rows)
+
+    # -- a substitution, and seats named #1 and #2 (Sam, on stage 7) ---------------
+    def test_a_substitution_stands_in_and_is_named_so(self):
+        self._result(3, 1, 1)
+        self.client.post("/race-control/market/5/release", data={"after": "1"})
+        html = self._html("/race-control/market/formula-x/5")
+        self.assertIn('data-part="substitute"', self._part(html, "board"))
+        self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:1:2:2", "substitute": "1"})
+        row = self.db.execute("SELECT role, priority_order, first_round, last_round FROM contract "
+                              "WHERE driver_id = 3").fetchone()
+        self.assertEqual(tuple(row), ("Substitution", 1, 2, 2))
+        card = self._part(self._html("/race-control/market/formula-x/5"), "board")
+        self.assertIn('<span class="gc-role">Substitution</span>', card)
+        self.assertIn('<span class="gc-role">Substitution</span>',
+                      self._part(self._html("/championships/formula-x/season/5"), "grid"))
+        self.assertIn("Substitution", self._part(self._html("/paddock/drivers/3"), "numbers"))
+        self.assertIn('<option value="Substitution" selected>',
+                      self._html("/race-control/contracts/%d/edit" % self.db.execute(
+                          "SELECT id FROM contract WHERE driver_id = 3").fetchone()[0]))
+
+    def test_a_reserve_is_never_a_substitution(self):
+        self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:r", "substitute": "1"})
+        self.assertEqual(self.db.execute("SELECT role FROM contract WHERE driver_id = 3").fetchone()[0], "Reserve")
+
+    def test_a_team_names_its_seats_one_and_two(self):
+        card = self._part(self._html("/race-control/market/formula-x/5"), "board")
+        self.assertIn('<span class="gc-role">Lead</span>', card)
+        self.assertIn('data-part="seat-names"', card)
+        self.client.post("/race-control/market/seats/3", data={"numbered": "1"})
+        self.assertEqual(self._entry(3)["numbered_seats"], 1)
+        card = self._part(self._html("/race-control/market/formula-x/5"), "board")
+        self.assertIn('<span class="gc-role">#1</span>', card)
+        self.assertIn('<span class="gc-role">#2</span>', card)
+        self.assertNotIn('<span class="gc-role">Lead</span>', card.split('id="te-4"')[0])
+        grid = self._part(self._html("/championships/formula-x/season/5"), "grid")
+        self.assertIn('<span class="gc-role">#1</span>', grid)
+        self.assertIn("#2", self._part(self._html("/paddock/drivers/2"), "numbers"))
+        form = self._html("/race-control/entries/3/edit")
+        self.assertIn('data-part="seat-names"', form)
+        self.assertIn('<option value="1" selected>', self._part(form, "seat-names", "</label>"))
+        self.client.post("/race-control/market/seats/3", data={"numbered": ""})
+        self.assertIsNone(self._entry(3)["numbered_seats"])

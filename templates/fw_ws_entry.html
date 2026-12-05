@@ -25,7 +25,7 @@
       <tr>
         <td class="pos">{{ c.race_number if c.race_number is not none else '' }}</td>
         <td><a class="row-a" href="{{ url_for('edit_driver', did=c.driver_id) }}">{{ c.full_name }}</a></td>
-        <td class="sub">{{ c.role or '' }}</td>
+        <td class="sub">{{ fwd.role_shown(c.role, c.priority_order, team.numbered_seats) if c.role or c.priority_order else '' }}</td>
         <td class="sub">{{ {1: 'First car', 2: 'Second car'}.get(c.priority_order, 'No seat') }}</td>
         <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('edit_contract', cid=c.id) }}">Edit the contract</a></td>
       </tr>

@@ -143,7 +143,8 @@ DIFFICULTY_LABELS = {1: "Easy 1/5", 2: "Medium 2/5", 3: "Medium+ 3/5",
                      4: "Hard 4/5", 5: "Very Hard 5/5"}
 CIRCUIT_TYPES = ["open outdoor", "closed outdoor", "street", "semi-street", "stadium"]
 PITLANE_TYPES = ["trackside", "dedicated-lane", "open pitlane", "no pitlane", "TBD"]
-CONTRACT_ROLES = ["Lead", "Second", "Reserve", "Test"]
+CONTRACT_ROLES = ["Lead", "Second", "Reserve", "Test", "Substitution"]
+SUBSTITUTION = "Substitution"   # a driver standing in for some rounds (Sam, on stage 7)
 LOAN_TYPES = ["voluntary", "emergency"]
 DRIVER_STATUSES = ["active", "benched", "retired"]
 STAFF_ROLES = ["ceo", "engineer"]
@@ -6654,12 +6655,12 @@ def add_team():
         cur = db.execute(
             "INSERT INTO team_entry (franchise_id, season_id, manufacturer_id, team_name, "
             "entry_name, car_model, engine_model, current_budget, strikes, wcc_position, "
-            "color_primary, color_secondary, color_accent, logo_image) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "color_primary, color_secondary, color_accent, logo_image, numbered_seats) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (fid, season["id"], v["manufacturer_id"], v["team_name"], v["entry_name"],
              v["car_model"], v["engine_model"], v["current_budget"], v["strikes"],
              v["wcc_position"], v["color_primary"], v["color_secondary"],
-             v["color_accent"], logo))
+             v["color_accent"], logo, 1 if request.form.get("numbered_seats") else None))
         db.commit()
     except sqlite3.IntegrityError:
         db.rollback()
@@ -6714,6 +6715,10 @@ def edit_team(tid):
         back = local_path(request.form.get("back"))
         v = _entry_form_values(request.form)
         new_fid = request.form.get("franchise_id", type=int) or existing["franchise_id"]
+        # How its two seats are named (Sam, on stage 7): written only when
+        # the form carries the field.
+        numbered = (1 if request.form.get("numbered_seats") else None) if "numbered_seats" in request.form \
+            else db.execute("SELECT numbered_seats FROM team_entry WHERE id = ?", (tid,)).fetchone()[0]
         if not v["team_name"] or not v["manufacturer_id"]:
             flash("A season entry needs a name and a manufacturer.", "warn")
             return redirect(url_for("edit_team", tid=tid, back=back))
@@ -6728,13 +6733,13 @@ def edit_team(tid):
                 "UPDATE team_entry SET team_name=?, entry_name=?, franchise_id=?, "
                 "manufacturer_id=?, current_budget=?, strikes=?, color_primary=?, "
                 "color_secondary=?, color_accent=?, logo_image=?, car_model=?, "
-                "engine_model=?, wcc_position=? WHERE id=?",
+                "engine_model=?, wcc_position=?, numbered_seats=? WHERE id=?",
                 # A blank team entry means "group me by my name", which is
                 # what an ordinary rename wants.
                 (v["team_name"], v["entry_name"], new_fid, v["manufacturer_id"],
                  v["current_budget"], v["strikes"], v["color_primary"],
                  v["color_secondary"], v["color_accent"], logo, v["car_model"],
-                 v["engine_model"], v["wcc_position"], tid))
+                 v["engine_model"], v["wcc_position"], numbered, tid))
             db.commit()
         except sqlite3.IntegrityError:
             # Almost always: moved to a lineage that already has this
@@ -7018,12 +7023,12 @@ def save_carried_grid(sid):
             cur = db.execute(
                 "INSERT INTO team_entry (franchise_id, season_id, manufacturer_id, team_name, "
                 "entry_name, car_model, engine_model, current_budget, strikes, "
-                "color_primary, color_secondary, color_accent) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "color_primary, color_secondary, color_accent, numbered_seats) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (r["fid"], sid, t["manufacturer_id"], t["name"],
                  src["entry_name"] if same_name else None, t["car"], t["engine"],
                  t["budget"], src["strikes"], src["color_primary"],
-                 src["color_secondary"], src["color_accent"]))
+                 src["color_secondary"], src["color_accent"], src["numbered_seats"]))
             entered += 1
             for d in r["drivers"]:
                 if d["contract"] not in signing or d["driver_id"] in taken:
@@ -7032,8 +7037,11 @@ def save_carried_grid(sid):
                 db.execute(
                     "INSERT INTO contract (driver_id, team_entry_id, role, priority_order, "
                     "salary, duration_years, race_number) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (c["driver_id"], cur.lastrowid, c["role"], c["priority_order"],
-                     c["salary"], c["duration_years"], c["race_number"]))
+                    # A substitution stood in for a season; carried, the
+                    # driver holds the seat as its own.
+                    (c["driver_id"], cur.lastrowid,
+                     SEAT_ROLES.get(c["priority_order"], c["role"]) if c["role"] == SUBSTITUTION else c["role"],
+                     c["priority_order"], c["salary"], c["duration_years"], c["race_number"]))
                 taken.add(d["driver_id"])
                 signed += 1
         db.commit()
@@ -7400,7 +7408,7 @@ def _role_for(seat, role):
     """A contract's role in a new seat: the seat's own name, except that a
     role of the user's own (not one of CONTRACT_ROLES) is kept while it has
     a seat. A reserve has no seat, and is called one."""
-    if seat is not None and role and role not in CONTRACT_ROLES:
+    if seat is not None and role and (role not in CONTRACT_ROLES or role == SUBSTITUTION):
         return role
     return SEAT_ROLES[seat]
 
@@ -7456,7 +7464,12 @@ def market_sign():
     words = _seat_words(te["team_name"], prio)
     if first is not None or last is not None:
         words += ", " + rounds_words(first, last)
-    for text, kind in sign_contract(db, driver_id, te_id, SEAT_ROLES[prio], prio,
+    # A driver standing in for the regular one (Sam, on stage 7): the
+    # seat reads Substitution. Only a seat has a regular driver to stand in for.
+    role = SUBSTITUTION if request.form.get("substitute") and prio is not None else SEAT_ROLES[prio]
+    if role == SUBSTITUTION:
+        words += ", as a substitution"
+    for text, kind in sign_contract(db, driver_id, te_id, role, prio,
                                     done="Signed %s to %s." % (drv["full_name"], words),
                                     first=first, last=last):
         flash(text, kind)
@@ -7543,6 +7556,22 @@ def market_move():
     flash(said, "ok")
     for text, kind in _contract_warnings(db, c["driver_id"], te_id, None, c["first_round"], c["last_round"]):
         flash(text, kind)
+    return redirect(_market_back(te_id))
+
+
+@app.route("/race-control/market/seats/<int:te_id>", methods=["POST"])
+def market_seat_names(te_id):
+    """How one season entry names its two seats (Sam, on stage 7): Lead and
+    Second, or #1 and #2 for a team whose drivers are equal."""
+    db = get_flask_db()
+    te = db.execute("SELECT id, team_name FROM team_entry WHERE id = ?", (te_id,)).fetchone()
+    if te is None:
+        flash("That season entry is no longer in the record.", "alert")
+        return redirect(_market_back())
+    numbered = 1 if request.form.get("numbered") else None
+    db.execute("UPDATE team_entry SET numbered_seats = ? WHERE id = ?", (numbered, te_id))
+    db.commit()
+    flash("%s's seats are now %s." % (te["team_name"], "#1 and #2" if numbered else "Lead and Second"), "ok")
     return redirect(_market_back(te_id))
 
 

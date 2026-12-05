@@ -1077,6 +1077,10 @@ def _migrate(conn, cur):
         # seasons as they were (3.0 stage 7). NULL: the championship's class
         # as it stands (engine.season_slp_class).
         ("season",       "slp_class",      "TEXT"),
+        # A team whose two drivers are equal (Sam, 2026-12-05, on stage 7):
+        # its seats are shown as #1 and #2 rather than Lead and Second.
+        # NULL: Lead and Second, as every season entry had.
+        ("team_entry",   "numbered_seats", "INTEGER"),
     ] + [
         # Marks a row as part of the invented test fill, so it can be found
         # and removed before real data arrives. Rows created through the app
