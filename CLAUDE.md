@@ -232,6 +232,8 @@ Each topic file records why. When a rule in one stops being true, correct it the
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
+**2026-12-05, the user, on stage 5:** the five cover styles, covers dark in Day and Night, the feed as one page, Most mentioned at eight names, an issue as a paper's year led by its newest headline, and the name filter all stay; in stage 6 a post also links the CEOs, Technical Directors and manufacturers it names (a name a manufacturer shares with a team: asked). Longest-name matching awaits his word (`docs/forza-world-2.md`).
+
 **2026-12-05, the user, on stage 4:** fastest laps and super wins are Hall of fame records though few seasons record their laps yet ("data I have, just not in the database yet"): each says how many seasons it is counted in and fills in as laps are entered; single-season records count finished seasons only; a Crown Championship plaque keeps its gold edge (`docs/forza-world-2.md`).
 
 **2026-12-05, the user, on stage 3:** results use no red or green (points plain ink, a finish without points grey, a retirement a grey "Ret", a disqualification black, medals as they are); 1.6's FL and Pen columns and the non-starters stay on a season's results; the Seasons zoom keeps 2.0's champions, an overview both top threes, a grid card its CEO and Technical Director (`docs/forza-world-2.md`).
@@ -294,6 +296,4 @@ yet") and is built by a Claude Code project, a stage per pull request.
 ## Known problems — do not "fix" these unasked
 
 - The handlers all live in `app.py`; splitting them further is not wanted unasked.
-- `app.py` still holds 1.6 reading-page functions only tests call, and three
-  handlers no page posts to (`docs/forza-world-2.md`). `FEATURES.md` and the
-  older topic files name 1.6 pages; their rules still hold.
+- `app.py` still holds 1.6 reading-page functions only tests call, and three handlers no page posts to (`docs/forza-world-2.md`). `FEATURES.md` and the older topic files name 1.6 pages; their rules still hold.

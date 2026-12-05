@@ -511,6 +511,23 @@ Each can be reversed; the pull request asks Sam about them.
   papers, years, filters, feed, mentioned; on a paper's page banner, remit,
   figures, issues, posts), on a small world and on an empty one.
 
+### Sam's answers on stage 5 (2026-12-05)
+
+- The five cover styles stay, one per paper; a later paper is drawn plainly.
+- The covers stay dark in Day and in Night.
+- The whole feed stays one page, its year headers held at the top.
+- Most mentioned stays at eight names, following the year at the top.
+- A post will also link the CEOs and Technical Directors it names, built in
+  stage 6 with the same matching. Manufacturers too ("link them as well"):
+  how a name shared by a manufacturer and a team (Ferrari, Honda, Jaguar and
+  seven more) is linked is asked separately.
+- An issue stays a paper's year, led by its newest headline, until the
+  Newsdesk's pin (stage 6).
+- The name filter stays as built: a full name finds the posts naming that
+  driver or constructor, other words are a plain text search.
+- Longest-name matching ("In the news", ruling 1 below): Sam asked for it
+  explained; it stays as built until he answers.
+
 ### Rulings made while building stage 5
 
 Each can be reversed; the pull request asks Sam about them.
