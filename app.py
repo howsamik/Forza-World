@@ -23,7 +23,7 @@ from engine import (  # noqa: E402 - the scoring code; see engine.py
     rule_catalogue, rule_is_on, RULE_KINDS, rule_options, season_ban_list,
     season_bans, season_neighbours, season_penalty_tally,
     season_rule_overrides, season_rule_value, season_scoring, season_titles,
-    SLP_BY_LEAGUE, SLP_CLASSES, SLP_DEFAULT_CLASS, slp_for_championship,
+    SLP_BY_LEAGUE, SLP_CLASSES, SLP_DEFAULT_CLASS, slp_for_championship, slp_class_of,
     super_win_rule, team_entry_stats, team_entry_titles,
     DEFAULT_POINTS_SCHEME, cars_per_team, covers,
 )
@@ -3335,22 +3335,107 @@ def list_championships():
                            counts=hero_counts(db))
 
 
+# ---------------------------------------------------------------------------
+#  A league move asks (3.0 stage 7, PLAN.md 4.13, docs/licence.md)
+# ---------------------------------------------------------------------------
+LICENCE_MOVES = ("recount", "keep")
+
+
+def _champ_seasons(db, cid):
+    return db.execute("""SELECT s.id, s.season_number, s.is_completed, s.slp_class
+                         FROM season s JOIN era e ON e.id = s.era_id
+                         WHERE e.championship_id = ? ORDER BY s.season_number""", (cid,)).fetchall()
+
+
+def _licence_choice(db, cid, choice, before):
+    """Write what a league move's answer means for the seasons' classes.
+    recount: every season is priced at the championship's class as it now
+    stands. keep: each finished season keeps the class it was raced under
+    (`before`, unless an earlier move kept one already); a season not
+    finished takes the new one."""
+    eras = "SELECT id FROM era WHERE championship_id = ?"
+    if choice == "recount":
+        db.execute("UPDATE season SET slp_class = NULL WHERE era_id IN (%s)" % eras, (cid,))
+    else:
+        db.execute("UPDATE season SET slp_class = ? WHERE is_completed = 1 AND slp_class IS NULL "
+                   "AND era_id IN (%s)" % eras, (before, cid))
+        db.execute("UPDATE season SET slp_class = NULL WHERE is_completed = 0 AND era_id IN (%s)" % eras, (cid,))
+
+
+def licence_move(db, cid, tier, preset):
+    """What moving championship `cid` to league `tier`, with `preset` as its
+    class of its own, does to its licence class; None when the class stays
+    (a class of its own decides it, or both leagues race to one class).
+    For each answer, how many drivers' licence totals change: the real
+    routine run inside a savepoint and taken back."""
+    c = db.execute("SELECT * FROM championship WHERE id = ?", (cid,)).fetchone()
+    if c is None or tier not in LEAGUES:
+        return None
+    before = slp_class_of(c)
+    after = slp_class_of({"tier": tier, "slp_rules_preset": preset})
+    if before == after:
+        return None
+    seasons = _champ_seasons(db, cid)
+    open_ = [x for x in seasons if not x["is_completed"]]
+    effect = {}
+    db.execute("SAVEPOINT league_move")
+    try:
+        was = recompute_slp()       # the totals as they stand, recounted
+    finally:
+        db.execute("ROLLBACK TO league_move")
+        db.execute("RELEASE league_move")
+    for choice in LICENCE_MOVES:
+        db.execute("SAVEPOINT league_move")
+        try:
+            db.execute("UPDATE championship SET tier = ?, slp_rules_preset = ? WHERE id = ?",
+                       (tier, preset, cid))
+            _licence_choice(db, cid, choice, before)
+            now = recompute_slp()
+            moved = [d for d in set(was) | set(now) if round(was.get(d, 0)) != round(now.get(d, 0))]
+            effect[choice] = {"drivers": len(moved),
+                              "points": int(round(sum(now.get(d, 0) - was.get(d, 0) for d in moved)))}
+        finally:
+            db.execute("ROLLBACK TO league_move")
+            db.execute("RELEASE league_move")
+    return {"id": cid, "name": c["name"], "from": before, "to": after,
+            "from_league": LEAGUES.get(c["tier"], ("League %s" % c["tier"],))[0], "to_league": LEAGUES[tier][0],
+            "finished": sum(1 for x in seasons if x["is_completed"]),
+            "kept": sum(1 for x in seasons if x["is_completed"] and x["slp_class"]),
+            "from_season": open_[-1]["season_number"] if open_ else None,
+            "next": (seasons[-1]["season_number"] + 1) if seasons else 1,
+            "effect": effect}
+
+
+def licence_move_words(m, choice):
+    """One line saying what an answer did, for the message after a save."""
+    if choice == "recount":
+        return "%s: every season recounted at the %s class." % (m["name"], m["to"])
+    return "%s: the seasons already raced keep their class; the %s class counts from season %d on." % (
+        m["name"], m["to"], m["from_season"] or m["next"])
+
+
 @app.route("/championships/tiers", methods=["POST"])
 @app.route("/race-control/championships/tiers", methods=["POST"])
 def set_championship_tiers():
     """The league columns of the Championships page, after a drag (1.6,
-    restored for 3.0). Body: {"columns": {tier: [championship ids]}}.
+    restored for 3.0). Body: {"columns": {tier: [championship ids]},
+    "licence": {championship id: "recount" | "keep"}}.
 
     Every column is sent, not just the two that changed, so the order and
     the tier are written together and a stale page cannot half-apply. A
-    championship that is not sent keeps its league and its place."""
+    championship that is not sent keeps its league and its place.
+
+    A move that changes a championship's licence class asks first (3.0
+    stage 7): without an answer for it nothing is saved, and the answer is
+    409 with `ask`, a line for each such move, what each answer does."""
     data = request.get_json(silent=True)
     cols = data.get("columns", {}) if isinstance(data, dict) else None
     if not isinstance(cols, dict):
         return jsonify(ok=False, updated=0), 400
+    answers = data.get("licence") if isinstance(data.get("licence"), dict) else {}
     db = get_flask_db()
-    known = {r["id"] for r in db.execute("SELECT id FROM championship")}
-    updated = 0
+    known = {r["id"]: r for r in db.execute("SELECT id, tier, slp_rules_preset FROM championship")}
+    plan = []
     for tier, ids in cols.items():
         try:
             tier = int(tier)
@@ -3363,13 +3448,29 @@ def set_championship_tiers():
                 cid = int(cid)
             except (TypeError, ValueError):
                 continue
-            if cid not in known:
-                continue
-            db.execute("UPDATE championship SET tier = ?, sort_order = ? WHERE id = ?",
-                       (tier, order, cid))
-            updated += 1
+            if cid in known:
+                plan.append((cid, tier, order))
+    moves, ask = {}, []
+    for cid, tier, _order in plan:
+        if known[cid]["tier"] != tier:
+            m = licence_move(db, cid, tier, known[cid]["slp_rules_preset"])
+            if m:
+                moves[cid] = m
+                if answers.get(str(cid)) not in LICENCE_MOVES:
+                    ask.append(m)
+    if ask:
+        return jsonify(ok=False, updated=0, ask=ask), 409
+    for cid, tier, order in plan:
+        db.execute("UPDATE championship SET tier = ?, sort_order = ? WHERE id = ?",
+                   (tier, order, cid))
+    said = []
+    for cid, m in moves.items():
+        _licence_choice(db, cid, answers[str(cid)], m["from"])
+        said.append(licence_move_words(m, answers[str(cid)]))
+    if moves:
+        recompute_slp()
     db.commit()
-    return jsonify(ok=True, updated=updated)
+    return jsonify(ok=True, updated=len(plan), said=" ".join(said))
 
 
 @app.route("/championships/<int:cid>")
@@ -3433,6 +3534,15 @@ def edit_championship(cid):
         elif request.form.get("remove_showcar_image"):
             delete_upload(car_img)
             car_img = None
+        # A new league, or a class of its own, that changes the licence
+        # class asks first (3.0 stage 7): no answer, nothing saved.
+        move = licence_move(db, cid, tier, slp) if tier in LEAGUES else None
+        choice = request.form.get("licence")
+        if move and choice not in LICENCE_MOVES:
+            flash("Nothing was saved: this changes %s's licence class from %s to %s. Choose whether every "
+                  "season is recounted at %s, or the seasons already raced keep their class."
+                  % (name, move["from"], move["to"], move["to"]), "warn")
+            return redirect(url_for("edit_championship", cid=cid, tier=tier, cls=slp or "") + "#league-move")
         db.execute(
             "UPDATE championship SET name = ?, tier = ?, slp_rules_preset = ?, "
             "logo_image = ?, flavour_text = ?, showcar = ?, accent_color = ?, "
@@ -3444,8 +3554,11 @@ def edit_championship(cid):
              posted_colour("accent_color", existing["accent_color"] if existing else None),
              car_img, cid),
         )
+        if move:
+            _licence_choice(db, cid, choice, move["from"])
+            recompute_slp()
         db.commit()
-        flash("Championship updated.", "ok")
+        flash("Championship updated." + (" " + licence_move_words(move, choice) if move else ""), "ok")
         return redirect(url_for("list_championships"))
     row = db.execute("SELECT * FROM championship WHERE id = ?", (cid,)).fetchone()
     if row is None:
@@ -3454,7 +3567,22 @@ def edit_championship(cid):
     eras = get_flask_db().execute("""
         SELECT e.id, e.name, (SELECT COUNT(*) FROM season s WHERE s.era_id = e.id) AS n
         FROM era e WHERE e.championship_id = ? ORDER BY e.id""", (cid,)).fetchall()
-    return render_template("fw_ws_series.html", championship=row, eras=eras)
+    seasons = _champ_seasons(db, cid)
+    open_ = [x for x in seasons if not x["is_completed"]]
+    # The league question, for each league and class the form can pick:
+    # what each answer changes (a savepoint each, taken back).
+    # The effect turns on the class alone, so one for each other class.
+    moves = {}
+    for cls in SLP_CLASSES:
+        m = licence_move(db, cid, row["tier"], cls)
+        if m:
+            moves[cls] = m
+    return render_template("fw_ws_series.html", championship=row, eras=eras, moves=moves,
+                           by_league=SLP_BY_LEAGUE, classes=list(SLP_CLASSES),
+                           finished=sum(1 for x in seasons if x["is_completed"]),
+                           from_season=open_[-1]["season_number"] if open_ else
+                           ((seasons[-1]["season_number"] + 1) if seasons else 1),
+                           running=bool(open_))
 
 
 @app.route("/championships/<int:cid>/delete", methods=["POST"])

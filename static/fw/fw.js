@@ -7,6 +7,13 @@
 (function () {
   "use strict";
   var root = document.documentElement;
+  var plural = function (n, word) { return n + " " + word + (n === 1 ? "" : "s"); };
+  // What a league move's answer does to the licence totals (PLAN.md 4.13).
+  var effectWords = function (e) {
+    if (!e || !e.drivers) return "No driver's licence total changes.";
+    var by = e.points === 0 ? "" : ", " + Math.abs(e.points) + " points " + (e.points > 0 ? "more" : "fewer") + " in all";
+    return (e.drivers === 1 ? "1 driver's licence total changes" : "The licence totals of " + e.drivers + " drivers change") + by + ".";
+  };
 
   /* ---- day / night: remembered in a cookie so the server paints it ---- */
   var themeBtn = document.getElementById("theme");
@@ -408,13 +415,69 @@
       });
       return out;
     };
-    var save = function () {
-      var body = columns();
+    // A move that changes a championship's licence class asks first
+    // (PLAN.md 4.13): the server answers 409 with what each answer does,
+    // and nothing is saved until one is chosen for every such move.
+    var dlg = document.getElementById("ladder-ask");
+    var ask = function (moves, body) {
+      if (!dlg || !dlg.showModal) { say("This move changes a licence class, so it asks first; this browser cannot show the question. Use the championship's form."); setTimeout(function () { location.reload(); }, 2400); return; }
+      var box = dlg.querySelector("[data-moves]");
+      box.textContent = "";
+      moves.forEach(function (m) {
+        var fs = document.createElement("fieldset");
+        fs.className = "lm";
+        var lg = document.createElement("legend");
+        lg.textContent = m.name + " moves from " + m.from_league + " to " + m.to_league;
+        fs.appendChild(lg);
+        var p = document.createElement("p");
+        p.className = "f-h";
+        p.textContent = "Its licence class changes from " + m.from + " to " + m.to + ". Either way it is listed in " + m.to_league + " only.";
+        fs.appendChild(p);
+        [["recount", "Recount every season at " + m.to, "Every season is priced again, the " + plural(m.finished, "finished season") + " included."],
+         ["keep", "Keep the class each finished season was raced under", "The " + plural(m.finished, "finished season") + " keep " + m.from + "; " + m.to + " counts from season " + (m.from_season || m.next) + " on."]
+        ].forEach(function (c) {
+          var lab = document.createElement("label"), inp = document.createElement("input"), sp = document.createElement("span"),
+              b = document.createElement("b"), d = document.createElement("span");
+          lab.className = "lm-c";
+          inp.type = "radio"; inp.name = "lm-" + m.id; inp.value = c[0]; inp.required = true;
+          b.textContent = c[1];
+          d.className = "dim";
+          d.textContent = c[2] + " " + effectWords(m.effect[c[0]]);
+          sp.appendChild(b); sp.appendChild(d);
+          lab.appendChild(inp); lab.appendChild(sp);
+          fs.appendChild(lab);
+        });
+        box.appendChild(fs);
+      });
+      var form = dlg.querySelector("form");
+      form.onsubmit = function (e) {
+        e.preventDefault();
+        var answers = {};
+        moves.forEach(function (m) {
+          var on = form.querySelector('input[name="lm-' + m.id + '"]:checked');
+          if (on) answers[m.id] = on.value;
+        });
+        dlg.close();
+        save(answers, body);
+      };
+      dlg.querySelector("[data-back]").onclick = function () {
+        dlg.close();
+        say("Nothing was saved. The page will reload to show the leagues as they are stored.");
+        setTimeout(function () { location.reload(); }, 1200);
+      };
+      dlg.showModal();
+    };
+    var save = function (answers, kept) {
+      var body = kept || columns();
       fetch(ladder.dataset.endpoint, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ columns: body })
-      }).then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-        .then(function () {
+        body: JSON.stringify({ columns: body, licence: answers || {} })
+      }).then(function (r) {
+        if (r.status === 409) return r.json().then(function (d) { ask(d.ask, body); return null; });
+        return r.ok ? r.json() : Promise.reject(r.status);
+      })
+        .then(function (d) {
+          if (d === null) return;
           // The card of a championship that moved says its new league.
           Array.prototype.forEach.call(ladder.querySelectorAll(".rung"), function (rung) {
             var name = rung.querySelector("h3").textContent;
@@ -423,7 +486,7 @@
               if (lg) lg.textContent = name;
             });
           });
-          say("Saved. The leagues and their order are as you see them.");
+          say("Saved. The leagues and their order are as you see them." + (d && d.said ? " " + d.said : ""));
         })
         .catch(function () {
           say("The change could not be saved. The page will reload to show the leagues as they are stored.");
@@ -462,6 +525,31 @@
       });
       rung.addEventListener("drop", function (e) { e.preventDefault(); rung.classList.remove("over"); save(); });
     });
+  }
+
+  /* ---- a championship's form: the league question shows when the
+     league or the class of its own changes the licence class ---- */
+  var lm = document.getElementById("league-move");
+  if (lm) {
+    var lmForm = lm.closest("form"), tierSel = lmForm.querySelector('[name="tier"]'),
+        clsIn = lmForm.querySelector('[name="slp_rules_preset"]');
+    var byLeague = JSON.parse(lm.dataset.byLeague), classes = JSON.parse(lm.dataset.classes),
+        lmMoves = JSON.parse(lm.dataset.moves), lmRadios = lm.querySelectorAll('input[name="licence"]');
+    var lmShow = function () {
+      var own = (clsIn.value || "").trim().toUpperCase();
+      var to = classes.indexOf(own) >= 0 ? own : byLeague[tierSel.value];
+      var m = to === lm.dataset.now ? null : lmMoves[to];
+      lm.hidden = !m;
+      Array.prototype.forEach.call(lmRadios, function (r) { r.required = !!m; if (!m) r.checked = false; });
+      if (!m) return;
+      lm.querySelector("[data-say]").textContent = "This changes the licence class " + m.name + " races to, from " + m.from + " to " + m.to +
+        ". Choose how the seasons count. Either way it is listed in its new league only.";
+      lm.querySelector("[data-recount]").textContent = "Every season is priced again at " + m.to + ", the " + plural(m.finished, "finished season") + " included. " + effectWords(m.effect.recount);
+      lm.querySelector("[data-keep]").textContent = "The " + plural(m.finished, "finished season") + " keep " + m.from + "; " + m.to + " counts from season " + (m.from_season || m.next) + " on. " + effectWords(m.effect.keep);
+    };
+    tierSel.addEventListener("change", lmShow);
+    clsIn.addEventListener("input", lmShow);
+    lmShow();
   }
 
   /* ---- the Newsroom: "Most mentioned" follows the year on screen ---- */

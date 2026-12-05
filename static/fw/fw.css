@@ -1704,3 +1704,17 @@ a.nd-pinbtn { padding: 0; }
 .rp-tag { display: inline-block; width: 52px; color: var(--ink-3); font-size: 12px; font-weight: 650; }
 mark.rp-out { background: none; color: inherit; text-decoration: line-through; text-decoration-thickness: 2px; }
 mark.rp-in { padding: 0 3px; border-radius: 4px; background: var(--surface-2); color: var(--ink); font-weight: 700; }
+
+/* ---- a league move asks (PLAN.md 4.13): on the championship's form and
+   in the dialog after a drag on Championships ---- */
+.lm { border: 0; margin: var(--s5) 0 0; padding: var(--s4) 0 0; border-top: 1px solid var(--line); display: grid; gap: var(--s3); }
+.lm legend { font-weight: 700; font-size: 15px; padding: 0; margin-bottom: var(--s2); }
+.lm[hidden] { display: none; }
+.lm-c { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s3) var(--s4); border-radius: 10px; background: var(--surface-2); cursor: pointer; }
+.lm-c input { margin-top: 4px; }
+.lm-c > span { display: grid; gap: 2px; }
+.lm-c .dim { font-size: 13.5px; }
+dialog.lm-dlg { border: 0; border-radius: var(--r-panel); padding: var(--s5); background: var(--surface); color: var(--ink); width: min(600px, calc(100vw - 32px)); box-shadow: 0 24px 64px rgb(0 0 0 / .4); }
+dialog.lm-dlg::backdrop { background: rgb(0 0 0 / .5); }
+dialog.lm-dlg h2 { font-size: 20px; margin-bottom: var(--s1); }
+dialog.lm-dlg .form-bar { margin-top: var(--s5); display: flex; gap: var(--s3); justify-content: flex-end; }

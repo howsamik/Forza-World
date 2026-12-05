@@ -51,5 +51,14 @@
     {% endfor %}
   </div>
   <p class="note" id="ladder-said" role="status"></p>
+  {# A move that changes a licence class asks first (PLAN.md 4.13). #}
+  <dialog class="lm-dlg" id="ladder-ask" aria-labelledby="h-ask" data-part="league-move">
+    <form method="dialog">
+      <h2 id="h-ask">The licence class changes</h2>
+      <p class="dim">Nothing is saved until you choose.</p>
+      <div data-moves></div>
+      <div class="form-bar plain"><button class="btn" type="submit">Move it</button> <button class="btn btn-quiet" type="button" data-back>Put it back</button></div>
+    </form>
+  </dialog>
 </section>
 {% endblock %}
