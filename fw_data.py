@@ -4113,12 +4113,14 @@ def record_counts():
                               "circuit", "championship", "era", "season", "race")}
 
 
-def newsdesk_view(paper=None):
+def newsdesk_view(paper=None, year=None):
     """The Newsdesk (PLAN.md 4.11): every post, newest year first, each
     marked where it leads its issue (pinned, or as the newest headline);
     the papers with their latest cover and how many posts each carries.
     `paper` narrows the posts to one paper; "none" to posts filed under
-    none."""
+    none. `year` (3.0 stage 7, PLAN.md 4.13) shows one year of them, the
+    years as a bar newest first: a stored year number, "none" for the
+    posts with no year, "all" for every year; empty, the newest year."""
     posts = _posts_all()
     leads = {}
     for p in news_papers():
@@ -4133,6 +4135,18 @@ def newsdesk_view(paper=None):
         shown = [x for x in posts if x["paper_id"] is None]
     elif paper:
         shown = [x for x in posts if x["pap"] and x["pap"]["slug"] == paper]
+    by_year = {}
+    for x in shown:                        # newest year first, no year last
+        by_year.setdefault(x["yn"], []).append(x)
+    years = [{"key": "none" if yn is None else str(yn), "label": "No year" if yn is None else "Year %s" % shown_year(yn),
+              "short": "None" if yn is None else shown_year(yn), "n": len(rows)}
+             for yn, rows in by_year.items()]
+    keys = [y["key"] for y in years]
+    year = year if year == "all" or year in keys else (keys[0] if keys else "all")
+    if year != "all":
+        shown = by_year[None if year == "none" else int(year)]
     return {"posts": shown, "total": len(posts), "papers": papers, "leads": leads,
+            "years": years, "year": year, "in_paper": sum(y["n"] for y in years),
+            "year_label": next((y["label"] for y in years if y["key"] == year), None),
             "unfiled": sum(1 for x in posts if x["paper_id"] is None),
             "pinned": sum(1 for x in posts if x["pinned"])}

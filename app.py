@@ -8956,7 +8956,8 @@ def list_news():
         SELECT news_category.*, (SELECT COUNT(*) FROM news_log
                                  WHERE news_log.category_tag = news_category.name) AS posts
         FROM news_category ORDER BY id""").fetchall()
-    return render_template("fw_ws_news.html", v=fw_data.newsdesk_view(paper), paper=paper,
+    return render_template("fw_ws_news.html", v=fw_data.newsdesk_view(paper, request.args.get("year") or None),
+                           paper=paper,
                            years=years, championships=championships,
                            seasons=seasons, categories=categories)
 

@@ -60,12 +60,18 @@
 </div>
 
 <section class="panel" id="posts" aria-labelledby="h-posts" data-part="posts">
-  <div class="panel-head"><h2 id="h-posts">Every post</h2>{{ f.find('a post', v.posts|length) }}</div>
+  <div class="panel-head"><h2 id="h-posts">{% if v.year == 'all' %}Every post{% else %}The posts of {{ v.year_label }}{% endif %}</h2>{{ f.find('a post', v.posts|length) }}</div>
   <div class="seg sub nd-filter" role="group" aria-label="Show the posts of" data-part="paper-filter">
     <a{% if not paper %} class="on" aria-current="page"{% endif %} href="{{ url_for('list_news') }}#posts">Every paper <span class="dim">{{ v.total }}</span></a>
     {% for p in v.papers %}<a{% if paper == p.slug %} class="on" aria-current="page"{% endif %} href="{{ url_for('list_news', paper=p.slug) }}#posts">{{ p.name }} <span class="dim">{{ p.posts }}</span></a>{% endfor %}
     <a{% if paper == 'none' %} class="on" aria-current="page"{% endif %} href="{{ url_for('list_news', paper='none') }}#posts">No paper <span class="dim">{{ v.unfiled }}</span></a>
   </div>
+  {# One year at a time, the years newest first (PLAN.md 4.13). #}
+  <div class="nd-yrow" data-part="year-bar"><span class="nd-ylab" id="nd-ylab">Year</span>
+  <div class="seg sub nd-years" role="group" aria-labelledby="nd-ylab">
+    {% for y in v.years %}<a{% if v.year == y.key %} class="on" aria-current="page"{% endif %} href="{{ url_for('list_news', paper=paper, year=y.key) }}#posts" title="{{ y.label }}: {{ m.plural(y.n, 'post') }}">{{ y.short }} <span class="dim">{{ y.n }}</span></a>{% endfor %}
+    <a{% if v.year == 'all' %} class="on" aria-current="page"{% endif %} href="{{ url_for('list_news', paper=paper, year='all') }}#posts" data-part="all-years">All years <span class="dim">{{ v.in_paper }}</span></a>
+  </div></div>
   <p class="f-h">A post's text opens its form. The pin makes a post its issue's lead, on the covers and the paper's page, whatever comes after it. {{ m.plural(v.pinned, 'post') }} pinned.</p>
   {% if v.posts %}
   {% set here = (request.full_path if request.query_string else request.path) ~ '#posts' %}

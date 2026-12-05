@@ -1677,7 +1677,11 @@ a.rc-sc:hover { text-decoration: none; box-shadow: inset 0 0 0 1.5px var(--ink);
 .dk-none { display: inline-flex; align-items: center; color: var(--ink-2); }
 a.nd-pinbtn { padding: 0; }
 @media (max-width: 800px) { .dk-staff-i { grid-template-columns: minmax(0, 1fr); } }
-.nd-filter + .f-h { margin-bottom: var(--s3); }
+.nd-filter + .f-h, .nd-yrow + .f-h { margin-bottom: var(--s3); }
+.nd-yrow { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
+.nd-ylab { font-size: 13px; font-weight: 650; color: var(--ink-3); }
+.nd-years { flex-wrap: wrap; }
+.nd-years a .dim { font-weight: 500; margin-left: 2px; }
 .mk-raced { margin: 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.4; }
 
 /* 3.0 stage 7: a contract's rounds, on the market, the Grid and a driver. */
