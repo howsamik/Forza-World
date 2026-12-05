@@ -1259,7 +1259,7 @@ html:not(.js) .fight-handle, html:not(.js) .fight-over { display: none; }
 .rec { display: grid; grid-template-rows: auto auto 1fr; gap: var(--s4); padding: var(--s5); border-radius: var(--r-panel); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
 .rec-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--s3); }
 .rec-who { grid-column: 1 / -1; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
-.rec-head h4 { font-size: 17px; font-weight: 750; font-stretch: 106%; line-height: 1.2; }
+.rec-head h4 { margin: 0; font-size: 17px; font-weight: 750; font-stretch: 106%; line-height: 1.2; }
 .rec-head .crumb { font-size: 13px; white-space: nowrap; }
 .rec-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "mark fig" "name name" "sub sub"; gap: var(--s2) var(--s3); align-items: end; padding-bottom: var(--s4); border-bottom: 1px solid var(--line); }
 .rec-mark { grid-area: mark; display: flex; align-items: center; gap: 10px; padding-bottom: 2px; }
