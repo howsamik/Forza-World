@@ -6,6 +6,7 @@ prior loan repayment, double-processing guard, and duplicate loan dedup.
 
 import os
 import re
+import hashlib
 import shutil
 from werkzeug.datastructures import MultiDict
 import sys
@@ -153,11 +154,17 @@ class TestIFMALogic(IsolatedDBTestCase):
         )
         self.db.commit()
 
-        # Inserting a second priority_order=1 for the same team_entry should fail
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.db.execute(
-                "INSERT INTO contract (driver_id, team_entry_id, priority_order, salary) VALUES (2, 1, 1, 1500000)"
-            )
+        # 3.0 stage 7: a seat can be held by two drivers in different
+        # rounds, so the database no longer holds one driver to a seat;
+        # the app does, round by round (_seat_clash), and every route that
+        # signs or moves asks it. The constraint is gone from the schema.
+        sql = self.db.execute("SELECT sql FROM sqlite_master WHERE name = 'contract'").fetchone()[0]
+        self.assertNotIn("UNIQUE", sql)
+        with ifma_app.app.app_context():
+            db = ifma_app.get_flask_db()
+            self.assertTrue(ifma_app._seat_clash(db, 1, 1, None, None), "the whole season overlaps")
+            self.assertTrue(ifma_app._seat_clash(db, 1, 1, 5, 8), "rounds 5 to 8 overlap the whole season")
+            self.assertFalse(ifma_app._seat_clash(db, 1, 2, None, None), "the second seat is free")
 
     # ==================================================================
     #  Test: app-level contract duplicate priority handling
@@ -4571,9 +4578,16 @@ class TestTheFront(SeasonEntryWorld):
         self.assertIn('action="/race-control/championships/add"', html)
 
     def test_a_drag_moves_a_championship_and_orders_the_cards(self):
-        r = self.client.post("/race-control/championships/tiers", json={"columns": {"1": [2, 1], "3": []}})
+        body = {"columns": {"1": [2, 1], "3": []}}
+        r = self.client.post("/race-control/championships/tiers", json=body)
+        # Formula S has no class of its own, so league 1 changes its licence
+        # class: the move asks first and saves nothing (PLAN.md 4.13).
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual([m["id"] for m in r.get_json()["ask"]], [2])
+        self.assertEqual(self.db.execute("SELECT tier FROM championship WHERE id = 2").fetchone()[0], 3)
+        r = self.client.post("/race-control/championships/tiers", json=dict(body, licence={"2": "recount"}))
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.get_json(), {"ok": True, "updated": 2})
+        self.assertEqual(r.get_json()["updated"], 2)
         rows = {row["id"]: (row["tier"], row["sort_order"]) for row in
                 self.db.execute("SELECT id, tier, sort_order FROM championship")}
         self.assertEqual(rows, {1: (1, 1), 2: (1, 0)})
@@ -6918,7 +6932,7 @@ class TestTheNewsroom(SeasonEntryWorld):
         self.db.commit()
         self.client.post("/race-control/newsdesk/posts/2/lead")
         self.assertEqual(self._lead(2), 0, "no paper, no issue")
-        html = self._html("/race-control/newsdesk")
+        html = self._html("/race-control/newsdesk?year=all")
         self.assertIn("Not a headline", self._desk_row(html, ">374<"))
         self.assertIn("No paper, no issue", self._desk_row(html, "Alpha Junior signs Bo"))
 
@@ -6936,7 +6950,7 @@ class TestTheNewsroom(SeasonEntryWorld):
         self.assertIn("Alpha Junior signs Bo", html)
         self.assertNotIn("Ada wins at Track", html)
         self.assertIn("Nothing filed under no paper.", self._html("/race-control/newsdesk?paper=none"))
-        self.assertIn("Ada wins at Track", self._html("/race-control/newsdesk?paper=nowhere"), "an unknown paper shows all")
+        self.assertIn("Ada wins at Track", self._html("/race-control/newsdesk?paper=nowhere&year=all"), "an unknown paper shows all")
 
     def test_a_paper_takes_a_cover_picture_and_lets_it_go(self):
         import io as _io
@@ -7949,7 +7963,7 @@ class TestTheResultsScreen(SeasonEntryWorld):
         self.assertNotRegex(html, r'id="qe-(order|dnf|fl)"[^>]*\bname=',
                             "quick entry fills the grid; it is not posted itself")
         self.assertIn('data-cid="5"', html)
-        self.assertRegex(html, r'data-cid="5" data-i="\d+"\s+data-number="[^"]*" data-name="ada"')
+        self.assertRegex(html, r'data-cid="5"[^>]* data-i="\d+"\s+data-number="[^"]*" data-name="ada"')
 
     def test_leaving_with_typed_work_asks_first(self):
         self.assertRegex(self._html(self.URL), r'<form class="form" id="results" method="post"[^>]* data-guard>')
@@ -9079,7 +9093,8 @@ class TestRaceControl(SeasonEntryWorld):
         self._sign_cy()
         self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:1"})
         self.assertEqual(self._count("contract"), 8)
-        self.assertIn(("warn", "That seat is taken. Move or release its driver first, or sign a reserve."), self._flashes())
+        self.assertIn(("warn", "That seat is taken: Ada holds it the whole season. Move or release its driver first, "
+                               "sign from a later round, or sign a reserve."), self._flashes())
 
     def test_a_move_to_a_taken_seat_swaps_the_two(self):
         self.client.post("/race-control/market/move", data={"contract_id": "5", "seat": "3:2"})
@@ -9225,3 +9240,325 @@ class TestRaceControl(SeasonEntryWorld):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestContractsAndCorrections(SeasonEntryWorld):
+    """Stage 7 of 3.0 (PLAN.md 4.13): a contract's rounds, cars per team,
+    replacing a driver entered by mistake, a driver's posts held, the
+    league-move question and the Newsdesk by year. Formula X season 5 (id 3)
+    gets rounds 2 and 3 here (races 5 and 6); Alpha (entry 3) holds Ada in
+    seat 1 (contract 5) and Bo in seat 2 (contract 6); Cy is driver 3."""
+
+    REPLACE = ("head", "choose", "preview", "results", "contract", "laps", "figures",
+               "totals", "posts", "apply", "made")
+    IDENTITIES = ("head", "pairs", "linked")
+    _missing = staticmethod(TestTheFront._missing)
+    _flashes = TestRaceControl._flashes
+
+    @staticmethod
+    def _part(html, part, end="</section>"):
+        """From a part's mark to the end of its section (a part may hold
+        parts of its own), or to `end`."""
+        return html.split('data-part="%s"' % part, 1)[1].split(end, 1)[0]
+
+    def setUp(self):
+        super().setUp()
+        for rid, rnd in ((5, 2), (6, 3)):
+            self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) VALUES (?, 3, 1, ?)", (rid, rnd))
+        self.db.execute("INSERT INTO driver (id, full_name, status) VALUES (3, 'Cy', 'active')")
+        self.db.commit()
+
+    def _result(self, race, driver, pos, te=3):
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, finish_position, status) "
+                        "VALUES (?, ?, ?, ?, 'classified')", (race, driver, te, pos))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+
+    def _contract(self, cid):
+        return tuple(self.db.execute("SELECT driver_id, team_entry_id, priority_order, first_round, last_round "
+                                     "FROM contract WHERE id = ?", (cid,)).fetchone() or ())
+
+    # -- the migration ---------------------------------------------------------
+    def test_the_migration_drops_the_seat_constraint_and_keeps_every_contract(self):
+        sql = self.db.execute("SELECT sql FROM sqlite_master WHERE name = 'contract'").fetchone()[0]
+        old = sql.rstrip().rstrip(")") + ", UNIQUE (team_entry_id, priority_order))"
+        rows = lambda: [dict(r) for r in self.db.execute("SELECT * FROM contract ORDER BY id")]
+        before = rows()
+        self.db.executescript("""
+            PRAGMA foreign_keys = OFF;
+            CREATE TABLE contract_keep AS SELECT * FROM contract;
+            DROP TABLE contract;
+            %s;
+            INSERT INTO contract SELECT * FROM contract_keep;
+            DROP TABLE contract_keep;""" % old)
+        self.db.commit()
+        self.assertIn("UNIQUE", self.db.execute("SELECT sql FROM sqlite_master WHERE name = 'contract'").fetchone()[0],
+                      "the old table is in place before the start")
+        database.init_db()
+        sql = self.db.execute("SELECT sql FROM sqlite_master WHERE name = 'contract'").fetchone()[0]
+        self.assertNotIn("UNIQUE", sql)
+        self.assertEqual(rows(), before, "every contract kept, column by column")
+        for table, column in (("contract", "first_round"), ("contract", "last_round"),
+                              ("staff", "driver_id"), ("season", "slp_class")):
+            self.assertIn(column, [r[1] for r in self.db.execute("PRAGMA table_info(%s)" % table)])
+        self.assertTrue(self.db.execute("SELECT 1 FROM driver_replacement LIMIT 1").fetchall() == [])
+        self.assertIsNotNone(ifma_app.rule_by_key("cars_per_team"))
+        self.db.commit()
+        with open(self.db_path, "rb") as f:
+            first = hashlib.sha256(f.read()).hexdigest()
+        database.init_db()
+        with open(self.db_path, "rb") as f:
+            self.assertEqual(hashlib.sha256(f.read()).hexdigest(), first, "a second start changes nothing")
+
+    # -- a contract's rounds ---------------------------------------------------
+    def test_release_after_a_round_opens_the_seat_from_the_next(self):
+        self._result(3, 1, 1)
+        board = self._part(self._html("/race-control/market/formula-x/5"), "board")
+        self.assertIn('data-part="release-after"', board)
+        r = self.client.post("/race-control/market/5/release", data={"after": "1"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self._contract(5), (1, 3, 1, None, 1))
+        html = self._html("/race-control/market/formula-x/5")
+        board = self._part(html, "board")
+        self.assertIn("until round 1", self._part(board, "rounds"))
+        self.assertIn('value="3:1:2:"', html, "seat 1 is open from round 2")
+        self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:1:2:"})
+        cy = self.db.execute("SELECT id FROM contract WHERE driver_id = 3").fetchone()[0]
+        self.assertEqual(self._contract(cy), (3, 3, 1, 2, None), "Cy holds seat 1 from round 2")
+        self.assertIn("from round 2", self._part(self._part(self._html("/race-control/market/formula-x/5"), "board"), "rounds"))
+
+    def test_a_release_before_a_raced_round_is_refused(self):
+        self._result(5, 1, 1)                                  # Ada races round 2
+        self.client.post("/race-control/market/5/release", data={"after": "1"})
+        self.assertEqual(self._contract(5), (1, 3, 1, None, None))
+        self.assertTrue(any("raced round 2" in m for _k, m in self._flashes()))
+
+    def test_a_reserve_is_signed_from_a_chosen_round(self):
+        self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:r", "first_round": "2"})
+        cy = self.db.execute("SELECT id FROM contract WHERE driver_id = 3").fetchone()[0]
+        self.assertEqual(self._contract(cy), (3, 3, None, 2, None))
+
+    def test_a_seat_two_drivers_share_by_rounds_is_allowed_and_an_overlap_is_not(self):
+        self.db.execute("UPDATE contract SET last_round = 1 WHERE id = 5")
+        self.db.commit()
+        self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:1:1:"})
+        self.assertIsNone(self.db.execute("SELECT id FROM contract WHERE driver_id = 3").fetchone(),
+                          "round 1 is Ada's: refused")
+        self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:1:2:"})
+        self.assertIsNotNone(self.db.execute("SELECT id FROM contract WHERE driver_id = 3").fetchone())
+
+    def test_the_contract_form_has_its_rounds_and_keeps_raced_ones_covered(self):
+        html = self._html("/race-control/contracts/5/edit")
+        part = self._part(html, "rounds")
+        self.assertIn('name="first_round"', part)
+        self.assertIn('name="last_round"', part)
+        self._result(5, 1, 1)                                  # Ada races round 2
+        form = {"driver_id": "1", "team_entry_id": "3", "priority_order": "1", "role": "Lead",
+                "first_round": "", "last_round": "1"}
+        self.client.post("/race-control/contracts/5/edit", data=form)
+        self.assertEqual(self._contract(5)[3:], (None, None))
+        self.assertTrue(any("raced round 2" in m for _k, m in self._flashes()))
+        self.client.post("/race-control/contracts/5/edit", data=dict(form, first_round="3", last_round="2"))
+        self.assertEqual(self._contract(5)[3:], (None, None), "the first round after the last is refused")
+        self.client.post("/race-control/contracts/5/edit", data=dict(form, last_round="2"))
+        self.assertEqual(self._contract(5)[3:], (None, 2))
+
+    def test_the_grid_and_the_driver_page_say_the_rounds(self):
+        self.db.execute("UPDATE contract SET last_round = 2 WHERE id = 6")
+        self.db.commit()
+        self.assertIn("until round 2", self._part(self._part(self._html("/championships/formula-x/season/5"), "grid"),
+                                                    "rounds", "</li>"))
+        self.assertIn("until round 2", self._part(self._part(self._html("/paddock/drivers/2"), "numbers"),
+                                                    "rounds", "</td>"))
+
+    # -- cars per team -----------------------------------------------------------
+    def test_the_results_screen_lists_only_the_contracts_of_the_round(self):
+        self.db.execute("UPDATE contract SET last_round = 1 WHERE id = 6")
+        self.db.commit()
+        url = "/race-control/seasons/formula-x/5/results?race_id=%d"
+        self.assertIn('data-cid="6"', self._html(url % 3))
+        self.assertNotIn('data-cid="6"', self._html(url % 5), "Bo's contract ends after round 1")
+        self._result(5, 2, 4)
+        self.assertIn('data-cid="6"', self._html(url % 5), "a result keeps its row")
+
+    def test_a_team_over_its_cars_is_refused_whole(self):
+        self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:r"})
+        cy = self.db.execute("SELECT id FROM contract WHERE driver_id = 3").fetchone()[0]
+        html = self._html("/race-control/seasons/formula-x/5/results?race_id=3")
+        self.assertIn("2 cars per team", self._part(html, "cars"))
+        save = {"race_id": "3", "circuit_id": "1", "fastest_lap": "0",
+                "pos_5": "1", "pos_6": "2", "pos_%d" % cy: "3"}
+        self.client.post("/race-control/seasons/3/results/save", data=save)
+        self.assertEqual(self._count("race_result"), 1, "nothing of the round was saved")
+        self.assertTrue(any("Nothing was saved: Alpha has 3 drivers in round 1" in m for _k, m in self._flashes()))
+        set_rule(self.db, 3, "cars_per_team", "3")
+        self.db.commit()
+        self.client.post("/race-control/seasons/3/results/save", data=save)
+        self.assertEqual(self._count("race_result"), 4, "with three cars a team, the round saves")
+        js = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "fw", "results.js"),
+                  encoding="utf-8").read()
+        self.assertIn("tooMany", js, "the screen warns before it posts")
+
+    # -- replacing a driver --------------------------------------------------------
+    def _post_naming(self, text, season=3):
+        cur = self.db.execute("INSERT INTO news_log (year_id, championship_id, season_id, description) "
+                              "VALUES (1, 1, ?, ?)", (season, text))
+        self.db.commit()
+        return cur.lastrowid
+
+    def test_the_replace_page_has_every_planned_part(self):
+        html = self._html("/race-control/replace/3")
+        self.assertIn('data-part="choose"', html)
+        self.assertIn('data-part="preview"', html, "an empty preview says why")
+        self._result(3, 1, 1)
+        nid = self._post_naming("Ada wins at Track")
+        html = self._html("/race-control/replace/3?wrong=1&right=3&scope=season")
+        self.assertEqual(self._missing(html, self.REPLACE), [])
+        posts = self._part(html, "posts")
+        self.assertIn('name="post" value="%d" checked' % nid, posts)
+        self.assertIn('<mark class="rp-out">Ada</mark>', posts)
+        self.assertIn('<mark class="rp-in">Cy</mark>', posts)
+        market = self._html("/race-control/market/formula-x/5")
+        self.assertIn('href="/race-control/replace/3?wrong=1"', market)
+
+    def test_a_replacement_is_applied_and_undone_exactly(self):
+        self._result(3, 1, 1)
+        nid = self._post_naming("Ada wins at Track")
+        keep = self._post_naming("Ada leads the season")
+        ifma_app.recompute_totals()            # the derived figures as a start would leave them
+        self.db.commit()
+        tables = ("race_result", "contract", "news_log", "recorded_figure", "circuit")
+        dump = lambda: {t: [tuple(r) for r in self.db.execute("SELECT * FROM %s ORDER BY id" % t)] for t in tables}
+        before = dump()
+        r = self.client.post("/race-control/replace/3", data={"wrong": "1", "right": "3", "scope": "season",
+                                                              "post": str(nid)})
+        self.assertTrue(r.headers["Location"].endswith("#made"))
+        self.assertEqual(self.db.execute("SELECT driver_id FROM race_result WHERE race_id = 3").fetchone()[0], 3)
+        self.assertEqual(self._contract(5)[0], 3, "the contract moved whole")
+        self.assertEqual(self.db.execute("SELECT description FROM news_log WHERE id = ?", (nid,)).fetchone()[0],
+                         "Cy wins at Track")
+        self.assertEqual(self.db.execute("SELECT description FROM news_log WHERE id = ?", (keep,)).fetchone()[0],
+                         "Ada leads the season", "a post left out is not touched")
+        rid = self.db.execute("SELECT id FROM driver_replacement").fetchone()[0]
+        self.assertIn("Undo", self._part(self._html("/race-control/replace/3"), "made"))
+        self.client.post("/race-control/replace/%d/undo" % rid)
+        self.assertEqual(dump(), before, "undo puts back every value")
+        self.assertIsNotNone(self.db.execute("SELECT undone_at FROM driver_replacement").fetchone()[0])
+
+    def test_chosen_rounds_split_the_contract(self):
+        self._result(3, 1, 1)
+        self._result(5, 1, 2)
+        self._result(6, 1, 3)
+        self.client.post("/race-control/replace/3", data={"wrong": "1", "right": "3", "scope": "rounds",
+                                                          "first": "2", "last": "2"})
+        rows = sorted((tuple(r) for r in self.db.execute(
+            "SELECT driver_id, priority_order, first_round, last_round FROM contract WHERE team_entry_id = 3")),
+            key=lambda r: tuple(-1 if x is None else x for x in r))
+        self.assertEqual(rows, [(1, 1, None, 1), (1, 1, 3, None), (2, 2, None, None), (3, 1, 2, 2)])
+        self.assertEqual([tuple(r) for r in self.db.execute(
+            "SELECT race_id, driver_id FROM race_result WHERE team_entry_id = 3 ORDER BY race_id")],
+            [(3, 1), (5, 3), (6, 1)])
+
+    def test_a_replacement_that_would_clash_is_blocked(self):
+        self._result(3, 1, 1)
+        self._result(3, 2, 2)
+        html = self._html("/race-control/replace/3?wrong=1&right=2&scope=season")
+        self.assertIn('data-part="blocked"', html)
+        self.assertRegex(html, r'<button class="btn" type="submit" disabled>')
+        self.client.post("/race-control/replace/3", data={"wrong": "1", "right": "2", "scope": "season"})
+        self.assertEqual(self.db.execute("SELECT driver_id FROM race_result WHERE race_id = 3 ORDER BY finish_position")
+                         .fetchone()[0], 1, "nothing was changed")
+        self.assertTrue(any(m.startswith("Nothing was changed") for _k, m in self._flashes()))
+
+    # -- a driver's posts held -----------------------------------------------------
+    def test_a_person_who_is_a_driver_is_linked_only_when_confirmed(self):
+        self.db.execute("INSERT INTO staff (id, full_name, role) VALUES (1, 'Ada', 'ceo')")
+        self.db.execute("INSERT INTO appointment (staff_id, franchise_id, role, start_year_id) VALUES (1, 2, 'ceo', 1)")
+        self.db.commit()
+        html = self._html("/race-control/identities")
+        self.assertEqual(self._missing(html, self.IDENTITIES), [])
+        self.assertIn("CEO at Beta", self._part(html, "gains", "</td>"))
+        self.assertIsNone(self.db.execute("SELECT driver_id FROM staff WHERE id = 1").fetchone()[0],
+                          "the app links none on its own")
+        drv = self._html("/paddock/drivers/1")
+        self.assertIn("is not linked to a CEO or Technical Director", self._part(drv, "posts-held"))
+        self.client.post("/race-control/identities/link", data={"staff_id": "1", "driver_id": "1"})
+        self.assertEqual(self.db.execute("SELECT driver_id FROM staff WHERE id = 1").fetchone()[0], 1)
+        held = self._part(self._html("/paddock/drivers/1"), "posts-held")
+        self.assertIn('href="/paddock/ceos/1"', held)
+        self.assertIn('data-part="posts-strip"', held)
+        self.assertIn("Beta", held)
+        self.assertIn('href="/paddock/drivers/1"', self._part(self._html("/paddock/ceos/1"), "driver", "</div>"))
+        self.assertIn('data-part="identities"', self._html("/race-control/staff"))
+        self.client.post("/race-control/identities/link", data={"staff_id": "1", "unlink": "1"})
+        self.assertIsNone(self.db.execute("SELECT driver_id FROM staff WHERE id = 1").fetchone()[0])
+
+    def test_the_person_form_keeps_the_link_when_saved_without_the_field(self):
+        self.db.execute("INSERT INTO staff (id, full_name, role, driver_id) VALUES (1, 'Ada', 'ceo', 1)")
+        self.db.commit()
+        self.assertIn('name="driver_id"', self._html("/race-control/staff/1/edit"))
+        self.client.post("/race-control/staff/1/edit", data={"full_name": "Ada", "role_select": "ceo", "status": "active"})
+        self.assertEqual(self.db.execute("SELECT driver_id FROM staff WHERE id = 1").fetchone()[0], 1)
+        self.client.post("/race-control/staff/1/edit", data={"full_name": "Ada", "role_select": "ceo",
+                                                             "status": "active", "driver_id": ""})
+        self.assertIsNone(self.db.execute("SELECT driver_id FROM staff WHERE id = 1").fetchone()[0])
+
+    # -- a league move asks ----------------------------------------------------------
+    def _licence(self, did=1):
+        return self.db.execute("SELECT total_slp FROM driver WHERE id = ?", (did,)).fetchone()[0]
+
+    def test_a_move_on_the_form_asks_and_keep_holds_the_finished_seasons(self):
+        ifma_app.recompute_slp()
+        self.db.commit()
+        was = self._licence()
+        self.assertGreater(was, 0, "Ada's win in Formula X season 1 pays a licence")
+        html = self._html("/race-control/championships/1/edit")
+        self.assertIn('data-part="league-move"', html)
+        form = {"name": "Formula X", "tier": "2", "slp_rules_preset": "", "accent_color": "", "flavour_text": ""}
+        r = self.client.post("/race-control/championships/1/edit", data=form)
+        self.assertIn("#league-move", r.headers["Location"])
+        self.assertEqual(self.db.execute("SELECT tier FROM championship WHERE id = 1").fetchone()[0], 1, "nothing saved")
+        self.client.post("/race-control/championships/1/edit", data=dict(form, licence="keep"))
+        self.assertEqual(self.db.execute("SELECT tier FROM championship WHERE id = 1").fetchone()[0], 2)
+        self.assertEqual([tuple(r) for r in self.db.execute(
+            "SELECT id, slp_class FROM season WHERE era_id = 1 ORDER BY id")], [(1, "X"), (2, "X"), (3, None)],
+            "the finished seasons keep X; the running one takes S2")
+        self.assertEqual(self._licence(), was)
+        self.client.post("/race-control/championships/1/edit", data=dict(form, tier="3", licence="recount"))
+        self.assertEqual([tuple(r) for r in self.db.execute(
+            "SELECT id, slp_class FROM season WHERE era_id = 1 ORDER BY id")], [(1, None), (2, None), (3, None)])
+        self.assertLess(self._licence(), was, "recounted at S1")
+
+    def test_a_drag_asks_only_when_the_class_changes(self):
+        self.db.execute("UPDATE championship SET slp_rules_preset = 'X' WHERE id = 1")
+        self.db.commit()
+        r = self.client.post("/race-control/championships/tiers", json={"columns": {"2": [1]}})
+        self.assertEqual(r.status_code, 200, "a class of its own decides it: no question")
+        r = self.client.post("/race-control/championships/tiers", json={"columns": {"1": [2]}})
+        self.assertEqual(r.status_code, 409)
+        ask = r.get_json()["ask"][0]
+        self.assertEqual((ask["from"], ask["to"]), ("S1", "X"))
+        self.assertEqual(set(ask["effect"]), {"recount", "keep"})
+        r = self.client.post("/race-control/championships/tiers", json={"columns": {"1": [2]}, "licence": {"2": "nonsense"}})
+        self.assertEqual(r.status_code, 409, "an answer that is not one of the two is no answer")
+        self.assertIn('data-part="league-move"', self._html("/championships"))
+
+    # -- the Newsdesk by year --------------------------------------------------------
+    def test_the_newsdesk_shows_one_year_at_a_time_and_all_years(self):
+        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (2, 'Year 2', 2)")
+        self.db.execute("INSERT INTO news_log (year_id, description) VALUES (1, 'An old story')")
+        self.db.execute("INSERT INTO news_log (year_id, description) VALUES (2, 'A new story')")
+        self.db.commit()
+        html = self._html("/race-control/newsdesk")
+        bar = self._part(html, "year-bar", '<p class="f-h">')
+        self.assertLess(bar.index("?year=2"), bar.index("?year=1"), "newest first")
+        self.assertIn('data-part="all-years"', bar)
+        rows = html.split('<tbody id="rows">', 1)[1]
+        self.assertIn("A new story", rows)
+        self.assertNotIn("An old story", rows, "the newest year shows")
+        rows = self._html("/race-control/newsdesk?year=1").split('<tbody id="rows">', 1)[1]
+        self.assertIn("An old story", rows)
+        self.assertNotIn("A new story", rows)
+        rows = self._html("/race-control/newsdesk?year=all").split('<tbody id="rows">', 1)[1]
+        self.assertIn("An old story", rows)
+        self.assertIn("A new story", rows)

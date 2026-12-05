@@ -125,6 +125,11 @@
     </div>
   </section>
 </form>
+{% else %}
+<section class="panel" aria-labelledby="h-prev" data-part="preview">
+  <div class="panel-head"><h2 id="h-prev">What changes</h2></div>
+  <p class="empty">Choose the two drivers and the rounds, then preview. Nothing changes until you apply it.</p>
+</section>
 {% endif %}
 
 <section class="panel" id="made" aria-labelledby="h-made" data-part="made">
