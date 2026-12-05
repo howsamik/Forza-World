@@ -4771,8 +4771,15 @@ def season_manage(champ, n):
                 "SELECT COUNT(*) FROM team_entry WHERE season_id = ? AND franchise_id NOT IN "
                 "(SELECT franchise_id FROM team_entry WHERE season_id = ?)",
                 (prev["id"], sid)).fetchone()[0]
+    # The staff check ends an open post at the end of this season.
+    srow = db.execute("SELECT year_id, end_year_id, end_quarter FROM season WHERE id = ?",
+                      (sid,)).fetchone()
+    end_year = srow["end_year_id"] or srow["year_id"]
+    end_at = {"year_id": end_year, "quarter": srow["end_quarter"] or 4,
+              "name": db.execute("SELECT name FROM year WHERE id = ?", (end_year,)).fetchone()["name"]}
     return render_template(
         "fw_ws_desk.html", carry_left=carry_left, prev=prev,
+        staff=fw_data.staff_check(sid), end_at=end_at,
         season=season, rounds=rounds, by_n=by_n, span=span,
         highest=highest, close=close, undo=undo,
         raced=sum(1 for r in live if r["results"]), live=len(live),
@@ -5881,7 +5888,9 @@ def end_appointment(aid):
     )
     db.commit()
     flash("Appointment ended.", "ok")
-    return redirect(url_for("staff_profile", sid=appt["staff_id"]))
+    # The season desk's staff check ends a post in place and stays there.
+    return redirect(local_path(request.form.get("back"))
+                    or url_for("staff_profile", sid=appt["staff_id"]))
 
 
 @app.route("/appointments/<int:aid>/delete", methods=["POST"])
@@ -7059,7 +7068,11 @@ def _seat_words(team_name, seat):
 def _market_back(te_id=None):
     """Where a change made in the market returns: the page it came from,
     on the team's card."""
-    back = local_path(request.form.get("back")) or url_for("fw.market")
+    back = local_path(request.form.get("back"))
+    if not back:
+        te = fw_data.entries().get(te_id) if te_id else None
+        hit = fw_data.season_index().get(te["season_id"]) if te else None
+        back = url_for("fw.market", slug=hit[0]["slug"], n=hit[1]["n"]) if hit else url_for("fw.market")
     return back + ("#te-%d" % te_id if te_id and "#" not in back else "")
 
 
@@ -7941,17 +7954,8 @@ def build_newsroom(db, pick_limit=8):
 @app.route("/channels")
 @app.route("/race-control/newsdesk/papers")
 def list_channels():
-    """The mastheads, with how much each one is carrying."""
-    db = get_flask_db()
-    rows = db.execute("""
-        SELECT news_channel.*,
-               (SELECT COUNT(*) FROM news_log
-                WHERE news_log.channel_id = news_channel.id) AS stories
-        FROM news_channel ORDER BY sort_order, name
-    """).fetchall()
-    unfiled = db.execute(
-        "SELECT COUNT(*) FROM news_log WHERE channel_id IS NULL").fetchone()[0]
-    return render_template("fw_ws_papers.html", channels=rows, unfiled=unfiled)
+    """The papers are managed on the Newsdesk, beside the posts."""
+    return redirect(url_for("list_news") + "#papers")
 
 
 @app.route("/channels/add", methods=["POST"])
@@ -7959,8 +7963,8 @@ def list_channels():
 def add_channel():
     name = request.form.get("name", "").strip()
     if not name:
-        flash("A masthead needs a name.", "warn")
-        return redirect(url_for("list_channels"))
+        flash("A paper needs a name.", "warn")
+        return redirect(url_for("list_news") + "#papers")
     db = get_flask_db()
     nxt = db.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM news_channel"
                      ).fetchone()[0]
@@ -7970,8 +7974,8 @@ def add_channel():
                 request.form.get("remit", "").strip() or None,
                 posted_colour("color") or "#9ba1b6", nxt))
     db.commit()
-    flash(f"Masthead '{name}' created.", "ok")
-    return redirect(url_for("list_channels"))
+    flash(f"Paper '{name}' added.", "ok")
+    return redirect(url_for("list_news") + "#papers")
 
 
 @app.route("/channels/<int:chid>/edit", methods=["GET", "POST"])
@@ -7981,7 +7985,7 @@ def edit_channel(chid):
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         if not name:
-            flash("A masthead needs a name.", "warn")
+            flash("A paper needs a name.", "warn")
             return redirect(url_for("edit_channel", chid=chid))
         existing = db.execute("SELECT artwork, color FROM news_channel WHERE id = ?",
                               (chid,)).fetchone()
@@ -8004,12 +8008,12 @@ def edit_channel(chid):
              request.form.get("sort_order", 0, type=int),
              chid))
         db.commit()
-        flash("Masthead updated.", "ok")
-        return redirect(url_for("list_channels"))
+        flash("Paper saved.", "ok")
+        return redirect(url_for("list_news") + "#papers")
     row = db.execute("SELECT * FROM news_channel WHERE id = ?", (chid,)).fetchone()
     if row is None:
-        flash("Masthead not found.", "alert")
-        return redirect(url_for("list_channels"))
+        flash("Paper not found.", "alert")
+        return redirect(url_for("list_news") + "#papers")
     return render_template("fw_ws_paper.html", channel=row)
 
 
@@ -8021,16 +8025,21 @@ def delete_channel(chid):
     db.execute("UPDATE news_log SET channel_id = NULL WHERE channel_id = ?", (chid,))
     db.execute("DELETE FROM news_channel WHERE id = ?", (chid,))
     db.commit()
-    flash("Masthead deleted; its stories are now unfiled.", "ok")
-    return redirect(url_for("list_channels"))
+    flash("Paper deleted; its posts stay, under no paper.", "ok")
+    return redirect(url_for("list_news") + "#papers")
 
 
 @app.route("/news")
 @app.route("/race-control/newsdesk")
 def list_news():
+    """The Newsdesk (PLAN.md 4.11): write a post; every post, each marked
+    where it leads its issue and pinned from here; the papers with their
+    covers; the kinds of story. `paper` narrows the posts to one paper, or
+    to those under none."""
     db = get_flask_db()
-    rows, latest_picks, champ_tabs, worldwide = build_newsroom(db)
-
+    paper = request.args.get("paper") or None
+    if paper and paper != "none" and fw_data.paper_by_slug(paper) is None:
+        paper = None
     years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
     seasons = db.execute("""
@@ -8042,14 +8051,44 @@ def list_news():
         JOIN championship ON era.championship_id = championship.id
         ORDER BY year.year_number DESC, season.season_number DESC
     """).fetchall()
-    categories = db.execute("SELECT * FROM news_category ORDER BY id").fetchall()
-
-    q = request.args.get("q", "").strip()
-    rows = search_rows(rows, q, "description", "champ_name", "year_name", "category_tag")
-    return render_template("fw_ws_news.html", news=rows, latest_picks=latest_picks,
-                           champ_tabs=champ_tabs, worldwide=worldwide,
+    categories = db.execute("""
+        SELECT news_category.*, (SELECT COUNT(*) FROM news_log
+                                 WHERE news_log.category_tag = news_category.name) AS posts
+        FROM news_category ORDER BY id""").fetchall()
+    return render_template("fw_ws_news.html", v=fw_data.newsdesk_view(paper), paper=paper,
                            years=years, championships=championships,
-                           seasons=seasons, categories=categories, q=q)
+                           seasons=seasons, categories=categories)
+
+
+@app.route("/race-control/newsdesk/posts/<int:nid>/lead", methods=["POST"])
+def lead_news(nid):
+    """Pin a post as the lead of its issue (its paper's posts of its year),
+    or take the pin off. One pin to an issue: pinning a post unpins the one
+    that led before. A post under no paper, or one that is not a headline,
+    has no issue to lead."""
+    db = get_flask_db()
+    row = db.execute("SELECT * FROM news_log WHERE id = ?", (nid,)).fetchone()
+    back = local_path(request.form.get("back")) or url_for("list_news")
+    if row is None:
+        flash("Post not found.", "alert")
+        return redirect(back)
+    if row["is_lead"]:
+        db.execute("UPDATE news_log SET is_lead = 0 WHERE id = ?", (nid,))
+        db.commit()
+        flash("The pin is off: the issue leads with its newest headline again.", "ok")
+        return redirect(back)
+    if row["channel_id"] is None:
+        flash("This post is under no paper, so it has no issue to lead. File it under a paper first.", "warn")
+        return redirect(back)
+    if not is_headline(row["description"]):
+        flash("This post is not a headline, so it cannot lead an issue.", "warn")
+        return redirect(back)
+    db.execute("UPDATE news_log SET is_lead = 0 WHERE channel_id = ? AND year_id IS ? AND id != ?",
+               (row["channel_id"], row["year_id"], nid))
+    db.execute("UPDATE news_log SET is_lead = 1 WHERE id = ?", (nid,))
+    db.commit()
+    flash("Pinned: it leads its paper's issue of that year, on the covers and the paper's page.", "ok")
+    return redirect(back)
 
 
 @app.route("/news/add", methods=["POST"])
@@ -8061,8 +8100,8 @@ def add_news():
     season_id = request.form.get("season_id", type=int) or None
     tag = request.form.get("category_tag", "").strip() or None
     if not desc or not year_id:
-        flash("Description and year are required.", "warn")
-        return redirect(url_for("list_news"))
+        flash("A post needs its text and its year.", "warn")
+        return redirect(url_for("list_news") + "#compose")
     db = get_flask_db()
     db.execute(
         "INSERT INTO news_log (year_id, championship_id, season_id, description, "
@@ -8071,8 +8110,8 @@ def add_news():
          request.form.get("channel_id", type=int) or None),
     )
     db.commit()
-    flash("News story published.", "ok")
-    return redirect(url_for("list_news"))
+    flash("Post published.", "ok")
+    return redirect(url_for("list_news") + "#posts")
 
 
 @app.route("/news/<int:nid>/edit", methods=["GET", "POST"])
@@ -8086,8 +8125,9 @@ def edit_news(nid):
         season_id = request.form.get("season_id", type=int) or None
         tag = request.form.get("category_tag", "").strip() or None
         if not desc or not year_id:
-            flash("Description and year are required.", "warn")
+            flash("A post needs its text and its year.", "warn")
             return redirect(url_for("edit_news", nid=nid))
+        before = db.execute("SELECT * FROM news_log WHERE id = ?", (nid,)).fetchone()
         db.execute(
             "UPDATE news_log SET year_id=?, championship_id=?, season_id=?, "
             "description=?, category_tag=? WHERE id=?",
@@ -8098,12 +8138,20 @@ def edit_news(nid):
         if "channel_id" in request.form:
             db.execute("UPDATE news_log SET channel_id = ? WHERE id = ?",
                        (request.form.get("channel_id", type=int) or None, nid))
+        # A pin leads one issue, a paper's year: moved to another, the post
+        # leaves the pin behind (and the issue its newest headline).
+        moved = before is not None and before["is_lead"] and (
+            before["year_id"] != year_id
+            or ("channel_id" in request.form
+                and before["channel_id"] != (request.form.get("channel_id", type=int) or None)))
+        if moved:
+            db.execute("UPDATE news_log SET is_lead = 0 WHERE id = ?", (nid,))
         db.commit()
-        flash("News story updated.", "ok")
-        return redirect(url_for("list_news"))
+        flash("Post saved." + (" It moved to another issue, so it no longer leads one." if moved else ""), "ok")
+        return redirect(local_path(request.form.get("back")) or url_for("list_news") + "#posts")
     row = db.execute("SELECT * FROM news_log WHERE id = ?", (nid,)).fetchone()
     if row is None:
-        flash("News story not found.", "alert")
+        flash("Post not found.", "alert")
         return redirect(url_for("list_news"))
     years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
@@ -8119,7 +8167,7 @@ def edit_news(nid):
     categories = db.execute("SELECT * FROM news_category ORDER BY id").fetchall()
     return render_template("fw_ws_story.html", item=row, years=years,
                            championships=championships, seasons=seasons,
-                           categories=categories)
+                           categories=categories, back=local_path(request.args.get("back")))
 
 
 @app.route("/news/<int:nid>/delete", methods=["POST"])

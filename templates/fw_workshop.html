@@ -35,7 +35,7 @@
         <li class="rc-run-i">
           <div class="rc-run-who">
             <h3>{{ m.sbadge(r.series) }}<a href="{{ url_for('season_manage', sid=r.se.id) }}">{{ r.series.name }}, season {{ r.se.n }}</a></h3>
-            <p class="dim">{% if r.se.year %}{{ r.se.year }} · {% endif %}{{ m.plural(r.teams, 'constructor') }}, {{ m.plural(r.signed, 'driver') }} signed · {{ r.run }} of {{ m.plural(r.rounds, 'round') }} with a result</p>
+            <p class="dim">{% if r.se.year %}{{ r.se.year }} · {% endif %}{{ m.plural(r.teams, 'constructor') }}, {{ m.plural(r.signed, 'driver') }} signed · {% if r.rounds %}{{ r.run }} of {{ m.plural(r.rounds, 'round') }} with a result{% else %}no round on its calendar{% endif %}</p>
           </div>
           <div class="rc-run-next">
             {% if r.next %}<span class="dim">Next</span> <b>Round {{ r.next.rnd }}</b>{% if r.next.circuit %} {{ r.next.circuit }}{% endif %}

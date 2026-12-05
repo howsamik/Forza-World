@@ -1,19 +1,20 @@
-{# The fields of a story, shared by adding and editing. `item` is the story, or nothing. #}
+{# The fields of a post, shared by the Newsdesk's "Write a post" and a
+   post's own form. `item` is the post, or nothing. #}
 {% import "fw_f.html" as f with context %}
 {% set it = item if item is defined and item else {} %}
 <div class="fgrid">
-  {{ f.area('description', 'The story', it.description, 'What happened, in a sentence or two.', rows=4) }}
-  {{ f.year('year_id', 'Year', years, it.year_id, required=True) }}
-  <label class="f">{{ f.lab('Series') }}
+  <label class="f">{{ f.lab('Paper') }}
+    <select class="in" name="channel_id"><option value="">Not filed under a paper</option>
+      {% for id, name in fwd.paper_choices() %}<option value="{{ id }}"{% if id == it.channel_id %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  {{ f.area('description', 'The post', it.description, 'What happened, in a sentence or two. The drivers, teams, people and manufacturers it names become links in the Newsroom.', rows=4) }}
+  {{ f.year('year_id', 'Year', years, it.year_id, required=True, blank=None if it else 'Choose a year') }}
+  <label class="f">{{ f.lab('Championship') }}
     <select class="in" name="championship_id"><option value="">None: world news</option>
       {% for c in championships %}<option value="{{ c.id }}"{% if c.id == it.championship_id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
   <label class="f">{{ f.lab('Season') }}
     <select class="in" name="season_id"><option value="">No season</option>
       {% for se in seasons %}<option value="{{ se.id }}"{% if se.id == it.season_id %} selected{% endif %}>{{ se.champ_name }}, season {{ se.season_number }} ({{ se.year_name }})</option>{% endfor %}</select>
-    <span class="f-h">A story with a season shows on that season's page.</span></label>
-  <label class="f">{{ f.lab('Paper') }}
-    <select class="in" name="channel_id"><option value="">Not filed under a paper</option>
-      {% for id, name in fwd.paper_choices() %}<option value="{{ id }}"{% if id == it.channel_id %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <span class="f-h">A post with a season shows on that season's page.</span></label>
   <label class="f">{{ f.lab('Kind of story') }}
     <select class="in" name="category_tag"><option value="">Not set</option>
       {% for c in categories %}<option value="{{ c.name }}"{% if c.name == it.category_tag %} selected{% endif %}>{{ c.name|replace('_', ' ')|capitalize }}</option>{% endfor %}

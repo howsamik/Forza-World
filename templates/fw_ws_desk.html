@@ -5,6 +5,7 @@
 {% set label = season.champ_name ~ ', season ' ~ season.season_number %}
 {% set here = url_for('season_manage', sid=season.id) %}
 {% set grid = fwd.entries_by_season().get(season.id, [])|sort(attribute='name') %}
+{% set hit = fwd.season_index().get(season.id) %}
 {% block title %}{{ label }}, the desk · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head(label, url_for('fw.seasons'), 'Seasons', season.year_name ~ '. ' ~ ('Finished' if season.is_completed else 'Running') ~ ': ' ~ live ~ (' round' if live == 1 else ' rounds') ~ ', ' ~ raced ~ ' with results' ~ ((', ' ~ (rounds|length - live) ~ ' cancelled') if rounds|length > live else '') ~ '; ' ~ entries ~ (' constructor' if entries == 1 else ' constructors') ~ ' entered.') }}
@@ -30,7 +31,7 @@
         <td class="sub">{{ te.maker or '' }}{% if te.engine %} {{ te.engine }}{% endif %}</td>
         <td class="sub">{{ te.car or '' }}</td>
         <td class="sub">{% for c in fwd.lineup_of(te.id) %}{{ c.full_name }}{% if not loop.last %}, {% endif %}{% else %}Nobody signed{% endfor %}</td>
-        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('list_contracts', team_entry_id=te.id, back=here) }}">Sign a driver</a>
+        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('fw.market', slug=hit[0].slug, n=season.season_number) }}#te-{{ te.id }}">Its seats</a>
           <a class="btn btn-quiet btn-sm" href="{{ url_for('edit_team', tid=te.id, back=here) }}">Edit</a></td>
       </tr>
       {% endfor %}
@@ -39,6 +40,35 @@
   </div>
   {% else %}
   <p class="empty">No constructor is entered yet.{% if carry_left and prev %} The {{ carry_left }} that raced season {{ prev.season_number }} can be carried in at once, with their drivers.{% endif %}</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="staff" aria-labelledby="h-staff" data-part="staff-check">
+  <div class="panel-head"><h2 id="h-staff">Staff check</h2><span class="dim">Who is in post this season</span></div>
+  <p class="f-h">A post with no end carries on into every later season by itself, so nothing here needs copying. This is a chance to see someone who should have left: "End here" closes a post at the end of this season, {{ end_at.name }}, Q{{ end_at.quarter }}.</p>
+  {% if staff %}
+  <ul class="dk-staff">
+    {% for row in staff %}
+    <li class="dk-staff-i">
+      <span class="dk-team">{{ m.chip(row.te) }}<a href="{{ url_for('edit_team', tid=row.te.id, back=here) }}">{{ row.te.name }}</a></span>
+      <span class="dk-posts">
+        {% for p in row.posts %}
+        <span class="dk-post"><span class="dim">{{ p.role }}</span> <a href="{{ url_for('fw.person', part=p.part, sid=p.id) }}">{{ p.name }}</a>
+          {% if p.open %}<form method="post" action="{{ url_for('end_appointment', aid=p.appt) }}"
+                data-confirm="End {{ p.name }}'s post at {{ row.te.name }} at {{ end_at.name }}, Q{{ end_at.quarter }}?" data-confirm-yes="End the post">
+            <input type="hidden" name="end_year_id" value="{{ end_at.year_id }}"><input type="hidden" name="end_quarter" value="{{ end_at.quarter }}">
+            <input type="hidden" name="back" value="{{ here }}#staff">
+            <button class="nd-pinbtn" type="submit" aria-label="End {{ p.name }}'s post here">End here</button></form>{% endif %}</span>
+        {% endfor %}
+        {% if not row.posts %}<span class="dk-none"><span class="hz todo" aria-hidden="true"></span>Nobody in post</span>
+        {% elif row.lacks %}<span class="dk-none"><span class="hz todo" aria-hidden="true"></span>No {{ row.lacks|join(', no ') }}</span>{% endif %}
+        {% if row.lacks %}<a class="nd-pinbtn" href="{{ url_for('list_staff') }}">Appoint someone</a>{% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">No constructor is entered yet, so nobody is in post.</p>
   {% endif %}
 </section>
 

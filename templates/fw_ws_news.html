@@ -1,52 +1,110 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
 {% block wspart %}newsdesk{% endblock %}
-{% block title %}Newsroom · Race control · Forza World{% endblock %}
+{% block title %}Newsdesk · Race control · Forza World{% endblock %}
+{# The Newsdesk (PLAN.md 4.11): write a post; manage the papers (name,
+   line, colour, cover); pin a paper's lead headline. 2.0's forms in a new
+   layout: its stories list and its papers list are this one page. #}
 {% block main %}
-{{ f.listhead('Newsroom', 'The stories of the racing world, each dated by its year and filed under a series, a season and a paper.') }}
-<div class="seg sub" role="group" aria-label="Stories and papers">
-  <a class="on" aria-current="page" href="{{ url_for('list_news') }}">Stories</a>
-  <a href="{{ url_for('list_channels') }}">Papers</a>
+<header class="head" data-part="head">
+  <h1>Newsdesk</h1>
+  <p class="lede">Where the Newsroom's posts are written and filed. A paper's posts of one year are its issue, and an issue leads with one headline: the newest, unless you pin another.</p>
+</header>
+
+<div class="nd">
+  <section class="panel" id="compose" aria-labelledby="h-compose" data-part="compose">
+    <div class="panel-head"><h2 id="h-compose">Write a post</h2><span class="dim">Paper, text, year, championship, season</span></div>
+    {% if years %}
+    <form class="form" method="post" action="{{ url_for('add_news') }}">
+      {% include "fw_ws_story_fields.html" %}
+      <div class="form-bar plain"><button class="btn" type="submit">Publish the post</button></div>
+    </form>
+    {% else %}<p class="empty">A post is dated by its year, and there is no year yet. Add a season first.</p>{% endif %}
+  </section>
+
+  <aside class="panel nd-papers" id="papers" aria-labelledby="h-papers" data-part="papers">
+    <div class="panel-head"><h2 id="h-papers">Papers</h2><span class="dim">{{ m.plural(v.papers|length, 'paper') }}</span></div>
+    {% if v.papers %}
+    <ul class="nd-plist">
+      {% for p in v.papers %}
+      <li class="nd-p" style="--p: {{ p.colour }}">
+        {{ m.pbadge(p) }}
+        <div class="nd-p-who">
+          <a class="nd-p-name" href="{{ url_for('fw.paper', pslug=p.slug) }}">{{ p.name }}</a>
+          <span class="dim">{{ p.line or 'No line under the name' }}</span>
+          <span class="nd-p-lead">{% if p.cover.lead %}<span class="dim">Year {{ p.cover.year }} leads with</span> {{ p.cover.lead.text|truncate(90) }}{% if p.cover.lead.pinned %} <span class="nd-pin">Pinned</span>{% endif %}
+            {% elif p.posts %}<span class="dim">No post of it reads as a headline</span>{% else %}<span class="dim">Nothing filed yet</span>{% endif %}</span>
+          <span class="nd-p-foot"><a href="{{ url_for('list_news', paper=p.slug) }}#posts">{{ m.plural(p.posts, 'post') }}</a><span class="dim">{{ 'Its own cover picture' if p.art else 'Cover drawn in its style' }}</span></span>
+        </div>
+        <a class="btn btn-quiet btn-sm" href="{{ url_for('edit_channel', chid=p.id) }}">Edit</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="empty">No paper yet. Add one below; a post can also be filed under none.</p>{% endif %}
+    {% if v.unfiled %}<p class="f-h"><a href="{{ url_for('list_news', paper='none') }}#posts">{{ m.plural(v.unfiled, 'post') }}</a> {{ 'is' if v.unfiled == 1 else 'are' }} filed under no paper.</p>{% endif %}
+    <details class="more add"{% if not v.papers %} open{% endif %}>
+      <summary>Add a paper</summary>
+      <form class="form" method="post" action="{{ url_for('add_channel') }}">
+        <div class="fgrid one">
+          {{ f.text('name', 'Name', required=True, placeholder='Pit Lane Weekly') }}
+          {{ f.text('tagline', 'Line under the name') }}
+          {{ f.colour('color', 'Its colour', '', 'Its cover and its badge in the Newsroom. Left empty, it is grey.') }}
+          {{ f.area('remit', 'What it covers', rows=2) }}
+        </div>
+        <div class="form-bar plain"><button class="btn" type="submit">Add the paper</button></div>
+      </form>
+      <p class="f-h">A cover picture is added on the paper's own form, once it is here.</p>
+    </details>
+  </aside>
 </div>
 
-<details class="more add"{% if not news and not q %} open{% endif %} style="margin-top:var(--s5)">
-  <summary>Write a story</summary>
-  {% if years %}
-  <form class="panel form" method="post" action="{{ url_for('add_news') }}">
-    {% include "fw_ws_story_fields.html" %}
-    <div class="form-bar plain"><button class="btn" type="submit">Publish the story</button></div>
-  </form>
-  {% else %}<p class="panel empty">A story is dated by its year, and there is no year yet. Add a season first.</p>{% endif %}
-</details>
-
-<section class="panel" aria-labelledby="h-list">
-  <div class="panel-head"><h2 id="h-list">Every story</h2>{{ f.find('a story', news|length) }}</div>
-  {% if q %}<p class="note-line">Showing only matches for "{{ q }}". <a href="{{ url_for('list_news') }}">Show every story</a></p>{% endif %}
-  {% if news %}
+<section class="panel" id="posts" aria-labelledby="h-posts" data-part="posts">
+  <div class="panel-head"><h2 id="h-posts">Every post</h2>{{ f.find('a post', v.posts|length) }}</div>
+  <div class="seg sub nd-filter" role="group" aria-label="Show the posts of" data-part="paper-filter">
+    <a{% if not paper %} class="on" aria-current="page"{% endif %} href="{{ url_for('list_news') }}#posts">Every paper <span class="dim">{{ v.total }}</span></a>
+    {% for p in v.papers %}<a{% if paper == p.slug %} class="on" aria-current="page"{% endif %} href="{{ url_for('list_news', paper=p.slug) }}#posts">{{ p.name }} <span class="dim">{{ p.posts }}</span></a>{% endfor %}
+    <a{% if paper == 'none' %} class="on" aria-current="page"{% endif %} href="{{ url_for('list_news', paper='none') }}#posts">No paper <span class="dim">{{ v.unfiled }}</span></a>
+  </div>
+  <p class="f-h">A post's text opens its form. The pin makes a post its issue's lead, on the covers and the paper's page, whatever comes after it. {{ m.plural(v.pinned, 'post') }} pinned.</p>
+  {% if v.posts %}
+  {% set here = (request.full_path if request.query_string else request.path) ~ '#posts' %}
+  <form method="post" action="{{ url_for('list_news') }}">
+  <input type="hidden" name="back" value="{{ here }}">
   <div class="scroll">
-  <table class="t">
-    <thead><tr><th>When</th><th>Filed under</th><th>Kind</th><th>Story</th><th><span class="vh">Change</span></th></tr></thead>
+  <table class="t nd-posts">
+    <thead><tr><th>Year</th><th>Paper</th><th>Filed under</th><th>Post</th><th>Lead of its issue</th></tr></thead>
     <tbody id="rows">
-      {% for n in news %}
-      <tr>
-        <td class="sub">{{ n.year_name }}</td>
-        <td class="sub">{% if n.champ_name %}{{ n.champ_name }}{% if n.season_number is not none and n.season_id %} season {{ n.season_number }}{% endif %}{% else %}World{% endif %}</td>
-        <td class="sub">{{ (n.category_tag or '')|replace('_', ' ') }}</td>
-        <td class="wrap-ok"><a href="{{ url_for('edit_news', nid=n.id) }}">{{ n.description|truncate(150) }}</a></td>
-        <td class="acts-cell"><a class="btn btn-quiet btn-sm" href="{{ url_for('edit_news', nid=n.id) }}">Edit</a></td>
+      {% for n in v.posts %}
+      {% set lead = v.leads.get(n.id) %}
+      <tr{% if lead %} class="nd-leads"{% endif %}>
+        <td class="sub">{{ n.year if n.year is not none else 'No year' }}</td>
+        <td class="sub">{% if n.pap %}<span class="nd-paper-n">{{ m.pbadge(n.pap, 'pbadge-sm') }}{{ n.paper }}</span>{% else %}No paper{% endif %}</td>
+        <td class="sub">{% if n.series %}<span class="nd-paper-n">{{ m.sbadge(n.series) }}{{ n.series.name }}{% if n.season %}, season {{ n.season.n }}{% endif %}</span>{% else %}World{% endif %}</td>
+        <td class="wrap-ok nd-text"><a href="{{ url_for('edit_news', nid=n.id, back=here) }}" title="Edit this post">{{ n.text }}</a></td>
+        <td class="nd-lead-cell">
+          {% if n.pinned %}<span class="nd-pin">Pinned</span><button class="btn btn-quiet btn-sm" type="submit" formaction="{{ url_for('lead_news', nid=n.id) }}" aria-label="Take the pin off: {{ n.text|truncate(40) }}">Unpin</button>
+          {% elif lead %}<span class="nd-auto">Leads, as the newest headline</span><button class="btn btn-quiet btn-sm" type="submit" formaction="{{ url_for('lead_news', nid=n.id) }}" aria-label="Pin it as the lead: {{ n.text|truncate(40) }}">Pin</button>
+          {% elif not n.pap %}<span class="dim">No paper, no issue</span>
+          {% elif not n.headline %}<span class="dim">Not a headline</span>
+          {% else %}<button class="nd-pinbtn" type="submit" formaction="{{ url_for('lead_news', nid=n.id) }}" aria-label="Pin it as the lead: {{ n.text|truncate(40) }}">Pin as the lead</button>{% endif %}
+        </td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
   </div>
+  </form>
+  {% elif paper %}
+  <p class="empty">Nothing filed under {{ 'no paper' if paper == 'none' else 'this paper' }}.</p>
   {% else %}
-  <p class="empty">Nothing published yet.</p>
+  <p class="empty">Nothing published yet. Write the first post above.</p>
   {% endif %}
 </section>
 
-<section class="panel" aria-labelledby="h-kinds">
-  <div class="panel-head"><h2 id="h-kinds">Kinds of story</h2></div>
-  <p class="chiprow">{% for c in categories %}<span class="state">{{ c.name|replace('_', ' ')|capitalize }}</span>{% else %}<span class="dim">None yet.</span>{% endfor %}</p>
+<section class="panel" aria-labelledby="h-kinds" data-part="kinds">
+  <div class="panel-head"><h2 id="h-kinds">Kinds of story</h2><span class="dim">A post's kind, chosen as it is written</span></div>
+  <p class="chiprow">{% for c in categories %}<span class="state">{{ c.name|replace('_', ' ')|capitalize }} <span class="dim">{{ c.posts }}</span></span>{% else %}<span class="dim">None yet.</span>{% endfor %}</p>
   <form class="mini-form" method="post" action="{{ url_for('add_news_category') }}">
     <label class="vh" for="kind-name">Name of a new kind of story</label>
     <input class="in" id="kind-name" type="text" name="name" placeholder="A new kind, for example scandal" required>

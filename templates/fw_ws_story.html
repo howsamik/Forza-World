@@ -1,14 +1,17 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
 {% block wspart %}newsdesk{% endblock %}
-{% block title %}Edit a story · Race control · Forza World{% endblock %}
+{% block title %}Edit a post · Race control · Forza World{% endblock %}
 {% block main %}
-{{ f.head('Edit a story', url_for('list_news'), 'Newsroom') }}
+{% set desk = back or url_for('list_news') ~ '#posts' %}
+{{ f.head('Edit a post', desk, 'Newsdesk') }}
 <form class="form" method="post" action="{{ url_for('edit_news', nid=item.id) }}">
-  <section class="panel" aria-label="The story">
+  {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+  <section class="panel" aria-label="The post">
+    {% if item.is_lead %}<p class="f-h">Pinned: it leads its paper's issue of its year. Filed under another paper or year, it leaves the pin behind.</p>{% endif %}
     {% include "fw_ws_story_fields.html" %}
   </section>
-  {{ f.bar('Save the story', url_for('list_news')) }}
+  {{ f.bar('Save the post', desk) }}
 </form>
-{{ f.remove(url_for('delete_news', nid=item.id), 'Delete this story', 'Delete this story? This cannot be undone.') }}
+{{ f.remove(url_for('delete_news', nid=item.id), 'Delete this post', 'Delete this post? This cannot be undone.') }}
 {% endblock %}

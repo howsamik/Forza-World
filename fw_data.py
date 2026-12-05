@@ -3965,6 +3965,42 @@ def overview_view():
             "checks": checks, "contradictions": sum(c["n"] for c in checks if c["contradiction"])}
 
 
+def staff_check(sid):
+    """The season desk's staff check (PLAN.md 4.4 and 4.11; 1.6's "Staff
+    check"): every team entered in season `sid`, with the CEOs and Technical
+    Directors whose posts cover the season. A post still open carries on by
+    itself, so the check is a chance to see someone who should have left:
+    an open post can be ended at this season. A team with nobody in post, or
+    with no CEO or no Technical Director, says so."""
+    se = db().execute("SELECT * FROM season WHERE id = ?", (sid,)).fetchone()
+    if se is None:
+        return []
+    span = core.season_span(se)
+    people = _people()
+    E = entries()
+    teams = sorted((e for e in E.values() if e["season_id"] == sid), key=lambda e: (e["name"] or "").lower())
+    by_fr = {}
+    for a in db().execute("SELECT * FROM appointment WHERE franchise_id IN (SELECT franchise_id "
+                          "FROM team_entry WHERE season_id = ?) ORDER BY id", (sid,)):
+        start, end = core.appointment_span(a)
+        if core.ranges_overlap(start, end, *span):
+            by_fr.setdefault(a["franchise_id"], []).append(a)
+    out = []
+    for te in teams:
+        posts = []
+        for a in by_fr.get(te["franchise_id"], []):
+            p = people.get(a["staff_id"]) or {}
+            role = a["role"] or p.get("role")
+            posts.append({"appt": a["id"], "id": a["staff_id"], "name": p.get("full_name") or "?",
+                          "role": role_label(role), "part": staff_part(role),
+                          "open": a["end_year_id"] is None})
+        posts.sort(key=lambda x: (x["part"] != "ceos", x["name"]))
+        parts = {x["part"] for x in posts}
+        out.append({"te": te, "posts": posts,
+                    "lacks": [w for k, w in (("ceos", "CEO"), ("directors", "Technical Director")) if k not in parts]})
+    return out
+
+
 def record_counts():
     """How many of each kind the record holds, for The record's index."""
     q = lambda t: db().execute("SELECT COUNT(*) FROM %s" % t).fetchone()[0]

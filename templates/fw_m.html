@@ -397,11 +397,6 @@
 </{{ el }}>
 {%- endmacro %}
 
-{# A post of the newsroom (PLAN.md 4.10, item 1, and section 5): the
-   paper's badge and name, the year, the championship and season, the
-   words, and the drivers and teams it names as links to their pages. On
-   the page of one of them, `own` is that one, and its name is set bold
-   rather than linked to the page it is on. #}
 {# Who arrived and who left since the season before (fw_data._comings):
    on a season's Grid and in Race control's Driver market. #}
 {% macro comings(mv, series, n) -%}
@@ -436,6 +431,11 @@
 {%- if x.k == 'driver' %}{{ url_for('fw.driver', did=x.id) }}{% elif x.k == 'team' %}{{ url_for('fw.constructor', fid=x.id) }}{% elif x.k == 'person' %}{{ url_for('fw.person', sid=x.id) }}{% else %}{{ url_for('fw.manufacturer', mid=x.id) }}{% endif -%}
 {%- endmacro %}
 
+{# A post of the newsroom (PLAN.md 4.10, item 1, and section 5): the
+   paper's badge and name, the year, the championship and season, the
+   words, and the drivers, teams, people and manufacturers it names as links to their pages. On
+   the page of one of them, `own` is that one, and its name is set bold
+   rather than linked to the page it is on. #}
 {% macro post(p, own=None, cls='') -%}
 <li class="post{% if cls %} {{ cls }}{% endif %}" style="--p: {{ p.paper_colour }}">
   <p class="post-by">{{ pbadge(p.pap) }}<b>{% if p.pap %}<a href="{{ url_for('fw.paper', pslug=p.pap.slug) }}">{{ p.pap.name }}</a>{% else %}No paper{% endif %}</b>{% if p.year is not none %}<span>Year {{ p.year }}</span>{% endif %}{% if p.series %}<span>{{ sbadge(p.series) }}{% if p.season %}<a href="{{ url_for('fw.season', slug=p.series.slug, n=p.season.n) }}">Season {{ p.season.n }}</a>{% else %}{{ p.series.name }}{% endif %}</span>{% endif %}</p>
