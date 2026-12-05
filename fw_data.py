@@ -3133,8 +3133,32 @@ def driver_page(did):
     v.update(figs=figs, flag=v["flag"], strip=thin_strip(_season_spans(cells)),
              contracts=_contracts(did), number=_number_carried(d["preferred_number"]),
              clash=sorted(core._number_conflicts().get(did, set())) if core else [],
-             news=posts_naming("driver", did), home=home_series("driver", did))
+             news=posts_naming("driver", did), home=home_series("driver", did),
+             held=_driver_posts(did))
     return v
+
+
+def _driver_posts(did):
+    """The posts a driver held as a CEO or Technical Director (3.0 stage 7,
+    PLAN.md 4.13): those of every person linked to the driver, as the
+    person's page shows them, a strip and a list."""
+    people = [dict(p, part=staff_part(p["role"])) for p in db().execute(
+        "SELECT id, full_name, role FROM staff WHERE driver_id = ? ORDER BY id", (did,))]
+    posts, spans = [], []
+    P = _posts()
+    for p in people:
+        for a in P.get(p["id"], []):
+            posts.append(dict(a, person=p))
+            sp = _post_span(a)
+            if sp:
+                spans.append({"a": sp[0], "b": sp[1], "te": a["paint"], "text": a["team"],
+                              "title": "%s, %s, %s to %s" % (
+                                  a["team"], a["role"], _when(a["y_from"], a["start_quarter"]),
+                                  _when(a["y_to"], a["end_quarter"] or 4) if a["end_year_id"] else "today"),
+                              "href": url_for("fw.constructor", fid=a["franchise_id"])})
+    posts.sort(key=lambda a: (a["yn"] is None, a["yn"] or 0, a["start_quarter"] or 0, a["id"]))
+    strip = thin_strip([{"label": "Posts", "series": None, "spans": spans}] if spans else [])
+    return {"people": people, "posts": posts, "strip": strip}
 
 
 def _contracts(did):
@@ -3225,7 +3249,8 @@ def person_page(sid):
     lanes = [{"label": "Posts", "series": None, "spans": spans}] + _season_spans(cells)
     v.update(part=staff_part(p["role"]), now=row["now"], prestige=row["f"]["prestige"],
              tier=row["tier"], override=row["override"], strip=thin_strip(lanes),
-             news=in_the_news([p["full_name"]]))
+             news=in_the_news([p["full_name"]]),
+             driver=drivers().get(p["driver_id"]) if p.get("driver_id") else None)
     return v
 
 

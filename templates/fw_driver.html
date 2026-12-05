@@ -141,6 +141,30 @@
   {% else %}<p class="empty">Nobody has carried number {{ d.preferred_number }} in a season on record.</p>{% endif %}
 </section>
 
+{% set h = v.held %}
+<section class="panel" aria-labelledby="h-posts" data-part="posts-held">
+  <div class="panel-head"><h2 id="h-posts">Posts held</h2><span class="dim">{% if h.people %}As {% for p in h.people %}<a href="{{ url_for('fw.person', part=p.part, sid=p.id) }}">{{ fwd.role_label(p.role) }} {{ p.full_name }}</a>{% if not loop.last %} and {% endif %}{% endfor %}: {{ m.plural(h.posts|length, 'post') }}{% else %}As a CEO or Technical Director{% endif %}</span></div>
+  {% if h.posts %}
+  <div class="pd-gap" data-part="posts-strip">{{ m.thin(h.strip, 'The posts of ' ~ d.full_name ~ ' on the years') }}</div>
+  <div class="scroll">
+  <table class="t pd-t">
+    <thead><tr><th>Team</th><th>Role</th><th>From</th><th>To</th></tr></thead>
+    <tbody>
+      {% for a in h.posts %}
+      <tr{% if a.end_year_id %} class="pd-other"{% endif %}>
+        <td>{{ m.nameplate(a.paint, a.team, url_for('fw.constructor', fid=a.franchise_id)) }}</td>
+        <td class="sub">{{ a.role }}</td>
+        <td>{% if a.y_from %}{{ a.y_from }} Q{{ a.start_quarter }}{% else %}{{ m.nil('Not known') }}{% endif %}</td>
+        <td>{% if a.end_year_id %}{{ a.y_to }} Q{{ a.end_quarter or 4 }}{% else %}<span class="state live">In post</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% elif h.people %}<p class="empty">No post on record for {{ h.people|map(attribute='full_name')|join(' and ') }}.</p>
+  {% else %}<p class="empty">No post held: {{ d.full_name }} is not linked to a CEO or Technical Director. <a href="{{ url_for('identities') }}">Names a driver shares with a person</a></p>{% endif %}
+</section>
+
 <section class="panel" aria-labelledby="h-news" data-part="news">
   <div class="panel-head"><h2 id="h-news">In the news</h2><span class="dim">{{ m.plural(v.news|length, 'post') }} naming {{ d.full_name }}, newest first</span></div>
   {{ m.news(v.news, d.full_name, own=('driver', d.id), more=(url_for('fw.newsroom', name=d.full_name), 'Every post naming %s in the Newsroom'|format(d.full_name)) if v.news else None) }}

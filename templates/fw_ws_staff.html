@@ -5,6 +5,7 @@
 {% block title %}Staff · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.listhead('Staff', 'Team bosses and technical directors. A person holds a post at a constructor from one quarter to another; their standing is worked out from the results of the seasons their posts cover.') }}
+<p class="note" data-part="identities"><a href="{{ url_for('identities') }}">People who are also drivers</a>: a CEO or Technical Director linked to the driver they are{% if identity_pending %}, {{ m.plural(identity_pending, 'name') }} shared and not linked yet{% endif %}.</p>
 
 <details class="more add"{% if not staff and not q %} open{% endif %}>
   <summary>Add a person</summary>

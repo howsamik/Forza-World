@@ -1,0 +1,70 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}staff{% endblock %}
+{# People who are also drivers (PLAN.md 4.13): each CEO or Technical Director
+   whose name a driver shares, with what the driver's page gains, linked only
+   when confirmed pair by pair; and the people already linked, each with a
+   way to take the link off. #}
+{% block title %}People who are also drivers · Race control · Forza World{% endblock %}
+{% block main %}
+<header class="head" data-part="head">
+  <p class="crumb"><a href="{{ url_for('list_staff') }}">Staff</a></p>
+  <h1>People who are also drivers</h1>
+  <p class="lede">A CEO or Technical Director can be the driver of the same name. Linked, the driver's page lists the posts held and the person's page links to the driver. The app links no pair on its own: confirm each one.</p>
+</header>
+
+<section class="panel" aria-labelledby="h-pend" data-part="pairs">
+  <div class="panel-head"><h2 id="h-pend">Names a driver shares with a person</h2><span class="dim">{{ m.plural(pending|length, 'pair') }} to confirm</span></div>
+  {% if pending %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Person</th><th>Driver</th><th>The driver's page gains</th><th></th></tr></thead>
+    <tbody>
+      {% for x in pending %}
+      <tr data-part="pair">
+        <td><a href="{{ url_for('fw.person', part=fwd.staff_part(x.p.role), sid=x.p.id) }}">{{ x.p.full_name }}</a> <span class="sub">{{ fwd.role_label(x.p.role) }}</span></td>
+        <td>{{ m.pname(url_for('fw.driver', did=x.d.id), x.d.full_name, x.d.status == 'retired') }} <span class="sub">{{ m.plural(x.starts, 'start') }}</span></td>
+        <td data-part="gains">{% if x.held %}Posts held: {% for a in x.held %}{{ a.role }} at {{ a.team }}{% if a.y_from %} from {{ a.y_from }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}{% else %}<span class="dim">A Posts held panel with no post: none is on record</span>{% endif %}</td>
+        <td class="num">
+          <form method="post" action="{{ url_for('link_identity') }}">
+            <input type="hidden" name="staff_id" value="{{ x.p.id }}">
+            <input type="hidden" name="driver_id" value="{{ x.d.id }}">
+            <button class="btn btn-sm" type="submit">Link them</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">No name is shared: every CEO or Technical Director who has a driver's name is linked, or none has one.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="h-linked" data-part="linked">
+  <div class="panel-head"><h2 id="h-linked">Linked</h2><span class="dim">{{ m.plural(linked|length, 'person', 'people') }} linked to a driver</span></div>
+  {% if linked %}
+  <div class="scroll">
+  <table class="t">
+    <thead><tr><th>Person</th><th>Driver</th><th class="num">Posts</th><th></th></tr></thead>
+    <tbody>
+      {% for x in linked %}
+      <tr>
+        <td><a href="{{ url_for('fw.person', part=fwd.staff_part(x.p.role), sid=x.p.id) }}">{{ x.p.full_name }}</a> <span class="sub">{{ fwd.role_label(x.p.role) }}</span></td>
+        <td>{% if x.d %}{{ m.pname(url_for('fw.driver', did=x.d.id), x.d.full_name) }} <span class="sub">{{ m.plural(x.starts, 'start') }}</span>{% else %}{{ m.nil('No longer in the record') }}{% endif %}</td>
+        <td class="num">{{ x.posts }}</td>
+        <td class="num">
+          <form method="post" action="{{ url_for('link_identity') }}">
+            <input type="hidden" name="staff_id" value="{{ x.p.id }}">
+            <input type="hidden" name="unlink" value="1">
+            <button class="btn btn-quiet btn-sm" type="submit">Unlink</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">No person is linked to a driver yet.</p>{% endif %}
+</section>
+{% endblock %}

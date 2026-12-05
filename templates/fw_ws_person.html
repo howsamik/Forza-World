@@ -33,6 +33,11 @@
           <option value="">Worked out from results</option>
           {% for idx, name in tiers %}<option value="tier{{ idx }}"{% if (person.prestige_override or '')|lower in ('tier' ~ idx, name|lower) %} selected{% endif %}>{{ name }}</option>{% endfor %}
         </select><span class="f-h">Choose a tier only to overrule the one their results give.</span></label>
+      <label class="f" data-part="driver">{{ f.lab('The driver they are') }}
+        <select class="in" name="driver_id">
+          <option value="">Not a driver</option>
+          {% for d in drivers %}<option value="{{ d.id }}"{% if person.driver_id == d.id %} selected{% endif %}>{{ d.full_name }}</option>{% endfor %}
+        </select><span class="f-h">Linked, the driver's page lists the posts this person held, and this page links to it. <a href="{{ url_for('identities') }}">Names a driver shares with a person</a></span></label>
       {{ f.area('achievements', 'Achievements', person.achievements, 'One to a line.') }}
     </div>
   </section>

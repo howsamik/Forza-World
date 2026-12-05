@@ -18,6 +18,7 @@
     <div><dt>Nationality</dt><dd>{% if p.nationality %}{{ m.flag(p.nationality, 18) }}{{ fwd.country_name(p.nationality) }}{% else %}{{ m.nil('Not set') }}{% endif %}</dd></div>
     <div><dt>Status</dt><dd><span class="pd-st st-{{ p.status or 'none' }}">{{ (p.status or 'not set')|capitalize }}</span></dd></div>
     <div><dt>Prestige</dt><dd><span class="pd-pres"><b>{{ v.tier }}</b> {{ v.prestige }}</span>{% if v.override %} <span class="dim" title="The tier is set by hand on the form">set by hand</span>{% endif %}</dd></div>
+    <div data-part="driver"><dt>As a driver</dt><dd>{% if v.driver %}{{ m.pname(url_for('fw.driver', did=v.driver.id), v.driver.full_name, v.driver.status == 'retired', v.driver.nationality) }}{% else %}{{ m.nil('Not a driver') }}{% endif %}</dd></div>
     <div><dt>Experience</dt><dd>{% if p.experience_rating is not none %}{{ p.experience_rating }} of 10{% else %}{{ m.nil('Not set') }}{% endif %}</dd></div>
     <div class="pd-wide"><dt>Team now</dt><dd>{% if v.now %}{{ m.nameplate(v.now.paint, v.now.team, url_for('fw.constructor', fid=v.now.franchise_id)) }} <span class="dim">{{ v.now.role }} since {{ v.now.y_from or 'an unknown year' }}{% if v.now.y_from %} Q{{ v.now.start_quarter }}{% endif %}</span>{% else %}<span class="dim">No post held now</span>{% endif %}</dd></div>
   </dl>

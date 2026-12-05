@@ -5674,6 +5674,7 @@ def list_staff():
     rows, countries = country_filter(rows, "nationality", "list_staff", sort=sort,
                                      role=role_filter, status=status_filter, q=q)
     return render_template("fw_ws_staff.html", staff=rows, meta=meta, sort=sort, q=q,
+                           identity_pending=len(identity_pairs(db)[0]),
                            roles=roles, role_filter=role_filter,
                            status_filter=status_filter,
                            countries=countries, nat=countries.chosen,
@@ -5730,6 +5731,7 @@ def _staff_profile_page(sid, appt_form=None, status=200):
         franchises=db.execute(
             "SELECT * FROM franchise ORDER BY original_name").fetchall(),
         years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall(),
+        drivers=db.execute("SELECT id, full_name FROM driver ORDER BY full_name COLLATE NOCASE").fetchall(),
     ), status
 
 
@@ -5739,10 +5741,19 @@ def edit_staff(sid):
     db = get_flask_db()
     if request.method == "POST":
         override = request.form.get("prestige_override", "").strip()
+        # The driver this person is (3.0 stage 7): written only when the
+        # form carries the field, so a form without it changes nothing.
+        was = db.execute("SELECT driver_id FROM staff WHERE id = ?", (sid,)).fetchone()
+        driver_id = was["driver_id"] if was else None
+        if "driver_id" in request.form:
+            driver_id = request.form.get("driver_id", type=int)
+            if driver_id is not None and not db.execute(
+                    "SELECT 1 FROM driver WHERE id = ?", (driver_id,)).fetchone():
+                driver_id = None
         db.execute(
             "UPDATE staff SET full_name=?, role=?, nationality=?, "
             "experience_rating=?, achievements=?, founded_franchise_id=?, "
-            "prestige_override=?, status=? WHERE id=?",
+            "prestige_override=?, status=?, driver_id=? WHERE id=?",
             (
                 request.form.get("full_name", "").strip(),
                 _staff_role_from_form() or "engineer",
@@ -5752,6 +5763,7 @@ def edit_staff(sid):
                 request.form.get("founded_franchise_id", type=int) or None,
                 override or None,
                 request.form.get("status", "active"),
+                driver_id,
                 sid,
             ),
         )
@@ -5764,6 +5776,71 @@ def edit_staff(sid):
         flash("Staff member not found.", "alert")
         return redirect(url_for("list_staff"))
     return _staff_profile_page(sid)
+
+
+# ---------------------------------------------------------------------------
+#  A driver's posts held (3.0 stage 7, PLAN.md 4.13)
+# ---------------------------------------------------------------------------
+def identity_pairs(db):
+    """(to confirm, linked): the CEOs and Technical Directors who share
+    their full name with a driver and are not linked to one yet, each with
+    that driver; and every person linked to a driver. The app links none on
+    its own: each pair is confirmed from this list."""
+    def key(name):
+        return " ".join((name or "").split()).lower()
+    drivers = {}
+    for d in db.execute("SELECT id, full_name, status FROM driver"):
+        drivers.setdefault(key(d["full_name"]), []).append(d)
+    posts = {r[0]: r[1] for r in db.execute("SELECT staff_id, COUNT(*) FROM appointment GROUP BY staff_id")}
+    starts = {r[0]: r[1] for r in db.execute("SELECT driver_id, COUNT(*) FROM race_result GROUP BY driver_id")}
+    pending, linked = [], []
+    for p in db.execute("SELECT * FROM staff ORDER BY full_name COLLATE NOCASE"):
+        if p["driver_id"]:
+            d = db.execute("SELECT id, full_name FROM driver WHERE id = ?", (p["driver_id"],)).fetchone()
+            linked.append({"p": p, "d": d, "posts": posts.get(p["id"], 0),
+                           "starts": starts.get(p["driver_id"], 0)})
+            continue
+        for d in drivers.get(key(p["full_name"]), []):
+            pending.append({"p": p, "d": d, "posts": posts.get(p["id"], 0), "starts": starts.get(d["id"], 0)})
+    return pending, linked
+
+
+@app.route("/race-control/identities")
+def identities():
+    """People who are also drivers (PLAN.md 4.13): each pair a name shares,
+    with what the driver's page gains, linked only when confirmed."""
+    db = get_flask_db()
+    pending, linked = identity_pairs(db)
+    for x in pending:
+        x["held"] = fw_data._posts().get(x["p"]["id"], [])
+    return render_template("fw_ws_identities.html", pending=pending, linked=linked)
+
+
+@app.route("/race-control/identities/link", methods=["POST"])
+def link_identity():
+    """Link one CEO or Technical Director to the driver they are, or with
+    `unlink`, take the link off. Nothing else is touched."""
+    db = get_flask_db()
+    sid = request.form.get("staff_id", type=int)
+    p = db.execute("SELECT id, full_name, driver_id FROM staff WHERE id = ?", (sid,)).fetchone()
+    if p is None:
+        flash("That person is no longer in the record.", "alert")
+        return redirect(url_for("identities"))
+    if request.form.get("unlink"):
+        db.execute("UPDATE staff SET driver_id = NULL WHERE id = ?", (sid,))
+        db.commit()
+        flash("%s is no longer linked to a driver. The driver's page no longer lists the posts." % p["full_name"], "ok")
+        return redirect(url_for("identities"))
+    did = request.form.get("driver_id", type=int)
+    d = db.execute("SELECT id, full_name FROM driver WHERE id = ?", (did,)).fetchone()
+    if d is None:
+        flash("Choose the driver %s is." % p["full_name"], "warn")
+        return redirect(url_for("identities"))
+    db.execute("UPDATE staff SET driver_id = ? WHERE id = ?", (did, sid))
+    db.commit()
+    flash("Linked: %s the person is %s the driver. The driver's page lists the posts held."
+          % (p["full_name"], d["full_name"]), "ok")
+    return redirect(local_path(request.form.get("back")) or url_for("identities"))
 
 
 @app.route("/staff/<int:sid>/delete", methods=["POST"])
