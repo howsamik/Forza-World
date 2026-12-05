@@ -432,7 +432,8 @@ Technical Director linked to the driver they are, confirmed pair by pair
 (`/race-control/identities`), with "Posts held" on the driver page; a league
 move that asks whether to recount past seasons or keep their class; the
 Newsdesk one year at a time, with All years beside. Sam's asks on the stage: a driver standing in
-for some rounds marked "Substitution" in place of Lead or Second, and a
+for some rounds marked "Substitution" in place of Lead or Second (by hand, or
+by the app, which says so and can be told otherwise), and a
 season entry that names its seats #1 and #2 for a team whose drivers are
 equal.
 

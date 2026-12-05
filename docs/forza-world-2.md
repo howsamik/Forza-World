@@ -766,6 +766,19 @@ Each can be reversed; the pull request asks Sam about them.
   driver's contracts and the season entry's form. Moving the contract to
   another seat keeps it; carrying the grid gives the carried contract its
   seat's role again. A reserve is never a substitution.
+  **The app marks one too** (Sam, 2026-12-06: "App could do it, but notify
+  that it did so with the option to not do it"): a contract with the same
+  other driver in its seat before it and after it stands in for them
+  (`_stand_ins`). When a signing, a move, the contract's form or a
+  replacement for chosen rounds makes a contract stand in, and it still has
+  its seat's own name, the app marks it (`_mark_stand_ins`), says so in an
+  "info" message, and the market card shows the notice on that seat with
+  "Not a substitution" (`?marked=`, `market_substitution`). Every seat's
+  Change panel has the same button, or "A substitution" to put the mark on.
+  Only a contract that comes to stand in BY the change is marked, so a mark
+  taken off stays off; a role chosen on the contract's form is the user's.
+  A replacement's preview says it will mark one; its undo takes the
+  contract away whole, mark and all.
 - **Seats named #1 and #2** (Sam, 2026-12-05, on stage 7):
   `team_entry.numbered_seats`, empty for Lead and Second, 1 for #1 and #2.
   Set on the market card ("Seats", `market_seat_names`) and on the season
@@ -794,8 +807,10 @@ Each can be reversed; the pull request asks Sam about them.
   it; a reserve listed but not entered does not.
 - A driver who has raced for a team is moved to another only by signing them
   there from the next round, so the rounds they raced stay with the first.
-- A substitution is marked by hand, not guessed from a short contract: a
-  driver signed from round 7 to the end may be a new regular driver.
+- The app marks only a driver between two contracts of one regular driver,
+  never a contract that runs to the season's end: a driver signed from
+  round 7 to the end may be a new regular driver. The tick marks that one
+  by hand.
 - A substitution keeps its seat (Lead or Second underneath, `priority_order`),
   so the results screen and the order on the Grid are as before; only the
   word shown changes.

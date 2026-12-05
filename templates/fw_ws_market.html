@@ -23,6 +23,9 @@
     </form>
     <span class="mk-pop-row">
       <a class="btn btn-quiet btn-sm" href="{{ url_for('edit_contract', cid=c.id, back=here) }}">Number, terms and rounds</a>
+      {% if c.seat %}<form method="post" action="{{ url_for('market_substitution', cid=c.id) }}" data-part="sub-toggle">
+        <input type="hidden" name="back" value="{{ here }}">{% if not c.sub %}<input type="hidden" name="on" value="1">{% endif %}
+        <button class="btn btn-quiet btn-sm" type="submit">{{ 'Not a substitution' if c.sub else 'A substitution' }}</button></form>{% endif %}
       {% if not c.raced %}<form method="post" action="{{ url_for('market_release', cid=c.id) }}" data-confirm="Release {{ c.name }} from {{ te.name }}? The contract goes." data-confirm-yes="Release">
         <input type="hidden" name="back" value="{{ here }}">
         <button class="btn btn-quiet btn-sm" type="submit">Release</button></form>{% endif %}
@@ -80,6 +83,7 @@
 {% else %}
 {% set se = v.se %}
 {% set here = url_for('fw.market', slug=v.series.slug, n=se.n, view=view if view != 'board' else none) %}
+{% set marked = (request.args.get('marked') or '').split(',') %}
 <div class="mk-head">
   <div>
     <h2 class="mk-title">{{ m.sbadge(v.series) }}{{ v.series.name }}, season {{ se.n }}</h2>
@@ -120,7 +124,11 @@
         <ul class="mk-seats">
           {% for s in card.seats %}
           {% for c in s.held %}
-          <li class="mk-seat{% if c.sub %} sub{% endif %}"><span class="gc-role">{{ c.shown if c.sub else s.label }}</span>{{ held(c, te, here) }}</li>
+          <li class="mk-seat{% if c.sub %} sub{% endif %}"><span class="gc-role">{{ c.shown if c.sub else s.label }}</span>{{ held(c, te, here) }}
+            {% if c.sub and c.id|string in marked %}<form class="mk-marked" method="post" action="{{ url_for('market_substitution', cid=c.id) }}" data-part="marked">
+              <input type="hidden" name="back" value="{{ here }}">
+              <span>The app marked {{ c.name }} a substitution, standing in for the seat's regular driver.</span>
+              <button class="btn btn-sm" type="submit">Not a substitution</button></form>{% endif %}</li>
           {% endfor %}
           {% for g in s.open %}
           {% set whole = g.first is none and g.last is none %}

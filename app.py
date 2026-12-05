@@ -7407,6 +7407,75 @@ def _numbered(db, te_id):
     return bool(row and row[0])
 
 
+def _stand_ins(db, te_id, seat):
+    """Who stands in for whom in one seat: a contract with the same other
+    driver in the seat before it and after it (Kimi until round 2, Liam
+    rounds 3 to 4, Kimi from round 5). {contract id: (its driver, the
+    regular driver, its rounds, its role)}. A reserve has no seat to stand
+    in."""
+    if seat not in (1, 2):
+        return {}
+    rows = db.execute("""SELECT c.id, c.driver_id, c.first_round, c.last_round, c.role, d.full_name
+                         FROM contract c JOIN driver d ON d.id = c.driver_id
+                         WHERE c.team_entry_id = ? AND c.priority_order = ?""", (te_id, seat)).fetchall()
+    out = {}
+    for c in rows:
+        if c["first_round"] is None or c["last_round"] is None:
+            continue
+        before = [o for o in rows if o["last_round"] is not None and o["last_round"] < c["first_round"]]
+        after = [o for o in rows if o["first_round"] is not None and o["first_round"] > c["last_round"]]
+        if not before or not after:
+            continue
+        b = max(before, key=lambda o: o["last_round"])
+        a = min(after, key=lambda o: o["first_round"])
+        if b["driver_id"] == a["driver_id"] != c["driver_id"]:
+            out[c["id"]] = (c["full_name"], b["full_name"],
+                            rounds_words(c["first_round"], c["last_round"]), c["role"])
+    return out
+
+
+def _stood_in(db, seats):
+    """The contracts that stand in, in these seats [(team entry, seat)],
+    before a change: only one that comes to stand in BY the change is
+    marked, so a mark taken off stays off."""
+    return {cid for te_id, seat in set(seats) for cid in _stand_ins(db, te_id, seat)}
+
+
+def _new_stand_ins(db, seats, before, skip=()):
+    """The contracts a change has just made stand in for the seat's regular
+    driver and that still have their seat's own name: [(id, driver,
+    regular driver, rounds)]."""
+    out = []
+    for te_id, seat in sorted(set(seats), key=str):
+        for cid, (name, regular, rounds, role) in sorted(_stand_ins(db, te_id, seat).items()):
+            if cid not in before and cid not in skip and (role or "") in ("", SEAT_ROLES[seat]):
+                out.append((cid, name, regular, rounds))
+    return out
+
+
+def _mark_stand_ins(db, seats, before, skip=()):
+    """Mark a substitution (Sam, on stage 7): each contract that a change
+    has just made stand in for the seat's regular driver, if it still has
+    its seat's own name, is marked Substitution, and said, with the way to
+    take the mark off. Returns the contracts marked."""
+    marked = []
+    for cid, name, regular, rounds in _new_stand_ins(db, seats, before, skip):
+        db.execute("UPDATE contract SET role = ? WHERE id = ?", (SUBSTITUTION, cid))
+        marked.append(cid)
+        flash("%s stands in for %s, %s, so the app marked the seat Substitution. If it is not "
+              "one, press \"Not a substitution\" on the seat in the Driver market." % (name, regular, rounds),
+              "info")
+    if marked:
+        db.commit()
+    return marked
+
+
+def _with_marked(url, marked):
+    """A return address that shows the market card's notice for the
+    contracts just marked."""
+    return with_query(url, marked=",".join(map(str, marked))) if marked else url
+
+
 def _market_back(te_id=None):
     """Where a change made in the market returns: the page it came from,
     on the team's card."""
@@ -7481,11 +7550,13 @@ def market_sign():
     words = _seat_words(te["team_name"], prio, _numbered(db, te_id), role == SUBSTITUTION)
     if first is not None or last is not None:
         words += ", " + rounds_words(first, last)
-    for text, kind in sign_contract(db, driver_id, te_id, role, prio,
-                                    done="Signed %s to %s." % (drv["full_name"], words),
-                                    first=first, last=last):
+    before = _stood_in(db, [(te_id, prio)])
+    said = sign_contract(db, driver_id, te_id, role, prio,
+                         done="Signed %s to %s." % (drv["full_name"], words), first=first, last=last)
+    for text, kind in said:
         flash(text, kind)
-    return redirect(_market_back(te_id))
+    marked = _mark_stand_ins(db, [(te_id, prio)], before) if said and said[0][1] == "ok" else []
+    return redirect(_with_marked(_market_back(te_id), marked))
 
 
 @app.route("/race-control/market/move", methods=["POST"])
@@ -7547,6 +7618,8 @@ def market_move():
         flash("%s cannot take the seat %s leaves: %s already has a contract with %s."
               % (other["full_name"], c["full_name"], other["full_name"], c["team_name"]), "warn")
         return redirect(_market_back(c["team_entry_id"]))
+    seats = [(te_id, prio), (c["team_entry_id"], c["priority_order"])]
+    before = _stood_in(db, seats)
     try:
         ids = [c["id"]] + ([other["id"]] if other is not None else [])
         db.execute("UPDATE contract SET priority_order = NULL WHERE id IN (%s)"
@@ -7571,7 +7644,7 @@ def market_move():
     flash(said, "ok")
     for text, kind in _contract_warnings(db, c["driver_id"], te_id, None, c["first_round"], c["last_round"]):
         flash(text, kind)
-    return redirect(_market_back(te_id))
+    return redirect(_with_marked(_market_back(te_id), _mark_stand_ins(db, seats, before)))
 
 
 @app.route("/race-control/market/seats/<int:te_id>", methods=["POST"])
@@ -7629,6 +7702,30 @@ def market_release(cid):
     db.execute("DELETE FROM contract WHERE id = ?", (cid,))
     db.commit()
     flash("Released %s from %s." % (c["full_name"], c["team_name"]), "ok")
+    return redirect(_market_back(c["team_entry_id"]))
+
+
+@app.route("/race-control/market/<int:cid>/substitution", methods=["POST"])
+def market_substitution(cid):
+    """Mark a seat's driver a substitution, or take the mark off (Sam, on
+    stage 7): the app marks a driver standing in between two contracts of
+    the regular one, and says so; this is how it is told it is not one.
+    Only a seat has a regular driver to stand in for."""
+    db = get_flask_db()
+    c = db.execute("""SELECT c.*, d.full_name, te.team_name FROM contract c
+                      JOIN driver d ON d.id = c.driver_id JOIN team_entry te ON te.id = c.team_entry_id
+                      WHERE c.id = ?""", (cid,)).fetchone()
+    if c is None:
+        flash("That contract is no longer in the record.", "alert")
+        return redirect(_market_back())
+    if c["priority_order"] not in (1, 2):
+        flash("A reserve has no seat to stand in for.", "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    role = SUBSTITUTION if request.form.get("on") else SEAT_ROLES[c["priority_order"]]
+    db.execute("UPDATE contract SET role = ? WHERE id = ?", (role, cid))
+    db.commit()
+    shown = fw_data.role_shown(role, c["priority_order"], _numbered(db, c["team_entry_id"]))
+    flash("%s's seat at %s reads %s." % (c["full_name"], c["team_name"], shown), "ok")
     return redirect(_market_back(c["team_entry_id"]))
 
 
@@ -7977,10 +8074,13 @@ def _replacement_effect(db, plan):
                 "licence": lic, "wdc": won.get("wdc")}
 
     before = state()
+    seats = _replace_seats(plan)
+    stood = _stood_in(db, seats)
     db.execute("SAVEPOINT replace_preview")
     try:
         _replace_core(db, plan, {p["id"] for p in plan["posts"]})
         after = state()
+        stands_in = [{"name": n, "regular": r, "rounds": w} for _i, n, r, w in _new_stand_ins(db, seats, stood)]
     finally:
         db.execute("ROLLBACK TO replace_preview")
         db.execute("RELEASE replace_preview")
@@ -7995,7 +8095,12 @@ def _replacement_effect(db, plan):
         champ = [db.execute("SELECT full_name FROM driver WHERE id = ?", (x,)).fetchone() if x else None
                  for x in (before["wdc"], after["wdc"])]
         champ = [c["full_name"] if c else "nobody" for c in champ]
-    return {"rows": rows, "champion": champ}
+    return {"rows": rows, "champion": champ, "stands_in": stands_in}
+
+
+def _replace_seats(plan):
+    """The seats a replacement changes: [(team entry, seat)]."""
+    return [(plan["te"]["id"], a["c"]["priority_order"]) for a in plan["contracts"]]
 
 
 def _replace_args(src):
@@ -8062,6 +8167,8 @@ def apply_replacement(te_id):
     slug, n = season_address(plan["sid"])
     snap = snapshot_database(label="before-replacing-%s-with-%s-%s-season-%s" % (
         plan["wrong_name"], plan["right_name"], slug, n))
+    seats = _replace_seats(plan)
+    stood = _stood_in(db, seats)
     rec = _replace_core(db, plan, posts)
     db.execute(
         "INSERT INTO driver_replacement (season_id, team_entry_id, wrong_id, right_id, first_round, "
@@ -8079,6 +8186,9 @@ def apply_replacement(te_id):
              ", " + _count(len(rec["laps"]), "lap record") if rec["laps"] else "",
              ", " + _count(len(rec["figures"]), "recorded figure") if rec["figures"] else "",
              ", " + _count(len(rec["posts"]), "post") if rec["posts"] else ""), "ok")
+    # The right driver standing in between the wrong one's rounds is marked,
+    # after the record: the undo takes the contract it made away whole.
+    _mark_stand_ins(db, seats, stood)
     return redirect(url_for("replace_driver", te_id=te_id) + "#made")
 
 
@@ -8183,6 +8293,7 @@ def edit_contract(cid):
                   % (was["full_name"], _rounds_list(left), was["team_name"],
                      "it" if len(left) == 1 else "them"), "warn")
             return redirect(url_for("edit_contract", cid=cid, back=local_path(request.form.get("back"))))
+        marked = []
         held = _seat_clash(db, was["team_entry_id"], priority_order, first, last, skip=(cid,))
         if held:
             flash("Priority conflict: that priority is already assigned for this season entry "
@@ -8192,6 +8303,8 @@ def edit_contract(cid):
             flash("Nothing was saved: %s has another contract with %s in those rounds."
                   % (was["full_name"], was["team_name"]), "warn")
         else:
+            seats = [(was["team_entry_id"], was["priority_order"]), (was["team_entry_id"], priority_order)]
+            before = _stood_in(db, seats)
             db.execute(
                 "UPDATE contract SET role=?, priority_order=?, salary=?, "
                 "duration_years=?, race_number=?, first_round=?, last_round=? WHERE id=?",
@@ -8208,11 +8321,14 @@ def edit_contract(cid):
             )
             db.commit()
             flash("Contract updated.", "ok")
+            # A role chosen on this form is the user's: the app marks only the others.
+            marked = _mark_stand_ins(db, seats, before, skip=(cid,) if role != was["role"] else ())
         # Back to where it was opened (the Driver market), else to the
         # market on the team's card.
         te = db.execute("SELECT team_entry_id FROM contract WHERE id = ?", (cid,)).fetchone()
-        return redirect(local_path(request.form.get("back"))
-                        or url_for("list_contracts", team_entry_id=te["team_entry_id"] if te else None))
+        return redirect(_with_marked(local_path(request.form.get("back"))
+                        or url_for("list_contracts", team_entry_id=te["team_entry_id"] if te else None),
+                        marked))
     row = db.execute("""
         SELECT contract.*, driver.full_name AS driver_name, te.team_name
         FROM contract

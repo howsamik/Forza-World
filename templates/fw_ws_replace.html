@@ -69,6 +69,7 @@
   <div data-part="contract">
   {% if plan.contracts %}<ul class="rp-list">{% for a in plan.contracts %}<li>{{ a.words }}.</li>{% endfor %}</ul>
   {% else %}<p class="empty">No contract of {{ plan.wrong_name }} with {{ te.team_name }} covers those rounds.</p>{% endif %}
+  {% if effect and effect.stands_in %}<ul class="rp-list" data-part="stands-in">{% for x in effect.stands_in %}<li>{{ x.name }} then stands in for {{ x.regular }}, {{ x.rounds }}: the app marks the seat Substitution and says so, and the Driver market can take the mark off.</li>{% endfor %}</ul>{% endif %}
   </div>
 
   <h3 class="pd-h3">Lap records</h3>

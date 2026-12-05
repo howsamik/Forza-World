@@ -192,7 +192,8 @@ replacement all refuse it. The results screen lists, in each round, the
 contracts that cover it (`round_contracts`).
 
 A contract's `role` may be "Substitution": a driver standing in for the
-regular one for some rounds, marked by hand. It keeps its seat
+regular one for some rounds, marked by hand or, between two contracts of
+the regular driver, by the app, which says so. It keeps its seat
 (`priority_order`); only the word shown changes. A season entry may name
 its seats #1 and #2 in place of Lead and Second (`team_entry.numbered_seats`,
 1; empty for Lead and Second), for a team whose drivers are equal. Like the

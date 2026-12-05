@@ -1731,3 +1731,6 @@ dialog.lm-dlg .form-bar { margin-top: var(--s5); display: flex; gap: var(--s3); 
 .mk-subq { flex: 1 0 100%; display: flex; align-items: center; gap: var(--s2); font-size: 13px; color: var(--ink-2); }
 .mk-seat.open .gc-role .mk-rounds { white-space: normal; }
 .mk-names summary { font-size: 13px; }
+/* The app's own substitution mark, said on the seat it marked, with the way to take it off */
+.mk-marked { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);
+  padding: var(--s2) var(--s3); border-radius: var(--r-cell); background: var(--surface-2); font-size: 13px; color: var(--ink-2); }

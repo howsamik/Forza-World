@@ -9604,6 +9604,66 @@ class TestContractsAndCorrections(SeasonEntryWorld):
                       self._html("/race-control/contracts/%d/edit" % self.db.execute(
                           "SELECT id FROM contract WHERE driver_id = 3").fetchone()[0]))
 
+    def _role(self, cid):
+        return self.db.execute("SELECT role FROM contract WHERE id = ?", (cid,)).fetchone()[0]
+
+    def test_the_app_marks_a_stand_in_and_says_so(self):
+        """Sam, on stage 7: "App could do it, but notify that it did so with
+        the option to not do it." Cy signed between two contracts of Ada's
+        in the lead seat is marked, said, and the mark can be taken off."""
+        self._result(3, 1, 1)
+        self.client.post("/race-control/market/5/release", data={"after": "1"})
+        self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:1:2:"})
+        cy = self.db.execute("SELECT id FROM contract WHERE driver_id = 3").fetchone()[0]
+        self.client.post("/race-control/market/%d/release" % cy, data={"after": "2"})
+        self.assertEqual(self._role(cy), "Lead", "nobody to stand in for yet")
+        self._flashes()
+        r = self.client.post("/race-control/market/sign", data={"driver_id": "1", "seat": "3:1:3:"})
+        self.assertEqual(self._role(cy), "Substitution")
+        self.assertIn(("info", 'Cy stands in for Ada, round 2, so the app marked the seat Substitution. If it is '
+                               'not one, press "Not a substitution" on the seat in the Driver market.'), self._flashes())
+        self.assertIn("marked=%d" % cy, r.headers["Location"])
+        card = self._part(self._html(r.headers["Location"]), "board")
+        self.assertIn('data-part="marked"', card)
+        self.assertIn('<span class="gc-role">Substitution</span>', card)
+        # taken off, and it stays off when the seat changes again
+        self.client.post("/race-control/market/%d/substitution" % cy)
+        self.assertEqual(self._role(cy), "Lead")
+        self.assertIn(("ok", "Cy's seat at Alpha reads Lead."), self._flashes())
+        self.assertNotIn('data-part="marked"', self._part(self._html(r.headers["Location"]), "board"))
+        ada = self.db.execute("SELECT id FROM contract WHERE driver_id = 1 AND first_round = 3").fetchone()[0]
+        self.client.post("/race-control/market/%d/release" % ada)
+        self.client.post("/race-control/market/sign", data={"driver_id": "1", "seat": "3:1:3:"})
+        self.assertEqual(self._role(cy), "Lead", "not marked again: it stood in already")
+        # and put back from the seat's own panel
+        self.assertIn('data-part="sub-toggle"', self._part(self._html("/race-control/market/formula-x/5"), "board"))
+        self.client.post("/race-control/market/%d/substitution" % cy, data={"on": "1"})
+        self.assertEqual(self._role(cy), "Substitution")
+
+    def test_a_reserve_has_no_seat_to_stand_in(self):
+        self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:r"})
+        cy = self.db.execute("SELECT id FROM contract WHERE driver_id = 3").fetchone()[0]
+        self.client.post("/race-control/market/%d/substitution" % cy, data={"on": "1"})
+        self.assertEqual(self._role(cy), "Reserve")
+        self.assertEqual(self._flashes()[-1], ("warn", "A reserve has no seat to stand in for."))
+
+    def test_a_replacement_for_chosen_rounds_says_it_marks_a_stand_in(self):
+        self._result(3, 1, 1)
+        self._result(5, 1, 2)
+        self._result(6, 1, 3)
+        html = self._html("/race-control/replace/3?wrong=1&right=3&scope=rounds&first=2&last=2")
+        self.assertIn("Cy then stands in for Ada, round 2: the app marks the seat Substitution",
+                      self._part(html, "stands-in", "</ul>"))
+        self.client.post("/race-control/replace/3", data={"wrong": "1", "right": "3", "scope": "rounds",
+                                                          "first": "2", "last": "2"})
+        self.assertEqual(self.db.execute("SELECT role FROM contract WHERE driver_id = 3").fetchone()[0], "Substitution")
+        self.assertEqual(self._flashes()[-1][0], "info")
+        rid = self.db.execute("SELECT MAX(id) FROM driver_replacement").fetchone()[0]
+        self.client.post("/race-control/replace/%d/undo" % rid)
+        self.assertEqual([tuple(r) for r in self.db.execute(
+            "SELECT driver_id, first_round, last_round, role FROM contract WHERE team_entry_id = 3 ORDER BY id")],
+            [(1, None, None, None), (2, None, None, None)], "as it was, the mark gone with the contract")
+
     def test_a_reserve_is_never_a_substitution(self):
         self.client.post("/race-control/market/sign", data={"driver_id": "3", "seat": "3:r", "substitute": "1"})
         self.assertEqual(self.db.execute("SELECT role FROM contract WHERE driver_id = 3").fetchone()[0], "Reserve")
