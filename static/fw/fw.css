@@ -1722,3 +1722,4 @@ dialog.lm-dlg { border: 0; border-radius: var(--r-panel); padding: var(--s5); ba
 dialog.lm-dlg::backdrop { background: rgb(0 0 0 / .5); }
 dialog.lm-dlg h2 { font-size: 20px; margin-bottom: var(--s1); }
 dialog.lm-dlg .form-bar { margin-top: var(--s5); display: flex; gap: var(--s3); justify-content: flex-end; }
+.rp-apply { margin-bottom: var(--s5); }

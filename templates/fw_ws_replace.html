@@ -101,7 +101,7 @@
   {% endif %}
 </section>
 
-<form class="form" method="post" action="{{ url_for('apply_replacement', te_id=te.id) }}">
+<form class="form rp-apply" method="post" action="{{ url_for('apply_replacement', te_id=te.id) }}">
   <input type="hidden" name="wrong" value="{{ plan.wrong }}"><input type="hidden" name="right" value="{{ plan.right }}">
   <input type="hidden" name="scope" value="{{ 'season' if plan.whole else 'rounds' }}">
   {% if not plan.whole %}<input type="hidden" name="first" value="{{ plan.first }}"><input type="hidden" name="last" value="{{ plan.last }}">{% endif %}
