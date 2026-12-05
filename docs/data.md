@@ -51,6 +51,31 @@ every total. The invented season summaries stay. Without `--apply` the whole
 run happens on a temporary copy and only the report comes back; with it, a
 labelled snapshot is taken first. A second run changes nothing.
 
+**Sam's fastest laps go in round by round through `import_laps.py`**
+(2026-12-05: "this is data I have, just not in the database yet"; yes to an
+import, beside the manual tick on a round's results and the Workshop's
+Bulk entry, Fastest laps). He sends a season's laps a round at a time; each
+list is checked against the results, then kept in
+`docs_data/source/fastest-laps.csv` (championship, season, round, the
+driver's full name, a note). A row goes in only when its round is on the
+calendar and not cancelled and the driver named has a result in it under
+exactly that name; anything else is reported and left out. A round that
+records someone else's lap is changed and the report names whom. It is
+plan, preview, apply, record, undo: without `--apply` the whole run is on
+a temporary copy; with it, a labelled snapshot first and an undo file
+beside it (`ifma-<stamp>-undo-import-laps.json`), which `--undo FILE`
+reads, as a dry run and then with `--apply`. Undo puts back each round's
+holders and any note that called a lap invented, and leaves a round whose
+lap was changed since as it is. The report lists every driver's and
+constructor's points and place that move, the licence totals, the seasons
+whose laps and super wins can now be counted, and the differences with
+Sam's records that are settled, new or changed. Once a season's rounds all
+record their lap, they decide its fastest-lap points; the codex's totals
+are then only checked (`engine.fl_points_on_record`). Seasons 1 to 3 of
+Formula X, run on a copy on 2026-12-05: one point moves (Elliot Higgins in
+season 3, where the codex gives 21 laps for 20 rounds), no place, no
+licence; 7 of the roster's fastest-lap differences settle, 2 appear.
+
 **3D, the user's rulings on 2026-11-16, written the same day** behind the
 snapshot `backups/ifma-20261116-175857-before-3d-dan-stories-alfa.db`, each
 field with a `data_note` of kind `derived` naming its ruling: Samuel Dan's

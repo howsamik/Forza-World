@@ -43,7 +43,7 @@ data as that, not as test rows.
   `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
   in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 649 tests: standings, titles, forms, the handlers, and
+- `test_rules.py` — the unittest suite, 653 tests: standings, titles, forms, the handlers, and
   the three whole-app checks below. `docs/tests-removed-2.0.md` lists the 1.6 tests that went.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for
@@ -54,8 +54,8 @@ data as that, not as test rows.
   `archive/` — one-off scripts of September 2026. `specs/` — 1.6's briefs: history.
 - `clear_arbitrary.py` — removes values the app invented (`--apply` writes).
 - `import_recorded.py` — loads the user's own records into `recorded_figure`
-  and takes the invented fastest laps out. A dry run on a copy unless
-  `--apply`, which snapshots first (`docs/data.md`).
+  and takes the invented fastest laps out; `import_laps.py` enters Sam's lists of fastest laps
+  round by round, with `--undo`. Both a dry run on a copy unless `--apply`, which snapshots first (`docs/data.md`).
 
 Run from source with `python app.py`. `IFMA_NO_BROWSER=1` suppresses the
 auto-opened tab; `IFMA_PORT` changes the port. No exe until the user asks; it

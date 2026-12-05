@@ -7732,15 +7732,8 @@ class TestTheSuperWinRule(SeasonEntryWorld):
         self.assertEqual((row["sort_order"], row["is_system"]), (15, 1))
 
 
-class TestRecordedFigures(IsolatedDBTestCase):
-    """The user's own records beside the results (the rulings of 2026-11-16).
-
-    Fastest-lap points on record as season totals ARE the season's
-    fastest-lap points; career super wins on record replace the race-by-race
-    count in their span; everywhere else the app's figure wins, and a record
-    that disagrees is listed on Data health and marked where it is shown.
-
-    The world: Formula X season 1 (finished, six rounds) and season 2
+class RecordedWorld(IsolatedDBTestCase):
+    """The world: Formula X season 1 (finished, six rounds) and season 2
     (running, one round), both scoring a point for the fastest lap. Alpha
     (Ann, Ben) and Beta (Cy, Di). Ann wins rounds 1 to 5, Cy round 6. No
     fastest lap is recorded anywhere until a test records one.
@@ -7787,6 +7780,17 @@ class TestRecordedFigures(IsolatedDBTestCase):
         db.commit()
         set_rule(db, 1, "fl_points", "Yes")
         set_rule(db, 2, "fl_points", "Yes")
+
+
+class TestRecordedFigures(RecordedWorld):
+    """The user's own records beside the results (the rulings of 2026-11-16).
+
+    Fastest-lap points on record as season totals ARE the season's
+    fastest-lap points; career super wins on record replace the race-by-race
+    count in their span; everywhere else the app's figure wins, and a record
+    that disagrees is listed on Data health and marked where it is shown.
+    The world is RecordedWorld's.
+    """
 
     # -- helpers ---------------------------------------------------------
 
@@ -8225,6 +8229,149 @@ class TestRecordedFigures(IsolatedDBTestCase):
             self.assertEqual(hashlib.sha256(f.read()).hexdigest(), before)
         self.assertFalse(os.path.exists(os.path.join(self._tmpdir, "backups")),
                          "a dry run takes no snapshot either")
+
+
+class TestImportLaps(RecordedWorld):
+    """import_laps.py (Sam, 2026-12-05): his lists of who set each round's
+    fastest lap, entered round by round. Plan, preview, apply, record, undo:
+    a dry run on a copy, a snapshot before writing, an undo file after, and
+    a name or a round it cannot place left out, never guessed."""
+
+    HEAD = "championship,season,round,fastest lap,note\n"
+
+    def _list(self, lines, name="laps.csv"):
+        path = os.path.join(self._tmpdir, name)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(self.HEAD + "".join(ln + "\n" for ln in lines))
+        return path
+
+    def _season1(self):
+        return ["Formula X,1,%d,%s," % (n, "Cy" if n == 6 else "Ann") for n in range(1, 7)]
+
+    def _laps(self, path=None):
+        con = sqlite3.connect(path or self.db_path)
+        try:
+            return {r[0]: r[1] for r in con.execute(
+                "SELECT race_id, driver_id FROM race_result WHERE fastest_lap = 1 ORDER BY race_id")}
+        finally:
+            con.close()
+
+    def _run(self, lines):
+        import import_laps as il
+        rows, problems = il.read_list(self._list(lines))
+        with contextlib.redirect_stdout(io.StringIO()):
+            report, undo = il.run(self.db_path, ifma_app, database, rows, problems)
+        self.assertEqual(os.path.abspath(ifma_app.DATABASE_PATH), os.path.abspath(self.db_path))
+        return report, undo
+
+    def test_a_list_marks_each_round_and_says_what_moved(self):
+        report, undo = self._run(self._season1())
+        self.assertEqual(self._laps(), {1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 3})
+        self.assertIn("rounds entered: 6", report)
+        self.assertIn("  Formula X season 1: Ann, 143 -> 148 points, 1st -> 1st", report,
+                      "a point for each lap: the season scores them")
+        self.assertIn("  Formula X season 1: Qx Beta, 190 -> 191 points, 2nd -> 2nd", report)
+        self.assertIn("  Formula X season 1: super wins counted round by round now, 6 (Ann 5, Cy 1)",
+                      report)
+        self.assertIn("left out, not guessed: 0", report)
+        self.assertEqual(len(undo), 6)
+        again, undo2 = self._run(self._season1())
+        self.assertIn("rounds already as listed: 6", again)
+        self.assertIn("rounds entered: 0", again)
+        self.assertIn("points or places that change: 0", again)
+        self.assertEqual(undo2, [])
+
+    def test_a_lap_held_by_someone_else_is_taken_over_and_said(self):
+        self.db.execute("UPDATE race_result SET fastest_lap = 1 WHERE race_id = 1 AND driver_id = 2")
+        self.db.commit()
+        report, _u = self._run(["Formula X,1,1,Ann,"])
+        self.assertIn("  Formula X season 1, round 1 (line 2): Ann, in place of Ben", report)
+        self.assertEqual(self._laps(), {1: 1}, "one fastest lap to a round")
+
+    def test_what_it_cannot_place_it_leaves_out(self):
+        self.db.execute("UPDATE race SET is_cancelled = 1 WHERE id = 6")
+        self.db.commit()
+        report, _u = self._run([
+            "Formula Q,1,1,Ann,",            # no such championship
+            "Formula X,1,9,Ann,",            # no such round
+            "Formula X,1,6,Cy,",             # cancelled
+            "Formula X,1,2,Zed,",            # nobody of that name raced it
+            "Formula X,1,3,An,",             # not the whole name
+            "Formula X,1,4,Ann,",
+            "Formula X,1,4,Ben,",            # the same round, another driver
+            "Formula X,one,5,Ann,",          # not a number
+        ])
+        self.assertIn("left out, not guessed: 7", report)
+        text = "\n".join(report)
+        for why in ("Formula Q season 1, round 1 (line 2): no such round",
+                    "Formula X season 1, round 9 (line 3): no such round",
+                    "round 6 (line 4): the round was cancelled",
+                    "round 2 (line 5): Zed has no result in this round",
+                    "round 3 (line 6): An has no result in this round",
+                    "round 4 (line 8): listed twice, with two drivers; the first is kept",
+                    "line 9: the season and the round must be numbers"):
+            self.assertIn(why, text)
+        self.assertEqual(self._laps(), {4: 1}, "only the round it could place")
+
+    def test_a_dry_run_then_apply_then_undo(self):
+        """The guard, seen working: a dry run leaves the file byte for byte
+        and takes no snapshot; --apply snapshots and writes an undo file;
+        --undo --apply puts back exactly what it changed, a note calling a
+        lap invented included, and leaves a round changed since alone."""
+        import hashlib
+        import import_laps as il
+        self.db.execute("UPDATE race_result SET fastest_lap = 1 WHERE race_id = 1 AND driver_id = 4")
+        rr = self.db.execute("SELECT id FROM race_result WHERE race_id = 1 AND driver_id = 4").fetchone()[0]
+        self.db.execute("INSERT INTO data_note (table_name, row_id, column_name, kind, stamped) "
+                        "VALUES ('race_result', ?, 'fastest_lap', 'arbitrary', 'x')", (rr,))
+        self.db.commit()
+        here = os.path.join(self._tmpdir, "laps-apply")
+        os.makedirs(here, exist_ok=True)
+        target = os.path.join(here, "target.db")
+        shutil.copy2(self.db_path, target)
+        lst = self._list(self._season1())
+        def digest():
+            with open(target, "rb") as f:
+                return hashlib.sha256(f.read()).hexdigest()
+        was = digest()
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                il.main(["--db", target, "--csv", lst])
+            self.assertIn("DRY RUN", out.getvalue())
+            self.assertIn("rounds entered: 6", out.getvalue())
+            self.assertEqual(digest(), was)
+            self.assertFalse(os.path.exists(os.path.join(here, "backups")), "no snapshot either")
+
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                il.main(["--db", target, "--csv", lst, "--apply"])
+            self.assertEqual(self._laps(target), {1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 3})
+            backups = os.listdir(os.path.join(here, "backups"))
+            self.assertTrue(any(b.endswith("before-import-laps.db") for b in backups), backups)
+            undo = [b for b in backups if b.endswith("undo-import-laps.json")]
+            self.assertEqual(len(undo), 1)
+            con = sqlite3.connect(target)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM data_note").fetchone()[0], 0)
+            con.execute("UPDATE race_result SET fastest_lap = 0 WHERE race_id = 2")
+            con.execute("UPDATE race_result SET fastest_lap = 1 WHERE race_id = 2 AND driver_id = 2")
+            con.commit()
+            con.close()
+
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                il.main(["--db", target, "--undo", os.path.join(here, "backups", undo[0]), "--apply"])
+            self.assertIn("rounds put back: 5", out.getvalue())
+            self.assertIn("round 2 (line 3): changed since the import, left as it is", out.getvalue())
+            self.assertEqual(self._laps(target), {1: 4, 2: 2}, "Di's lap back; Ben's, typed since, stays")
+            con = sqlite3.connect(target)
+            self.assertEqual(con.execute("SELECT row_id, kind FROM data_note").fetchall(),
+                             [(rr, "arbitrary")], "the note came back with the lap")
+            con.close()
+        finally:
+            database.DATABASE_PATH = self.db_path
+            ifma_app.DATABASE_PATH = self.db_path
+        self.assertEqual(self._laps(), {1: 4}, "the test's own database was never touched")
 
 
 class TestTemplatesCompile(unittest.TestCase):
