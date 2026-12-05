@@ -4919,11 +4919,12 @@ class TestThePaddock(SeasonEntryWorld):
             db.execute("INSERT INTO news_log (id, year_id, championship_id, description, channel_id) "
                        "VALUES (?, 1, 1, ?, 1)", (i, text))
         db.commit()
+        # Since stage 5 a page sets its own name bold in a post (the Newsroom's post).
         news = self._html("/paddock/drivers/1").split('data-part="news"', 1)[1]
-        self.assertIn("ADA wins at Track", news, "any case")
+        self.assertIn('<b class="mention-own">ADA</b> wins at Track', news, "any case")
         self.assertNotIn("adagio", news, "a whole word only")
         team = self._html("/paddock/constructors/1").split('data-part="news"', 1)[1]
-        self.assertIn("Alpha GP signs Bo", team, "under any name it raced under")
+        self.assertIn('<b class="mention-own">Alpha GP</b> signs Bo', team, "under any name it raced under")
 
     # -- the manufacturer's badge ------------------------------------------------
     def test_a_manufacturer_badge_goes_on_and_comes_off(self):
@@ -6512,6 +6513,356 @@ class TestTheHallOfFameEmpty(IsolatedDBTestCase):
         self.assertIn("Nobody yet: no wins on record.", r.get_data(as_text=True))
 
 
+class TestTheNewsroom(SeasonEntryWorld):
+    """Stage 5 of 3.0 (PLAN.md 4.10): the Newsroom. The feed, newest year
+    first, each post with its paper's badge and name, the year, the
+    championship and season, the words, and the drivers and teams it names
+    as links; the papers down the side as accounts; each paper's latest
+    cover; the names most mentioned in the year shown; a paper's page; the
+    filters (paper, series switch, year, name); and the post on the pages
+    of drivers, teams and seasons. Every part is marked data-part and named
+    here."""
+
+    NEWSROOM = ("head", "covers", "papers", "years", "filters", "feed", "mentioned")
+    PAPER = ("banner", "remit", "figures", "issues", "posts")
+    _missing = staticmethod(TestTheFront._missing)
+
+    @staticmethod
+    def _part(html, part):
+        """One part of a page: from its mark to the next part's, or to the
+        end of the page. A part may hold sections of its own (a year)."""
+        rest = html.split('data-part="%s"' % part, 1)[1]
+        return re.split(r'data-part="|</main>', rest, maxsplit=1)[0]
+
+    def setUp(self):
+        """Two years and three papers. Year 1 is shown as Year 0, Year 2 as
+        Year 1 (years are stored from 1 and shown from 0).
+
+            1  Helios      Year 0  Formula X season 1  Ada, Alpha GP
+            2  MotorArena  Year 0  Formula S season 1  Alpha Junior (Bo: two letters, no name)
+            3  Helios      Year 1  Formula X           Beta Racing, Ada
+            4  Helios      Year 1  Formula X season 5  no name ("adagio" is not Ada)
+            5  MotorArena  Year 0  Formula X           "374", not a headline
+        The Paddock Post has run nothing."""
+        super().setUp()
+        db = self.db
+        db.execute("INSERT INTO year (id, name, year_number) VALUES (2, 'Year 2', 2)")
+        db.execute("INSERT INTO news_channel (id, name, tagline, remit, color, sort_order) "
+                   "VALUES (1, 'Helios', 'The record', 'Careers and numbers', '#e0b657', 1)")
+        db.execute("INSERT INTO news_channel (id, name, color, sort_order) VALUES (2, 'MotorArena', '#ff7a29', 2)")
+        db.execute("INSERT INTO news_channel (id, name, sort_order) VALUES (3, 'The Paddock Post', 3)")
+        for nid, year, champ, season, paper, text in (
+                (1, 1, 1, 1, 1, "Ada wins at Track for Alpha GP"),
+                (2, 1, 2, 4, 2, "Alpha Junior signs Bo"),
+                (3, 2, 1, None, 1, "Beta Racing and ADA lead the year"),
+                (4, 2, 1, 3, 1, "An adagio for the paddock"),
+                (5, 1, 1, None, 2, "374")):
+            db.execute("INSERT INTO news_log (id, year_id, championship_id, season_id, channel_id, "
+                       "description, category_tag) VALUES (?, ?, ?, ?, ?, ?, 'info')",
+                       (nid, year, champ, season, paper, text))
+        db.commit()
+
+    @staticmethod
+    def _ids(html):
+        """The posts on a page, in order, by their words."""
+        texts = {"Ada wins at Track": 1, "signs Bo": 2, "lead the year": 3, "An adagio": 4,
+                 "wind tunnel": 6}
+        found = []
+        for m in re.finditer(r'<p class="post-text">(.*?)</p>', html):
+            words = re.sub(r"<[^>]+>", "", m.group(1))
+            found += [5] if words == "374" else [nid for key, nid in texts.items() if key in words]
+        return found
+
+    def _feed(self, url):
+        return self._part(self._html(url), "feed")
+
+    # -- the parts -----------------------------------------------------------
+    def test_the_newsroom_has_every_planned_part(self):
+        for url in ("/newsroom", "/newsroom?series=all", "/newsroom?series=formula-x",
+                    "/newsroom?series=formula-s", "/newsroom?paper=helios", "/newsroom?year=1",
+                    "/newsroom?name=Ada", "/newsroom?name=nothing+like+it"):
+            self.assertEqual(self._missing(self._html(url), self.NEWSROOM), [], url)
+
+    def test_a_paper_s_page_has_every_planned_part(self):
+        for url in ("/newsroom/helios", "/newsroom/motorarena", "/newsroom/the-paddock-post",
+                    "/newsroom/helios?series=formula-s"):
+            self.assertEqual(self._missing(self._html(url), self.PAPER), [], url)
+
+    def test_the_parts_check_sees_a_newsroom_part_go_missing(self):
+        """The check the two tests above rest on, failing on purpose."""
+        html = self._html("/newsroom").replace('data-part="mentioned"', 'data-part="gone"')
+        self.assertEqual(self._missing(html, self.NEWSROOM), ["mentioned"])
+
+    # -- the frame and the old addresses --------------------------------------
+    def test_the_door_opens_the_newsroom_with_the_feed_and_each_paper(self):
+        html = self._html("/")
+        self.assertIn('class="door" href="/newsroom">Newsroom</a>', html)
+        room = self._html("/newsroom")
+        self.assertIn('class="door on" href="/newsroom" aria-current="true">Newsroom', room)
+        lane = room.split('<nav class="lane"', 1)[1].split("</nav>", 1)[0]
+        self.assertIn('href="/newsroom" aria-current="page">The feed</a>', lane)
+        for slug, name in (("helios", "Helios"), ("motorarena", "MotorArena"),
+                           ("the-paddock-post", "The Paddock Post")):
+            self.assertIn('href="/newsroom/%s"><i class="dotc" aria-hidden="true"></i>%s</a>' % (slug, name), lane)
+        self.assertIn('aria-current="page"><i class="dotc" aria-hidden="true"></i>Helios</a>',
+                      self._html("/newsroom/helios"))
+        self.assertIn('class="switch seg"', lane, "the series switch")
+
+    def test_2_0_s_news_of_a_championship_forwards_to_the_newsroom(self):
+        r = self.client.get("/formula-x/news")
+        self.assertEqual((r.status_code, r.headers["Location"]), (302, "/newsroom?series=formula-x"))
+        r = self.client.get("/formula-s/news?paper=1")
+        self.assertEqual(r.headers["Location"], "/newsroom?series=formula-s&paper=helios")
+        self.assertEqual(self.client.get("/newsroom/nowhere").status_code, 404)
+
+    def test_search_finds_a_paper_s_page(self):
+        rows = json.loads(self._html("/search.json"))
+        found = {(r["k"], r["n"]): r["u"] for r in rows}
+        self.assertEqual(found[("Paper", "Helios")], "/newsroom/helios")
+        self.assertEqual(found[("Paper", "The Paddock Post")], "/newsroom/the-paddock-post")
+
+    # -- the post ----------------------------------------------------------------
+    def test_a_post_shows_its_paper_year_championship_and_season(self):
+        feed = self._feed("/newsroom")
+        post = feed.split("Ada wins at Track", 1)[0].rsplit('<li class="post', 1)[1]
+        self.assertIn('<span class="pbadge st-helios"', post, "the paper's badge")
+        self.assertIn('<a href="/newsroom/helios">Helios</a>', post)
+        self.assertIn("<span>Year 0</span>", post, "stored 1, shown 0")
+        self.assertIn('<a href="/championships/formula-x/season/1">Season 1</a>', post)
+        self.assertIn('class="posts posts-feed"', feed, "set large in the feed")
+
+    def test_a_post_links_the_drivers_and_teams_it_names(self):
+        feed = self._feed("/newsroom")
+        self.assertIn('<a class="mention" href="/paddock/drivers/1">Ada</a> wins at Track for '
+                      '<a class="mention" href="/paddock/constructors/1">Alpha GP</a>', feed)
+        self.assertIn('<a class="mention" href="/paddock/constructors/1">Alpha Junior</a> signs Bo', feed,
+                      "the longest name, once; two letters are no name")
+        self.assertIn('<a class="mention" href="/paddock/constructors/2">Beta Racing</a> and '
+                      '<a class="mention" href="/paddock/drivers/1">ADA</a> lead the year', feed, "any case")
+        self.assertIn("An adagio for the paddock", feed, "a whole word only")
+
+    def test_a_name_inside_a_longer_one_belongs_to_the_longer(self):
+        """"Beta Racing Works" is another constructor's name: its post is not
+        Beta Racing's, on the feed or on Beta's page."""
+        db = self.db
+        db.execute("INSERT INTO franchise (id, original_name) VALUES (4, 'Beta Racing Works')")
+        db.execute("INSERT INTO news_log (id, year_id, championship_id, channel_id, description) "
+                   "VALUES (6, 2, 1, 1, 'Beta Racing Works buys a wind tunnel')")
+        db.commit()
+        self.assertIn('<a class="mention" href="/paddock/constructors/4">Beta Racing Works</a> buys',
+                      self._feed("/newsroom"))
+        beta = self._part(self._html("/paddock/constructors/2"), "news")
+        self.assertNotIn("wind tunnel", beta)
+        self.assertIn("lead the year", beta)
+        self.assertIn("wind tunnel", self._part(self._html("/paddock/constructors/4"), "news"))
+
+    # -- the feed -----------------------------------------------------------------
+    def test_the_feed_runs_newest_year_first(self):
+        feed = self._feed("/newsroom")
+        self.assertEqual(self._ids(feed), [4, 3, 5, 2, 1])
+        self.assertLess(feed.index('id="y1"'), feed.index('id="y0"'))
+        self.assertIn("5 posts", feed)
+
+    def test_a_paper_narrows_the_feed(self):
+        html = self._html("/newsroom?paper=helios")
+        self.assertEqual(self._ids(self._part(html, "feed")), [4, 3, 1])
+        papers = self._part(html, "papers")
+        self.assertIn('<a class="acct on" style="--p: #e0b657" href="/newsroom?paper=helios" aria-current="true">', papers)
+        self.assertIn('<span class="acct-n">3</span>', papers)
+        self.assertIn('<a class="acct" href="/newsroom">', papers, "every paper again")
+        self.assertIn('The page of Helios', self._part(html, "feed"))
+        # An address that names no paper is the whole feed.
+        self.assertEqual(self._ids(self._feed("/newsroom?paper=nowhere")), [4, 3, 5, 2, 1])
+
+    def test_the_series_switch_narrows_everything(self):
+        html = self._html("/newsroom?series=formula-s")
+        self.assertEqual(self._ids(self._part(html, "feed")), [2])
+        self.assertIn("Formula S: 1 post from 3 papers", html)
+        papers = self._part(html, "papers")
+        self.assertIn('MotorArena</b><small>No line under the name yet</small></span><span class="acct-n">1</span>', papers)
+        covers = self._part(html, "covers")
+        self.assertIn("Alpha Junior signs Bo", covers)
+        self.assertNotIn("Ada wins at Track", covers)
+        self.assertEqual(self._ids(self._feed("/newsroom?series=formula-x")), [4, 3, 5, 1])
+
+    def test_a_year_narrows_the_feed(self):
+        self.assertEqual(self._ids(self._feed("/newsroom?year=1")), [4, 3])
+        self.assertEqual(self._ids(self._feed("/newsroom?year=0")), [5, 2, 1])
+        years = self._part(self._html("/newsroom?year=0"), "years")
+        self.assertIn('<a class="on" href="/newsroom?year=0" aria-current="true"', years)
+        # A year the world does not have is no filter.
+        self.assertEqual(self._ids(self._feed("/newsroom?year=40")), [4, 3, 5, 2, 1])
+
+    def test_a_name_narrows_the_feed(self):
+        self.assertEqual(self._ids(self._feed("/newsroom?name=ada")), [3, 1], "a driver, in any case")
+        feed = self._feed("/newsroom?name=Alpha")
+        self.assertEqual(self._ids(feed), [2, 1], "a constructor under every name it raced under")
+        self.assertIn("2 posts naming Alpha", feed)
+        self.assertIn("every name its constructor raced under", feed)
+        feed = self._feed("/newsroom?name=adagio")
+        self.assertEqual(self._ids(feed), [4], "words that name nobody are looked for in the posts")
+        self.assertIn('with the words "adagio"', feed)
+        feed = self._feed("/newsroom?name=Zed")
+        self.assertEqual(self._ids(feed), [])
+        self.assertIn('No post holds the words "Zed"', feed)
+        form = self._part(self._html("/newsroom?paper=helios&year=1"), "filters")
+        self.assertIn('<input type="hidden" name="paper" value="helios">', form, "the find keeps the paper")
+        self.assertIn('<input type="hidden" name="year" value="1">', form, "and the year")
+        self.assertIn('<option value="Alpha GP">', form, "the names to pick from")
+
+    def test_filters_combine_and_each_lets_go_on_its_own(self):
+        html = self._html("/newsroom?paper=helios&year=0&name=Ada")
+        self.assertEqual(self._ids(self._part(html, "feed")), [1])
+        feed = self._part(html, "feed")
+        for gone in ("/newsroom?year=0&amp;name=Ada", "/newsroom?paper=helios&amp;name=Ada",
+                     "/newsroom?paper=helios&amp;year=0"):
+            self.assertIn('class="nr-chip" href="%s"' % gone, feed)
+
+    # -- most mentioned ------------------------------------------------------------
+    def test_most_mentioned_counts_each_year_the_feed_shows(self):
+        html = self._html("/newsroom")
+        named = self._part(html, "mentioned")
+        y1, y0 = named.split('data-year="2"', 1)[1], named.split('data-year="1"', 1)[1]
+        self.assertTrue(named.index('data-year="2"') < named.index('data-year="1"'), "newest first")
+        self.assertIn('data-year="1" hidden', named, "only the first shows until the feed scrolls")
+        # Year 1: Ada and Beta Racing, one post each, sharing first place.
+        first = y1.split("</ol>", 1)[0]
+        self.assertEqual(re.findall(r'<span class="named-r">(\d+)</span>', first), ["1", "1"])
+        self.assertIn('<span class="named-n">Ada</span><b>1</b>', first)
+        # Year 0: Alpha twice (under two names), Ada once.
+        first = y0.split("</ol>", 1)[0]
+        self.assertEqual(re.findall(r'<span class="named-n">([^<]+)</span><b>(\d+)</b>', first),
+                         [("Alpha GP", "2"), ("Ada", "1")])
+        self.assertIn('href="/newsroom?name=Alpha+GP"', first, "a name narrows the feed")
+        self.assertIn('href="/paddock/constructors/1"', first, "the arrow opens its page")
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "fw", "fw.js"),
+                  encoding="utf-8") as f:
+            self.assertIn('querySelectorAll(".nr-names .mm[data-year]")', f.read())
+
+    def test_most_mentioned_leaves_the_name_looked_for_aside(self):
+        named = self._part(self._html("/newsroom?name=adagio"), "mentioned")
+        self.assertIn("In Year 1", named)
+        self.assertIn('<span class="named-n">Beta Racing</span>', named)
+
+    # -- covers ---------------------------------------------------------------------
+    def test_each_paper_has_a_cover_of_its_latest_issue(self):
+        covers = self._part(self._html("/newsroom"), "covers")
+        helios = covers.split('class="cover st-helios"', 1)[1].split("</a>", 1)[0]
+        self.assertIn('class="cv-name"><span class="cv-word"><span class="cv-part">Helios</span>', helios)
+        self.assertIn("An adagio for the paddock", helios, "the newest headline leads")
+        self.assertIn("<span>Year 1</span><span>2 posts</span>", helios)
+        arena = covers.split('class="cover st-arena"', 1)[1].split("</a>", 1)[0]
+        self.assertIn("Alpha Junior signs Bo", arena, "a bare number never leads")
+        self.assertIn('<span class="cv-part">Motor</span><span class="cv-part">Arena</span>', arena)
+        post = covers.split('class="cover st-plain"', 1)[1].split("</a>", 1)[0]
+        self.assertIn('<span class="cv-kick">The</span>', post)
+        self.assertIn("Nothing filed here yet.", post)
+        self.assertIn("No issue yet", post)
+        self.assertIn('href="/newsroom/the-paddock-post"', covers)
+
+    def test_a_paper_is_drawn_in_its_style_and_a_new_one_plainly(self):
+        import fw_data
+        self.assertEqual(fw_data.PAPER_STYLES, {"the-driver": "driver", "subverge-magazine": "subverge",
+                                                "helios": "helios", "4th-dimension": "fourth",
+                                                "motorarena": "arena"})
+        with ifma_app.app.test_request_context("/"):
+            styles = {p["name"]: (p["style"], p["mark"]) for p in fw_data.news_papers()}
+        self.assertEqual(styles, {"Helios": ("helios", "H"), "MotorArena": ("arena", "MA"),
+                                  "The Paddock Post": ("plain", "PP")})
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "static", "fw", "fw.css"), encoding="utf-8") as f:
+            css = f.read()
+        for style in ("driver", "subverge", "helios", "fourth", "arena", "plain"):
+            self.assertIn(".cover.st-%s {" % style, css)
+
+    def test_home_s_newsstand_is_the_newsroom_s_covers(self):
+        stand = self._part(self._html("/"), "newsstand")
+        for style, slug in (("helios", "helios"), ("arena", "motorarena"), ("plain", "the-paddock-post")):
+            self.assertIn('<a class="cover st-%s" style="--p: ' % style, stand)
+            self.assertIn('href="/newsroom/%s"' % slug, stand)
+        self.assertIn("Beta Racing and ADA lead the year", stand, "the headline after the lead")
+        self.assertIn('href="/newsroom">Into the Newsroom</a>', stand)
+
+    # -- a paper's page -----------------------------------------------------------------
+    def test_a_paper_s_page_shows_its_figures_issues_and_posts(self):
+        html = self._html("/newsroom/helios")
+        self.assertIn('class="cover st-helios cover-banner"', self._part(html, "banner"))
+        self.assertIn("Careers and numbers", self._part(html, "remit"))
+        self.assertIn('href="/newsroom?paper=helios">Read it in the feed', html)
+        figs = self._part(html, "figures")
+        for label, value in (("Posts", "3"), ("Issues", "2"), ("First issue", "Year 0"),
+                             ("Latest issue", "Year 1"), ("Drivers named", "1"), ("Teams named", "2")):
+            self.assertIn("<dt>%s</dt><dd>%s</dd>" % (label, value), figs, label)
+        self.assertIn("Formula X <span class=\"dim\">3</span>", figs)
+        issues = self._part(html, "issues")
+        self.assertEqual(re.findall(r'href="#y(\d+)"', issues), ["1", "0"])
+        self.assertIn('class="cover st-helios cover-issue"', issues)
+        posts = self._part(html, "posts")
+        self.assertIn('id="y1"', posts)
+        self.assertEqual(self._ids(html.split('data-part="posts"', 1)[1]), [4, 3, 1])
+        self.assertIn('class="edit-pill" href="/channels/1/edit"', html)
+
+    def test_a_paper_that_has_run_nothing_keeps_its_page(self):
+        html = self._html("/newsroom/the-paddock-post")
+        self.assertIn("What The Paddock Post covers is not written yet.", html)
+        self.assertIn("No issue of The Paddock Post yet.", html)
+        self.assertIn("The Paddock Post has run nothing yet.", html)
+        self.assertIn("<dt>First issue</dt><dd>None</dd>", html)
+
+    def test_the_switch_narrows_a_paper_s_page(self):
+        html = self._html("/newsroom/helios?series=formula-s")
+        self.assertIn("No issue of Helios on Formula S yet.", html)
+        self.assertIn("<dt>Posts</dt><dd>0</dd>", html)
+
+    # -- the post on the pages of drivers, teams and seasons --------------------------
+    def test_a_driver_s_page_shows_the_posts_that_name_them(self):
+        news = self._part(self._html("/paddock/drivers/1"), "news")
+        self.assertEqual(self._ids(news), [3, 1])
+        self.assertIn('<b class="mention-own">Ada</b> wins at Track for '
+                      '<a class="mention" href="/paddock/constructors/1">Alpha GP</a>', news,
+                      "their own name is set bold; the team is a link")
+        self.assertIn('<span class="pbadge st-helios"', news)
+        self.assertIn('href="/newsroom?name=Ada">Every post naming Ada in the Newsroom', news)
+
+    def test_a_constructor_s_page_shows_the_posts_under_every_name(self):
+        news = self._part(self._html("/paddock/constructors/1"), "news")
+        self.assertEqual(self._ids(news), [2, 1])
+        self.assertIn('<b class="mention-own">Alpha Junior</b> signs Bo', news)
+        self.assertIn('href="/newsroom?name=Alpha">Every post naming Alpha in the Newsroom', news)
+        self.assertNotIn("Every post naming Dormant", self._html("/paddock/constructors/3"),
+                         "no way into a newsroom with nothing in it")
+
+    def test_a_season_s_page_shows_the_posts_filed_under_it(self):
+        news = self._part(self._html("/championships/formula-x/season/1"), "news")
+        self.assertEqual(self._ids(news), [1])
+        self.assertIn('<a class="mention" href="/paddock/drivers/1">Ada</a>', news)
+        self.assertIn('href="/newsroom?series=formula-x&amp;year=0">The Newsroom in Year 0, on Formula X', news)
+
+
+class TestTheNewsroomEmpty(IsolatedDBTestCase):
+    """The Newsroom of an empty world keeps every part and says why it is empty."""
+
+    def test_an_empty_newsroom_keeps_its_parts(self):
+        client = ifma_app.app.test_client()
+        html = client.get("/newsroom").get_data(as_text=True)
+        self.assertEqual(TestTheFront._missing(html, TestTheNewsroom.NEWSROOM), [])
+        self.assertIn("No paper yet. A paper is started in Race control.", html)
+        self.assertIn("No post yet. Posts are written in Race control.", html)
+        self.assertIn("No post names anyone yet.", html)
+        self.assertEqual(client.get("/newsroom/helios").status_code, 404)
+
+    def test_a_paper_with_no_world_around_it_keeps_its_page(self):
+        db = sqlite3.connect(ifma_app.DATABASE_PATH)
+        db.execute("INSERT INTO news_channel (id, name) VALUES (1, 'Helios')")
+        db.commit()
+        db.close()
+        client = ifma_app.app.test_client()
+        html = client.get("/newsroom/helios").get_data(as_text=True)
+        self.assertEqual(TestTheFront._missing(html, TestTheNewsroom.PAPER), [])
+        self.assertEqual(TestTheFront._missing(client.get("/newsroom").get_data(as_text=True),
+                                               TestTheNewsroom.NEWSROOM), [])
+
+
 class FullWorld(SeasonEntryWorld):
     """SeasonEntryWorld with one of everything else, so that every edit
     form in the app has a row to open - and every one of them a field
@@ -6581,6 +6932,11 @@ class TestEveryPageAnswers(FullWorld):
         lists = [u for u in pages if u.startswith("/paddock/")]
         for setting in ("sort=", "only=", "view="):     # the small world has no flags
             self.assertTrue(any(setting in u for u in lists), setting + " never opened")
+        # The Newsroom's paper, year and name are settings of its feed (stage 5).
+        room = [u for u in pages if u.startswith("/newsroom")]
+        for setting in ("paper=", "year=", "name="):
+            self.assertTrue(any(setting in u for u in room), setting + " never opened")
+        self.assertIn("/newsroom/the-paddock-post", room)
         self.assertEqual([u for u in pages if page_checks.mixed(u)], [])
         # Seen failing on purpose: without the rule, the walk follows the mixes.
         keep = page_checks.VIEWS

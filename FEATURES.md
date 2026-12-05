@@ -554,6 +554,18 @@ publishing order that can be dragged into a custom order; a main feed showing
 hot stories ranked by prestige and topic; filtering in the feed; editing any
 story.
 
+**The Newsroom** (`/newsroom`) — **Built** 3.0 (stage 5), replacing 1.6's
+`/news` and 2.0's stories by paper (`/<series>/news` forwards to it). One feed
+of every post, newest year first; the papers down the side as accounts that
+narrow it; every paper's latest issue as a cover in its own style; the names
+mentioned most in the year shown; filters by paper, series, year and name;
+a page for each paper (`/newsroom/<paper>`) with its cover, figures, issues
+and posts. Every driver and constructor a post names is a link, matched when
+the page is read. The same post sits under "In the news" on a driver, a
+constructor and a season. 1.6's hot picks, the dragged order and the
+category tabs are left out of the reading pages (`PLAN.md` 4.10); the
+categories and the order are still stored and edited in Race control.
+
 **Categories:** WCC win, WDC win, record, transfer, new entry (driver, track,
 team), leave sport (driver, track, team), engine change, rule or regulation
 change, info, tech, season end, driver ban, loans, scandal.
@@ -749,9 +761,8 @@ Bulk entry exists for the first three; the rest need a form or a script.
   card is visible with no sense of how many there are.
 - **Sliders are not keyboard-operable** (#19). Low value for a local
   single-user app; the icon-name fix above is worth far more.
-- **The newsroom still renders every story twice** when not searching
-  (#25) — picks and archive. Searching now shows one set; browsing does
-  not.
+- ~~**The newsroom still renders every story twice**~~ (#25) — gone with
+  1.6's page: 3.0's Newsroom (stage 5) is one feed.
 - **No import path.** Export is one-way: the CSV bundle is for
   longevity, and restoring means swapping `ifma.db` by hand. That is a
   defensible choice, but it should be a decision rather than an

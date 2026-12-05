@@ -39,11 +39,11 @@ data as that, not as test rows.
   test that wants it imports `app` first. New scoring code goes here, not in `app.py`. Its last
   section, "Recorded figures", reads the user's own records (`docs/standings.md`).
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
-- `templates/` — 67 Jinja2 templates, all `fw_*.html`. Reading pages extend
+- `templates/` — 68 Jinja2 templates, all `fw_*.html`. Reading pages extend
   `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
   in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 654 tests: standings, titles, forms, the handlers, and
+- `test_rules.py` — the unittest suite, 682 tests: standings, titles, forms, the handlers, and
   the three whole-app checks below. `docs/tests-removed-2.0.md` lists the 1.6 tests that went.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for

@@ -362,7 +362,7 @@
 
 {# Helios' sun, drawn: its badge and the mark over its masthead. #}
 {% macro sun(cls='sun') -%}
-<svg class="{{ cls }}" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="7.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round">{% for a in range(12) %}<line x1="20" y1="3.5" x2="20" y2="8.5" transform="rotate({{ a * 30 }} 20 20)"/>{% endfor %}</g></svg>
+<svg class="{{ cls }}" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="7.5" fill="currentColor"/><path d="M20 3.5V8.5M28.2 5.7L25.8 10M34.3 11.7L30 14.2M36.5 20H31.5M34.3 28.2L30 25.7M28.2 34.3L25.8 30M20 36.5V31.5M11.7 34.3L14.2 30M5.7 28.3L10 25.8M3.5 20H8.5M5.7 11.7L10 14.2M11.7 5.7L14.2 10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
 {%- endmacro %}
 
 {# A paper's badge: its picture where one is stored, else drawn in its own

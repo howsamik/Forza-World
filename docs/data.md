@@ -26,6 +26,14 @@ as stories. They were deleted on 2026-09-09 (copies in
 `../IFMA-backups/2026-09-09-news/`), and `is_headline()` stays on the
 newsstand as the guard, because otherwise a masthead leads with "374".
 
+**The names in a story are read, not stored** (3.0, stage 5). The
+Newsroom links every driver and constructor a story names by matching the
+text against the names in the record when the page is drawn
+(`fw_data._segments`, longest name first). Nothing is written to `news_log`:
+a renamed team or a new driver is picked up by the next page, and a story
+that spells a name its own way simply links nothing
+(`docs/forza-world-2.md`, The Newsroom).
+
 **The user's own records go in through `import_recorded.py`** (2026-11-16).
 Three sources, each replaced whole on every run, in one transaction:
 

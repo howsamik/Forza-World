@@ -48,7 +48,7 @@
     </section>
   </aside>
 
-  <section class="nr-feed" aria-labelledby="h-feed" data-part="feed">
+  <div class="nr-main">
     <form class="nr-find" method="get" action="{{ url_for('fw.newsroom') }}" role="search" data-part="filters">
       {% if v.paper %}<input type="hidden" name="paper" value="{{ v.paper.slug }}">{% endif %}
       {% if v.year is not none %}<input type="hidden" name="year" value="{{ v.year }}">{% endif %}
@@ -57,27 +57,29 @@
       <datalist id="nr-names">{% for n in v.names %}<option value="{{ n }}">{% endfor %}</datalist>
       <button class="btn" type="submit">Find</button>
     </form>
-    <div class="nr-top">
-      <h2 id="h-feed">{{ m.plural(v.count, 'post') }}{% if v.paper %} in {{ v.paper.name }}{% endif %}{% if v.year is not none %} in Year {{ v.year }}{% endif %}{% if v.who and v.who.kind %} naming {{ v.who.text }}{% elif v.who %} with the words "{{ v.who.text }}"{% endif %}</h2>
-      {% if v.paper or v.year is not none or v.who %}
-      <p class="nr-on">
-        {% if v.paper %}<a class="nr-chip" href="{{ here_with(paper=None) }}" aria-label="Every paper again">{{ v.paper.name }}<span aria-hidden="true">&times;</span></a>{% endif %}
-        {% if v.year is not none %}<a class="nr-chip" href="{{ here_with(year=None) }}" aria-label="Every year again">Year {{ v.year }}<span aria-hidden="true">&times;</span></a>{% endif %}
-        {% if v.who %}<a class="nr-chip" href="{{ here_with(name=None) }}" aria-label="Every name again">{{ v.who.text }}<span aria-hidden="true">&times;</span></a>{% endif %}
-        {% if v.paper %}<a class="nr-page" href="{{ url_for('fw.paper', pslug=v.paper.slug) }}">The page of {{ v.paper.name }}</a>{% endif %}
-      </p>
-      {% endif %}
-      {% if v.who and v.who.kind == 'team' %}<p class="note">A team counts under every name its constructor raced under.</p>{% endif %}
-    </div>
-    {% for g in v.groups %}
-    <section class="nr-year" {% if g.year is not none %}id="y{{ g.year }}"{% endif %} data-year="{{ g.yn }}" aria-labelledby="h-y{{ loop.index }}">
-      <h3 class="nr-yh" id="h-y{{ loop.index }}">{% if g.year is not none %}Year {{ g.year }}{% else %}No year{% endif %}<span>{{ m.plural(g.count, 'post') }}</span></h3>
-      <ul class="posts posts-feed">{% for p in g.posts %}{{ m.post(p) }}{% endfor %}</ul>
+    <section class="nr-feed" aria-labelledby="h-feed" data-part="feed">
+      <div class="nr-top">
+        <h2 id="h-feed">{{ m.plural(v.count, 'post') }}{% if v.paper %} in {{ v.paper.name }}{% endif %}{% if v.year is not none %} in Year {{ v.year }}{% endif %}{% if v.who and v.who.kind %} naming {{ v.who.text }}{% elif v.who %} with the words "{{ v.who.text }}"{% endif %}</h2>
+        {% if v.paper or v.year is not none or v.who %}
+        <p class="nr-on">
+          {% if v.paper %}<a class="nr-chip" href="{{ here_with(paper=None) }}" aria-label="Every paper again">{{ v.paper.name }}<span aria-hidden="true">&times;</span></a>{% endif %}
+          {% if v.year is not none %}<a class="nr-chip" href="{{ here_with(year=None) }}" aria-label="Every year again">Year {{ v.year }}<span aria-hidden="true">&times;</span></a>{% endif %}
+          {% if v.who %}<a class="nr-chip" href="{{ here_with(name=None) }}" aria-label="Every name again">{{ v.who.text }}<span aria-hidden="true">&times;</span></a>{% endif %}
+          {% if v.paper %}<a class="nr-page" href="{{ url_for('fw.paper', pslug=v.paper.slug) }}">The page of {{ v.paper.name }}</a>{% endif %}
+        </p>
+        {% endif %}
+        {% if v.who and v.who.kind == 'team' %}<p class="note">A team counts under every name its constructor raced under.</p>{% endif %}
+      </div>
+      {% for g in v.groups %}
+      <section class="nr-year" {% if g.year is not none %}id="y{{ g.year }}"{% endif %} data-year="{{ g.yn }}" aria-labelledby="h-y{{ loop.index }}">
+        <h3 class="nr-yh" id="h-y{{ loop.index }}">{% if g.year is not none %}Year {{ g.year }}{% else %}No year{% endif %}<span>{{ m.plural(g.count, 'post') }}</span></h3>
+        <ul class="posts posts-feed">{% for p in g.posts %}{{ m.post(p) }}{% endfor %}</ul>
+      </section>
+      {% else %}
+      <p class="empty">{% if not v.total %}No post yet{% if v.series %} on {{ v.series.name }}{% endif %}. Posts are written in Race control.{% else %}No post{% if v.paper %} in {{ v.paper.name }}{% endif %}{% if v.year is not none %} in Year {{ v.year }}{% endif %}{% if v.who and v.who.kind %} names {{ v.who.text }}{% elif v.who %} holds the words "{{ v.who.text }}"{% endif %}. <a href="{{ url_for('fw.newsroom') }}">Every post</a>.{% endif %}</p>
+      {% endfor %}
     </section>
-    {% else %}
-    <p class="empty">{% if not v.total %}No post yet{% if v.series %} on {{ v.series.name }}{% endif %}. Posts are written in Race control.{% else %}No post{% if v.paper %} in {{ v.paper.name }}{% endif %}{% if v.year is not none %} in Year {{ v.year }}{% endif %}{% if v.who and v.who.kind %} names {{ v.who.text }}{% elif v.who %} holds the words "{{ v.who.text }}"{% endif %}. <a href="{{ url_for('fw.newsroom') }}">Every post</a>.{% endif %}</p>
-    {% endfor %}
-  </section>
+  </div>
 
   <aside class="nr-names" aria-labelledby="h-named" data-part="mentioned">
     <h2 id="h-named" class="nr-h">Most mentioned</h2>

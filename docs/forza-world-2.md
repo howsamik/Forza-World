@@ -8,7 +8,8 @@ the car pictures (below). Stage 1 rebuilt the front: the frame, Home,
 Championships and a championship ("The front", below). Stage 2 built the
 Paddock: six lists and the five pages behind them ("The Paddock", below).
 Stage 3 built seasons and time: a season, a round and the Timeline
-("Seasons and time", below).
+("Seasons and time", below). Stage 4 built the Hall of fame, stage 5 the
+Newsroom (below).
 
 Open this before touching a page: `fw_views.py`, `fw_data.py`, `fw_work.py`,
 `templates/fw_*.html`, `static/fw/`. It is the design document of the app.
@@ -142,8 +143,8 @@ colour along a driver's row is a change of team.
 - **The series switch** sits in the second row of Paddock, Timeline, Hall of
   fame and Newsroom. `?series=<slug>` (or `all`) picks; the choice is kept in
   the `fw_series` cookie, so the doors of the next page open on it. A slug that
-  is not a championship is ignored. Until stage 5 builds the Newsroom, its
-  door opens the 2.0 stories of the chosen series.
+  is not a championship is ignored. The Newsroom door opens `/newsroom` on
+  it (stage 5).
 - **"Workshop" is called Race control** on every page (PLAN.md section 3). Its
   addresses stay as they were until stage 6, except one: its list of
   championships moved from `/championships` to `/workshop/championships`, so
@@ -201,8 +202,8 @@ colour along a driver's row is a change of team.
 
 - 2.0's ribbon of champions on Home moved to the championship page, where
   the plan puts it. Home shows the reigning champions on each card.
-- The newsstand's covers are drawn plainly, in each paper's colour, until the
-  Newsroom (stage 5) draws its own.
+- The newsstand's covers were drawn plainly, in each paper's colour, until the
+  Newsroom (stage 5) drew its own; Home now shows those.
 
 ## The Paddock (3.0, stage 2)
 
@@ -236,9 +237,12 @@ colour along a driver's row is a change of team.
   driver's and a manufacturer's lanes are its championships; a person's are
   the posts and the seasons they covered; a constructor has two, its names
   and its staff.
-- **In the news** (`fw_data.in_the_news`): every post that names the thing in
-  full, as a whole word, in any case, newest year first; a constructor under
-  any name it raced under. Ten show, the rest behind one click.
+- **In the news**: every post that names the thing in full, as a whole word,
+  in any case, newest year first; a constructor under any name it raced
+  under. Ten show, the rest behind one click. Since stage 5 a driver's and a
+  constructor's come from `posts_naming`, which matches the longest name
+  first (The Newsroom, below); a person's and a manufacturer's from
+  `in_the_news`.
 - **A manufacturer has a badge** (`manufacturer.logo_image`, through
   `_migrate()`, PLAN.md section 10), uploaded on its form like a
   constructor's. Without one, a badge is drawn from the name, in black and
@@ -441,6 +445,86 @@ Each can be reversed; the pull request asks Sam about them.
   running season too, as the Paddock does (Sam, 2026-12-05: yes).
 - A Crown Championship's plaque keeps its gold edge (Sam, 2026-12-05: yes).
 
+## The Newsroom (3.0, stage 5)
+
+`PLAN.md` section 4.10, built on 2026-12-05.
+
+- **One feed** (`/newsroom`, `fw_newsroom.html`, `fw_data.newsroom_view`):
+  every post in one column, newest year first, under a header per year that
+  stays at the top while its posts pass. A post (`fw_m.post`) shows the
+  paper's badge and name, the year, the championship and season, the text set
+  large, and every driver and constructor it names as a link. The whole feed
+  is one page (477 posts on the real data, about a tenth of a second).
+- **The papers down the side are accounts**: badge, name, line, posts. A click
+  narrows the feed (`?paper=<slug>`); "Every paper" undoes it. Under them,
+  the years, each with its count, narrow to one year (`?year=`, the shown
+  number). A find box narrows to a name (`?name=`): a driver's full name, or
+  any name a constructor raced under, finds the posts that name that driver or
+  lineage; other words find the posts that hold them. Each filter is a chip
+  over the feed that clears it alone, and they combine.
+- **The series switch narrows all of it**: the covers, the accounts' counts,
+  the years, the feed and Most mentioned. The Newsroom door opens on it, as
+  the Paddock's does. 2.0's `/<series>/news` forwards here with the switch
+  set (and `?paper=<id>` to that paper).
+- **The covers** (`fw_m.cover`): every paper's latest issue as a magazine
+  cover, in a row over the feed. An issue is a paper's posts in one year
+  (`fw_data._issues`); its lead is its newest post that reads as a headline
+  (`core.is_headline`). The masthead is drawn from the name
+  (`fw_data._masthead`), and each of the five papers has a style of its own,
+  keyed by its name (`PAPER_STYLES`): The Driver condensed capitals,
+  Subverge Magazine lower case with a tick rule, Helios spaced capitals under
+  a sun, 4th Dimension a black band with a sticker, MotorArena a band in its
+  colour. A paper added later is drawn plain. The colour is always the
+  paper's own (`news_channel.color`); nothing else on a cover is coloured.
+- **Most mentioned** (`fw_data.most_named`): the eight names the year's posts
+  name most, with a flag or a livery chip, the count and a way to the page.
+  Level counts share a place. On a long feed the list follows the year at the
+  top of the window (a few lines of `fw.js`); without the script it shows the
+  newest year.
+- **A paper's page** (`/newsroom/<paper>`, `fw_paper.html`,
+  `fw_data.paper_page`): its latest cover as a banner, its line and what it
+  covers, the figures (posts, issues, first and latest issue, drivers and
+  teams named), its championships and the names it mentions most, every issue
+  as a small cover by year, and its posts by year. The series switch narrows
+  it. A paper with no posts gets the same page, each part saying it is empty.
+- **The names in a post are matched when it is read, never stored**
+  (`fw_data._segments`): every driver's full name and every name a
+  constructor raced under (its own, and each season entry's team and entry
+  names), whole words, in any case, the longest first, so "Aston Martin
+  RedBull Racing" is one name and not "RedBull Racing" with two words before
+  it. Names of two letters or fewer are left out. The same reading feeds the
+  Newsroom, the name filter and **In the news** on a driver, a constructor
+  and a season (`posts_naming`), so they cannot disagree. A CEO, a Technical
+  Director and a manufacturer keep `in_the_news`, which finds their name the
+  same way but links nothing.
+- **In the news** on a driver and a constructor links to the Newsroom found
+  on that name; on a season, to the Newsroom on that year and championship.
+  The page's own name in a post is bold, not a link.
+- **Home's newsstand** is the same covers, each with the two posts after its
+  lead, and a way into the Newsroom.
+- **The Newsroom's second row** holds The feed, each paper (with its colour
+  as a dot) and the series switch. Race control's stories and papers forms
+  are where they were (stage 6 moves them).
+- **The page walk opens the Newsroom's settings one at a time** (`paper`,
+  `year`, `name` in `checks/pages.py`), like the Paddock's.
+- **`TestTheNewsroom` names every planned part** (`data-part`: head, covers,
+  papers, years, filters, feed, mentioned; on a paper's page banner, remit,
+  figures, issues, posts), on a small world and on an empty one.
+
+### Rulings made while building stage 5
+
+Each can be reversed; the pull request asks Sam about them.
+
+- 2.0's "In the news" counted a name inside a longer one: a constructor's
+  posts held the posts of every lineage whose name contains its own
+  (RedBull Racing's 19 held 12 of Aston Martin RedBull Racing's), and Damian
+  Walker's held one of Damian Walker Jr.'s. Longest first counts each once.
+- An issue is a paper's year, and its lead the newest headline. Choosing the
+  lead by hand (a pin) belongs to the Newsdesk (stage 6).
+- A cover is dark in Day and in Night, as a printed cover is.
+- 1.6's hot picks, the dragged order and the category tabs stay out
+  (`PLAN.md` 4.10, Left out).
+
 ## The Workshop: forms
 
 Every form was written from nothing on one set of pieces, `templates/fw_f.html`.
@@ -480,7 +564,8 @@ wording are new.
 | `/paddock/drivers`, `/ceos`, `/directors`, `/constructors`, `/manufacturers`, `/circuits` | The Paddock (3.0): six lists, each in two views (Figures, Career), narrowed by the series switch, a tile or a flag. `/paddock` opens Drivers |
 | `/paddock/drivers/<id>`, `/ceos/<id>`, `/directors/<id>`, `/constructors/<id>`, `/manufacturers/<id>`, `/circuits/<id>` | The page of one, the same in every championship. 2.0's `/<series>/drivers` and the like, and 1.6's `/drivers/<id>`, forward here |
 | `/hall-of-fame`, `/hall-of-fame/<record>` | The Hall of fame (3.0): the wall of champions, twenty-six records as plaques in four groups, 2.0's champions and leaders tables; one record's full table. 2.0's `/<series>/records` forwards here |
-| `/<series>/compare`, `/<series>/news` | Two drivers or two constructors side by side; the stories, by paper |
+| `/newsroom`, `/newsroom/<paper>` | The Newsroom (3.0): the covers, the papers as accounts, the years, the feed of every post, Most mentioned; one paper's page. 2.0's `/<series>/news` forwards here |
+| `/<series>/compare` | Two drivers or two constructors side by side |
 | `/timeline`, `/glossary`, `/search.json` | The Timeline (3.0): every championship on the years, in two zooms (`?zoom=overview`, `?zoom=seasons`), a season's overview a click away; what the words mean; the search box's index |
 | `/workshop`, `/workshop/seasons` | The Workshop's overview and every season with the ways into it |
 | `/drivers`, `/franchises`, `/circuits`, `/staff`, `/manufacturers`, `/workshop/championships`, `/contracts`, `/loans`, `/news`, `/channels` | Race control's lists, each with its `/<id>/edit` form |
