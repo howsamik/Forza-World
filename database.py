@@ -1022,6 +1022,11 @@ def _migrate(conn, cur):
         # manufacturer"), uploaded on its form in Race control. Empty, the
         # Paddock draws a stand-in from the name.
         ("manufacturer", "logo_image",     "TEXT"),
+        # The post a paper leads its issue with, pinned by hand on the
+        # Newsdesk (3.0 stage 6, PLAN.md section 10: "a mark on the post a
+        # paper leads with"). An issue is a paper's year; with no post of
+        # it marked, the newest headline leads, as before.
+        ("news_log",     "is_lead",        "INTEGER NOT NULL DEFAULT 0"),
     ] + [
         # Marks a row as part of the invented test fill, so it can be found
         # and removed before real data arrives. Rows created through the app

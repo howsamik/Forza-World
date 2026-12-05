@@ -850,6 +850,30 @@ def _own_forms_only():
                        "pages to make changes.")
 
 
+RACE_CONTROL = "/race-control"
+
+
+@app.before_request
+def _forward_old_addresses():
+    """Race control moved under /race-control in 3.0 (PLAN.md section 3).
+
+    Each handler keeps its 1.6 and 2.0 address as a second route, written
+    above the new one so that url_for builds the new one (the rule nearest
+    the function is registered first, and the first is the one built). A
+    page opened at an old address is forwarded to its new one, query and
+    all; a form posted to an old address is still saved, so a page left
+    open from before the move loses nothing."""
+    rule = request.url_rule
+    if rule is None or request.method not in ("GET", "HEAD") \
+            or rule.rule.startswith(RACE_CONTROL):
+        return None
+    if not any(r.rule.startswith(RACE_CONTROL)
+               for r in app.url_map.iter_rules(request.endpoint)):
+        return None
+    return redirect(url_for(request.endpoint, **(request.view_args or {}),
+                            **request.args.to_dict(flat=False)))
+
+
 @app.errorhandler(404)
 def _not_found(_e):
     return _error_page(404, "That page is not here",
@@ -2246,6 +2270,7 @@ def _table_names(db):
 
 
 @app.route("/export")
+@app.route("/race-control/export")
 def export_index():
     """Getting a copy out, in two formats."""
     db = get_flask_db()
@@ -2258,6 +2283,7 @@ def export_index():
 
 
 @app.route("/export/database")
+@app.route("/race-control/export/database")
 def export_database():
     """A consistent snapshot of the whole database.
 
@@ -2294,6 +2320,7 @@ def export_database():
 
 
 @app.route("/export/csv")
+@app.route("/race-control/export/csv")
 def export_csv():
     """Every table as a CSV, in one zip.
 
@@ -2651,6 +2678,7 @@ def health_checks():
 
 
 @app.route("/health")
+@app.route("/race-control/health")
 def data_health():
     """What is missing, what contradicts itself, and where to fix it."""
     groups = health_checks()
@@ -2673,6 +2701,7 @@ RECORD_KINDS = [
 
 
 @app.route("/health/records")
+@app.route("/race-control/health/records")
 def health_records():
     """Every place where one of the user's records and the app disagree.
 
@@ -2919,12 +2948,14 @@ def _bulk_gaps(db):
 
 
 @app.route("/bulk")
+@app.route("/race-control/bulk")
 def bulk_index():
     """Where to go to fill something in across the board."""
     return render_template("fw_ws_bulk.html", gaps=_bulk_gaps(get_flask_db()))
 
 
 @app.route("/bulk/fastestlaps", methods=["GET", "POST"])
+@app.route("/race-control/bulk/fastestlaps", methods=["GET", "POST"])
 def bulk_fastest_laps():
     """One fastest lap per round, a season at a time.
 
@@ -3030,6 +3061,7 @@ def bulk_fastest_laps():
 
 
 @app.route("/bulk/liveries", methods=["GET", "POST"])
+@app.route("/race-control/bulk/liveries", methods=["GET", "POST"])
 def bulk_liveries():
     """One row per team entry; saving writes the colours to every season
     row in that entry."""
@@ -3100,6 +3132,7 @@ def bulk_liveries():
 
 
 @app.route("/bulk/circuits", methods=["GET", "POST"])
+@app.route("/race-control/bulk/circuits", methods=["GET", "POST"])
 def bulk_circuits():
     """Every circuit's specs on one screen."""
     db = get_flask_db()
@@ -3133,6 +3166,7 @@ def bulk_circuits():
 
 
 @app.route("/bulk/laps", methods=["GET", "POST"])
+@app.route("/race-control/bulk/laps", methods=["GET", "POST"])
 def bulk_laps():
     """Lap counts, a season at a time — 560 rounds is not one screen."""
     db = get_flask_db()
@@ -3287,6 +3321,7 @@ def circuit_iteration(name):
 
 
 @app.route("/workshop/championships")
+@app.route("/race-control/championships")
 def list_championships():
     """Race control's list of the championships and their eras. Its 1.6
     address, /championships, is the reading page of 3.0 (fw_views)."""
@@ -3301,6 +3336,7 @@ def list_championships():
 
 
 @app.route("/championships/tiers", methods=["POST"])
+@app.route("/race-control/championships/tiers", methods=["POST"])
 def set_championship_tiers():
     """The league columns of the Championships page, after a drag (1.6,
     restored for 3.0). Body: {"columns": {tier: [championship ids]}}.
@@ -3343,6 +3379,7 @@ def championship_hub(cid):
 
 
 @app.route("/championships/add", methods=["POST"])
+@app.route("/race-control/championships/add", methods=["POST"])
 def add_championship():
     name = request.form.get("name", "").strip()
     tier = request.form.get("tier", 1, type=int)
@@ -3367,6 +3404,7 @@ def add_championship():
 
 
 @app.route("/championships/<int:cid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/championships/<int:cid>/edit", methods=["GET", "POST"])
 def edit_championship(cid):
     db = get_flask_db()
     if request.method == "POST":
@@ -3420,6 +3458,7 @@ def edit_championship(cid):
 
 
 @app.route("/championships/<int:cid>/delete", methods=["POST"])
+@app.route("/race-control/championships/<int:cid>/delete", methods=["POST"])
 def delete_championship(cid):
     return _safe_delete("championship", "id", cid, "list_championships")
 
@@ -3480,12 +3519,14 @@ def prune_era_copies(era_id):
 
 
 @app.route("/eras")
+@app.route("/race-control/eras")
 def list_eras():
     """Eras are listed with their series, on one page of the Workshop."""
     return redirect(url_for("list_championships"))
 
 
 @app.route("/eras/add", methods=["POST"])
+@app.route("/race-control/eras/add", methods=["POST"])
 def add_era():
     """An era is named and given a championship here; everything it sets -
     spec, scoring, rules - is filled in on its own page, which is where
@@ -3504,6 +3545,7 @@ def add_era():
 
 
 @app.route("/eras/<int:eid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/eras/<int:eid>/edit", methods=["GET", "POST"])
 def edit_era(eid):
     db = get_flask_db()
     era = db.execute("SELECT * FROM era WHERE id = ?", (eid,)).fetchone()
@@ -3568,6 +3610,7 @@ def edit_era(eid):
 
 
 @app.route("/eras/<int:eid>/delete", methods=["POST"])
+@app.route("/race-control/eras/<int:eid>/delete", methods=["POST"])
 def delete_era(eid):
     """The era's preset goes with it - but only if the era itself can go.
     One transaction: if seasons still use the era, the delete fails and
@@ -3831,6 +3874,7 @@ def arbitrary_counts():
 
 
 @app.route("/penalties/add", methods=["POST"])
+@app.route("/race-control/penalties/add", methods=["POST"])
 def add_penalty_kind():
     name = request.form.get("name", "").strip()
     if not name:
@@ -3848,6 +3892,7 @@ def add_penalty_kind():
 
 
 @app.route("/penalties/<int:pid>/edit", methods=["POST"])
+@app.route("/race-control/penalties/<int:pid>/edit", methods=["POST"])
 def edit_penalty_kind(pid):
     """Editing the points changes what FUTURE results are worth.
 
@@ -3870,6 +3915,7 @@ def edit_penalty_kind(pid):
 
 
 @app.route("/penalties/<int:pid>/archive", methods=["POST"])
+@app.route("/race-control/penalties/<int:pid>/archive", methods=["POST"])
 def archive_penalty_kind(pid):
     """Keep it off the entry form without disturbing the results that used it."""
     db = get_flask_db()
@@ -3885,6 +3931,7 @@ def archive_penalty_kind(pid):
 
 
 @app.route("/penalties/<int:pid>/delete", methods=["POST"])
+@app.route("/race-control/penalties/<int:pid>/delete", methods=["POST"])
 def delete_penalty_kind(pid):
     """Only ever possible while no result names it."""
     db = get_flask_db()
@@ -4278,6 +4325,7 @@ def season_has_raced(season_id):
 
 
 @app.route("/health/rebuild", methods=["POST"])
+@app.route("/race-control/health/rebuild", methods=["POST"])
 def rebuild_totals():
     """Rebuild every figure that is derived from results, on request.
 
@@ -4318,6 +4366,7 @@ def season_by_id(sid):
 
 
 @app.route("/seasons/add", methods=["POST"])
+@app.route("/race-control/seasons/add", methods=["POST"])
 def add_season():
     era_id = request.form.get("era_id", type=int)
     year_id = posted_year_id("year_number", "year_id")
@@ -4350,6 +4399,7 @@ def add_season():
 
 
 @app.route("/seasons/<int:sid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/seasons/<int:sid>/edit", methods=["GET", "POST"])
 def edit_season(sid):
     """A season plays by its era - its spec, its scoring, its rules - and
     this form holds only what the season does differently. Every inherited
@@ -4422,6 +4472,7 @@ def edit_season(sid):
 
 
 @app.route("/seasons/<int:sid>/delete", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/delete", methods=["POST"])
 def delete_season(sid):
     row = get_flask_db().execute(
         "SELECT era.championship_id AS cid FROM season "
@@ -4463,6 +4514,7 @@ def season_detail(champ, n):
 
 
 @app.route("/seasons/<int:sid>/calendar", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/calendar", methods=["POST"])
 def build_season_calendar(sid):
     """Create several rounds at once, numbered in the order given.
 
@@ -4511,6 +4563,7 @@ def build_season_calendar(sid):
 
 
 @app.route("/seasons/<int:sid>/scoring", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/scoring", methods=["POST"])
 def save_season_scoring(sid):
     """The two scoring switches and the ban threshold, saved on their own.
 
@@ -4554,6 +4607,7 @@ def save_season_scoring(sid):
 
 
 @app.route("/seasons/<int:sid>/end", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/end", methods=["POST"])
 def end_season(sid):
     """End a season: snapshot, apply, record what changed.
 
@@ -4601,6 +4655,7 @@ def end_season(sid):
 
 
 @app.route("/seasons/<int:sid>/reopen", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/reopen", methods=["POST"])
 def reopen_season(sid):
     """Undo the ending of a season: put back what it changed, clear the
     mark, rebuild the totals.
@@ -4679,6 +4734,7 @@ def _season_blockers(db, sid):
 
 
 @app.route("/<champ>/season<int:n>/manage")
+@app.route("/race-control/seasons/<champ>/<int:n>")
 def season_manage(champ, n):
     """The tools that change a season, on one page: its calendar, ending
     it or re-opening it, deleting it. The season's own page is for
@@ -4728,6 +4784,7 @@ def season_manage(champ, n):
 
 
 @app.route("/<champ>/season<int:n>/end")
+@app.route("/race-control/seasons/<champ>/<int:n>/end")
 def season_end_page(champ, n):
     """Before a season is ended: what it still lacks, and every stored
     value the ending will change. The button is at the bottom of this."""
@@ -4746,6 +4803,7 @@ def season_end_page(champ, n):
 
 
 @app.route("/seasons/<int:sid>/calendar/save", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/calendar/save", methods=["POST"])
 def save_season_calendar(sid):
     """The whole calendar from one form: one row per round.
 
@@ -4815,6 +4873,7 @@ def save_season_calendar(sid):
 # ===========================================================================
 
 @app.route("/circuits")
+@app.route("/race-control/circuits")
 def list_circuits():
     db = get_flask_db()
     rows = db.execute("""
@@ -4835,6 +4894,7 @@ def list_circuits():
 
 
 @app.route("/circuits/add", methods=["POST"])
+@app.route("/race-control/circuits/add", methods=["POST"])
 def add_circuit():
     name = request.form.get("name", "").strip()
     gp_tag = request.form.get("gp_tag", "").strip()
@@ -4874,6 +4934,7 @@ def add_circuit():
 
 
 @app.route("/circuits/<int:cid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/circuits/<int:cid>/edit", methods=["GET", "POST"])
 def edit_circuit(cid):
     db = get_flask_db()
     if request.method == "POST":
@@ -4922,6 +4983,7 @@ def edit_circuit(cid):
 
 
 @app.route("/circuits/<int:cid>/delete", methods=["POST"])
+@app.route("/race-control/circuits/<int:cid>/delete", methods=["POST"])
 def delete_circuit(cid):
     return _safe_delete("circuit", "id", cid, "list_circuits")
 
@@ -5022,6 +5084,7 @@ DRIVER_SORTS = ("custom", "number", "nat", "name", "champs")
 
 
 @app.route("/drivers")
+@app.route("/race-control/drivers")
 def list_drivers():
     db = get_flask_db()
     # The sort is remembered. Choosing one stores it; arriving without one
@@ -5090,6 +5153,7 @@ def list_drivers():
 
 
 @app.route("/drivers/add", methods=["POST"])
+@app.route("/race-control/drivers/add", methods=["POST"])
 def add_driver():
     name = request.form.get("full_name", "").strip()
     if not name:
@@ -5119,6 +5183,7 @@ def driver_profile(did):
 
 
 @app.route("/drivers/<int:did>/edit", methods=["GET", "POST"])
+@app.route("/race-control/drivers/<int:did>/edit", methods=["GET", "POST"])
 def edit_driver(did):
     db = get_flask_db()
     if request.method == "POST":
@@ -5152,6 +5217,7 @@ def edit_driver(did):
 
 
 @app.route("/drivers/<int:did>/delete", methods=["POST"])
+@app.route("/race-control/drivers/<int:did>/delete", methods=["POST"])
 def delete_driver(did):
     return _safe_delete("driver", "id", did, "list_drivers")
 
@@ -5543,6 +5609,7 @@ def franchise_name_history(fid):
 
 
 @app.route("/staff")
+@app.route("/race-control/staff")
 def list_staff():
     db = get_flask_db()
     sort = request.args.get("sort", "custom")
@@ -5603,6 +5670,7 @@ def list_staff():
 
 
 @app.route("/staff/add", methods=["POST"])
+@app.route("/race-control/staff/add", methods=["POST"])
 def add_staff():
     name = request.form.get("full_name", "").strip()
     if not name:
@@ -5653,6 +5721,7 @@ def _staff_profile_page(sid, appt_form=None, status=200):
 
 
 @app.route("/staff/<int:sid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/staff/<int:sid>/edit", methods=["GET", "POST"])
 def edit_staff(sid):
     db = get_flask_db()
     if request.method == "POST":
@@ -5685,6 +5754,7 @@ def edit_staff(sid):
 
 
 @app.route("/staff/<int:sid>/delete", methods=["POST"])
+@app.route("/race-control/staff/<int:sid>/delete", methods=["POST"])
 def delete_staff(sid):
     return _safe_delete("staff", "id", sid, "list_staff")
 
@@ -5694,6 +5764,7 @@ def delete_staff(sid):
 # ---------------------------------------------------------------------------
 
 @app.route("/staff/<int:sid>/appointments/add", methods=["POST"])
+@app.route("/race-control/staff/<int:sid>/appointments/add", methods=["POST"])
 def add_appointment(sid):
     db = get_flask_db()
     values = _appointment_form_values(request.form)
@@ -5720,6 +5791,7 @@ def add_appointment(sid):
 
 
 @app.route("/appointments/<int:aid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/appointments/<int:aid>/edit", methods=["GET", "POST"])
 def edit_appointment(aid):
     db = get_flask_db()
     appt = db.execute("SELECT * FROM appointment WHERE id = ?", (aid,)).fetchone()
@@ -5782,6 +5854,7 @@ def edit_appointment(aid):
 
 
 @app.route("/appointments/<int:aid>/end", methods=["POST"])
+@app.route("/race-control/appointments/<int:aid>/end", methods=["POST"])
 def end_appointment(aid):
     """Close an open post. Mirrors terminating a sponsorship."""
     db = get_flask_db()
@@ -5812,6 +5885,7 @@ def end_appointment(aid):
 
 
 @app.route("/appointments/<int:aid>/delete", methods=["POST"])
+@app.route("/race-control/appointments/<int:aid>/delete", methods=["POST"])
 def delete_appointment(aid):
     db = get_flask_db()
     appt = db.execute("SELECT staff_id FROM appointment WHERE id = ?", (aid,)).fetchone()
@@ -5829,6 +5903,7 @@ def delete_appointment(aid):
 # ===========================================================================
 
 @app.route("/franchises")
+@app.route("/race-control/constructors")
 def list_franchises():
     db = get_flask_db()
     # raced_as, entered_as and engines exist to be searched. This is the
@@ -5914,6 +5989,7 @@ def list_franchises():
 
 
 @app.route("/franchises/add", methods=["POST"])
+@app.route("/race-control/constructors/add", methods=["POST"])
 def add_franchise():
     name = request.form.get("original_name", "").strip()
     if not name:
@@ -5939,6 +6015,7 @@ def franchise_profile(fid):
 
 
 @app.route("/franchises/<int:fid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/constructors/<int:fid>/edit", methods=["GET", "POST"])
 def edit_franchise(fid):
     db = get_flask_db()
     if request.method == "POST":
@@ -5991,6 +6068,7 @@ def edit_franchise(fid):
 
 
 @app.route("/franchises/<int:fid>/delete", methods=["POST"])
+@app.route("/race-control/constructors/<int:fid>/delete", methods=["POST"])
 def delete_franchise(fid):
     return _safe_delete("franchise", "id", fid, "list_franchises")
 
@@ -6000,6 +6078,7 @@ def delete_franchise(fid):
 # ===========================================================================
 
 @app.route("/manufacturers")
+@app.route("/race-control/manufacturers")
 def list_manufacturers():
     db = get_flask_db()
     rows = db.execute("""
@@ -6015,6 +6094,7 @@ def list_manufacturers():
 
 
 @app.route("/manufacturers/add", methods=["POST"])
+@app.route("/race-control/manufacturers/add", methods=["POST"])
 def add_manufacturer():
     name = request.form.get("name", "").strip()
     if not name:
@@ -6043,6 +6123,7 @@ def manufacturer_profile(mid):
 
 
 @app.route("/manufacturers/<int:mid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/manufacturers/<int:mid>/edit", methods=["GET", "POST"])
 def edit_manufacturer(mid):
     db = get_flask_db()
     if request.method == "POST":
@@ -6081,6 +6162,7 @@ def edit_manufacturer(mid):
 
 
 @app.route("/manufacturers/<int:mid>/delete", methods=["POST"])
+@app.route("/race-control/manufacturers/<int:mid>/delete", methods=["POST"])
 def delete_manufacturer(mid):
     row = get_flask_db().execute(
         "SELECT logo_image FROM manufacturer WHERE id = ?", (mid,)).fetchone()
@@ -6290,6 +6372,7 @@ def _entry_lineage_picker(db, season, back):
 
 
 @app.route("/teams/new")
+@app.route("/race-control/entries/new")
 def new_team():
     """Register a season entry: one more season of a constructor lineage.
 
@@ -6316,6 +6399,7 @@ def new_team():
 
 
 @app.route("/teams/add", methods=["POST"])
+@app.route("/race-control/entries/add", methods=["POST"])
 def add_team():
     db = get_flask_db()
     back = local_path(request.form.get("back"))
@@ -6397,6 +6481,7 @@ def _entry_blockers(db, tid):
 
 
 @app.route("/teams/<int:tid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/entries/<int:tid>/edit", methods=["GET", "POST"])
 def edit_team(tid):
     db = get_flask_db()
     if request.method == "POST":
@@ -6489,6 +6574,7 @@ def edit_team(tid):
 
 
 @app.route("/teams/<int:tid>/delete", methods=["POST"])
+@app.route("/race-control/entries/<int:tid>/delete", methods=["POST"])
 def delete_team(tid):
     """Delete a season entry, and land on the lineage it was a season of.
 
@@ -6637,6 +6723,7 @@ def _carry_page(db, season, prev, posted=None):
 
 
 @app.route("/<champ>/season<int:n>/carry")
+@app.route("/race-control/seasons/<champ>/<int:n>/carry")
 def carry_grid(champ, n):
     sid = season_by_address(champ, n)
     if sid is None:
@@ -6648,6 +6735,7 @@ def carry_grid(champ, n):
 
 
 @app.route("/seasons/<int:sid>/carry", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/carry", methods=["POST"])
 def save_carried_grid(sid):
     """Enter every ticked constructor and sign every ticked driver, as one
     piece of work: either the whole grid is carried or none of it is."""
@@ -6752,6 +6840,7 @@ def save_carried_grid(sid):
 # ===========================================================================
 
 @app.route("/teams/<int:tid>/sponsors/add", methods=["POST"])
+@app.route("/race-control/entries/<int:tid>/sponsors/add", methods=["POST"])
 def add_sponsor(tid):
     db = get_flask_db()
     name = request.form.get("name", "").strip()
@@ -6775,6 +6864,7 @@ def add_sponsor(tid):
 
 
 @app.route("/sponsors/<int:sid>/terminate", methods=["POST"])
+@app.route("/race-control/sponsors/<int:sid>/terminate", methods=["POST"])
 def terminate_sponsor(sid):
     db = get_flask_db()
     sp = db.execute("SELECT * FROM sponsor WHERE id = ?", (sid,)).fetchone()
@@ -6788,6 +6878,7 @@ def terminate_sponsor(sid):
 
 
 @app.route("/sponsors/<int:sid>/delete", methods=["POST"])
+@app.route("/race-control/sponsors/<int:sid>/delete", methods=["POST"])
 def delete_sponsor(sid):
     db = get_flask_db()
     sp = db.execute("SELECT * FROM sponsor WHERE id = ?", (sid,)).fetchone()
@@ -6827,6 +6918,7 @@ def _grant_voluntary_loan(tid, amount):
 
 
 @app.route("/teams/<int:tid>/loan", methods=["POST"])
+@app.route("/race-control/entries/<int:tid>/loan", methods=["POST"])
 def team_loan(tid):
     """A voluntary loan, asked for on the season entry's own page."""
     flash(*_loan_answer(_grant_voluntary_loan(
@@ -6841,50 +6933,17 @@ def team_loan(tid):
 # ===========================================================================
 
 @app.route("/contracts")
+@app.route("/race-control/contracts")
 def list_contracts():
-    db = get_flask_db()
-    rows = db.execute("""
-        SELECT contract.*,
-               driver.full_name   AS driver_name,
-               te.team_name       AS team_name,
-               season.season_number,
-               year.name         AS year_name,
-               championship.name AS champ_name
-        FROM contract
-        JOIN driver     ON contract.driver_id     = driver.id
-        JOIN team_entry te ON contract.team_entry_id = te.id
-        JOIN season     ON te.season_id            = season.id
-        JOIN year      ON season.year_id         = year.id
-        JOIN era        ON season.era_id           = era.id
-        JOIN championship ON era.championship_id   = championship.id
-        ORDER BY year.year_number DESC, te.team_name,
-                 (contract.priority_order IS NULL), contract.priority_order
-    """).fetchall()
-    drivers = db.execute(
-        "SELECT id, full_name, preferred_number FROM driver ORDER BY full_name"
-    ).fetchall()
-    # Who can be signed for: the season entries of running seasons - plus
-    # the one this page was opened for, whatever its season. "Sign a
-    # driver" on a season entry's page comes here with that entry named,
-    # and an entry filled in for a finished season needs a line-up too.
-    pick = request.args.get("team_entry_id", type=int)
-    teams = db.execute("""
-        SELECT te.id, te.team_name, season.season_number,
-               championship.name AS champ_name
-        FROM team_entry te
-        JOIN season ON te.season_id = season.id
-        JOIN era ON season.era_id = era.id
-        JOIN championship ON era.championship_id = championship.id
-        WHERE season.is_completed = 0 OR te.id = ?
-        ORDER BY te.team_name COLLATE NOCASE
-    """, (pick,)).fetchall()
-    if pick not in [t["id"] for t in teams]:
-        pick = None
-    q = request.args.get("q", "").strip()
-    rows = search_rows(rows, q, "driver_name", "team_name", "role", "champ_name")
-    return render_template("fw_ws_contracts.html", contracts=rows, drivers=drivers,
-                           teams=teams, q=q, pick=pick,
-                           back=local_path(request.args.get("back")))
+    """2.0's list of every contract, replaced by the Driver market (PLAN.md
+    4.11). "Sign a driver" on a season entry comes here with the entry
+    named, and lands on that team's card in its season's market."""
+    tid = request.args.get("team_entry_id", type=int)
+    te = fw_data.entries().get(tid) if tid else None
+    hit = fw_data.season_index().get(te["season_id"]) if te else None
+    if hit:
+        return redirect(url_for("fw.market", slug=hit[0]["slug"], n=hit[1]["n"]) + "#te-%d" % tid)
+    return redirect(url_for("fw.market"))
 
 
 def _contract_form_fields():
@@ -6901,7 +6960,61 @@ def _contract_form_fields():
     return role, is_reserve, priority, race_number
 
 
+def sign_contract(db, driver_id, team_entry_id, role, priority_order, race_number=None,
+                  salary=0, duration=1, done="Contract signed."):
+    """Sign a driver to a season entry: the one way a contract is made, from
+    the contract form and from the Driver market. Returns [(message, kind)]
+    to flash. A number left empty takes the driver's own, as it always has."""
+    if race_number is None:
+        drv = db.execute(
+            "SELECT preferred_number FROM driver WHERE id = ?", (driver_id,)
+        ).fetchone()
+        race_number = drv["preferred_number"] if drv else None
+    try:
+        db.execute(
+            "INSERT INTO contract (driver_id, team_entry_id, role, priority_order, "
+            "salary, duration_years, race_number) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (driver_id, team_entry_id, role, priority_order, salary, duration, race_number),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        return [(f"Priority #{priority_order} is already assigned for this season entry.", "warn")]
+    return [(done, "ok")] + _contract_warnings(db, driver_id, team_entry_id, race_number)
+
+
+def _contract_warnings(db, driver_id, team_entry_id, race_number):
+    """What a contract just made or moved should say beside it."""
+    out = []
+    # Two seats in one season is allowed - a stand-in, a move in
+    # mid-season - but it is said, because it used to be silent and
+    # the results grid then showed one result on both rows.
+    other = db.execute("""
+        SELECT te.team_name FROM contract c
+        JOIN team_entry te ON te.id = c.team_entry_id
+        WHERE c.driver_id = ? AND c.team_entry_id != ?
+          AND te.season_id = (SELECT season_id FROM team_entry WHERE id = ?)
+    """, (driver_id, team_entry_id, team_entry_id)).fetchall()
+    if other:
+        out.append(("This driver already has a seat this season, with %s. Both stand; "
+                    "each round's result goes on the row of the team it was driven for."
+                    % " and ".join(r["team_name"] for r in other), "warn"))
+    if race_number is not None:
+        clash = db.execute("""
+            SELECT COUNT(DISTINCT c.driver_id) AS n
+            FROM contract c
+            JOIN team_entry te ON c.team_entry_id = te.id
+            JOIN driver d ON c.driver_id = d.id
+            WHERE te.season_id = (SELECT season_id FROM team_entry WHERE id = ?)
+              AND COALESCE(c.race_number, d.preferred_number) = ?
+        """, (team_entry_id, race_number)).fetchone()
+        if clash and clash["n"] > 1:
+            out.append((f"[WARNING] Number #{race_number} is claimed by multiple drivers "
+                        f"in this season — resolve the clash.", "warn"))
+    return out
+
+
 @app.route("/contracts/add", methods=["POST"])
+@app.route("/race-control/contracts/add", methods=["POST"])
 def add_contract():
     driver_id = request.form.get("driver_id", type=int)
     team_entry_id = request.form.get("team_entry_id", type=int)
@@ -6917,52 +7030,265 @@ def add_contract():
     if not is_reserve and priority_order not in (1, 2):
         flash("Seat priority (1 or 2) is required for non-reserve roles.", "warn")
         return redirect(done)
-
-    db = get_flask_db()
-    if race_number is None:
-        drv = db.execute(
-            "SELECT preferred_number FROM driver WHERE id = ?", (driver_id,)
-        ).fetchone()
-        race_number = drv["preferred_number"] if drv else None
-    try:
-        db.execute(
-            "INSERT INTO contract (driver_id, team_entry_id, role, priority_order, "
-            "salary, duration_years, race_number) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (driver_id, team_entry_id, role, priority_order, salary, duration, race_number),
-        )
-        db.commit()
-        flash("Contract signed.", "ok")
-        # Two seats in one season is allowed - a stand-in, a move in
-        # mid-season - but it is said, because it used to be silent and
-        # the results grid then showed one result on both rows.
-        other = db.execute("""
-            SELECT te.team_name FROM contract c
-            JOIN team_entry te ON te.id = c.team_entry_id
-            WHERE c.driver_id = ? AND c.team_entry_id != ?
-              AND te.season_id = (SELECT season_id FROM team_entry WHERE id = ?)
-        """, (driver_id, team_entry_id, team_entry_id)).fetchall()
-        if other:
-            flash("This driver already has a seat this season, with %s. Both stand; "
-                  "each round's result goes on the row of the team it was driven for."
-                  % " and ".join(r["team_name"] for r in other), "warn")
-        if race_number is not None:
-            clash = db.execute("""
-                SELECT COUNT(DISTINCT c.driver_id) AS n
-                FROM contract c
-                JOIN team_entry te ON c.team_entry_id = te.id
-                JOIN driver d ON c.driver_id = d.id
-                WHERE te.season_id = (SELECT season_id FROM team_entry WHERE id = ?)
-                  AND COALESCE(c.race_number, d.preferred_number) = ?
-            """, (team_entry_id, race_number)).fetchone()
-            if clash and clash["n"] > 1:
-                flash(f"[WARNING] Number #{race_number} is claimed by multiple drivers "
-                      f"in this season — resolve the clash.", "warn")
-    except sqlite3.IntegrityError:
-        flash(f"Priority #{priority_order} is already assigned for this season entry.", "warn")
+    for text, kind in sign_contract(get_flask_db(), driver_id, team_entry_id, role,
+                                    priority_order, race_number, salary, duration):
+        flash(text, kind)
     return redirect(done)
 
 
+# ---------------------------------------------------------------------------
+#  The Driver market (3.0 stage 6, PLAN.md 4.11)
+# ---------------------------------------------------------------------------
+# A seat is named "<season entry>:<1|2|r>": the first car, the second car,
+# or a reserve's place, which has no seat. Its contract is called by it.
+SEAT_ROLES = {1: "Lead", 2: "Second", None: "Reserve"}
+
+
+def _read_seat(value):
+    """'12:1' -> (12, 1), '12:r' -> (12, None); anything else None."""
+    te, _, k = (value or "").partition(":")
+    if not te.isdigit() or k not in ("1", "2", "r"):
+        return None
+    return int(te), (None if k == "r" else int(k))
+
+
+def _seat_words(team_name, seat):
+    return "%s as %s" % (team_name, {1: "lead driver", 2: "second driver"}.get(seat, "a reserve"))
+
+
+def _market_back(te_id=None):
+    """Where a change made in the market returns: the page it came from,
+    on the team's card."""
+    back = local_path(request.form.get("back")) or url_for("fw.market")
+    return back + ("#te-%d" % te_id if te_id and "#" not in back else "")
+
+
+def _role_for(seat, role):
+    """A contract's role in a new seat: the seat's own name, except that a
+    role of the user's own (not one of CONTRACT_ROLES) is kept while it has
+    a seat. A reserve has no seat, and is called one."""
+    if seat is not None and role and role not in CONTRACT_ROLES:
+        return role
+    return SEAT_ROLES[seat]
+
+
+@app.route("/race-control/market/sign", methods=["POST"])
+def market_sign():
+    """Sign a driver into a seat, from a card's open seat or from a free
+    agent's row."""
+    db = get_flask_db()
+    driver_id = request.form.get("driver_id", type=int)
+    seat = _read_seat(request.form.get("seat"))
+    if not driver_id or seat is None:
+        flash("Choose a driver and a seat to sign.", "warn")
+        return redirect(_market_back())
+    te_id, prio = seat
+    te = db.execute("SELECT id, team_name FROM team_entry WHERE id = ?", (te_id,)).fetchone()
+    drv = db.execute("SELECT id, full_name FROM driver WHERE id = ?", (driver_id,)).fetchone()
+    if te is None or drv is None:
+        flash("That driver or that team is no longer in the record.", "alert")
+        return redirect(_market_back())
+    if db.execute("SELECT 1 FROM contract WHERE driver_id = ? AND team_entry_id = ?",
+                  (driver_id, te_id)).fetchone():
+        flash("%s is already signed to %s." % (drv["full_name"], te["team_name"]), "warn")
+        return redirect(_market_back(te_id))
+    if prio is not None and db.execute(
+            "SELECT 1 FROM contract WHERE team_entry_id = ? AND priority_order = ?",
+            (te_id, prio)).fetchone():
+        flash("That seat is taken. Move or release its driver first, or sign a reserve.", "warn")
+        return redirect(_market_back(te_id))
+    for text, kind in sign_contract(db, driver_id, te_id, SEAT_ROLES[prio], prio,
+                                    done="Signed %s to %s." % (drv["full_name"], _seat_words(te["team_name"], prio))):
+        flash(text, kind)
+    return redirect(_market_back(te_id))
+
+
+@app.route("/race-control/market/move", methods=["POST"])
+def market_move():
+    """Move a signed driver to another seat of the same season. A seat that
+    is taken is swapped: its driver takes the seat the mover left. The
+    number and the terms go with each driver."""
+    db = get_flask_db()
+    c = db.execute("""SELECT c.*, d.full_name, te.team_name, te.season_id FROM contract c
+                      JOIN driver d ON d.id = c.driver_id JOIN team_entry te ON te.id = c.team_entry_id
+                      WHERE c.id = ?""", (request.form.get("contract_id", type=int),)).fetchone()
+    seat = _read_seat(request.form.get("seat"))
+    if c is None:
+        flash("That contract is no longer in the record.", "alert")
+        return redirect(_market_back())
+    if seat is None:
+        flash("Choose the seat to move %s to." % c["full_name"], "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    te_id, prio = seat
+    te = db.execute("SELECT id, team_name, season_id FROM team_entry WHERE id = ?", (te_id,)).fetchone()
+    if te is None or te["season_id"] != c["season_id"]:
+        flash("A driver moves within one season: that seat is in another.", "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    if (te_id, prio) == (c["team_entry_id"], c["priority_order"]):
+        flash("%s is already in that seat." % c["full_name"], "info")
+        return redirect(_market_back(te_id))
+    if te_id != c["team_entry_id"] and db.execute(
+            "SELECT 1 FROM contract WHERE driver_id = ? AND team_entry_id = ? AND id != ?",
+            (c["driver_id"], te_id, c["id"])).fetchone():
+        flash("%s already has a contract with %s." % (c["full_name"], te["team_name"]), "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    other = None
+    if prio is not None:
+        other = db.execute("""SELECT c.*, d.full_name FROM contract c JOIN driver d ON d.id = c.driver_id
+                              WHERE c.team_entry_id = ? AND c.priority_order = ?""", (te_id, prio)).fetchone()
+    if other is not None and c["team_entry_id"] != te_id and db.execute(
+            "SELECT 1 FROM contract WHERE driver_id = ? AND team_entry_id = ? AND id != ?",
+            (other["driver_id"], c["team_entry_id"], other["id"])).fetchone():
+        flash("%s cannot take the seat %s leaves: %s already has a contract with %s."
+              % (other["full_name"], c["full_name"], other["full_name"], c["team_name"]), "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    try:
+        ids = [c["id"]] + ([other["id"]] if other is not None else [])
+        db.execute("UPDATE contract SET priority_order = NULL WHERE id IN (%s)"
+                   % ",".join("?" * len(ids)), ids)
+        if other is not None:
+            db.execute("UPDATE contract SET team_entry_id = ?, priority_order = ?, role = ? WHERE id = ?",
+                       (c["team_entry_id"], c["priority_order"],
+                        _role_for(c["priority_order"], other["role"]), other["id"]))
+        db.execute("UPDATE contract SET team_entry_id = ?, priority_order = ?, role = ? WHERE id = ?",
+                   (te_id, prio, _role_for(prio, c["role"]), c["id"]))
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        flash("Nothing was moved: the seats did not fit together.", "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    said = "Moved %s to %s." % (c["full_name"], _seat_words(te["team_name"], prio))
+    if other is not None:
+        said += " %s takes the seat left: %s." % (other["full_name"], _seat_words(c["team_name"], c["priority_order"]))
+    flash(said, "ok")
+    for text, kind in _contract_warnings(db, c["driver_id"], te_id, None):
+        flash(text, kind)
+    return redirect(_market_back(te_id))
+
+
+@app.route("/race-control/market/<int:cid>/release", methods=["POST"])
+def market_release(cid):
+    """Release a driver: the contract goes. A result already raced for the
+    team stays, and the season's Grid lists that driver as having raced
+    with no contract."""
+    db = get_flask_db()
+    c = db.execute("""SELECT c.*, d.full_name, te.team_name FROM contract c
+                      JOIN driver d ON d.id = c.driver_id JOIN team_entry te ON te.id = c.team_entry_id
+                      WHERE c.id = ?""", (cid,)).fetchone()
+    if c is None:
+        flash("That contract is no longer in the record.", "alert")
+        return redirect(_market_back())
+    raced = db.execute("SELECT COUNT(*) FROM race_result WHERE driver_id = ? AND team_entry_id = ?",
+                       (c["driver_id"], c["team_entry_id"])).fetchone()[0]
+    db.execute("DELETE FROM contract WHERE id = ?", (cid,))
+    db.commit()
+    flash("Released %s from %s.%s" % (c["full_name"], c["team_name"],
+          " The %s already raced for the team stay%s." % (
+              "result" if raced == 1 else "%d results" % raced, "s" if raced == 1 else "") if raced else ""), "ok")
+    return redirect(_market_back(c["team_entry_id"]))
+
+
+@app.route("/race-control/market/table", methods=["POST"])
+def bulk_contracts():
+    """The market's plain table, saved: every seat of one season a row.
+    Only a row somebody changed does anything. A seat set to Empty is
+    released, another driver chosen replaces the one there (a new contract
+    in the same seat), a driver chosen for an empty seat is signed, and a
+    changed number or term is written. Every change is listed."""
+    db = get_flask_db()
+    sid = request.form.get("season_id", type=int)
+    hit = fw_data.season_index().get(sid)
+    if hit is None:
+        flash("That season is no longer in the record.", "alert")
+        return redirect(url_for("fw.market"))
+    back = url_for("fw.market", slug=hit[0]["slug"], n=hit[1]["n"], view="table")
+    names = {r["id"]: r["full_name"] for r in db.execute("SELECT id, full_name FROM driver")}
+    teams = {r["id"]: r["team_name"] for r in db.execute(
+        "SELECT id, team_name FROM team_entry WHERE season_id = ?", (sid,))}
+    stored = db.execute("""SELECT c.* FROM contract c JOIN team_entry te ON te.id = c.team_entry_id
+                           WHERE te.season_id = ?""", (sid,)).fetchall()
+    form = request.form
+
+    def number(key):
+        raw = (form.get(key) or "").strip()
+        return int(raw) if raw.lstrip("-").isdigit() else None
+
+    said, signs, money = [], [], money_on()
+    try:
+        for c in stored:
+            k = "c%d" % c["id"]
+            if k + "_driver" not in form:
+                continue
+            raw = form.get(k + "_driver", "")
+            did = int(raw) if raw.isdigit() and int(raw) in names else None
+            team = teams.get(c["team_entry_id"], "?")
+            if did is None:
+                db.execute("DELETE FROM contract WHERE id = ?", (c["id"],))
+                said.append("released %s from %s" % (names.get(c["driver_id"], "?"), team))
+                continue
+            no = number(k + "_no")
+            if did != c["driver_id"]:
+                db.execute("DELETE FROM contract WHERE id = ?", (c["id"],))
+                signs.append((did, c["team_entry_id"], c["priority_order"], c["role"],
+                              no if no != c["race_number"] else None,
+                              "replaced %s with %s at %s" % (names.get(c["driver_id"], "?"), names[did], team)))
+                continue
+            sets = {}
+            if no != c["race_number"]:
+                sets["race_number"] = no
+            years = number(k + "_years")
+            if years is not None and years >= 1 and years != c["duration_years"]:
+                sets["duration_years"] = years
+            if money and k + "_salary" in form:
+                sal = form.get(k + "_salary", type=float)
+                if sal is not None and sal != c["salary"]:
+                    sets["salary"] = sal
+            if sets:
+                db.execute("UPDATE contract SET %s WHERE id = ?" % ", ".join("%s = ?" % x for x in sets),
+                           list(sets.values()) + [c["id"]])
+                said.append("changed the terms of %s at %s" % (names.get(c["driver_id"], "?"), team))
+        for te_id in teams:
+            for key, prio in (("1", 1), ("2", 2), ("r", None)):
+                k = "s%d_%s" % (te_id, key)
+                raw = form.get(k + "_driver", "")
+                if not raw.isdigit() or int(raw) not in names:
+                    continue
+                signs.append((int(raw), te_id, prio, SEAT_ROLES[prio], number(k + "_no"),
+                              "signed %s to %s" % (names[int(raw)], _seat_words(teams[te_id], prio))))
+        warnings = []
+        for did, te_id, prio, role, no, words in signs:
+            if prio is not None and db.execute(
+                    "SELECT 1 FROM contract WHERE team_entry_id = ? AND priority_order = ?",
+                    (te_id, prio)).fetchone():
+                raise sqlite3.IntegrityError("seat taken")
+            if no is None:
+                row = db.execute("SELECT preferred_number FROM driver WHERE id = ?", (did,)).fetchone()
+                no = row["preferred_number"] if row else None
+            db.execute("INSERT INTO contract (driver_id, team_entry_id, role, priority_order, salary, "
+                       "duration_years, race_number) VALUES (?, ?, ?, ?, 0, 1, ?)",
+                       (did, te_id, _role_for(prio, role), prio, no))
+            said.append(words)
+            warnings.append((did, te_id, no))
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        flash("Nothing was saved: two drivers were put in one seat.", "warn")
+        return redirect(back)
+    if not said:
+        flash("Nothing changed: no seat was edited.", "info")
+        return redirect(back)
+    flash("Saved %d change%s: %s." % (len(said), "" if len(said) == 1 else "s", "; ".join(said)), "ok")
+    seen = set()
+    for did, te_id, no in warnings:
+        for text, kind in _contract_warnings(db, did, te_id, no):
+            if text not in seen:
+                seen.add(text)
+                flash(text, kind)
+    return redirect(back)
+
+
 @app.route("/contracts/<int:cid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/contracts/<int:cid>/edit", methods=["GET", "POST"])
 def edit_contract(cid):
     db = get_flask_db()
     if request.method == "POST":
@@ -6987,7 +7313,11 @@ def edit_contract(cid):
             flash("Contract updated.", "ok")
         except sqlite3.IntegrityError:
             flash("Priority conflict: that priority is already assigned for this season entry.", "warn")
-        return redirect(url_for("list_contracts"))
+        # Back to where it was opened (the Driver market), else to the
+        # market on the team's card.
+        te = db.execute("SELECT team_entry_id FROM contract WHERE id = ?", (cid,)).fetchone()
+        return redirect(local_path(request.form.get("back"))
+                        or url_for("list_contracts", team_entry_id=te["team_entry_id"] if te else None))
     row = db.execute("""
         SELECT contract.*, driver.full_name AS driver_name, te.team_name
         FROM contract
@@ -6998,12 +7328,16 @@ def edit_contract(cid):
     if row is None:
         flash("Contract not found.", "alert")
         return redirect(url_for("list_contracts"))
-    return render_template("fw_ws_contract.html", contract=row)
+    return render_template("fw_ws_contract.html", contract=row,
+                           back=local_path(request.args.get("back")))
 
 
 @app.route("/contracts/<int:cid>/delete", methods=["POST"])
+@app.route("/race-control/contracts/<int:cid>/delete", methods=["POST"])
 def delete_contract(cid):
-    return _safe_delete("contract", "id", cid, "list_contracts")
+    te = get_flask_db().execute("SELECT team_entry_id FROM contract WHERE id = ?", (cid,)).fetchone()
+    return _safe_delete("contract", "id", cid, "list_contracts",
+                        team_entry_id=te["team_entry_id"] if te else None)
 
 
 # ===========================================================================
@@ -7011,6 +7345,7 @@ def delete_contract(cid):
 # ===========================================================================
 
 @app.route("/races")
+@app.route("/race-control/rounds")
 def list_races():
     db = get_flask_db()
     # Arriving from a season keeps that season: the whole point of the
@@ -7082,6 +7417,7 @@ def list_races():
 
 
 @app.route("/races/add", methods=["POST"])
+@app.route("/race-control/rounds/add", methods=["POST"])
 def add_race():
     season_id = request.form.get("season_id", type=int)
     circuit_id = request.form.get("circuit_id", type=int)
@@ -7111,6 +7447,7 @@ def add_race():
 
 
 @app.route("/races/<int:rid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/rounds/<int:rid>/edit", methods=["GET", "POST"])
 def edit_race(rid):
     db = get_flask_db()
     # Read it before the write: the season is where the customer came
@@ -7145,6 +7482,7 @@ def edit_race(rid):
 
 
 @app.route("/races/<int:rid>/delete", methods=["POST"])
+@app.route("/race-control/rounds/<int:rid>/delete", methods=["POST"])
 def delete_race(rid):
     owner = get_flask_db().execute(
         "SELECT season_id FROM race WHERE id = ?", (rid,)).fetchone()
@@ -7163,6 +7501,7 @@ def delete_race(rid):
 # next round rather than sending you back through a list.
 
 @app.route("/<champ>/season<int:n>/results")
+@app.route("/race-control/seasons/<champ>/<int:n>/results")
 def season_results(champ, n):
     sid = season_by_address(champ, n)
     if sid is None:
@@ -7268,6 +7607,7 @@ def round_problems(db, race_id):
 
 
 @app.route("/seasons/<int:sid>/results/save", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/results/save", methods=["POST"])
 def save_season_results(sid):
     """Save one round: its conditions and its whole result grid, together.
 
@@ -7417,6 +7757,7 @@ def save_season_results(sid):
 # ===========================================================================
 
 @app.route("/loans")
+@app.route("/race-control/loans")
 def list_loans():
     db = get_flask_db()
     rows = db.execute("""
@@ -7446,6 +7787,7 @@ def list_loans():
 
 
 @app.route("/loans/grant", methods=["POST"])
+@app.route("/race-control/loans/grant", methods=["POST"])
 def grant_loan():
     """A voluntary loan, granted from the ledger: the borrower is chosen
     in the form rather than named by the address."""
@@ -7459,6 +7801,7 @@ def grant_loan():
 
 
 @app.route("/loans/<int:lid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/loans/<int:lid>/edit", methods=["GET", "POST"])
 def edit_loan(lid):
     """Correct a loan's type or the date it was taken.
 
@@ -7494,6 +7837,7 @@ def edit_loan(lid):
 
 
 @app.route("/loans/<int:lid>/terminate", methods=["POST"])
+@app.route("/race-control/loans/<int:lid>/terminate", methods=["POST"])
 def terminate_loan(lid):
     """Repay a loan immediately: full amount (incl. interest) is deducted
     from the team's budget right away."""
@@ -7595,6 +7939,7 @@ def build_newsroom(db, pick_limit=8):
 
 
 @app.route("/channels")
+@app.route("/race-control/newsdesk/papers")
 def list_channels():
     """The mastheads, with how much each one is carrying."""
     db = get_flask_db()
@@ -7610,6 +7955,7 @@ def list_channels():
 
 
 @app.route("/channels/add", methods=["POST"])
+@app.route("/race-control/newsdesk/papers/add", methods=["POST"])
 def add_channel():
     name = request.form.get("name", "").strip()
     if not name:
@@ -7629,6 +7975,7 @@ def add_channel():
 
 
 @app.route("/channels/<int:chid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/newsdesk/papers/<int:chid>/edit", methods=["GET", "POST"])
 def edit_channel(chid):
     db = get_flask_db()
     if request.method == "POST":
@@ -7667,6 +8014,7 @@ def edit_channel(chid):
 
 
 @app.route("/channels/<int:chid>/delete", methods=["POST"])
+@app.route("/race-control/newsdesk/papers/<int:chid>/delete", methods=["POST"])
 def delete_channel(chid):
     # Stories outlive their masthead: unfile them rather than lose them.
     db = get_flask_db()
@@ -7678,6 +8026,7 @@ def delete_channel(chid):
 
 
 @app.route("/news")
+@app.route("/race-control/newsdesk")
 def list_news():
     db = get_flask_db()
     rows, latest_picks, champ_tabs, worldwide = build_newsroom(db)
@@ -7704,6 +8053,7 @@ def list_news():
 
 
 @app.route("/news/add", methods=["POST"])
+@app.route("/race-control/newsdesk/posts/add", methods=["POST"])
 def add_news():
     desc = request.form.get("description", "").strip()
     year_id = request.form.get("year_id", type=int)
@@ -7726,6 +8076,7 @@ def add_news():
 
 
 @app.route("/news/<int:nid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/newsdesk/posts/<int:nid>/edit", methods=["GET", "POST"])
 def edit_news(nid):
     db = get_flask_db()
     if request.method == "POST":
@@ -7772,11 +8123,13 @@ def edit_news(nid):
 
 
 @app.route("/news/<int:nid>/delete", methods=["POST"])
+@app.route("/race-control/newsdesk/posts/<int:nid>/delete", methods=["POST"])
 def delete_news(nid):
     return _safe_delete("news_log", "id", nid, "list_news")
 
 
 @app.route("/news/categories/add", methods=["POST"])
+@app.route("/race-control/newsdesk/kinds/add", methods=["POST"])
 def add_news_category():
     name = request.form.get("name", "").strip().lower()
     color = posted_colour("color") or "#9ba1b6"
@@ -7857,6 +8210,7 @@ def _remap_rule_values(rule_id, old, new):
 
 
 @app.route("/settings/rules/add", methods=["POST"])
+@app.route("/race-control/settings/rules/add", methods=["POST"])
 def add_season_rule():
     name = request.form.get("name", "").strip()
     options = parse_rule_options(request.form.get("options"))
@@ -7881,6 +8235,7 @@ def add_season_rule():
 
 
 @app.route("/rules/<int:rid>/edit", methods=["POST"])
+@app.route("/race-control/settings/rules/<int:rid>/edit", methods=["POST"])
 def edit_season_rule(rid):
     db = get_flask_db()
     rule = db.execute("SELECT * FROM season_rule WHERE id = ?", (rid,)).fetchone()
@@ -7925,6 +8280,7 @@ def edit_season_rule(rid):
 
 
 @app.route("/rules/<int:rid>/delete", methods=["POST"])
+@app.route("/race-control/settings/rules/<int:rid>/delete", methods=["POST"])
 def delete_season_rule(rid):
     """Remove a rule and every era's and season's setting for it. The bin's
     confirmation says how many that is; the system rules cannot go."""
@@ -7948,6 +8304,7 @@ def delete_season_rule(rid):
 
 
 @app.route("/settings/remove-test-data", methods=["POST"])
+@app.route("/race-control/settings/remove-test-data", methods=["POST"])
 def remove_test_data():
     """Delete every row the test fill created. Unrecoverable, so it needs the
     word REMOVE typed in."""
@@ -8001,6 +8358,7 @@ def remove_test_data():
 
 
 @app.route("/settings", methods=["GET", "POST"])
+@app.route("/race-control/settings", methods=["GET", "POST"])
 def settings():
     db = get_flask_db()
     if request.method == "POST":

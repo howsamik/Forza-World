@@ -402,10 +402,44 @@
    words, and the drivers and teams it names as links to their pages. On
    the page of one of them, `own` is that one, and its name is set bold
    rather than linked to the page it is on. #}
+{# Who arrived and who left since the season before (fw_data._comings):
+   on a season's Grid and in Race control's Driver market. #}
+{% macro comings(mv, series, n) -%}
+  <div class="s-moves" data-part="arrivals">
+    <h3 class="s-moves-h">{% if mv %}Since season {{ mv.before.n }}{% else %}Arrivals and departures{% endif %}</h3>
+    {% if mv %}
+    <div class="s-moves-cols">
+      <div><h4>Arrived</h4>
+        <ul>{% for e in mv.teams_in %}<li>{{ team(e, series.slug) }}<span class="dim">constructor</span></li>{% endfor %}
+          {% for x in mv.drivers_in %}<li>{{ plate(x.te, x.no) }}{{ who(x.driver, series.slug) }}<span class="dim">{{ x.te.name if x.te else '' }}</span></li>{% endfor %}
+          {% if not mv.teams_in and not mv.drivers_in %}<li class="dim">Nobody: the grid of season {{ mv.before.n }} came back whole</li>{% endif %}</ul></div>
+      <div><h4>Left</h4>
+        <ul>{% for e in mv.teams_out %}<li>{{ team(e, series.slug) }}<span class="dim">constructor</span></li>{% endfor %}
+          {% for x in mv.drivers_out %}<li>{{ plate(x.te, x.no) }}{{ who(x.driver, series.slug) }}<span class="dim">was at {{ x.te.name if x.te else 'no team' }}</span></li>{% endfor %}
+          {% if not mv.teams_out and not mv.drivers_out %}<li class="dim">Nobody left after season {{ mv.before.n }}</li>{% endif %}</ul></div>
+      <div><h4>Changed team</h4>
+        <ul>{% for x in mv.moved %}<li>{{ plate(x.te, x.no) }}{{ who(x.driver, series.slug) }}<span class="dim">{{ x.was.name if x.was else '' }} to {{ x.te.name if x.te else '' }}</span></li>
+          {% else %}<li class="dim">No driver changed team</li>{% endfor %}</ul></div>
+      <div><h4>Raced under a new name</h4>
+        <ul>{% for x in mv.renamed %}<li>{{ team(x.now, series.slug) }}<span class="dim">was {{ x.was.name }}</span></li>
+          {% else %}<li class="dim">No team changed its name</li>{% endfor %}</ul></div>
+    </div>
+    {% else %}
+    <p class="empty">Season {{ n }} is the first of {{ series.name }}: there is no season before it to compare with.</p>
+    {% endif %}
+  </div>
+{%- endmacro %}
+
+{# Where a name in a post leads: a driver, a constructor, a CEO or Technical
+   Director, a manufacturer (fw_data.MENTION_KINDS). #}
+{% macro mention_href(x) -%}
+{%- if x.k == 'driver' %}{{ url_for('fw.driver', did=x.id) }}{% elif x.k == 'team' %}{{ url_for('fw.constructor', fid=x.id) }}{% elif x.k == 'person' %}{{ url_for('fw.person', sid=x.id) }}{% else %}{{ url_for('fw.manufacturer', mid=x.id) }}{% endif -%}
+{%- endmacro %}
+
 {% macro post(p, own=None, cls='') -%}
 <li class="post{% if cls %} {{ cls }}{% endif %}" style="--p: {{ p.paper_colour }}">
   <p class="post-by">{{ pbadge(p.pap) }}<b>{% if p.pap %}<a href="{{ url_for('fw.paper', pslug=p.pap.slug) }}">{{ p.pap.name }}</a>{% else %}No paper{% endif %}</b>{% if p.year is not none %}<span>Year {{ p.year }}</span>{% endif %}{% if p.series %}<span>{{ sbadge(p.series) }}{% if p.season %}<a href="{{ url_for('fw.season', slug=p.series.slug, n=p.season.n) }}">Season {{ p.season.n }}</a>{% else %}{{ p.series.name }}{% endif %}</span>{% endif %}</p>
-  <p class="post-text">{% for x in p.parts %}{% if not x.k %}{{ x.t }}{% elif own and x.k == own[0] and x.id == own[1] %}<b class="mention-own">{{ x.t }}</b>{% else %}<a class="mention" href="{{ url_for('fw.driver', did=x.id) if x.k == 'driver' else url_for('fw.constructor', fid=x.id) }}">{{ x.t }}</a>{% endif %}{% endfor %}</p>
+  <p class="post-text">{% for x in p.parts %}{% if not x.k %}{{ x.t }}{% elif own and x.k == own[0] and x.id == own[1] %}<b class="mention-own">{{ x.t }}</b>{% else %}<a class="mention" href="{{ mention_href(x) }}">{{ x.t }}</a>{% endif %}{% endfor %}</p>
 </li>
 {%- endmacro %}
 

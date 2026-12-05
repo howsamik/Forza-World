@@ -2829,25 +2829,43 @@ def paper_by_slug(slug):
     return next((p for p in news_papers() if p["slug"] == slug), None) if slug else None
 
 
+# The kinds of name a post can hold, in the order they claim a name two of
+# them share: a driver, a constructor (any name it raced under), a CEO or a
+# Technical Director, a manufacturer.
+MENTION_KINDS = ("driver", "team", "person", "maker")
+
+
 def _mention_index():
     """({name in lower case: (kind, id, the name as stored)}, the pattern
-    that finds them): every driver's full name, and every name a constructor
-    raced under (its own, and each season entry's team and entry names),
-    each pointing at its lineage. Names of two letters or fewer are left
-    out: they are words more often than names."""
+    that finds them): every driver's full name, every name a constructor
+    raced under (its own, and each season entry's team and entry names,
+    each pointing at its lineage), every CEO's and Technical Director's full
+    name (3.0 stage 6), and every manufacturer's name (stage 6). Where two
+    share a name the first kind of MENTION_KINDS keeps it: a name both a
+    team and a manufacturer carry (Ferrari, Honda) links the team, Sam's
+    choice of 2026-12-05; a driver who became a CEO is linked as the driver.
+    Names of two letters or fewer are left out: they are words more often
+    than names. The import's "Unspecified" maker is not a name."""
     def build():
         names = {}
-        for d in sorted(drivers().values(), key=lambda d: d["id"]):
-            n = " ".join((d["full_name"] or "").split())
+
+        def add(kind, ident, n):
+            n = " ".join((n or "").split())
             if len(n) > 2:
-                names.setdefault(n.lower(), ("driver", d["id"], n))
+                names.setdefault(n.lower(), (kind, ident, n))
+
+        for d in sorted(drivers().values(), key=lambda d: d["id"]):
+            add("driver", d["id"], d["full_name"])
         teams = [(f["id"], f["original_name"]) for f in sorted(franchises().values(), key=lambda f: f["id"])]
         for te in sorted(entries().values(), key=lambda e: e["id"]):
             teams += [(te["franchise_id"], te["name"]), (te["franchise_id"], te["entry_name"])]
         for fid, n in teams:
-            n = " ".join((n or "").split())
-            if len(n) > 2:
-                names.setdefault(n.lower(), ("team", fid, n))
+            add("team", fid, n)
+        for p in sorted(_people().values(), key=lambda p: p["id"]):
+            add("person", p["id"], p["full_name"])
+        for k in sorted(_makers().values(), key=lambda k: k["id"]):
+            if (k["name"] or "").strip() != "Unspecified":
+                add("maker", k["id"], k["name"])
         if not names:
             return names, None
         # Longest first, so "Aston Martin RedBull Racing" is one name and not
@@ -2858,9 +2876,10 @@ def _mention_index():
 
 
 def _segments(text):
-    """([part], [(kind, id)]): a post's words cut where it names a driver or
-    a team, in full, as a whole word, in any case; and whom it names, in the
-    order they first appear. Nothing is stored for it (PLAN.md 4.10)."""
+    """([part], [(kind, id)]): a post's words cut where it names a driver, a
+    team, a CEO or Technical Director, or a manufacturer (MENTION_KINDS), in
+    full, as a whole word, in any case; and whom it names, in the order they
+    first appear. Nothing is stored for it (PLAN.md 4.10)."""
     names, pat = _mention_index()
     parts, found, at = [], [], 0
     for m in (pat.finditer(text) if pat else ()):
@@ -2888,7 +2907,7 @@ def _posts_all():
         papers = {p["id"]: p for p in news_papers()}
         out = []
         for r in db().execute("""
-                SELECT n.id, n.description, n.championship_id, n.season_id, n.channel_id,
+                SELECT n.id, n.description, n.championship_id, n.season_id, n.channel_id, n.is_lead,
                        y.year_number AS yn
                 FROM news_log n LEFT JOIN year y ON y.id = n.year_id
                 ORDER BY y.year_number IS NULL, y.year_number DESC, n.id DESC"""):
@@ -2900,7 +2919,7 @@ def _posts_all():
                         "pap": pap, "paper_id": pap["id"] if pap else None,
                         "paper": pap["name"] if pap else None,
                         "paper_colour": pap["colour"] if pap else NO_COLOUR,
-                        "yn": r["yn"], "year": shown_year(r["yn"]),
+                        "yn": r["yn"], "year": shown_year(r["yn"]), "pinned": bool(r["is_lead"]),
                         "series": hit[0] if hit else champs.get(r["championship_id"]),
                         "season": hit[1] if hit else None,
                         "headline": core.is_headline(text) if core else bool(text.strip())})
@@ -2967,11 +2986,15 @@ def most_named(posts, top=NEWS_TOP):
     label, n, href}], most first, then by name. A team goes by the name the
     posts give it most; each post counts once for each name in it."""
     count, said = collections.Counter(), {}
+    # The drivers and teams only: a post links its people and manufacturers
+    # too (stage 6), but the list stays as Sam approved it on stage 5.
+    counted = ("driver", "team")
     for p in posts:
         for key in p["names"]:
-            count[key] += 1
+            if key[0] in counted:
+                count[key] += 1
         for x in p["parts"]:
-            if x.get("k"):
+            if x.get("k") in counted:
                 said.setdefault((x["k"], x["id"]), collections.Counter())[x["n"]] += 1
     D = drivers()
     out = []
@@ -2992,17 +3015,23 @@ def most_named(posts, top=NEWS_TOP):
     return out[:top] if top else out
 
 
+def issue_lead(posts):
+    """The post an issue leads with: the one pinned on the Newsdesk (3.0
+    stage 6), else the newest that reads as a headline, else none."""
+    return next((p for p in posts if p["pinned"]), None) \
+        or next((p for p in posts if p["headline"]), None)
+
+
 def _issues(posts):
     """A paper's posts as issues, one a year, newest first: each with its
-    lead (the newest headline in it) and its count."""
+    lead (issue_lead) and its count."""
     out = []
     for p in posts:
         if not out or out[-1]["yn"] != p["yn"]:
             out.append({"yn": p["yn"], "year": p["year"], "posts": []})
         out[-1]["posts"].append(p)
     for i in out:
-        heads = [p for p in i["posts"] if p["headline"]]
-        i["lead"] = heads[0] if heads else None
+        i["lead"] = issue_lead(i["posts"])
         i["count"] = len(i["posts"])
     return out
 
@@ -3012,14 +3041,16 @@ def paper_cover(paper, series=None, more=0):
     masthead, the year, the lead headline. An issue is a paper's posts of
     one year, and its lead is the newest headline in it; a post that is not
     a headline (a bare number left by the import) never leads. With `more`,
-    the headlines after the lead (Home's newsstand)."""
+    the headlines after the lead (Home's newsstand). The issue is the year
+    of the newest headline; a post pinned on the Newsdesk leads it in place
+    of that headline (issue_lead)."""
     posts = [p for p in _in_series(_posts_all(), series) if p["paper_id"] == paper["id"]]
     heads = [p for p in posts if p["headline"]]
-    lead = heads[0] if heads else None
-    yn = lead["yn"] if lead else None
+    yn = heads[0]["yn"] if heads else None
+    lead = issue_lead([p for p in posts if p["yn"] == yn]) if heads else None
     return {"paper": paper, "lead": lead, "yn": yn, "year": lead["year"] if lead else None,
             "count": sum(1 for p in posts if p["yn"] == yn) if lead else 0,
-            "total": len(posts), "more": heads[1:1 + more]}
+            "total": len(posts), "more": [p for p in heads if p is not lead][:more]}
 
 
 def newsroom_view(series=None, paper=None, yn=None, name=None):
@@ -3778,3 +3809,189 @@ def hall_view(series=None):
             "most_wins": most_wins, "most_successful": most_successful,
             "champions": [{"series": w["series"], "roll": list(reversed(w["roll"]))} for w in wall],
             "crowns": sum(w["crowns"] for w in wall), "titles": sum(w["titles"] for w in wall)}
+
+
+# ---------------------------------------------------------------------------
+#  Race control (3.0, stage 6, PLAN.md 4.11)
+# ---------------------------------------------------------------------------
+# The two seats of a car and what a contract in each is called. A contract
+# with no seat is a reserve (app._contract_form_fields).
+SEATS = (("1", "Lead"), ("2", "Second"))
+SEAT_ROLE = {"1": "Lead", "2": "Second", "r": "Reserve"}
+DRIVER_STATES = (("active", "Active"), ("benched", "Benched"), ("retired", "Retired"))
+
+
+def market_season():
+    """(series, season) the Driver market opens on: the newest running
+    season of the first championship that has one, else the newest season
+    of the world, else (None, None)."""
+    for s in all_series():
+        running = [se for se in s["seasons"] if not se["done"]]
+        if running:
+            return s, running[-1]
+    best = None
+    for s in all_series():
+        for se in s["seasons"]:
+            key = (se["yn"] or 0, se["n"])
+            if best is None or key > best[0]:
+                best = (key, s, se)
+    return (best[1], best[2]) if best else (None, None)
+
+
+def _last_signed(se):
+    """{driver id: the season entry a driver was last signed to before this
+    season}: by year, then by season, in any championship."""
+    here = (se["yn"] or 0, se["n"], se["id"])
+    out = {}
+    for r in db().execute("""
+            SELECT c.driver_id, c.team_entry_id, s.id AS sid, s.season_number AS n,
+                   y.year_number AS yn
+            FROM contract c JOIN team_entry te ON te.id = c.team_entry_id
+            JOIN season s ON s.id = te.season_id LEFT JOIN year y ON y.id = s.year_id
+            WHERE s.id != ?""", (se["id"],)):
+        key = (r["yn"] or 0, r["n"], r["sid"])
+        if key < here and (r["driver_id"] not in out or key > out[r["driver_id"]][0]):
+            out[r["driver_id"]] = (key, r["team_entry_id"])
+    E, idx = entries(), season_index()
+    found = {}
+    for did, (_k, te_id) in out.items():
+        te = E.get(te_id)
+        hit = idx.get(te["season_id"]) if te else None
+        if te and hit:
+            found[did] = {"te": te, "series": hit[0], "n": hit[1]["n"]}
+    return found
+
+
+def market_view(series, n):
+    """The Driver market of one season (PLAN.md 4.11): every team as a card
+    in its livery with its seats (lead, second, reserves), the free agents
+    beside the board, every seat a driver can be signed or moved to, and
+    who arrived and who left since the season before (the season page's
+    own reading, _comings). None when the season does not exist."""
+    seasons = series["seasons"]
+    i = next((k for k, s in enumerate(seasons) if s["n"] == n), None)
+    if i is None:
+        return None
+    se = seasons[i]
+    sid = se["id"]
+    D, staff = drivers(), staff_by_entry()
+    teams = list(entries_by_season().get(sid, []))
+    # A finished season's teams stand in the order they finished; a running
+    # one's by name, as the season's Grid has them.
+    ranks = engine.constructor_ranks(sid)[0] if se["done"] and teams else {}
+    teams.sort(key=lambda e: (ranks.get(e["id"], 10 ** 6), e["name"].lower()))
+    by_te = {}
+    for r in db().execute("""
+            SELECT c.* FROM contract c JOIN team_entry te ON te.id = c.team_entry_id
+            WHERE te.season_id = ? ORDER BY c.priority_order IS NULL, c.priority_order, c.id""", (sid,)):
+        d = D.get(r["driver_id"]) or {}
+        by_te.setdefault(r["team_entry_id"], []).append({
+            "id": r["id"], "did": r["driver_id"], "name": d.get("full_name") or "?",
+            "nat": d.get("nationality"), "status": d.get("status") or "active",
+            "no": r["race_number"], "role": r["role"], "seat": r["priority_order"],
+            "salary": r["salary"], "years": r["duration_years"], "te_id": r["team_entry_id"]})
+    cards = []
+    for te in teams:
+        cs = by_te.get(te["id"], [])
+        seats = []
+        for key, label in SEATS:
+            c = next((c for c in cs if str(c["seat"]) == key), None)
+            seats.append({"key": key, "label": label, "c": c, "value": "%d:%s" % (te["id"], key)})
+        fr = franchises().get(te["franchise_id"]) or {}
+        cards.append({"te": te, "seats": seats, "reserves": [c for c in cs if c["seat"] is None],
+                      "reserve_value": "%d:r" % te["id"], "rank": ranks.get(te["id"]),
+                      "logo": _upload(te["logo"]) or _upload(fr.get("logo_image")),
+                      "country": fr.get("country"), "staff": staff.get(te["id"], [])})
+    signed = {c["did"] for cs in by_te.values() for c in cs}
+    last = _last_signed(se)
+    free = [{"id": d["id"], "name": d["full_name"], "nat": d["nationality"],
+             "no": d["preferred_number"], "status": d["status"] or "active",
+             "last": last.get(d["id"])}
+            for d in sorted(D.values(), key=lambda d: (d["full_name"] or "").lower())
+            if d["id"] not in signed]
+    known = [k for k, _l in DRIVER_STATES]
+    groups = [{"key": k, "label": label,
+               "rows": [f for f in free if f["status"] == k or (k == "active" and f["status"] not in known)]}
+              for k, label in DRIVER_STATES]
+    # Every place a driver can go: each seat, taken or not, and a reserve's
+    # place at each team.
+    targets = []
+    for card in cards:
+        name = card["te"]["name"]
+        for s in card["seats"]:
+            targets.append({"value": s["value"], "label": "%s, %s seat" % (name, s["label"].lower()),
+                            "taken": s["c"]["name"] if s["c"] else None})
+        targets.append({"value": card["reserve_value"], "label": "%s, a reserve" % name, "taken": None})
+    contracts = [c for cs in by_te.values() for c in cs]
+    return {"series": series, "se": se, "i": i, "cards": cards, "free": groups,
+            "free_n": len(free), "targets": targets, "contracts": len(contracts),
+            "seats": 2 * len(cards),
+            "open": sum(1 for c in cards for s in c["seats"] if not s["c"]),
+            "reserves": sum(len(c["reserves"]) for c in cards),
+            "moves": _comings(series, i),
+            "drivers": sorted(D.values(), key=lambda d: (d["full_name"] or "").lower()),
+            "money": bool(core and core.money_on())}
+
+
+def overview_view():
+    """Race control's Overview (PLAN.md 4.11): what needs you. The running
+    seasons, each with its next round to enter and what it has; the running
+    seasons with no calendar; the data checks that are open (Data health's
+    own, app.health_checks)."""
+    running = []
+    for s in all_series():
+        for se in s["seasons"]:
+            if se["done"]:
+                continue
+            races = season_races(se["id"])
+            done = {r["race_id"] for r in db().execute(
+                "SELECT DISTINCT rr.race_id FROM race_result rr JOIN race r ON r.id = rr.race_id "
+                "WHERE r.season_id = ?", (se["id"],))}
+            live = [r for r in races if not r["cancelled"]]
+            nxt = next((r for r in live if r["id"] not in done), None)
+            teams = entries_by_season().get(se["id"], [])
+            seats = lineups()[0]
+            running.append({"series": s, "se": se, "next": nxt, "rounds": len(live),
+                            "run": sum(1 for r in live if r["id"] in done),
+                            "teams": len(teams),
+                            "signed": sum(len(seats.get(t["id"], [])) for t in teams)})
+    checks = []
+    for title, _icon, _blurb, rows in (core.health_checks() if core else []):
+        for label, n, total, href, _note in rows:
+            if n:
+                checks.append({"group": title, "label": label, "n": n, "total": total, "href": href,
+                               "contradiction": title == "Contradictions"})
+    return {"running": running, "no_calendar": [r for r in running if not r["rounds"]],
+            "checks": checks, "contradictions": sum(c["n"] for c in checks if c["contradiction"])}
+
+
+def record_counts():
+    """How many of each kind the record holds, for The record's index."""
+    q = lambda t: db().execute("SELECT COUNT(*) FROM %s" % t).fetchone()[0]
+    return {t: q(t) for t in ("driver", "staff", "franchise", "team_entry", "manufacturer",
+                              "circuit", "championship", "era", "season", "race")}
+
+
+def newsdesk_view(paper=None):
+    """The Newsdesk (PLAN.md 4.11): every post, newest year first, each
+    marked where it leads its issue (pinned, or as the newest headline);
+    the papers with their latest cover and how many posts each carries.
+    `paper` narrows the posts to one paper; "none" to posts filed under
+    none."""
+    posts = _posts_all()
+    leads = {}
+    for p in news_papers():
+        mine = [x for x in posts if x["paper_id"] == p["id"]]
+        for i in _issues(mine):
+            if i["lead"]:
+                leads[i["lead"]["id"]] = i
+    papers = [dict(cover=paper_cover(p), posts=sum(1 for x in posts if x["paper_id"] == p["id"]), **p)
+              for p in news_papers()]
+    shown = posts
+    if paper == "none":
+        shown = [x for x in posts if x["paper_id"] is None]
+    elif paper:
+        shown = [x for x in posts if x["pap"] and x["pap"]["slug"] == paper]
+    return {"posts": shown, "total": len(posts), "papers": papers, "leads": leads,
+            "unfiled": sum(1 for x in posts if x["paper_id"] is None),
+            "pinned": sum(1 for x in posts if x["pinned"])}

@@ -239,30 +239,7 @@
   <p class="empty">No team is entered in season {{ se.n }} yet.</p>
   {% endif %}
 
-  {% set mv = v.moves %}
-  <div class="s-moves" data-part="arrivals">
-    <h3 class="s-moves-h">{% if mv %}Since season {{ mv.before.n }}{% else %}Arrivals and departures{% endif %}</h3>
-    {% if mv %}
-    <div class="s-moves-cols">
-      <div><h4>Arrived</h4>
-        <ul>{% for e in mv.teams_in %}<li>{{ m.team(e, series.slug) }}<span class="dim">constructor</span></li>{% endfor %}
-          {% for x in mv.drivers_in %}<li>{{ m.plate(x.te, x.no) }}{{ m.who(x.driver, series.slug) }}<span class="dim">{{ x.te.name if x.te else '' }}</span></li>{% endfor %}
-          {% if not mv.teams_in and not mv.drivers_in %}<li class="dim">Nobody: the grid of season {{ mv.before.n }} came back whole</li>{% endif %}</ul></div>
-      <div><h4>Left</h4>
-        <ul>{% for e in mv.teams_out %}<li>{{ m.team(e, series.slug) }}<span class="dim">constructor</span></li>{% endfor %}
-          {% for x in mv.drivers_out %}<li>{{ m.plate(x.te, x.no) }}{{ m.who(x.driver, series.slug) }}<span class="dim">was at {{ x.te.name if x.te else 'no team' }}</span></li>{% endfor %}
-          {% if not mv.teams_out and not mv.drivers_out %}<li class="dim">Nobody left after season {{ mv.before.n }}</li>{% endif %}</ul></div>
-      <div><h4>Changed team</h4>
-        <ul>{% for x in mv.moved %}<li>{{ m.plate(x.te, x.no) }}{{ m.who(x.driver, series.slug) }}<span class="dim">{{ x.was.name if x.was else '' }} to {{ x.te.name if x.te else '' }}</span></li>
-          {% else %}<li class="dim">No driver changed team</li>{% endfor %}</ul></div>
-      <div><h4>Raced under a new name</h4>
-        <ul>{% for x in mv.renamed %}<li>{{ m.team(x.now, series.slug) }}<span class="dim">was {{ x.was.name }}</span></li>
-          {% else %}<li class="dim">No team changed its name</li>{% endfor %}</ul></div>
-    </div>
-    {% else %}
-    <p class="empty">Season {{ se.n }} is the first of {{ series.name }}: there is no season before it to compare with.</p>
-    {% endif %}
-  </div>
+  {{ m.comings(v.moves, series, se.n) }}
 </section>
 
 <div class="cols even">

@@ -83,6 +83,6 @@
 
 <section class="panel" aria-labelledby="h-news" data-part="news">
   <div class="panel-head"><h2 id="h-news">In the news</h2><span class="dim">{{ m.plural(v.news|length, 'post') }} naming {{ p.full_name }}, newest first</span></div>
-  {{ m.news(v.news, p.full_name) }}
+  {{ m.news(v.news, p.full_name, own=('person', p.id)) }}
 </section>
 {% endblock %}
