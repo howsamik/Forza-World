@@ -50,3 +50,11 @@ rule added to a database after its catalogue was seeded is inserted on the
 next start at `SORT_AT[key]` (15, beside the fastest-lap point), not at its
 index, which would collide with an older rule's place.
 
+
+**How many cars a team races in one round is the system rule `cars_per_team`**
+(3.0 stage 7, Sam's answer of 2026-12-05). A number; blank means 2, which is
+what every season had. Set on an era's preset or as a season's departure.
+`engine.cars_per_team(season_id)` reads it. The results screen says it and
+refuses a round where a team has more drivers with a result than it allows
+(`docs/forza-world-2.md`, stage 7). Seeded at `SORT_AT` 155, after the rules
+of the race.

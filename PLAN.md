@@ -311,7 +311,7 @@ From your answers on stage 6. Built in stage 7.
 None of these blocks stage 1.
 
 - The colours of championships after Endurance: yours to name when they exist.
-- **Licence points after a league move**: answered by Sam on 2026-12-05. The move will ask whether to recount every season or to start from the running one (section 4.13, stage 7). Until then it works as 1.6 had it (`docs/licence.md`).
+- **Licence points after a league move**: answered by Sam on 2026-12-05; built in stage 7. The move asks whether to recount every season or to keep each finished season's class (`docs/licence.md`).
 - **Longest-name matching** in the Newsroom and "In the news" (stage 5): Sam asked for it explained on 2026-12-05; kept as built until he answers.
 - Whether dragging a list into a custom order comes back.
 - Whether a season entry needs a page of its own again.

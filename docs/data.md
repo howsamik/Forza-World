@@ -135,3 +135,16 @@ An appointment's role may legitimately differ from the person's listed
 role — an engineer made team principal. The staff profile now says
 "also served as", rather than leaving two contradictory labels on one
 screen. It is not a validation error.
+
+## Replacing a driver entered by mistake (3.0 stage 7)
+
+When a season's results name the wrong driver, Race control's "Replace a
+driver" moves them to the right one for the whole season or for chosen rounds
+(`docs/forza-world-2.md`, stage 7). It follows plan, preview, apply, record,
+undo: the preview runs the real change in a savepoint; apply snapshots the
+database first and records in `driver_replacement` every row it changed with
+its value before; Undo restores each value still as the replacement left it.
+It is the one correction of the record the app makes in bulk, and it changes
+only what the preview listed: results, the contract, a lap record set in those
+rounds, the season's recorded figures (whole season only) and the posts left
+ticked.

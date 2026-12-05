@@ -422,13 +422,16 @@ season before; every seat as one table for bulk work; Loans as a tab.
 A driver who has raced for a team that season is not released from it or
 moved off it, since the results screen lists a team's drivers by contract.
 
-**Planned for stage 7** (`PLAN.md` 4.13, agreed 2026-12-05) — **Missing**: a
-contract's first and last round (mid-season changes); a "cars per team" rule,
-2 when not set; replacing a driver entered by mistake, for a season or chosen
-rounds, posts included, with preview and undo; a CEO or Technical Director
-linked to the driver they are, with "Posts held" on the driver page; a
-league move that asks whether to recount past seasons; the Newsdesk one
-year at a time.
+**Contracts and corrections** (`PLAN.md` 4.13) — **Built** 3.0 (stage 7): a
+contract's first and last round, shown on the market, the contract form, the
+Grid and the driver page, with a release after a round and a signing from
+one; a "cars per team" rule, 2 when not set, that the results screen keeps;
+replacing a driver entered by mistake, for a season or chosen rounds, posts
+included, with preview and undo (`/race-control/replace/<entry>`); a CEO or
+Technical Director linked to the driver they are, confirmed pair by pair
+(`/race-control/identities`), with "Posts held" on the driver page; a league
+move that asks whether to recount past seasons or keep their class; the
+Newsdesk one year at a time, with All years beside.
 
 ---
 

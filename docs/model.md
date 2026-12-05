@@ -92,7 +92,9 @@ and is not in this one can be entered, and only its own drivers signed. What
 as do its team entry and livery, while the **car and engine are named afresh**
 and are asked for. A changed name drops the carried `entry_name`, because a
 new name starts a new team entry. A contract is carried as the same deal.
-A season's own logo is never copied: two rows sharing one file means deleting
+A contract that ended in mid-season (a `last_round`) is not carried: the
+seat went on with whoever came after. A carried contract covers the whole
+new season. A season's own logo is never copied: two rows sharing one file means deleting
 one row's logo deletes the other's. It is one transaction - all of it or
 none - and a refusal re-renders with what was typed. The single registration
 form carries the same budget and strikes, but only from an EARLIER season of
@@ -174,3 +176,20 @@ whichever it is, and only two populated tables need a human.
 plus the counting terms (crown, super win, WDC/WCC, SLP). It is reachable
 from the book icon in the bar. When a term is ambiguous in the UI, link
 there rather than inventing a new synonym.
+
+## A contract's rounds (3.0 stage 7)
+
+A contract is one driver in one seat of one season entry, and since stage 7
+it may cover only some rounds: `contract.first_round` and `last_round`, either
+empty for an open end. Every contract from before has both empty and covers
+its season. Two contracts may share a seat in rounds that do not overlap
+(Ada until round 4, Cy from round 5), so the database no longer holds one
+driver to a seat: the `UNIQUE (team_entry_id, priority_order)` went in a
+one-time rebuild in `_migrate()`, and the rule is the app's, round by round
+(`_seat_clash`, `_team_clash` in `app.py`). A contract never loses a round its
+driver raced: the release after a round, the contract's form and a
+replacement all refuse it. The results screen lists, in each round, the
+contracts that cover it (`round_contracts`).
+
+`staff.driver_id` is the driver a CEO or Technical Director is: set only when
+confirmed, on `/race-control/identities` or the person's form.

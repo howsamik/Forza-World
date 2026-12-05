@@ -594,7 +594,9 @@ Each can be reversed; the pull request asks Sam about them.
   market says why and offers a reserve seat of the same team; the table
   offers no Empty for that seat and saves nothing if one is forced; the
   contract's own form will not delete it either. A finished season can be
-  changed in the market; it says so.
+  changed in the market; it says so. *Stage 7 replaced the refusal: such a
+  driver is released after a round, and signed to another team from the
+  next (below).*
 - **The Newsdesk** (`/race-control/newsdesk`, `fw_ws_news.html`,
   `fw_data.newsdesk_view`) is 2.0's stories and papers lists on one page.
   Write a post: paper, text, year (chosen, never set for you), championship,
@@ -686,6 +688,101 @@ Each can be reversed; the pull request asks Sam about them.
   "Sign a driver" handler (`add_contract`) has no page now: the market signs
   through `market_sign`, and both call `sign_contract`, so the warnings about
   a number or a seat count are the same.
+
+## Contracts and corrections (3.0, stage 7)
+
+`PLAN.md` section 4.13, built on 2026-12-05 from Sam's answers on stage 6.
+
+- **A contract names its rounds** (`contract.first_round`, `last_round`;
+  empty is an open end, so every contract of before covers its whole
+  season). `rounds_words()` says it everywhere the same way: "until round 6",
+  "from round 7", "rounds 3 to 5". Two contracts may share a seat in rounds
+  that do not overlap, so the table lost its `UNIQUE (team_entry_id,
+  priority_order)`: `_migrate()` rebuilds it once, column by column, and the
+  rule is the app's (`_seat_clash`, and `_team_clash` for one driver signed
+  twice to one team in overlapping rounds). Every route that signs, moves or
+  edits asks them.
+- **The market** shows the rounds on a held seat and the open part of a seat
+  as a seat of its own ("Open from round 7"). A driver who has raced is
+  released *after a round* (`market_release` with `after`): the contract keeps
+  every raced round, and the seat opens from the next. "Release" without a
+  round still deletes a contract with no race in it. A free agent is anyone
+  with no contract running to the season's end, "Free from round N". A
+  driver who has raced for a team is not moved to another; the market says
+  to sign them to it from the next round. A reserve is signed from a chosen
+  round. The contract's own form has a Rounds panel; it refuses a last round
+  before a raced one, and a first round after the last. The season's Grid
+  and the driver's contracts say the rounds. Carrying the grid leaves out a
+  contract that ended in mid-season ("left the team after round N").
+- **Cars per team** is the system rule `cars_per_team` (`docs/rules.md`):
+  blank means 2, set on an era or a season. The results screen lists, for
+  each round, the contracts that cover it and any contract that already
+  holds a result in it (`round_contracts`); it says "N cars per team" and
+  warns before posting (`results.js`); the save refuses the whole round when
+  a team has more drivers with a result than the rule allows, and names them.
+- **Replace a driver** (`/race-control/replace/<team entry>`,
+  `fw_ws_replace.html`), reached from each held seat on the market ("Entered
+  by mistake? Replace"). Choose the wrong driver and the right one, the whole
+  season or chosen rounds. The preview (`replacement_plan`) lists the
+  results with their points, penalties and fastest laps; the contract,
+  moved whole or split (the wrong driver keeps the other rounds); a
+  circuit's lap record set in those rounds; the season's recorded figures
+  (whole season only); and every post of the season naming the wrong
+  driver, its text before and after, each one ticked and any left out. What
+  it does to the table, the title and both licences is the real routine run
+  in a savepoint and taken back (`_replacement_effect`). A clash (the right
+  driver already at the team, or with a result in one of those rounds, or a
+  recorded figure of their own for the season) blocks it. Apply takes a
+  snapshot, writes (`_replace_core`), recounts every total, and records
+  what it changed in `driver_replacement`; Undo puts back each value still as
+  it was left, and lists any it could not. The contract's number becomes the
+  right driver's own number when they have one.
+- **A driver's posts held**: `staff.driver_id` links a CEO or Technical
+  Director to the driver they are. `/race-control/identities`
+  (`fw_ws_identities.html`) lists each name a driver shares with a person,
+  with what the driver's page gains, and links a pair only when "Link them"
+  is pressed; linked pairs can be unlinked. Six pairs today. The person's
+  form has the same choice. The driver's page has "Posts held", the strip
+  and the list of the person's page, on every driver (empty, it says why);
+  the person's page says "As a driver" with the link.
+- **A league move asks** (`docs/licence.md`): a drag on Championships or the
+  championship's form that changes the licence class saves nothing until
+  answered: recount every season at the new class, or keep the class each
+  finished season was raced under (`season.slp_class`) and use the new one
+  from the running season on (the next when none runs). Each answer says how
+  many drivers' licence totals change, from the real recount in a savepoint
+  (`licence_move`). The drag shows the question in a dialog; the form shows
+  it under the league when the league or the class of its own is changed.
+  The licences are recounted at once after the save.
+- **The Newsdesk by year**: the posts show one year at a time, the newest
+  first, the years as a bar under the paper filter with "All years" at its
+  end (`newsdesk_view(paper, year)`, `?year=`). Sam picks between this and
+  the whole page from the screenshots.
+- **`TestContractsAndCorrections`** names the parts: on the market
+  release-after and rounds, the contract form's rounds, the results screen's
+  cars, the replace page's head, choose, preview, results, contract, laps,
+  figures, totals, posts, apply, made; the identities page's head, pairs,
+  linked; the driver's posts-held and posts-strip; the person's driver; the
+  league-move question on the form and on Championships; the Newsdesk's
+  year-bar and all-years. Each refusal is tested refusing.
+
+### Rulings made while building stage 7
+
+Each can be reversed; the pull request asks Sam about them.
+
+- A league move asks only when the class changes. Formula X and Formula S
+  both name their class on their form (X and S2), so dragging either asks
+  nothing and changes no licence total; clearing the class on the form asks.
+- The Newsdesk opens on its newest year, with "All years" one press away.
+  The search box finds within the year shown.
+- A replacement gives the moved contract the right driver's own number when
+  they have one.
+- A driver with a result in a round counts towards the cars of their team in
+  it; a reserve listed but not entered does not.
+- A driver who has raced for a team is moved to another only by signing them
+  there from the next round, so the rounds they raced stay with the first.
+- "Posts held" and "As a driver" show on every driver and person page,
+  empty when there is no link, as the house rule on structure asks.
 
 ## The Workshop: forms
 
