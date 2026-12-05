@@ -6326,15 +6326,15 @@ class TestTheHallOfFame(SeasonEntryWorld):
         html = self._html("/hall-of-fame?series=formula-x")
         laps = self._plaque(html, "driver-fastest-laps")
         self.assertIn("Nobody yet: no fastest laps on record.", laps)
-        self.assertIn('<p class="rec-cover">Not counted yet: none of the 2 seasons shown records '
-                      'its fastest laps.</p>', laps)
-        self.assertIn("none of the 2 finished seasons shown records its fastest laps, and a super "
-                      "win needs one.", self._plaque(html, "driver-season-super-wins"))
+        self.assertIn('<p class="rec-cover">Not counted in full yet: none of the 2 seasons shown '
+                      'records every fastest lap.</p>', laps)
+        self.assertIn("Not counted yet: none of the 2 finished seasons shown records every fastest "
+                      "lap, and a super win needs one.", self._plaque(html, "driver-season-super-wins"))
         self.assertNotIn("rec-cover", self._plaque(html, "driver-wins"), "only the lap records")
         self.assertEqual(self._recs()["driver-super-wins"]["rows"], [],
                          "no lap, no super win: not a count of nought")
         table = self._html("/hall-of-fame/constructor-super-wins?series=formula-x")
-        self.assertIn("Not counted yet: none of the 2 seasons shown", table)
+        self.assertIn("Not counted in full yet: none of the 2 seasons shown", table)
         self.assertIn("Nobody yet: no super wins on record in Formula X.", table)
 
     def test_they_fill_in_as_the_laps_are_entered(self):
@@ -6346,7 +6346,8 @@ class TestTheHallOfFame(SeasonEntryWorld):
                           for r in recs["driver-fastest-laps"]["rows"]], [("Ada", 1, 1)],
                          "Ada raced season 2 too, whose lap is not on record")
         self.assertEqual(recs["driver-fastest-laps"]["cover"],
-                         "Counted in 1 of 2 seasons. The other one does not record its fastest laps yet.")
+                         "Counted in full in 1 of 2 seasons. The other one does not record every "
+                         "fastest lap yet.")
         self.assertEqual([(r["driver"]["full_name"], r["value"]) for r in recs["driver-super-wins"]["rows"]],
                          [("Ada", 1)])
         self.assertEqual([(r["name"], r["value"]) for r in recs["constructor-super-wins"]["rows"]],
@@ -6369,7 +6370,7 @@ class TestTheHallOfFame(SeasonEntryWorld):
             if "fastest-laps" in key:
                 self.assertEqual(recs[key]["cover"], "", "every season's laps counted: %s" % key)
             else:
-                self.assertIn("Counted in 1 of 2", recs[key]["cover"],
+                self.assertIn("in 1 of 2", recs[key]["cover"],
                               "a season total does not say which round: %s" % key)
         self.assertEqual([(r["driver"]["full_name"], r["value"], r["unsure"])
                           for r in recs["driver-fastest-laps"]["rows"]], [("Ada", 1, 0), ("Bo", 1, 0)])
@@ -6388,6 +6389,44 @@ class TestTheHallOfFame(SeasonEntryWorld):
         self.assertEqual([(r["driver"]["full_name"], r["value"]) for r in recs["driver-super-wins"]["rows"]],
                          [("Ada", 1)], "Ada won season 2 without the lap")
 
+    def test_a_season_that_records_some_of_its_laps_counts_them_in_a_career(self):
+        # Sam's Formula S lists leave rounds out, to be ticked later.
+        self._crown()
+        self.db.execute("INSERT INTO race (id, season_id, circuit_id, round_number) VALUES (5, 2, 1, 2)")
+        for did, pos in ((2, 1), (1, 2)):
+            self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                            "finish_position, status) VALUES (5, ?, 2, ?, 'classified')", (did, pos))
+        self.db.commit()
+        self._lap(5, 2)                            # Bo wins round 2 with the lap; round 1 has none
+        recs = self._recs()
+        self.assertEqual([(r["driver"]["full_name"], r["value"], r["unsure"])
+                          for r in recs["driver-fastest-laps"]["rows"]], [("Bo", 1, 1)],
+                         "the lap counts, marked as not the whole of season 2")
+        self.assertEqual(recs["driver-fastest-laps"]["cover"],
+                         "Not counted in full yet: none of the 2 seasons shown records every fastest lap.")
+        self.assertEqual(recs["driver-season-fastest-laps"]["rows"], [], "season 2 is not whole")
+        self.assertEqual([(r["driver"]["full_name"], r["value"], r["unsure"])
+                          for r in recs["driver-super-wins"]["rows"]], [("Bo", 1, 1)],
+                         "a career counts the super win the lap makes, marked")
+        self.assertEqual(recs["driver-super-wins"]["cover"],
+                         "Not counted in full yet: none of the 2 seasons shown records every fastest "
+                         "lap, and a super win needs one.")
+        self.assertEqual(recs["driver-season-super-wins"]["rows"], [], "season 2 is not whole")
+        self._lap(1, 1)                            # season 1 whole
+        recs = self._recs()
+        self.assertEqual(recs["driver-fastest-laps"]["cover"],
+                         "Counted in full in 1 of 2 seasons. The other one does not record every "
+                         "fastest lap yet.")
+        self.assertEqual(recs["driver-season-fastest-laps"]["cover"],
+                         "Counted in 1 of 2 finished seasons. The other one does not record every "
+                         "fastest lap yet.")
+        self._lap(2, 1)                            # Ada's lap in round 1: season 2 whole
+        recs = self._recs()
+        for key in self.LAPS:
+            self.assertEqual(recs[key]["cover"], "", "every season counted: %s" % key)
+        self.assertEqual([(r["driver"]["full_name"], r["value"]) for r in recs["driver-super-wins"]["rows"]],
+                         [("Ada", 2), ("Bo", 1)])
+
     def test_the_roster_counts_a_career_s_super_wins_and_not_a_season_s(self):
         self._crown()
         self._lap(1, 1)
@@ -6401,8 +6440,8 @@ class TestTheHallOfFame(SeasonEntryWorld):
                          [("Ada", 3)], "the roster's figure, not the round counted again")
         self.assertEqual(recs["driver-super-wins"]["cover"], "", "the roster covers both seasons")
         self.assertEqual(recs["constructor-super-wins"]["cover"],
-                         "Counted in 1 of 2 seasons. The other one does not record its fastest laps "
-                         "yet, and a super win needs one.", "a constructor has no roster")
+                         "Counted in full in 1 of 2 seasons. The other one does not record every "
+                         "fastest lap yet, and a super win needs one.", "a constructor has no roster")
         self.assertEqual([(r["season"]["n"], r["value"]) for r in recs["driver-season-super-wins"]["rows"]],
                          [(1, 1)], "season 1 by its round")
 

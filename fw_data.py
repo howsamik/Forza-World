@@ -3366,18 +3366,23 @@ def _season_holder(te):
 def _hall_cover(what, known, of, finished):
     """What a record of fastest laps or super wins covers, in words, or ''
     when it covers every season shown. Sam has the laps of the others and
-    will enter them (2026-12-05): the record fills in as he does."""
+    will enter them (2026-12-05): the record fills in as he does. A career
+    counts the laps, and the super wins they make, of a season that records
+    only some of them, so it says "in full"; a single-season record leaves
+    such a season out."""
     if not of or known >= of:
         return ""
     word = "finished season" if finished else "season"
     why = ", and a super win needs one" if what == "super" else ""
+    full = "" if finished else " in full"
     if of == 1:
-        return "Not counted yet: the %s shown does not record its fastest laps%s." % (word, why)
+        return "Not counted%s yet: the %s shown does not record every fastest lap%s." % (full, word, why)
     if not known:
-        return "Not counted yet: none of the %d %ss shown records its fastest laps%s." % (of, word, why)
-    rest = ("The other one does not record its fastest laps yet" if of - known == 1 else
-            "The other %d do not record their fastest laps yet" % (of - known))
-    return "Counted in %d of %d %ss. %s%s." % (known, of, word, rest, why)
+        return ("Not counted%s yet: none of the %d %ss shown records every fastest lap%s."
+                % (full, of, word, why))
+    rest = ("The other one does not record every fastest lap yet" if of - known == 1 else
+            "The other %d do not record every fastest lap yet" % (of - known))
+    return "Counted%s in %d of %d %ss. %s%s." % (full, known, of, word, rest, why)
 
 
 def hall_records(series=None):

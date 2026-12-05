@@ -381,7 +381,11 @@ Sam agreed to all five on 2026-12-05.
   covers the season. Each of the six records counts the seasons shown that
   qualify and says so at the foot of its plaque and on its full table
   ("Counted in 18 of 30 seasons...", `_hall_cover`); a season that does not
-  is left out of a single-season record, never counted as nought. On the
+  is left out of a single-season record, never counted as nought. A season
+  that records only some of its laps (Sam's Formula S lists, with rounds
+  missing that he will tick later) counts those laps, and the super wins
+  they make, in a career, so the career records say "Counted in full in...";
+  a single-season record leaves it out until every round has its lap. On the
   full table a career figure that leaves out a season of its holder's has
   the `?` mark (`fw_m.lapsure`). As laps are entered, the seasons count and
   the notes go. The per-season figures are `championship_view`'s own count,
