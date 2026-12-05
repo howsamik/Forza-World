@@ -60,6 +60,8 @@ Built in this repository by the plan in `PLAN.md`, one pull request a stage.
 | 4 | The Hall of fame: the dark room, the wall of champions, twenty-six records as plaques in four groups with their full tables, the champions and leaders tables | Pull request open, waiting for Sam |
 | 5 | The Newsroom: one feed of every post, the papers as accounts, each paper's cover in its own style, the names most mentioned, filters, a page for each paper, the post on driver, constructor and season pages | Pull request open, waiting for Sam |
 | 6 | Race control: every Workshop page under `/race-control`; the Overview; the Driver market in place of the contracts list; the Newsdesk with the lead pin and the papers' covers; Settings with a jump list; the desk's staff check; posts linking people and manufacturers | Pull request open, waiting for Sam |
+| 7 | Contracts and corrections (`PLAN.md` 4.13, added 2026-12-05): a contract's rounds, cars per team, replacing a wrong driver, a driver's posts held, a league move that asks, the Newsdesk by year | Agreed; starts after stage 6, on Sam's word |
+| 8 | Finish: what is left of 2.0's pages removed, the documents, every check on a copy of the real database | Not started |
 
 ## 5. Ideas kept for later
 

@@ -1,6 +1,6 @@
 # Forza World 3.0: the plan
 
-For Sam. Written on 2026-12-04 by Claude in chat, from your brief of 2 December and your answers of 4 December. **Nothing in this plan is built yet.** It describes every page and the order of building, so that you can strike or change a line before it costs anything.
+For Sam. Written on 2026-12-04 by Claude in chat, from your brief of 2 December and your answers of 4 December. **Nothing in this plan is built yet.** Section 4.13 and stage 7 were added on 2026-12-05, from your answers on stage 6. It describes every page and the order of building, so that you can strike or change a line before it costs anything.
 
 **How to read it.** Sections 1 to 3 are what is agreed. Section 4 is every page: what it shows, which version each part comes from, and what is left out. A line under *Left out* is a proposal, and it is the place to say no. Section 8 is the order of building, with a stop after every stage.
 
@@ -212,6 +212,21 @@ The names in a post are found by matching its text against every driver and ever
 
 Compare (two drivers or two constructors side by side, opened from a page or from Paddock), the Glossary (linked from the foot of every page), and the page that says an address is wrong. **From** 2.0.
 
+### 4.13 Contracts, corrections and identity (added 2026-12-05)
+
+From your answers on stage 6. Built in stage 7.
+
+| Part | Does | Stores |
+|---|---|---|
+| A contract's rounds | A contract can name its first and last round; left empty it covers the whole season, so every contract of today stays as it is. The market shows "from round 7" or "until round 6" on a seat. A driver joining in mid-season is signed from a round, and a driver who has raced is released after a round, in place of the refusal built in stage 6. In each round the results screen lists only the contracts that cover it. The season's Grid and the driver's page show the rounds. | A contract's first and last round |
+| Cars per team | A rule in the catalogue: how many drivers of one team race in one round, 2 when not set. Set in a championship's rules and changed for one season like every rule. The results screen refuses a round where a team has more, and says why. | Nothing new: a rule value |
+| Replace a driver | For a driver entered by mistake: on the team's season choose the wrong driver and the right one, for the whole season or for chosen rounds. The preview lists every row that changes: the results with their points, penalties and fastest laps; the contract (moved for the whole season, split for chosen rounds); a circuit's lap record set in those rounds; the season's recorded figures (whole season only); and the posts of that season that name the wrong driver, each with its text before and after, any of which can be left out. Apply, recorded, undone exactly. Totals, titles and licence points are recounted from the results. | A record of each replacement, for its undo |
+| A driver's posts held | A CEO or Technical Director can be linked to the driver they are. Six names are both today; you confirm each pair from a preview, and the app links none on its own. The driver page gains "Posts held", as a strip and a list as on the person's page, and becomes the identity page: everywhere they raced and every post they held. The person's page links to the driver. | The driver a person is |
+| A league move asks | Moving a championship to another league, by dragging on Championships or on its form, asks before it saves: recount every season at the new league's licence class, or keep the class each finished season was raced under and use the new one from the running season on (from the next season when none is running). Either way the championship is listed in its new league only. | The licence class kept on each season raced before the move, when that choice is taken |
+| The Newsdesk by year | The Newsdesk's posts one year at a time, the years as a bar, newest first, if it reads well; if not, it stays one page. You see both in the stage's screenshots. The market's table stays one page. | Nothing |
+
+**Left out** Merging two records of one driver (a driver entered twice under two names): not asked for.
+
 ## 5. Built once, used everywhere
 
 - **The list** of section 4.6, for all six kinds.
@@ -272,7 +287,8 @@ Compare (two drivers or two constructors side by side, opened from a page or fro
 | 4. Hall of fame | The hall | Whether it feels like one |
 | 5. Newsroom | The feed, the papers, the covers, and the news on the pages of drivers, teams and seasons | Whether it feels like a newsroom |
 | 6. Race control | Overview, Driver market, Newsdesk, Settings tidied, the rest moved into the new frame | The market against the old contracts list |
-| 7. Finish | What is left of 2.0's pages removed, the documents, every check on a copy of the real database | The whole |
+| 7. Contracts and corrections | Section 4.13: a contract's rounds, cars per team, replacing a driver, a driver's posts held, the league-move question, the Newsdesk by year | A mid-season change on the market, a replacement previewed and undone, a driver who was also a CEO |
+| 8. Finish | What is left of 2.0's pages removed, the documents, every check on a copy of the real database | The whole |
 
 ## 9. How every stage is run
 
@@ -286,7 +302,7 @@ Compare (two drivers or two constructors side by side, opened from a page or fro
 ## 10. Under the hood
 
 - **The base is 2.0's code:** the scoring, the handlers behind every form, the forms themselves and their 558 tests. The logic of the 1.6 pages you want back (the home widgets, the leagues, the timeline's season overview, the championship tables) is restored from the project's history, not written again.
-- **The record does not change.** The database already has a place for almost every picture: a championship's car and logo, a constructor's and a season entry's logo, a circuit's map, a paper's artwork. Two small places may be added: a logo for a manufacturer, and a mark on the post a paper leads with.
+- **The record does not change.** The database already has a place for almost every picture: a championship's car and logo, a constructor's and a season entry's logo, a circuit's map, a paper's artwork. Two small places may be added: a logo for a manufacturer, and a mark on the post a paper leads with. Stage 7 adds four (section 4.13): a contract's first and last round, the driver a person is, the licence class a season was raced under, and a record of each driver replacement so it can be undone.
 - **Three apps side by side:** 1.6 on port 8080, 2.0 on 8081, 3.0 on 8082, each with its own copy of the database.
 - **No exe** until you ask for one.
 
@@ -295,7 +311,7 @@ Compare (two drivers or two constructors side by side, opened from a page or fro
 None of these blocks stage 1.
 
 - The colours of championships after Endurance: yours to name when they exist.
-- **Licence points after a league move: may need a rethink** (Sam, 2026-12-04). Moving a championship to another league changes its licence class, as 1.6 did, and recounts nothing at that moment. At the next recount (any saved result, a season's end, a re-open) every finished season of a championship whose class comes from its league is priced at the new class, past ones included. Formula X and Formula S each carry a class of their own, so for them a move changes no licence points. Kept as 1.6 had it; to look at again in stage 6 (Race control).
+- **Licence points after a league move**: answered by Sam on 2026-12-05. The move will ask whether to recount every season or to start from the running one (section 4.13, stage 7). Until then it works as 1.6 had it (`docs/licence.md`).
 - **Longest-name matching** in the Newsroom and "In the news" (stage 5): Sam asked for it explained on 2026-12-05; kept as built until he answers.
 - Whether dragging a list into a custom order comes back.
 - Whether a season entry needs a page of its own again.

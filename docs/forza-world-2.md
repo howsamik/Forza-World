@@ -645,22 +645,29 @@ Each can be reversed; the pull request asks Sam about them.
    mid-season: a team can have several drivers across a season, only a set
    number racing at once (2 by default, set by championship or season). And a
    wrongly entered driver should be easy to replace by the right one, the
-   stats, records and contract moving with it. Neither is in `PLAN.md`; both
-   were proposed to him and wait for his word. Meanwhile a driver who has
-   raced for the team that season is not released (above).
+   stats, records and contract moving with it. Neither was in `PLAN.md`.
+   Meanwhile a driver who has raced for the team that season is not released
+   (above). Second answer, the same day: yes to a contract's rounds, to a
+   "cars per team" rule (2 by default) and to replacing a driver for the whole
+   season or chosen rounds, posts included. `PLAN.md` 4.13, stage 7.
 2. The market's table saves at once: yes.
 3. A finished season stays editable in the market: yes.
 4. A name a driver shares with a CEO or Technical Director links the driver:
    yes. He wants the driver page to be an identity page ("all the info about
-   them, where they raced, what post they occupied"): proposed, waiting.
+   them, where they raced, what post they occupied"): second answer, yes: a
+   person linked to the driver they are, "Posts held" on the driver page
+   (`PLAN.md` 4.13, stage 7).
 5. A person's and a manufacturer's "In the news" keep plain matching: yes.
 6. Most mentioned counts drivers and teams: yes.
-7. The pin left behind when a post moves year or paper: he asked for it
-   explained; kept as built until he answers.
-8. Licence points after a league move: he asked for it explained; kept as
-   1.6 had it until he answers.
-9. Each page as one page: he asked for the other option; kept until he
-   answers.
+7. A pinned post moved to another year or paper loses its pin (as built):
+   "the first option there is good, not the other way".
+8. Licence points after a league move: the move should ask whether to
+   recount every season or to start from the running one, the championship
+   listed in its new league only. `PLAN.md` 4.13, stage 7; until then as 1.6
+   had it (`docs/licence.md`).
+9. The market's table stays one page. The Newsdesk's posts go one year at a
+   time if that reads well, else stay one page ("it depends on how well can
+   we integrate it to the design"). `PLAN.md` 4.13, stage 7.
 
 ### Rulings made while building stage 6
 

@@ -419,6 +419,16 @@ every team a card in its livery with its lead, second and reserve seats;
 sign, move (a taken seat swaps) and release in place; the free agents
 beside, with where each last raced; arrivals and departures against the
 season before; every seat as one table for bulk work; Loans as a tab.
+A driver who has raced for a team that season is not released from it or
+moved off it, since the results screen lists a team's drivers by contract.
+
+**Planned for stage 7** (`PLAN.md` 4.13, agreed 2026-12-05) — **Missing**: a
+contract's first and last round (mid-season changes); a "cars per team" rule,
+2 when not set; replacing a driver entered by mistake, for a season or chosen
+rounds, posts included, with preview and undo; a CEO or Technical Director
+linked to the driver they are, with "Posts held" on the driver page; a
+league move that asks whether to recount past seasons; the Newsdesk one
+year at a time.
 
 ---
 

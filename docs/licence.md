@@ -26,7 +26,11 @@ of a championship without `slp_rules_preset` is priced at its new class,
 past seasons included (on a copy: clearing Formula X's preset and moving it
 to league 2 changed 43 of 79 totals). Formula X and Formula S both carry a
 preset, so for them a move changes nothing. The user kept 1.6's behaviour
-and marked it as possibly needing a rethink (`PLAN.md` section 11).
+and marked it as possibly needing a rethink (`PLAN.md` section 11). His
+answer, 2026-12-05: the move will ask whether to recount every season at the
+new class, or keep each finished season's class and use the new one from the
+running season on (`PLAN.md` 4.13, stage 7). Until that is built, the rule
+above holds.
 
 There is now exactly ONE source of Super Licence points. `process_season_end`
 used to award `tier{n}_champion_points` — 100, 80, 60, 40, 20 — and ADD it
