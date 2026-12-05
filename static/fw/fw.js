@@ -464,6 +464,26 @@
     });
   }
 
+  /* ---- the Newsroom: "Most mentioned" follows the year on screen ---- */
+  // PLAN.md 4.10, item 4: the names that appear most in the year shown. The
+  // page carries a list for every year of the feed, the newest showing;
+  // as the feed scrolls, the list of the topmost year in view takes over.
+  var mms = document.querySelectorAll(".nr-names .mm[data-year]");
+  var feedYears = document.querySelectorAll(".nr-feed .nr-year[data-year]");
+  if (mms.length > 1 && "IntersectionObserver" in window) {
+    var inView = {};
+    var showYear = function (y) {
+      Array.prototype.forEach.call(mms, function (l) { l.hidden = l.dataset.year !== y; });
+    };
+    var watch = new IntersectionObserver(function (seen) {
+      seen.forEach(function (e) { inView[e.target.dataset.year] = e.isIntersecting; });
+      for (var i = 0; i < feedYears.length; i++) {
+        if (inView[feedYears[i].dataset.year]) { showYear(feedYears[i].dataset.year); return; }
+      }
+    }, { rootMargin: "-90px 0px -55% 0px" });
+    Array.prototype.forEach.call(feedYears, function (s) { watch.observe(s); });
+  }
+
   /* ---- keys: "/" finds, the arrows step to the season or round beside ---- */
   document.addEventListener("keydown", function (e) {
     var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);

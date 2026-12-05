@@ -94,31 +94,20 @@
 </section>
 
 <section class="panel" aria-labelledby="h-news" data-part="newsstand">
-  <div class="panel-head"><h2 id="h-news">Newsstand</h2></div>
+  <div class="panel-head"><h2 id="h-news"><a href="{{ url_for('fw.newsroom') }}">Newsstand</a></h2><a class="nr-page" href="{{ url_for('fw.newsroom') }}">Into the Newsroom</a></div>
   <div class="stand">
-    {% for p in stand %}
-    <article class="cover" style="--p: {{ p.colour }}; --pi: {{ p.ink }}" aria-labelledby="pp-{{ p.id }}">
-      <header class="cover-head">
-        <h3 id="pp-{{ p.id }}">{{ p.name }}</h3>
-        <p>{{ p.tagline }}</p>
-      </header>
-      {% if p.stories %}
-      {% set lead = p.stories[0] %}
-      <p class="cover-when">{{ lead.year or '' }}{% if lead.champ %}{% if lead.year %}, {% endif %}{{ lead.champ }}{% if lead.sn %} season {{ lead.sn }}{% endif %}{% endif %}</p>
-      <p class="cover-lead">{{ lead.description }}</p>
-      <ul class="cover-more">
-        {% for n in p.stories[1:] %}<li>{{ n.description }}<span class="dim">{{ n.year or '' }}{% if n.champ %}{% if n.year %}, {% endif %}{{ n.champ }}{% if n.sn %} season {{ n.sn }}{% endif %}{% endif %}</span></li>{% endfor %}
+    {% for c in stand %}
+    <div class="stand-paper">
+      {{ m.cover(c, c.paper, url_for('fw.paper', pslug=c.paper.slug)) }}
+      <ul class="stand-more">
+        {% for n in c.more %}<li>{{ n.text }}<span class="dim">{% if n.year is not none %}Year {{ n.year }}{% endif %}{% if n.series %}{% if n.year is not none %}, {% endif %}{{ n.series.name }}{% if n.season %} season {{ n.season.n }}{% endif %}{% endif %}</span></li>{% endfor %}
       </ul>
-      {% else %}
-      {% if p.remit %}<p class="cover-when">{{ p.remit }}</p>{% endif %}
-      <p class="cover-lead dim">Nothing filed here yet.</p>
-      {% endif %}
-      <p class="cover-foot">{{ m.plural(p.total, 'post') }}</p>
-    </article>
+      <p class="stand-foot">{{ m.plural(c.total, 'post') }}</p>
+    </div>
     {% else %}
     <p class="empty">No paper yet. <a href="{{ url_for('list_channels') }}">Start one in Race control</a>.</p>
     {% endfor %}
   </div>
-  <p class="note">Each paper's latest headlines, the newest year first.</p>
+  <p class="note">Each paper's latest cover and the headlines after it, the newest year first.</p>
 </section>
 {% endblock %}

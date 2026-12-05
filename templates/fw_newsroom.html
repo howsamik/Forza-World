@@ -1,0 +1,96 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}{% if v.paper %}{{ v.paper.name }} · {% endif %}Newsroom · Forza World{% endblock %}
+{#- The Newsroom (PLAN.md 4.10), stage 5 of 3.0: each paper's latest cover,
+    the papers down the side as accounts, one column of posts with the
+    newest year first, and the names most mentioned in the year on screen.
+    A paper, a year and a name narrow the feed; the series switch narrows
+    everything. Every part is marked data-part, and TestTheNewsroom names
+    them. -#}
+{% block main %}
+{% set where = v.series.name if v.series else 'every championship' %}
+<header class="head nr-head" data-part="head">
+  {{ m.edit(url_for('list_news')) }}
+  <h1>Newsroom</h1>
+  <p class="lede">What the papers wrote about {{ where }}: {{ m.plural(v.total, 'post') }} from {{ m.plural(v.accounts|length, 'paper') }}{% if v.span[0] is not none %}, Year {{ v.span[0] }} to Year {{ v.span[1] }}{% endif %}. A driver or a team a post names is a link to its page.</p>
+</header>
+
+<section class="nr-covers" aria-labelledby="h-covers" data-part="covers">
+  <h2 id="h-covers" class="nr-h">The latest covers</h2>
+  <div class="covers">
+    {% for c in v.covers %}{{ m.cover(c, c.paper, url_for('fw.paper', pslug=c.paper.slug)) }}
+    {% else %}<p class="empty">No paper yet. A paper is started in Race control.</p>{% endfor %}
+  </div>
+</section>
+
+<div class="nr">
+  <aside class="nr-side" aria-label="Papers and years">
+    <section aria-labelledby="h-papers" data-part="papers">
+      <h2 id="h-papers" class="nr-h">The papers</h2>
+      <ul class="accounts">
+        <li><a class="acct{% if not v.paper %} on{% endif %}" href="{{ here_with(paper=None) }}"{% if not v.paper %} aria-current="true"{% endif %}><span class="pbadge st-all" aria-hidden="true"><b>All</b></span><span class="acct-t"><b>Every paper</b><small>The whole newsroom</small></span><span class="acct-n">{{ v.total }}</span></a></li>
+        {% for p in v.accounts %}{% set on = v.paper and v.paper.id == p.id %}
+        <li><a class="acct{% if on %} on{% endif %}" style="--p: {{ p.colour }}" href="{{ here_with(paper=p.slug) }}"{% if on %} aria-current="true"{% endif %}>{{ m.pbadge(p) }}<span class="acct-t"><b>{{ p.name }}</b><small>{{ p.line or 'No line under the name yet' }}</small></span><span class="acct-n">{{ p.posts }}</span></a></li>
+        {% endfor %}
+      </ul>
+      {% if not v.accounts %}<p class="empty">No paper yet.</p>{% endif %}
+      {% if v.unfiled %}<p class="note">{{ m.plural(v.unfiled, 'post') }} filed under no paper.</p>{% endif %}
+    </section>
+    <section aria-labelledby="h-years" data-part="years">
+      <h2 id="h-years" class="nr-h">Years</h2>
+      <ul class="yrs">
+        <li><a class="{% if v.yn is none %}on{% endif %}" href="{{ here_with(year=None) }}"{% if v.yn is none %} aria-current="true"{% endif %}>All<small>{{ v.mine }}</small></a></li>
+        {% for y in v.years if y.year is not none %}
+        <li><a class="{% if v.yn == y.yn %}on{% endif %}" href="{{ here_with(year=y.year) }}"{% if v.yn == y.yn %} aria-current="true"{% endif %} title="{{ m.plural(y.n, 'post') }} in Year {{ y.year }}">{{ y.year }}<small>{{ y.n }}</small></a></li>
+        {% endfor %}
+      </ul>
+      {% if not v.years %}<p class="empty">No year has a post{% if v.paper %} in {{ v.paper.name }}{% endif %}.</p>{% endif %}
+    </section>
+  </aside>
+
+  <section class="nr-feed" aria-labelledby="h-feed" data-part="feed">
+    <form class="nr-find" method="get" action="{{ url_for('fw.newsroom') }}" role="search" data-part="filters">
+      {% if v.paper %}<input type="hidden" name="paper" value="{{ v.paper.slug }}">{% endif %}
+      {% if v.year is not none %}<input type="hidden" name="year" value="{{ v.year }}">{% endif %}
+      <label class="vh" for="nr-name">Find the posts that name a driver or a team, or hold some words</label>
+      <input class="in" id="nr-name" name="name" type="search" list="nr-names" autocomplete="off" value="{{ v.who.text if v.who else '' }}" placeholder="A driver, a team, or any words">
+      <datalist id="nr-names">{% for n in v.names %}<option value="{{ n }}">{% endfor %}</datalist>
+      <button class="btn" type="submit">Find</button>
+    </form>
+    <div class="nr-top">
+      <h2 id="h-feed">{{ m.plural(v.count, 'post') }}{% if v.paper %} in {{ v.paper.name }}{% endif %}{% if v.year is not none %} in Year {{ v.year }}{% endif %}{% if v.who and v.who.kind %} naming {{ v.who.text }}{% elif v.who %} with the words "{{ v.who.text }}"{% endif %}</h2>
+      {% if v.paper or v.year is not none or v.who %}
+      <p class="nr-on">
+        {% if v.paper %}<a class="nr-chip" href="{{ here_with(paper=None) }}" aria-label="Every paper again">{{ v.paper.name }}<span aria-hidden="true">&times;</span></a>{% endif %}
+        {% if v.year is not none %}<a class="nr-chip" href="{{ here_with(year=None) }}" aria-label="Every year again">Year {{ v.year }}<span aria-hidden="true">&times;</span></a>{% endif %}
+        {% if v.who %}<a class="nr-chip" href="{{ here_with(name=None) }}" aria-label="Every name again">{{ v.who.text }}<span aria-hidden="true">&times;</span></a>{% endif %}
+        {% if v.paper %}<a class="nr-page" href="{{ url_for('fw.paper', pslug=v.paper.slug) }}">The page of {{ v.paper.name }}</a>{% endif %}
+      </p>
+      {% endif %}
+      {% if v.who and v.who.kind == 'team' %}<p class="note">A team counts under every name its constructor raced under.</p>{% endif %}
+    </div>
+    {% for g in v.groups %}
+    <section class="nr-year" {% if g.year is not none %}id="y{{ g.year }}"{% endif %} data-year="{{ g.yn }}" aria-labelledby="h-y{{ loop.index }}">
+      <h3 class="nr-yh" id="h-y{{ loop.index }}">{% if g.year is not none %}Year {{ g.year }}{% else %}No year{% endif %}<span>{{ m.plural(g.count, 'post') }}</span></h3>
+      <ul class="posts posts-feed">{% for p in g.posts %}{{ m.post(p) }}{% endfor %}</ul>
+    </section>
+    {% else %}
+    <p class="empty">{% if not v.total %}No post yet{% if v.series %} on {{ v.series.name }}{% endif %}. Posts are written in Race control.{% else %}No post{% if v.paper %} in {{ v.paper.name }}{% endif %}{% if v.year is not none %} in Year {{ v.year }}{% endif %}{% if v.who and v.who.kind %} names {{ v.who.text }}{% elif v.who %} holds the words "{{ v.who.text }}"{% endif %}. <a href="{{ url_for('fw.newsroom') }}">Every post</a>.{% endif %}</p>
+    {% endfor %}
+  </section>
+
+  <aside class="nr-names" aria-labelledby="h-named" data-part="mentioned">
+    <h2 id="h-named" class="nr-h">Most mentioned</h2>
+    {% for mm in v.mentioned %}
+    <div class="mm" data-year="{{ mm.yn }}"{% if not loop.first %} hidden{% endif %}>
+      <p class="mm-when">{% if mm.year is not none %}In Year {{ mm.year }}{% else %}With no year{% endif %}{% if v.paper %}, in {{ v.paper.name }}{% endif %}</p>
+      {% if mm.names %}<ol class="nameds">{% for r in mm.names %}{{ m.named(r, here_with(name=r.label)) }}{% endfor %}</ol>
+      {% else %}<p class="empty">No driver or team is named{% if mm.year is not none %} in Year {{ mm.year }}{% endif %}.</p>{% endif %}
+    </div>
+    {% else %}
+    <p class="empty">No post names anyone yet.</p>
+    {% endfor %}
+    <p class="note">The drivers and teams named in the most posts of the year on screen, each post counted once. A name narrows the feed to its posts; the arrow opens its page.</p>
+  </aside>
+</div>
+{% endblock %}

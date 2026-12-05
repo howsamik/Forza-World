@@ -88,8 +88,12 @@
     {% set cmp = at_series or (pick_series if pick_series is defined else None) or (all_series[0] if all_series else None) %}
     <a class="lane-a{% if part == 'hall' %} on{% endif %}" href="{{ url_for('fw.hall') }}"{% if part == 'hall' and tab == 'hall' and rec is not defined %} aria-current="page"{% endif %}>Hall of fame</a>
     {% if cmp %}<a class="lane-a{% if part == 'compare' %} on{% endif %}" href="{{ url_for('fw.compare', slug=cmp.slug) }}">Compare two</a>{% endif %}
-    {% elif door == 'newsroom' and at_series %}
-    <a class="lane-a on" href="{{ url_for('fw.news', slug=at_series.slug) }}">Posts</a>
+    {% elif door == 'newsroom' %}
+    {# The feed, and the page of each paper (PLAN.md 4.10). #}
+    <a class="lane-a{% if part == 'feed' %} on{% endif %}" href="{{ url_for('fw.newsroom') }}"{% if part == 'feed' %} aria-current="page"{% endif %}>The feed</a>
+    {% for p in fwd.news_papers() %}
+    <a class="lane-a lane-s{% if part == p.slug %} on{% endif %}" style="--c: {{ p.colour }}" href="{{ url_for('fw.paper', pslug=p.slug) }}"{% if part == p.slug %} aria-current="page"{% endif %}><i class="dotc" aria-hidden="true"></i>{{ p.name }}</a>
+    {% endfor %}
     {% endif %}
     {# The switch. On a page of one series it changes the series; with
        every series on the page (the timeline) it narrows them, and "All" is

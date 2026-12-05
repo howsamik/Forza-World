@@ -367,7 +367,7 @@
 {# 10. In the news: the posts filed under this season. #}
 <section class="panel" id="news" aria-labelledby="h-news" data-part="news">
   <div class="panel-head"><h2 id="h-news">In the news</h2><span class="dim">{{ m.plural(v.news|length, 'post') }} filed under season {{ se.n }}</span></div>
-  {{ m.news(v.news, 'this season', 'No post is filed under season %d.'|format(se.n)) }}
+  {{ m.news(v.news, 'this season', 'No post is filed under season %d.'|format(se.n), more=(url_for('fw.newsroom', series=series.slug, year=fwd.shown_year(se.yn)), 'The Newsroom in Year %s, on %s'|format(fwd.shown_year(se.yn), series.name)) if se.yn is not none else None) }}
 </section>
 </div>
 {% endblock %}

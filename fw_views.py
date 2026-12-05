@@ -25,15 +25,13 @@ def _fresh_lookups():
 
 
 # The frame of 3.0 (PLAN.md section 3): six reading doors and Race control.
-# Each page names its tab; the tab says which door it stands behind. Until
-# a stage rebuilds a door, it opens the 2.0 pages it will replace: the
-# Newsroom the stories of one series.
+# Each page names its tab; the tab says which door it stands behind.
 DOORS = (("home", "Home"), ("championships", "Championships"), ("paddock", "Paddock"),
          ("timeline", "Timeline"), ("hall", "Hall of fame"), ("newsroom", "Newsroom"))
 DOOR_OF = {"home": "home", "championships": "championships", "overview": "championships",
            "season": "championships", "paddock": "paddock", "drivers": "paddock",
            "constructors": "paddock", "circuits": "paddock", "hall": "hall", "records": "hall",
-           "news": "newsroom",
+           "newsroom": "newsroom",
            "timeline": "timeline", "workshop": "race"}
 # Where the series switch applies. On the pages of one series it changes
 # the series; on the timeline it narrows the lanes, and "All" is offered.
@@ -49,15 +47,6 @@ def series_pick():
         if v == "all" or (v and data.series_by_slug(v)):
             return v
     return "all"
-
-
-def _door_series(here=None):
-    """The series a door of one series opens on: the switch's, else the
-    page's own, else the first."""
-    pick = series_pick()
-    if pick != "all":
-        return data.series_by_slug(pick)
-    return here or (data.all_series() or [None])[0]
 
 
 @bp.after_app_request
@@ -83,10 +72,8 @@ def door_href(door, here=None):
         return url_for("fw.drivers")
     if door == "hall":
         return url_for("fw.hall")
-    s = _door_series(here)
-    if s is None:
-        return url_for("fw.home")
-    return url_for("fw.news", slug=s["slug"])
+    # The newsroom opens on the switch's choice, kept in its cookie.
+    return url_for("fw.newsroom")
 
 
 def switch_href(slug):
@@ -461,11 +448,47 @@ def compare(slug):
 
 @bp.route("/<slug>/news")
 def news(slug):
+    """2.0's stories of one championship are the Newsroom now, with the switch
+    on that championship and, where one was picked, its paper (PLAN.md 3)."""
     s = _series(slug)
-    paper = request.args.get("paper", type=int)
-    seasons, loose = data.news_view(s, paper)
-    return render_template("fw_news.html", series=s, tab="news", seasons=seasons, loose=loose,
-                           papers=data.papers(s), paper=paper)
+    pp = next((p for p in data.news_papers() if p["id"] == request.args.get("paper", type=int)), None)
+    return redirect(url_for("fw.newsroom", series=s["slug"], **({"paper": pp["slug"]} if pp else {})))
+
+
+# ---------------------------------------------------------------- Newsroom
+def _news_year():
+    """The year asked for (?year=, as it is read: Year 0 is 0), as stored;
+    None when none is asked for or it is not a year of the world."""
+    shown = request.args.get("year", type=int)
+    if shown is None:
+        return None
+    stored = data.core.year_stored(shown)
+    return stored if any(y["yn"] == stored for y in data._years()) else None
+
+
+@bp.route("/newsroom")
+def newsroom():
+    """The Newsroom (PLAN.md 4.10): the covers, the papers down the side as
+    accounts, the feed, the names most mentioned. A paper, a year and a name
+    narrow the feed, and the series switch narrows everything."""
+    pick = series_pick()
+    s = data.series_by_slug(pick) if pick != "all" else None
+    paper = data.paper_by_slug(request.args.get("paper", ""))
+    v = data.newsroom_view(s, paper, _news_year(), request.args.get("name", ""))
+    return render_template("fw_newsroom.html", tab="newsroom", sub="feed", v=v, pick_series=s)
+
+
+@bp.route("/newsroom/<pslug>")
+def paper(pslug):
+    """A paper's page (PLAN.md 4.10, item 5): its cover as a banner, what it
+    covers, its figures, its issues by year, its posts."""
+    pp = data.paper_by_slug(pslug)
+    if pp is None:
+        abort(404)
+    pick = series_pick()
+    s = data.series_by_slug(pick) if pick != "all" else None
+    return render_template("fw_paper.html", tab="newsroom", sub=pp["slug"], v=data.paper_page(pp, s),
+                           pick_series=s)
 
 
 @bp.route("/fw/")

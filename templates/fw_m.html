@@ -211,24 +211,6 @@
 </div>
 {%- endmacro %}
 
-{# A post of the newsroom where a page shows the posts that name it: the
-   paper, when, the championship and season, the words. #}
-{% macro post(p) -%}
-<li class="post" style="--p: {{ p.paper_colour }}">
-  <p class="post-by"><b>{{ p.paper or 'No paper' }}</b>{% if p.year is not none %}<span>Year {{ p.year }}</span>{% endif %}{% if p.series %}<span>{{ sbadge(p.series) }}{% if p.season %}<a href="{{ url_for('fw.season', slug=p.series.slug, n=p.season.n) }}">Season {{ p.season.n }}</a>{% else %}{{ p.series.name }}{% endif %}</span>{% endif %}</p>
-  <p class="post-text">{{ p.text }}</p>
-</li>
-{%- endmacro %}
-
-{# The ten newest show; the rest wait behind one click. #}
-{% macro news(posts, whom, empty=None) -%}
-{% if posts %}<ul class="posts">{% for p in posts[:10] %}{{ post(p) }}{% endfor %}</ul>
-{%- if posts|length > 10 %}
-<details class="more-posts"><summary>{{ posts|length - 10 }} older {{ 'post' if posts|length == 11 else 'posts' }}</summary>
-<ul class="posts">{% for p in posts[10:] %}{{ post(p) }}{% endfor %}</ul></details>{% endif %}
-{%- else %}<p class="empty">{{ empty or 'No post names %s.'|format(whom) }}</p>{% endif %}
-{%- endmacro %}
-
 {# A name in a Paddock list or page: grey and upright when the person or the
    team no longer races (Sam, 2026-12-04). #}
 {% macro pname(href, name, gone=False, code=None) -%}
@@ -373,4 +355,73 @@
   {% endif %}
   {% if rec.cover %}<p class="rec-cover">{{ rec.cover }}</p>{% endif %}
 </article>
+{%- endmacro %}
+
+
+{# ------------------------------------------------ 3.0, stage 5: the Newsroom #}
+
+{# Helios' sun, drawn: its badge and the mark over its masthead. #}
+{% macro sun(cls='sun') -%}
+<svg class="{{ cls }}" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="7.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round">{% for a in range(12) %}<line x1="20" y1="3.5" x2="20" y2="8.5" transform="rotate({{ a * 30 }} 20 20)"/>{% endfor %}</g></svg>
+{%- endmacro %}
+
+{# A paper's badge: its picture where one is stored, else drawn in its own
+   style and colour. A post filed under no paper has an empty one. #}
+{% macro pbadge(pp, cls='') -%}
+{% if pp %}<span class="pbadge st-{{ pp.style }}{% if cls %} {{ cls }}{% endif %}" style="--p: {{ pp.colour }}; --pi: {{ pp.ink }}" aria-hidden="true">
+{%- if pp.art %}<img src="{{ pp.art }}" alt="">{% elif pp.style == 'helios' %}{{ sun() }}{% elif pp.style == 'subverge' %}<b>{{ pp.main[:1]|lower }}</b>{% elif pp.style == 'fourth' %}<b>{{ pp.mark[:1] }}</b>{% else %}<b>{{ pp.mark }}</b>{% endif %}</span>
+{%- else %}<span class="pbadge st-none{% if cls %} {{ cls }}{% endif %}" aria-hidden="true"></span>{% endif %}
+{%- endmacro %}
+
+{# A paper's masthead, set in its style: "The" small over the name,
+   "Magazine" beside it, a name of two parts in two weights. #}
+{% macro masthead(pp) -%}
+<span class="cv-mast">{% if pp.style == 'helios' %}{{ sun('sun cv-sun') }}{% endif %}
+{%- if pp.kicker %}<span class="cv-kick">{{ pp.kicker }}</span>{% endif %}
+<span class="cv-name">{% for w in pp.pieces %}<span class="cv-word">{% for part in w %}<span class="cv-part">{{ part }}</span>{% endfor %}</span>{% if not loop.last %} {% endif %}{% endfor %}</span>
+{%- if pp.tail %}<span class="cv-tail">{{ pp.tail }}</span>{% endif %}</span>
+{%- endmacro %}
+
+{# A cover (PLAN.md 4.10, item 3): the masthead, the year, the lead
+   headline, in the paper's own style. `c` is fw_data.paper_cover or one of
+   a paper's issues; `href` where it leads; `size` '' for a cover, 'banner'
+   for the head of a paper's page, 'issue' for one year in its archive. #}
+{% macro cover(c, pp, href=None, size='', tag='h3') -%}
+{% set el = 'a' if href else 'div' %}
+<{{ el }} class="cover st-{{ pp.style }}{% if size %} cover-{{ size }}{% endif %}" style="--p: {{ pp.colour }}; --pi: {{ pp.ink }}"{% if href %} href="{{ href }}"{% endif %}>
+  {{ masthead(pp) }}
+  {% if size != 'issue' %}<span class="cv-line">{{ pp.line or pp.remit }}</span>{% endif %}
+  {% if pp.art and size != 'issue' %}<img class="cv-art" src="{{ pp.art }}" alt="">{% endif %}
+  <{{ tag }} class="cv-lead">{% if c.lead %}{{ c.lead.text }}{% elif c.count %}{{ plural(c.count, 'post') }}, none of them a headline{% else %}Nothing filed here yet.{% endif %}</{{ tag }}>
+  <span class="cv-issue"><span>{% if c.year is not none %}Year {{ c.year }}{% elif c.lead %}No year{% else %}No issue yet{% endif %}</span>{% if c.lead or c.count %}<span>{{ plural(c.count, 'post') }}</span>{% endif %}</span>
+</{{ el }}>
+{%- endmacro %}
+
+{# A post of the newsroom (PLAN.md 4.10, item 1, and section 5): the
+   paper's badge and name, the year, the championship and season, the
+   words, and the drivers and teams it names as links to their pages. On
+   the page of one of them, `own` is that one, and its name is set bold
+   rather than linked to the page it is on. #}
+{% macro post(p, own=None, cls='') -%}
+<li class="post{% if cls %} {{ cls }}{% endif %}" style="--p: {{ p.paper_colour }}">
+  <p class="post-by">{{ pbadge(p.pap) }}<b>{% if p.pap %}<a href="{{ url_for('fw.paper', pslug=p.pap.slug) }}">{{ p.pap.name }}</a>{% else %}No paper{% endif %}</b>{% if p.year is not none %}<span>Year {{ p.year }}</span>{% endif %}{% if p.series %}<span>{{ sbadge(p.series) }}{% if p.season %}<a href="{{ url_for('fw.season', slug=p.series.slug, n=p.season.n) }}">Season {{ p.season.n }}</a>{% else %}{{ p.series.name }}{% endif %}</span>{% endif %}</p>
+  <p class="post-text">{% for x in p.parts %}{% if not x.k %}{{ x.t }}{% elif own and x.k == own[0] and x.id == own[1] %}<b class="mention-own">{{ x.t }}</b>{% else %}<a class="mention" href="{{ url_for('fw.driver', did=x.id) if x.k == 'driver' else url_for('fw.constructor', fid=x.id) }}">{{ x.t }}</a>{% endif %}{% endfor %}</p>
+</li>
+{%- endmacro %}
+
+{# A page's "In the news": the ten newest show, the rest wait behind one
+   click, and the way into the Newsroom closes it. #}
+{% macro news(posts, whom, empty=None, own=None, more=None) -%}
+{% if posts %}<ul class="posts">{% for p in posts[:10] %}{{ post(p, own) }}{% endfor %}</ul>
+{%- if posts|length > 10 %}
+<details class="more-posts"><summary>{{ posts|length - 10 }} older {{ 'post' if posts|length == 11 else 'posts' }}</summary>
+<ul class="posts">{% for p in posts[10:] %}{{ post(p, own) }}{% endfor %}</ul></details>{% endif %}
+{%- else %}<p class="empty">{{ empty or 'No post names %s.'|format(whom) }}</p>{% endif %}
+{%- if more %}<p class="news-more"><a href="{{ more[0] }}">{{ more[1] }}</a></p>{% endif %}
+{%- endmacro %}
+
+{# A driver or a team in "Most mentioned": the flag or the livery, the
+   name, how many posts name it. The row narrows the feed to the name. #}
+{% macro named(r, href) -%}
+<li class="named"><a href="{{ href }}"><span class="named-r">{{ r.rank }}</span>{% if r.kind == 'driver' %}<span class="named-mark">{{ flag(r.flag, 16) }}</span>{% else %}<span class="named-mark">{{ chip(r.te) }}</span>{% endif %}<span class="named-n">{{ r.label }}</span><b>{{ r.n }}</b></a><a class="named-page" href="{{ r.href }}" aria-label="The page of {{ r.label }}" title="The page of {{ r.label }}">&rsaquo;</a></li>
 {%- endmacro %}

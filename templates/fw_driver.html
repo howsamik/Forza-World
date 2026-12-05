@@ -143,6 +143,6 @@
 
 <section class="panel" aria-labelledby="h-news" data-part="news">
   <div class="panel-head"><h2 id="h-news">In the news</h2><span class="dim">{{ m.plural(v.news|length, 'post') }} naming {{ d.full_name }}, newest first</span></div>
-  {{ m.news(v.news, d.full_name) }}
+  {{ m.news(v.news, d.full_name, own=('driver', d.id), more=(url_for('fw.newsroom', name=d.full_name), 'Every post naming %s in the Newsroom'|format(d.full_name)) if v.news else None) }}
 </section>
 {% endblock %}

@@ -1038,29 +1038,11 @@ def constructor_view(fid):
             "staff": staff}
 
 
-def news_view(series, paper=None):
-    """A series' stories, newest season first, each under its season. With
-    `paper`, only the stories one of the newsroom's papers ran."""
-    by = {}
-    for r in db().execute("""
-            SELECT n.id, n.description, n.season_id, n.channel_id, ch.name AS channel
-            FROM news_log n LEFT JOIN news_channel ch ON ch.id = n.channel_id
-            WHERE n.championship_id = ? ORDER BY n.id""", (series["id"],)):
-        if paper is not None and r["channel_id"] != paper:
-            continue
-        by.setdefault(r["season_id"], []).append(dict(r))
-    out = [{"season": se, "stories": by.get(se["id"], [])}
-           for se in reversed(series["seasons"]) if by.get(se["id"])]
-    loose = by.get(None, [])
-    return out, loose
-
-
 def search_index(url_for):
     """Everything with a page of its own, for the search box. Small enough
     (a few hundred lines) to send whole and filter in the browser."""
     out = []
     series = all_series()
-    home = {s["id"]: s for s in series}
     for s in series:
         out.append({"k": "Championship", "n": s["name"], "s": s["league"],
                     "u": url_for("fw.series", slug=s["slug"])})
@@ -1093,19 +1075,10 @@ def search_index(url_for):
     for c in db().execute("SELECT id, name, gp_tag FROM circuit"):
         out.append({"k": "Circuit", "n": c["name"], "s": c["gp_tag"] or "",
                     "u": url_for("fw.circuit", cid=c["id"])})
-    first = series[0] if series else None
-    # A paper opens on the news of the championship it writes about most,
-    # narrowed to itself, until the Newsroom (stage 5) gives it a page.
-    for p in db().execute("""
-            SELECT ch.id, ch.name, ch.tagline,
-                   (SELECT n.championship_id FROM news_log n WHERE n.channel_id = ch.id
-                     GROUP BY n.championship_id ORDER BY COUNT(*) DESC, n.championship_id
-                     LIMIT 1) AS cid
-            FROM news_channel ch"""):
-        s = home.get(p["cid"], first)
-        if s:
-            out.append({"k": "Paper", "n": p["name"], "s": p["tagline"] or "",
-                        "u": url_for("fw.news", slug=s["slug"], paper=p["id"])})
+    # A paper has a page of its own in the Newsroom (3.0, stage 5).
+    for p in news_papers():
+        out.append({"k": "Paper", "n": p["name"], "s": p["line"],
+                    "u": url_for("fw.paper", pslug=p["slug"])})
     return out
 
 
@@ -1383,17 +1356,6 @@ def timeline_view(pick=None):
         "running": sum(1 for s in shown for se in s["seasons"] if not se["done"]),
         "longest": max([len(s["seasons"]) for s in shown] or [0])})
     return st
-
-
-# ---------------------------------------------------------------------------
-#  The newsroom's papers
-# ---------------------------------------------------------------------------
-def papers(series):
-    return [dict(r) for r in db().execute("""
-        SELECT ch.id, ch.name, ch.tagline, ch.remit,
-               (SELECT COUNT(*) FROM news_log n
-                 WHERE n.channel_id = ch.id AND n.championship_id = ?) AS stories
-        FROM news_channel ch ORDER BY ch.sort_order, ch.id""", (series["id"],))]
 
 
 # ---------------------------------------------------------------------------
@@ -1803,29 +1765,12 @@ def coming_up():
             "no_calendar": [r for r in running if not r["season"]["rounds"]]}
 
 
-def newsstand(per=3):
-    """Each paper with its latest headlines, newest year first (1.6's
+def newsstand(more=2):
+    """Home's newsstand (PLAN.md 4.1, item 6): each paper's cover, drawn as
+    the Newsroom draws it, with its latest headlines after the lead (1.6's
     newsstand). Every paper comes back, whether or not it has run anything:
     an empty masthead is a paper that exists."""
-    out = []
-    for ch in db().execute("SELECT * FROM news_channel ORDER BY sort_order, name"):
-        rows = db().execute("""
-            SELECT n.id, n.description, n.championship_id, n.season_id,
-                   y.name AS year, c.name AS champ, s.season_number AS sn
-            FROM news_log n
-            LEFT JOIN year y ON y.id = n.year_id
-            LEFT JOIN championship c ON c.id = n.championship_id
-            LEFT JOIN season s ON s.id = n.season_id
-            WHERE n.channel_id = ?
-            ORDER BY y.year_number IS NULL, y.year_number DESC, n.id DESC
-            LIMIT ?""", (ch["id"], per * 8)).fetchall()
-        stories = [dict(r) for r in rows if core.is_headline(r["description"])][:per]
-        total = db().execute("SELECT COUNT(*) FROM news_log WHERE channel_id = ?",
-                             (ch["id"],)).fetchone()[0]
-        out.append({"id": ch["id"], "name": ch["name"], "tagline": ch["tagline"] or "",
-                    "remit": ch["remit"] or "", "colour": colour(ch["color"]),
-                    "ink": ink_on(ch["color"]), "stories": stories, "total": total})
-    return out
+    return [paper_cover(p, more=more) for p in news_papers()]
 
 
 def championship_view(series, sort="grid"):
@@ -2818,37 +2763,316 @@ def _row_of(rows, ident):
     return next((r for r in rows if r["id"] == ident), None)
 
 
-# -- in the news ------------------------------------------------------------------
+# -- the newsroom: its papers and its posts (3.0, stage 5; PLAN.md 4.10) ----------
+# A paper is drawn in a style of its own: its masthead, its cover and its
+# badge (PLAN.md section 7: "I draw the stand-ins and the five papers'
+# mastheads and covers"). The style is picked by the paper's name, so a paper
+# started later, or one renamed, is drawn plainly until it is given a style
+# here. The colour is always the paper's own (news_channel.color): a style is
+# a layout and a cut of the type, never a colour.
+PAPER_STYLES = {"the-driver": "driver", "subverge-magazine": "subverge", "helios": "helios",
+                "4th-dimension": "fourth", "motorarena": "arena"}
+_ARTICLES = ("the", "a", "an")
+# How many names "Most mentioned" lists for a year.
+NEWS_TOP = 8
+
+
+def _paper_slug(name):
+    return re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-") or "paper"
+
+
+def _masthead(name):
+    """The pieces a masthead is set from: a leading article ("The"), the
+    name, a trailing "Magazine", the name's own parts ("MotorArena" is
+    Motor and Arena) and the letters of its badge."""
+    words = (name or "").split()
+    kicker = words.pop(0) if len(words) > 1 and words[0].lower() in _ARTICLES else ""
+    tail = words.pop() if len(words) > 1 and words[-1].lower() == "magazine" else ""
+    main = " ".join(words)
+    # Each word in its parts: "MotorArena" is Motor and Arena.
+    pieces = [re.findall(r"[A-Z][^A-Z]*|[^A-Z]+", w) or [w] for w in words] or [[""]]
+    # The badge's letters: the first of each word, or of each part of a
+    # name of one word.
+    letters = [w[0][:1] for w in pieces if w and w[0]]
+    if len(letters) < 2:
+        letters = [part[:1] for part in pieces[0]]
+    mark = "".join(letters)[:2].upper()
+    return {"kicker": kicker, "main": main, "tail": tail, "pieces": pieces, "mark": mark or "?"}
+
+
+def news_papers():
+    """Every paper of the newsroom, in its own order: its name and address,
+    its line, what it covers, its colour, its style and its picture. A
+    paper's address is its name (`/newsroom/helios`); two names that make the
+    same address are told apart by the later one's number."""
+    def build():
+        rows = db().execute("SELECT * FROM news_channel").fetchall()
+        slugs, seen = {}, set()
+        for r in sorted(rows, key=lambda r: r["id"]):
+            slug = _paper_slug(r["name"])
+            if slug in seen:
+                slug = "%s-%d" % (slug, r["id"])
+            seen.add(slug)
+            slugs[r["id"]] = slug
+        out = []
+        for r in sorted(rows, key=lambda r: (r["sort_order"] or 0, r["name"] or "", r["id"])):
+            col = colour(r["color"])
+            out.append(dict(_masthead(r["name"]), id=r["id"], name=r["name"], slug=slugs[r["id"]],
+                            line=r["tagline"] or "", remit=r["remit"] or "", colour=col,
+                            ink=ink_on(col), style=PAPER_STYLES.get(_paper_slug(r["name"]), "plain"),
+                            art=_upload(r["artwork"])))
+        return out
+    return _memo("papers", build)
+
+
+def paper_by_slug(slug):
+    return next((p for p in news_papers() if p["slug"] == slug), None) if slug else None
+
+
+def _mention_index():
+    """({name in lower case: (kind, id, the name as stored)}, the pattern
+    that finds them): every driver's full name, and every name a constructor
+    raced under (its own, and each season entry's team and entry names),
+    each pointing at its lineage. Names of two letters or fewer are left
+    out: they are words more often than names."""
+    def build():
+        names = {}
+        for d in sorted(drivers().values(), key=lambda d: d["id"]):
+            n = " ".join((d["full_name"] or "").split())
+            if len(n) > 2:
+                names.setdefault(n.lower(), ("driver", d["id"], n))
+        teams = [(f["id"], f["original_name"]) for f in sorted(franchises().values(), key=lambda f: f["id"])]
+        for te in sorted(entries().values(), key=lambda e: e["id"]):
+            teams += [(te["franchise_id"], te["name"]), (te["franchise_id"], te["entry_name"])]
+        for fid, n in teams:
+            n = " ".join((n or "").split())
+            if len(n) > 2:
+                names.setdefault(n.lower(), ("team", fid, n))
+        if not names:
+            return names, None
+        # Longest first, so "Aston Martin RedBull Racing" is one name and not
+        # "RedBull Racing" with two words before it.
+        alts = sorted(names, key=len, reverse=True)
+        return names, re.compile(r"(?<!\w)(?:%s)(?!\w)" % "|".join(re.escape(n) for n in alts), re.I)
+    return _memo("mentions", build)
+
+
+def _segments(text):
+    """([part], [(kind, id)]): a post's words cut where it names a driver or
+    a team, in full, as a whole word, in any case; and whom it names, in the
+    order they first appear. Nothing is stored for it (PLAN.md 4.10)."""
+    names, pat = _mention_index()
+    parts, found, at = [], [], 0
+    for m in (pat.finditer(text) if pat else ()):
+        hit = names.get(m.group(0).lower())
+        if hit is None:
+            continue
+        if m.start() > at:
+            parts.append({"t": text[at:m.start()]})
+        parts.append({"t": m.group(0), "k": hit[0], "id": hit[1], "n": hit[2]})
+        if (hit[0], hit[1]) not in found:
+            found.append((hit[0], hit[1]))
+        at = m.end()
+    if at < len(text) or not parts:
+        parts.append({"t": text[at:]})
+    return parts, found
+
+
 def _posts_all():
-    """Every post of the newsroom, newest year first, ready to show."""
+    """Every post of the newsroom, newest year first, ready to show: its
+    paper, its year, its championship and season, and its words with the
+    drivers and teams it names (the post of PLAN.md section 5)."""
     def build():
         champs = {s["id"]: s for s in all_series()}
         idx = season_index()
+        papers = {p["id"]: p for p in news_papers()}
         out = []
         for r in db().execute("""
-                SELECT n.id, n.description, n.championship_id, n.season_id,
-                       y.year_number AS yn, ch.name AS paper, ch.color AS paper_colour
+                SELECT n.id, n.description, n.championship_id, n.season_id, n.channel_id,
+                       y.year_number AS yn
                 FROM news_log n LEFT JOIN year y ON y.id = n.year_id
-                LEFT JOIN news_channel ch ON ch.id = n.channel_id
                 ORDER BY y.year_number IS NULL, y.year_number DESC, n.id DESC"""):
             hit = idx.get(r["season_id"])
-            out.append({"id": r["id"], "text": r["description"] or "", "paper": r["paper"],
-                        "paper_colour": colour(r["paper_colour"]) if r["paper"] else NO_COLOUR,
-                        "year": core.year_label(r["yn"]) if core and r["yn"] is not None else None,
+            pap = papers.get(r["channel_id"])
+            text = r["description"] or ""
+            parts, names = _segments(text)
+            out.append({"id": r["id"], "text": text, "parts": parts, "names": names,
+                        "pap": pap, "paper_id": pap["id"] if pap else None,
+                        "paper": pap["name"] if pap else None,
+                        "paper_colour": pap["colour"] if pap else NO_COLOUR,
+                        "yn": r["yn"], "year": shown_year(r["yn"]),
                         "series": hit[0] if hit else champs.get(r["championship_id"]),
-                        "season": hit[1] if hit else None})
+                        "season": hit[1] if hit else None,
+                        "headline": core.is_headline(text) if core else bool(text.strip())})
         return out
     return _memo("posts_all", build)
 
 
+def shown_year(yn):
+    """A stored year number as it is read (1 is Year 0), or None."""
+    return core.year_label(yn) if core and yn is not None else None
+
+
+def posts_naming(kind, ident):
+    """The posts that name a driver ("driver", id) or a constructor ("team",
+    lineage id) under any name it raced under, newest year first. The same
+    names the Newsroom links in a post, so a page's "In the news" and the
+    Newsroom cannot disagree."""
+    key = (kind, ident)
+    return [p for p in _posts_all() if key in p["names"]]
+
+
 def in_the_news(names):
     """The posts that name one of `names` in full, as a word and in any case:
-    a page's "In the news" (PLAN.md 4.7). Newest year first."""
+    the "In the news" of a person and of a manufacturer (PLAN.md 4.7), whom a
+    post does not link. Newest year first."""
     names = sorted({n.strip() for n in names if n and len(n.strip()) > 2}, key=len, reverse=True)
     if not names:
         return []
     pat = re.compile(r"(?<!\w)(?:%s)(?!\w)" % "|".join(re.escape(n) for n in names), re.I)
     return [p for p in _posts_all() if pat.search(p["text"])]
+
+
+def _in_series(posts, series):
+    if series is None:
+        return posts
+    return [p for p in posts if p["series"] and p["series"]["id"] == series["id"]]
+
+
+def news_name(text):
+    """What the Newsroom's name filter means: a driver, or a constructor
+    under any name it raced under, when the words are that name in full;
+    else the words themselves, to be found in a post."""
+    t = " ".join((text or "").split())[:80]
+    if not t:
+        return None
+    hit = _mention_index()[0].get(t.lower())
+    if hit:
+        return {"kind": hit[0], "id": hit[1], "text": hit[2]}
+    return {"kind": None, "id": None, "text": t}
+
+
+def _named_test(who):
+    if who is None:
+        return lambda p: True
+    if who["kind"]:
+        key = (who["kind"], who["id"])
+        return lambda p: key in p["names"]
+    low = who["text"].lower()
+    return lambda p: low in p["text"].lower()
+
+
+def most_named(posts, top=NEWS_TOP):
+    """The drivers and teams named in the most of these posts: [{kind, id,
+    label, n, href}], most first, then by name. A team goes by the name the
+    posts give it most; each post counts once for each name in it."""
+    count, said = collections.Counter(), {}
+    for p in posts:
+        for key in p["names"]:
+            count[key] += 1
+        for x in p["parts"]:
+            if x.get("k"):
+                said.setdefault((x["k"], x["id"]), collections.Counter())[x["n"]] += 1
+    D = drivers()
+    out = []
+    for (kind, ident), n in count.items():
+        if kind == "driver":
+            d = D.get(ident) or {}
+            out.append({"kind": kind, "id": ident, "label": d.get("full_name") or "?", "n": n,
+                        "flag": d.get("nationality"), "te": None,
+                        "href": url_for("fw.driver", did=ident)})
+        else:
+            label = sorted(said[(kind, ident)].items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+            out.append({"kind": kind, "id": ident, "label": label, "n": n, "flag": None,
+                        "te": franchise_paint(ident), "href": url_for("fw.constructor", fid=ident)})
+    out.sort(key=lambda r: (-r["n"], r["label"].lower()))
+    # Level on posts, they share the place, as everywhere else.
+    for i, r in enumerate(out):
+        r["rank"] = out[i - 1]["rank"] if i and out[i - 1]["n"] == r["n"] else i + 1
+    return out[:top] if top else out
+
+
+def _issues(posts):
+    """A paper's posts as issues, one a year, newest first: each with its
+    lead (the newest headline in it) and its count."""
+    out = []
+    for p in posts:
+        if not out or out[-1]["yn"] != p["yn"]:
+            out.append({"yn": p["yn"], "year": p["year"], "posts": []})
+        out[-1]["posts"].append(p)
+    for i in out:
+        heads = [p for p in i["posts"] if p["headline"]]
+        i["lead"] = heads[0] if heads else None
+        i["count"] = len(i["posts"])
+    return out
+
+
+def paper_cover(paper, series=None, more=0):
+    """A paper's latest issue as a cover (PLAN.md 4.10, item 3): its
+    masthead, the year, the lead headline. An issue is a paper's posts of
+    one year, and its lead is the newest headline in it; a post that is not
+    a headline (a bare number left by the import) never leads. With `more`,
+    the headlines after the lead (Home's newsstand)."""
+    posts = [p for p in _in_series(_posts_all(), series) if p["paper_id"] == paper["id"]]
+    heads = [p for p in posts if p["headline"]]
+    lead = heads[0] if heads else None
+    yn = lead["yn"] if lead else None
+    return {"paper": paper, "lead": lead, "yn": yn, "year": lead["year"] if lead else None,
+            "count": sum(1 for p in posts if p["yn"] == yn) if lead else 0,
+            "total": len(posts), "more": heads[1:1 + more]}
+
+
+def newsroom_view(series=None, paper=None, yn=None, name=None):
+    """The Newsroom (PLAN.md 4.10): the covers, the papers as accounts, the
+    feed and the names most mentioned.
+
+    The series switch narrows all of it. The other filters narrow the feed,
+    one on another: a paper, a year (stored number), a name. The accounts
+    count each paper's posts in the switch's championships; the years count
+    the posts of the paper picked. "Most mentioned" is counted for each year
+    the feed shows, from that year's posts of the paper picked: the name
+    looked for is left aside, or it would top every list."""
+    pool = _in_series(_posts_all(), series)
+    per_paper = collections.Counter(p["paper_id"] for p in pool)
+    accounts = [dict(pp, posts=per_paper.get(pp["id"], 0)) for pp in news_papers()]
+    mine = [p for p in pool if paper is None or p["paper_id"] == paper["id"]]
+    years = []
+    for p in mine:
+        if not years or years[-1]["yn"] != p["yn"]:
+            years.append({"yn": p["yn"], "year": p["year"], "n": 0})
+        years[-1]["n"] += 1
+    who = news_name(name)
+    named = _named_test(who)
+    feed = [p for p in mine if (yn is None or p["yn"] == yn) and named(p)]
+    groups = _issues(feed)
+    shown = [g["yn"] for g in groups]
+    if not shown:
+        shown = [yn] if yn is not None else [y["yn"] for y in years[:1]]
+    mentioned = [{"yn": y, "year": shown_year(y),
+                  "names": most_named([p for p in mine if p["yn"] == y])} for y in shown]
+    every = sorted({x["n"] for p in pool for x in p["parts"] if x.get("k")}, key=str.lower)
+    return {"series": series, "paper": paper, "yn": yn, "year": shown_year(yn), "who": who,
+            "accounts": accounts, "unfiled": per_paper.get(None, 0), "total": len(pool),
+            "mine": len(mine), "years": years, "count": len(feed), "groups": groups,
+            "mentioned": mentioned, "names": every,
+            "covers": [paper_cover(pp, series) for pp in news_papers()],
+            "span": (pool[-1]["year"], pool[0]["year"]) if pool else (None, None)}
+
+
+def paper_page(paper, series=None):
+    """A paper's page (PLAN.md 4.10, item 5): its cover as a banner, what it
+    covers, its figures, its issues by year and its posts."""
+    posts = [p for p in _in_series(_posts_all(), series) if p["paper_id"] == paper["id"]]
+    issues = _issues(posts)
+    per = collections.Counter(p["series"]["id"] for p in posts if p["series"])
+    drv = {i for p in posts for k, i in p["names"] if k == "driver"}
+    tms = {i for p in posts for k, i in p["names"] if k == "team"}
+    return {"paper": paper, "series": series, "cover": paper_cover(paper, series),
+            "posts": posts, "issues": issues,
+            "by_series": [{"series": s, "n": per[s["id"]]} for s in all_series() if per.get(s["id"])],
+            "drivers": len(drv), "teams": len(tms), "named": most_named(posts, 5),
+            "first": issues[-1]["year"] if issues else None,
+            "latest": issues[0]["year"] if issues else None}
 
 
 # -- a driver ---------------------------------------------------------------------
@@ -2876,7 +3100,7 @@ def driver_page(did):
     v.update(figs=figs, flag=v["flag"], strip=thin_strip(_season_spans(cells)),
              contracts=_contracts(did), number=_number_carried(d["preferred_number"]),
              clash=sorted(core._number_conflicts().get(did, set())) if core else [],
-             news=in_the_news([d["full_name"]]), home=home_series("driver", did))
+             news=posts_naming("driver", did), home=home_series("driver", did))
     return v
 
 
@@ -3033,11 +3257,9 @@ def constructor_page(fid):
             "href": url_for("fw.person", part=staff_part(a["role"]), sid=a["staff_id"])})
     order = sorted(staff_lanes, key=lambda r: (r != "CEO", r))
     staff = thin_strip([staff_lanes[r] for r in order])
-    names_ever = {f["original_name"]} | {r["te"]["name"] for r in v["rows"]} \
-        | {r["te"]["entry_name"] for r in v["rows"] if r["te"]["entry_name"]}
     v["totals"].sort(key=lambda t: _series_order(t["series"]))
     v.update(fig=fig, logo=_upload(f["logo_image"]), runs=runs, names_strip=names, staff_strip=staff,
-             news=in_the_news(names_ever), home=home_series("constructor", fid),
+             news=posts_naming("team", fid), home=home_series("constructor", fid),
              all=dict(v["all"], one_two=fig["one_two"], crowns=fig["crowns"], super=fig["super"]))
     v["paint"] = v["paint"] or franchise_paint(fid) or _paint(f)
     return v
