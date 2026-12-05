@@ -127,7 +127,7 @@
           <li class="mk-seat{% if c.sub %} sub{% endif %}"><span class="gc-role">{{ c.shown if c.sub else s.label }}</span>{{ held(c, te, here) }}
             {% if c.sub and c.id|string in marked %}<form class="mk-marked" method="post" action="{{ url_for('market_substitution', cid=c.id) }}" data-part="marked">
               <input type="hidden" name="back" value="{{ here }}">
-              <span>The app marked {{ c.name }} a substitution, standing in for the seat's regular driver.</span>
+              <span>The app marked {{ c.name }} a substitution, standing in for {{ c.stands_for or "the seat's regular driver" }}.</span>
               <button class="btn btn-sm" type="submit">Not a substitution</button></form>{% endif %}</li>
           {% endfor %}
           {% for g in s.open %}

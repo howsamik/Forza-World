@@ -4011,6 +4011,18 @@ def market_view(series, n):
         for key, _label in SEATS:
             label = seat_name(key, te["numbered"])
             held = [c for c in cs if str(c["seat"]) == key]
+            # Whom a driver stands in for: the same other driver in the seat
+            # before and after their rounds (app._stand_ins, Sam on stage 7).
+            for c in held:
+                if c["first"] is None or c["last"] is None:
+                    continue
+                before = [o for o in held if o["last"] is not None and o["last"] < c["first"]]
+                after = [o for o in held if o["first"] is not None and o["first"] > c["last"]]
+                if before and after:
+                    b = max(before, key=lambda o: o["last"])
+                    a = min(after, key=lambda o: o["first"])
+                    if b["did"] == a["did"] != c["did"]:
+                        c["stands_for"] = b["name"]
             gaps = [{"first": a, "last": b, "words": rounds_words(a, b),
                      "value": "%d:%s:%s:%s" % (te["id"], key, a or "", b or "")}
                     for a, b in open_rounds(held, rounds)]

@@ -9625,6 +9625,7 @@ class TestContractsAndCorrections(SeasonEntryWorld):
         self.assertIn("marked=%d" % cy, r.headers["Location"])
         card = self._part(self._html(r.headers["Location"]), "board")
         self.assertIn('data-part="marked"', card)
+        self.assertIn("The app marked Cy a substitution, standing in for Ada.", card)
         self.assertIn('<span class="gc-role">Substitution</span>', card)
         # taken off, and it stays off when the seat changes again
         self.client.post("/race-control/market/%d/substitution" % cy)
