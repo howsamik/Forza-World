@@ -1,0 +1,64 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block room %} class="room"{% endblock %}
+{% block title %}{{ rec.title }}, {{ 'drivers' if rec.kind == 'driver' else 'constructors' }} · Hall of fame · Forza World{% endblock %}
+{#- One record's full table (PLAN.md 4.9, item 3: "the way to the full
+    table"): every holder in order, where the hall's plaque shows five. In
+    the hall's dark room, narrowed by the series switch. #}
+{% block main %}
+{% set group = (groups|selectattr(0, 'equalto', rec.group)|first) %}
+{% set season_scope = rec.scope != 'career' %}
+<header class="head hall-head" data-part="head">
+  <p class="crumb"><a href="{{ url_for('fw.hall') }}#records">Hall of fame</a> <span class="dim">/ {{ group[1] }}</span></p>
+  <h1>{{ rec.title }}</h1>
+  <p class="lede">{{ 'Drivers' if rec.kind == 'driver' else 'Constructors' }}, {{ group[1]|lower }}. {{ group[2] }}{% if pick_series %} {{ pick_series.name }} only.{% else %} Every championship.{% endif %}</p>
+  <nav class="rec-index" aria-label="Every record" data-part="index">
+    {% for g in groups %}
+    <div class="rec-index-g"><span class="rec-index-t">{{ g[1] }}</span>
+      {% for kind, label in (('driver', 'Drivers'), ('constructor', 'Constructors')) %}
+      {% set mine = records|selectattr(1, 'equalto', g[0])|selectattr(2, 'equalto', kind)|list %}
+      {% if mine %}<span class="rec-index-k dim">{{ label }}</span>{% for r in mine %}<a class="{% if r[0] == rec.key %}on{% endif %}" href="{{ url_for('fw.hall_table', key=r[0]) }}"{% if r[0] == rec.key %} aria-current="page"{% endif %}>{{ r[3] }}</a>{% endfor %}{% endif %}
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </nav>
+</header>
+
+<section class="panel" aria-labelledby="h-full" data-part="table">
+  <div class="panel-head"><h2 id="h-full">The full table <span class="dim">{{ m.plural(rec.rows|length, 'row') }}</span></h2><a class="crumb" href="{{ url_for('fw.hall') }}#rec-{{ rec.key }}">Back to the plaque</a></div>
+  {% if rec.rows %}
+  <div class="scroll">
+  <table class="t t-full">
+    <thead><tr>
+      <th class="pos" scope="col">Place</th>
+      {% if rec.kind == 'driver' %}<th scope="col">No.</th><th scope="col">Driver</th>{% else %}<th scope="col">Constructor</th>{% endif %}
+      {% if season_scope %}<th scope="col">Season</th>{% endif %}
+      {% if rec.kind == 'driver' and season_scope %}<th scope="col">Team</th>{% endif %}
+      {% if rec.scope == 'margin' %}<th scope="col">Second</th>{% endif %}
+      <th class="num" scope="col">{{ rec.unit[0]|upper ~ rec.unit[1:] }}</th>
+    </tr></thead>
+    <tbody>
+      {% for r in rec.rows %}
+      <tr>
+        <td class="pos">{{ m.medalpos(r.place) }}</td>
+        {% if rec.kind == 'driver' %}
+        <td style="width: 52px">{{ m.plate(r.te, r.no) }}</td>
+        <td>{{ m.holder(r) }}</td>
+        {% else %}
+        <td>{% if season_scope %}{{ m.nameplate(r.te, r.name, url_for('fw.constructor', fid=r.id), r.gone, r.country) }}{% else %}<a class="team{% if r.gone %} gone{% endif %}" href="{{ url_for('fw.constructor', fid=r.id) }}">{{ m.chip(r.te) }}{{ m.flag(r.country, 15) }}<span>{{ r.name }}</span></a>{% endif %}</td>
+        {% endif %}
+        {% if season_scope %}<td>{{ m.recwhere(r) }}{% if r.season.year %} <span class="dim">{{ r.season.year }}</span>{% endif %}</td>{% endif %}
+        {% if rec.kind == 'driver' and season_scope %}<td>{{ m.team(r.te, r.series.slug) }}</td>{% endif %}
+        {% if rec.scope == 'margin' %}<td>{% if r.second is defined and r.second %}{{ m.who(r.second, r.series.slug) }}{% elif r.second_team is defined and r.second_team %}{{ m.team(r.second_team, r.series.slug) }}{% else %}{{ m.nil() }}{% endif %}</td>{% endif %}
+        <td class="pts">{{ r.value }}{% if r.of is defined %} <span class="sub">of {{ r.of }}</span>{% endif %}{{ m.flagmark(r.flag) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">Nobody yet: no {{ rec.unit }} on record{% if season_scope %} in a finished season{% endif %}{% if pick_series %} in {{ pick_series.name }}{% endif %}.</p>
+  {% endif %}
+  {% if rec.closest %}<p class="note">The smallest lead first. Level on points, a title goes by countback.</p>{% endif %}
+</section>
+{% endblock %}

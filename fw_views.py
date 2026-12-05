@@ -26,13 +26,14 @@ def _fresh_lookups():
 
 # The frame of 3.0 (PLAN.md section 3): six reading doors and Race control.
 # Each page names its tab; the tab says which door it stands behind. Until
-# a stage rebuilds a door, it opens the 2.0 pages it will replace: Paddock
-# the lists of one series, Hall of fame its records, Newsroom its stories.
+# a stage rebuilds a door, it opens the 2.0 pages it will replace: the
+# Newsroom the stories of one series.
 DOORS = (("home", "Home"), ("championships", "Championships"), ("paddock", "Paddock"),
          ("timeline", "Timeline"), ("hall", "Hall of fame"), ("newsroom", "Newsroom"))
 DOOR_OF = {"home": "home", "championships": "championships", "overview": "championships",
            "season": "championships", "paddock": "paddock", "drivers": "paddock",
-           "constructors": "paddock", "circuits": "paddock", "records": "hall", "news": "newsroom",
+           "constructors": "paddock", "circuits": "paddock", "hall": "hall", "records": "hall",
+           "news": "newsroom",
            "timeline": "timeline", "workshop": "race"}
 # Where the series switch applies. On the pages of one series it changes
 # the series; on the timeline it narrows the lanes, and "All" is offered.
@@ -80,11 +81,12 @@ def door_href(door, here=None):
     if door == "paddock":
         # The switch is kept in its cookie, so the Paddock opens on it.
         return url_for("fw.drivers")
+    if door == "hall":
+        return url_for("fw.hall")
     s = _door_series(here)
     if s is None:
         return url_for("fw.home")
-    endpoint = {"hall": "fw.records", "newsroom": "fw.news"}[door]
-    return url_for(endpoint, slug=s["slug"])
+    return url_for("fw.news", slug=s["slug"])
 
 
 def switch_href(slug):
@@ -203,6 +205,31 @@ def timeline():
     zoom = zoom if zoom in data.ZOOMS else "overview"
     v = data.timeline_view(pick if pick != "all" else None)
     return render_template("fw_timeline.html", v=v, tab="timeline", zoom=zoom)
+
+
+# ------------------------------------------------------------- Hall of fame
+@bp.route("/hall-of-fame")
+def hall():
+    """The Hall of fame (PLAN.md 4.9): the one dark room of the app. The
+    wall of champions, the records as plaques in four groups, and 2.0's
+    champions and leaders tables at full size; the series switch narrows
+    all of it to one championship."""
+    pick = series_pick()
+    s = data.series_by_slug(pick) if pick != "all" else None
+    return render_template("fw_hall.html", tab="hall", sub="hall", v=data.hall_view(s),
+                           pick_series=s)
+
+
+@bp.route("/hall-of-fame/<key>")
+def hall_table(key):
+    """One record's full table: every holder, in order, where a plaque of
+    the hall shows the first five."""
+    if key not in data.HALL_KEYS:
+        abort(404)
+    pick = series_pick()
+    s = data.series_by_slug(pick) if pick != "all" else None
+    return render_template("fw_hall_table.html", tab="hall", sub="hall", rec=data.hall_records(s)[key],
+                           groups=data.HALL_GROUPS, records=data.HALL_RECORDS, pick_series=s)
 
 
 @bp.route("/glossary")
@@ -418,9 +445,10 @@ def eras(slug):
 
 @bp.route("/<slug>/records")
 def records(slug):
+    """2.0's records of one championship are the Hall of fame now, with the
+    switch on that championship (PLAN.md section 3)."""
     s = _series(slug)
-    return render_template("fw_records.html", series=s, tab="records", sub="records",
-                           leaders=data.leaders(s, 10), bests=data.season_records(s))
+    return redirect(url_for("fw.hall", series=s["slug"]))
 
 
 @bp.route("/<slug>/compare")

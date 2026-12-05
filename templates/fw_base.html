@@ -3,7 +3,7 @@
 {%- set door = DOOR_OF.get(tab, '') -%}
 {%- set at_series = series if series is defined and series else None -%}
 <!doctype html>
-<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
+<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}{% block room %}{% endblock %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -82,9 +82,12 @@
     {% for key, text in fwd.PADDOCK %}
     <a class="lane-a{% if part == key %} on{% endif %}" href="{{ url_for('fw.people', part=key) if key in ('ceos', 'directors') else url_for('fw.' ~ key) }}"{% if part == key and listing is defined and listing %} aria-current="page"{% endif %}>{{ text }}</a>
     {% endfor %}
-    {% elif door == 'hall' and at_series %}
-    <a class="lane-a{% if part == 'records' %} on{% endif %}" href="{{ url_for('fw.records', slug=at_series.slug) }}">Records</a>
-    <a class="lane-a{% if part == 'compare' %} on{% endif %}" href="{{ url_for('fw.compare', slug=at_series.slug) }}">Compare</a>
+    {% elif door == 'hall' %}
+    {# The hall, and Compare beside it (PLAN.md 4.12). Compare is of one
+       championship: the one on the switch, else the first. #}
+    {% set cmp = at_series or (pick_series if pick_series is defined else None) or (all_series[0] if all_series else None) %}
+    <a class="lane-a{% if part == 'hall' %} on{% endif %}" href="{{ url_for('fw.hall') }}"{% if part == 'hall' and tab == 'hall' and rec is not defined %} aria-current="page"{% endif %}>Hall of fame</a>
+    {% if cmp %}<a class="lane-a{% if part == 'compare' %} on{% endif %}" href="{{ url_for('fw.compare', slug=cmp.slug) }}">Compare two</a>{% endif %}
     {% elif door == 'newsroom' and at_series %}
     <a class="lane-a on" href="{{ url_for('fw.news', slug=at_series.slug) }}">Posts</a>
     {% endif %}

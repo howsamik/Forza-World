@@ -142,8 +142,8 @@ colour along a driver's row is a change of team.
 - **The series switch** sits in the second row of Paddock, Timeline, Hall of
   fame and Newsroom. `?series=<slug>` (or `all`) picks; the choice is kept in
   the `fw_series` cookie, so the doors of the next page open on it. A slug that
-  is not a championship is ignored. Until stages 2, 4 and 5 build those doors,
-  they open the 2.0 pages of the chosen series.
+  is not a championship is ignored. Until stage 5 builds the Newsroom, its
+  door opens the 2.0 stories of the chosen series.
 - **"Workshop" is called Race control** on every page (PLAN.md section 3). Its
   addresses stay as they were until stage 6, except one: its list of
   championships moved from `/championships` to `/workshop/championships`, so
@@ -342,6 +342,76 @@ Sam agreed to all five on 2026-12-05.
 - Results give up red and green, as `PLAN.md` section 6 proposed: the look's
   rule 4, above.
 
+## The Hall of fame (3.0, stage 4)
+
+`PLAN.md` section 4.9, built on 2026-12-05.
+
+- **The one dark room** (`/hall-of-fame`, `fw_hall.html`, `fw_data.hall_view`):
+  the page puts `room` on the html element, and `:root.room` sets the tokens a
+  shade below Night, in Day and in Night alike, so the frame darkens with it.
+  The colour in it is the liveries, the medals and the gold of a Crown
+  Championship. The Day and Night button still switches every other page.
+- **The series switch** narrows the whole hall, and the hall door opens on
+  it (the `fw_series` cookie), as the Paddock does. 2.0's `/<series>/records`
+  forwards to `/hall-of-fame?series=<series>`. Compare stays beside the hall
+  in its second row, opened on the championship of the switch, else the first.
+- **The wall of champions** (`fw_m.champlaque`): a plaque a season, newest
+  last, from `roll_of_honour`: the drivers' champion with the car's number and
+  flag, the constructors' champion as a name plate, and a band of the
+  constructors' champion's livery across the top. A Crown Championship has a
+  gold edge and says so. A running season keeps its place, open, with who
+  leads.
+- **Records** (`fw_data.HALL_RECORDS`, `hall_records`): twenty, in the four
+  groups of `HALL_GROUPS`. All time: drivers' titles, wins, podiums, starts;
+  constructors' titles, Crown Championships, wins, podiums. Single season
+  (finished seasons): most wins and most points, drivers and constructors.
+  Title margins: the biggest and the closest, drivers' and constructors'.
+  Constructor podiums: one-twos and double podiums, in a career and in a
+  season. Each is a plaque (`fw_m.recplaque`): the holder large (name, flag,
+  number plate or badge, the figure), the next four, and its full table.
+- **The figures are the ones the other pages count.** A career is the
+  Paddock's row (`paddock_drivers`) or `championship_view`'s constructor
+  row summed across championships; a season is the engine's final table;
+  a margin is the champion's lead over second place, by the drivers' table
+  or by the constructors' order (`season_titles`, so a recorded place
+  stands). A one-two or a double podium in a season is counted per season
+  entry as `championship_view` counts it per lineage (`_podium_pairs`).
+- **Level on the figure, they share the place** (`_placed`): the plaque
+  says "Shared by" and the medal of the place is repeated. Ties are listed
+  by wins, then podiums, then name in a career; by championship and season,
+  earliest first, in a season.
+- **A figure your own record gives otherwise keeps its mark**: a driver's
+  career wins and podiums against the drivers' history, where its span lies
+  in the championships shown (`_driver_mark`); a season entry's wins,
+  podiums and points against the teams' history, and a constructor's career
+  wins and podiums as the sum of its seasons' marks, each named (`_entry_mark`).
+  Titles, starts, Crown Championships and margins are on no record of Sam's.
+- **A constructor holds a record of one season under the name it raced as
+  then**, in that season's livery; a career record under its lineage's name,
+  in its latest livery. A driver's career plate is the number the Paddock
+  shows, in the latest team's colours.
+- **The full table** (`/hall-of-fame/<record>`, `fw_hall_table.html`) lists
+  every holder in order, with the season, the team and the runner-up where
+  the record has them, and every other record as a way across.
+- **2.0's tables at full size** (Sam, 2026-12-04): the Champions table of
+  each championship shown, every season with the margin, and Most wins and
+  Most successful constructors, the top ten each, with their full tables.
+- **`TestTheHallOfFame` names every planned part** (`data-part`: head, wall,
+  records, tables, champions, leaders; `data-group` for the four groups;
+  `data-record` for each plaque), on All and on each championship, and on
+  an empty world.
+
+### Rulings made while building stage 4
+
+Each can be reversed; the pull request asks Sam about them.
+
+- The records are 2.0's ten, 1.6's two points records, and the constructors'
+  side of each group (item 5), not a longer list. Fastest laps and super
+  wins are left out of the hall: super wins cannot be counted in most
+  seasons (no fastest lap on record), and a record needs a count.
+- A record shows every season only once it is finished; careers count the
+  running season too, as the Paddock does.
+
 ## The Workshop: forms
 
 Every form was written from nothing on one set of pieces, `templates/fw_f.html`.
@@ -380,7 +450,8 @@ wording are new.
 | `/championships/<series>/season/<n>/round/<r>` | A round (3.0): classification, fastest lap, penalties, both tables after it. 2.0's `/<series>/season/<n>/round/<r>` forwards here |
 | `/paddock/drivers`, `/ceos`, `/directors`, `/constructors`, `/manufacturers`, `/circuits` | The Paddock (3.0): six lists, each in two views (Figures, Career), narrowed by the series switch, a tile or a flag. `/paddock` opens Drivers |
 | `/paddock/drivers/<id>`, `/ceos/<id>`, `/directors/<id>`, `/constructors/<id>`, `/manufacturers/<id>`, `/circuits/<id>` | The page of one, the same in every championship. 2.0's `/<series>/drivers` and the like, and 1.6's `/drivers/<id>`, forward here |
-| `/<series>/records`, `/compare`, `/news` | All-time and single-season tables; two drivers or two constructors side by side; the stories, by paper |
+| `/hall-of-fame`, `/hall-of-fame/<record>` | The Hall of fame (3.0): the wall of champions, twenty records as plaques in four groups, 2.0's champions and leaders tables; one record's full table. 2.0's `/<series>/records` forwards here |
+| `/<series>/compare`, `/<series>/news` | Two drivers or two constructors side by side; the stories, by paper |
 | `/timeline`, `/glossary`, `/search.json` | The Timeline (3.0): every championship on the years, in two zooms (`?zoom=overview`, `?zoom=seasons`), a season's overview a click away; what the words mean; the search box's index |
 | `/workshop`, `/workshop/seasons` | The Workshop's overview and every season with the ways into it |
 | `/drivers`, `/franchises`, `/circuits`, `/staff`, `/manufacturers`, `/workshop/championships`, `/contracts`, `/loans`, `/news`, `/channels` | Race control's lists, each with its `/<id>/edit` form |

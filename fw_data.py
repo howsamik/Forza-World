@@ -1055,26 +1055,6 @@ def news_view(series, paper=None):
     return out, loose
 
 
-def season_records(series):
-    """The single-season bests of a series."""
-    best = {"wins": [], "points": [], "margin": []}
-    for se in series["seasons"]:
-        if not se["done"]:
-            continue
-        d_rows = engine.compute_standings(se["id"])[0]
-        for d in d_rows:
-            item = {"season": se, "driver": drivers().get(d["id"]), "te": entries().get(d["te"])}
-            best["wins"].append(dict(item, n=d["wins"], of=se["rounds"]))
-            best["points"].append(dict(item, n=d["points"]))
-        if len(d_rows) > 1:
-            best["margin"].append({"season": se, "driver": drivers().get(d_rows[0]["id"]),
-                                   "te": entries().get(d_rows[0]["te"]),
-                                   "n": d_rows[0]["points"] - d_rows[1]["points"]})
-    out = {k: sorted(v, key=lambda x: -x["n"])[:8] for k, v in best.items()}
-    out["closest"] = sorted(best["margin"], key=lambda x: x["n"])[:8]
-    return out
-
-
 def search_index(url_for):
     """Everything with a page of its own, for the search box. Small enough
     (a few hundred lines) to send whole and filter in the browser."""
@@ -3159,3 +3139,310 @@ def circuit_page(cid):
             "record_year": row["record_year"] if row else None,
             "held": len(held), "off": len(rounds) - len(held),
             "series": [s for s in all_series() if any(r["series"]["id"] == s["id"] for r in rounds)]}
+
+
+# ---------------------------------------------------------------------------
+#  3.0, stage 4: the Hall of fame (PLAN.md 4.9)
+# ---------------------------------------------------------------------------
+# The wall of champions, the records as plaques in four groups, and 2.0's
+# Champions and leaders tables at full size. Every figure is one a page
+# already counts: a career is the Paddock's row (paddock_drivers,
+# championship_view), a season is the engine's final table, a title is
+# season_titles. The series switch narrows all of it to one championship.
+
+HALL_GROUPS = (
+    ("all-time", "All time", "Careers, counted from every result on record."),
+    ("season", "Single season", "The best of one season, finished seasons only."),
+    ("margins", "Title margins",
+     "The champion's lead in points over second place in the final table, finished seasons only."),
+    ("podiums", "Constructor podiums",
+     "One constructor on two steps of one podium: a one-two takes first and second, "
+     "a double podium any two of the three."),
+)
+
+# (key, group, drivers or constructors, title, the figure's word, what it counts)
+HALL_RECORDS = (
+    ("driver-titles", "all-time", "driver", "Drivers' titles", "titles", "career"),
+    ("driver-wins", "all-time", "driver", "Wins", "wins", "career"),
+    ("driver-podiums", "all-time", "driver", "Podiums", "podiums", "career"),
+    ("driver-starts", "all-time", "driver", "Starts", "starts", "career"),
+    ("constructor-titles", "all-time", "constructor", "Constructors' titles", "titles", "career"),
+    ("constructor-crowns", "all-time", "constructor", "Crown Championships", "Crown Championships", "career"),
+    ("constructor-wins", "all-time", "constructor", "Wins", "wins", "career"),
+    ("constructor-podiums", "all-time", "constructor", "Podiums", "podiums", "career"),
+    ("driver-season-wins", "season", "driver", "Most wins in a season", "wins", "season"),
+    ("driver-season-points", "season", "driver", "Most points in a season", "points", "season"),
+    ("constructor-season-wins", "season", "constructor", "Most wins in a season", "wins", "season"),
+    ("constructor-season-points", "season", "constructor", "Most points in a season", "points", "season"),
+    ("driver-margin", "margins", "driver", "Biggest drivers' title margin", "points clear", "margin"),
+    ("driver-closest", "margins", "driver", "Closest drivers' title", "points clear", "margin"),
+    ("constructor-margin", "margins", "constructor", "Biggest constructors' title margin", "points clear", "margin"),
+    ("constructor-closest", "margins", "constructor", "Closest constructors' title", "points clear", "margin"),
+    ("constructor-one-twos", "podiums", "constructor", "One-twos", "one-twos", "career"),
+    ("constructor-doubles", "podiums", "constructor", "Double podiums", "double podiums", "career"),
+    ("constructor-season-one-twos", "podiums", "constructor", "Most one-twos in a season", "one-twos", "season"),
+    ("constructor-season-doubles", "podiums", "constructor", "Most double podiums in a season",
+     "double podiums", "season"),
+)
+HALL_KEYS = tuple(r[0] for r in HALL_RECORDS)
+# The figures of a driver that the drivers' history records, by the word a
+# hall record counts them in: a figure that differs keeps its mark (PLAN.md
+# 4.9, item 7). Titles and starts are on no record of Sam's.
+_DRIVER_RECORDED = {"wins": "wins", "podiums": "podiums"}
+_TEAM_RECORDED = {"wins": "wins", "podiums": "podiums", "points": "points"}
+
+
+def _placed(rows, ascending=False):
+    """Rows already in order, each given its place. Rows level on the
+    figure share the place: a record held jointly is held by both."""
+    last, place = object(), 0
+    for i, r in enumerate(rows, 1):
+        if r["value"] != last:
+            place, last = i, r["value"]
+        r["place"] = place
+    return rows
+
+
+def _driver_mark(did, figure, picked):
+    """The hover text where the drivers' history gives a driver's career
+    figure otherwise than the results do, or ''. Only where the record's
+    span lies inside the championships shown."""
+    fig = _DRIVER_RECORDED.get(figure)
+    rec = engine.career_record(did, fig) if fig else None
+    if rec is None:
+        return ""
+    if not any(engine.in_record_span(se["id"], rec["through_season_id"])
+               for s in picked for se in s["seasons"]):
+        return ""
+    return engine.record_flag("driver", did, fig)
+
+
+def _entry_mark(te, figure):
+    """The hover text where the teams' history gives one season entry's
+    figure otherwise than the results do, or ''."""
+    fig = _TEAM_RECORDED.get(figure)
+    return engine.record_flag("team_entry", te["id"], fig) if fig and te else ""
+
+
+def _hall_drivers(series):
+    """[career row] of every driver of the championships shown: the
+    Paddock's own rows, so the hall and the list cannot disagree."""
+    numbers = lineups()[1]
+    picked = _picked(series)
+    out = []
+    for r in paddock_drivers(series):
+        if not r["career"]:
+            continue
+        te = r.get("paint")
+        no = r["no"] if r["no"] is not None else (numbers.get((te["id"], r["id"])) if te else None)
+        f = r["f"]
+        out.append({"kind": "driver", "id": r["id"], "driver": drivers()[r["id"]], "te": te, "no": no,
+                    "gone": r["gone"], "titles": f["titles"] or 0, "wins": f["wins"] or 0,
+                    "podiums": f["podiums"] or 0, "starts": f["starts"] or 0,
+                    "marks": {k: _driver_mark(r["id"], k, picked) for k in _DRIVER_RECORDED}})
+    return out
+
+
+def _hall_constructors(series):
+    """[career row] of every constructor of the championships shown, with
+    the figures championship_view counts, summed across championships."""
+    F, idx = franchises(), season_index()
+    rows = {}
+    for s in _picked(series):
+        for r in _cv(s)["constructors"]:
+            f = F.get(r["id"])
+            if f is None:
+                continue
+            row = rows.setdefault(r["id"], {
+                "kind": "constructor", "id": r["id"], "name": f["original_name"],
+                "country": f["country"], "gone": f["status"] != "active",
+                "logo": _upload(f["logo_image"]), "te": None, "te_key": None, "entries": [],
+                "titles": 0, "crowns": 0, "wins": 0, "podiums": 0, "seasons": 0,
+                "one_two": 0, "dbl": 0})
+            for k in ("titles", "crowns", "wins", "podiums", "seasons"):
+                row[k] += r[k] or 0
+            row["one_two"] += r["x"]["one_two"]
+            row["dbl"] += r["x"]["dbl"]
+            for n, c in r["cells"].items():
+                te = c["te"]
+                row["entries"].append(te)
+                key = ((idx[te["season_id"]][1]["yn"] or 0) if te["season_id"] in idx else 0, te["id"])
+                if row["te_key"] is None or key > row["te_key"]:
+                    row["te"], row["te_key"] = te, key
+    out = []
+    for row in rows.values():
+        marks = {}
+        for fig in ("wins", "podiums"):
+            said = []
+            for te in row["entries"]:
+                text = _entry_mark(te, fig)
+                if text and te["season_id"] in idx:
+                    s, se = idx[te["season_id"]]
+                    said.append("%s season %d, %s: %s" % (s["name"], se["n"], te["name"], text))
+            marks[fig] = " ".join(said)
+        row["marks"] = marks
+        out.append(row)
+    return out
+
+
+def _season_rows(series):
+    """The final tables of every finished season shown: [(series, season,
+    driver rows, team rows)]."""
+    out = []
+    for s in _picked(series):
+        for se in s["seasons"]:
+            if not se["done"]:
+                continue
+            d_rows, t_rows, _u, total = engine.compute_standings(se["id"])
+            if total:
+                out.append((s, se, d_rows, t_rows))
+    return out
+
+
+def _podium_pairs():
+    """{team_entry id: (one-twos, double podiums)}: the races in which one
+    season entry took two steps of the podium, counted as championship_view
+    counts them for a lineage."""
+    def build():
+        by_race = collections.defaultdict(lambda: collections.defaultdict(list))
+        for r in db().execute("""
+                SELECT race_id, team_entry_id AS te, finish_position AS pos FROM race_result
+                WHERE status = 'classified' AND finish_position BETWEEN 1 AND 3"""):
+            by_race[r["race_id"]][r["te"]].append(r["pos"])
+        out = collections.defaultdict(lambda: [0, 0])
+        for teams in by_race.values():
+            for te, positions in teams.items():
+                out[te][0] += 1 in positions and 2 in positions
+                out[te][1] += len(positions) >= 2
+        return dict(out)
+    return _memo("podium_pairs", build)
+
+
+def _season_holder(te):
+    """A constructor as it holds a record of one season: under the name it
+    raced as that season, in that season's livery, with that season's
+    badge where one is stored, else its lineage's."""
+    f = franchises().get(te["franchise_id"]) or {}
+    return {"kind": "constructor", "id": te["franchise_id"], "name": te["name"], "te": te,
+            "country": f.get("country"), "gone": f.get("status") != "active",
+            "logo": _upload(te["logo"]) or _upload(f.get("logo_image"))}
+
+
+def hall_records(series=None):
+    """{record key: record}, each with every row in order and its place.
+    A record is a dict: key, group, kind, title, unit, scope, rows."""
+    def build():
+        D, E, T = drivers(), entries(), _titles()
+        numbers = lineups()[1]
+        order = {s["id"]: i for i, s in enumerate(all_series())}
+        rows = {k: [] for k in HALL_KEYS}
+
+        # -- careers
+        drv = _hall_drivers(series)
+        for fig in ("titles", "wins", "podiums", "starts"):
+            for d in drv:
+                if d[fig]:
+                    rows["driver-" + fig].append(dict(d, value=d[fig], flag=d["marks"].get(fig, "")))
+        con = _hall_constructors(series)
+        for key, fig in (("titles", "titles"), ("crowns", "crowns"), ("wins", "wins"),
+                         ("podiums", "podiums"), ("one-twos", "one_two"), ("doubles", "dbl")):
+            for c in con:
+                if c[fig]:
+                    rows["constructor-" + key].append(dict(c, value=c[fig], flag=c["marks"].get(fig, "")))
+
+        # -- seasons: the final tables
+        pairs = _podium_pairs()
+        for s, se, d_rows, t_rows in _season_rows(series):
+            where = {"series": s, "season": se}
+            for d in d_rows:
+                if d["id"] not in D:
+                    continue
+                te = E.get(d["te"])
+                base = dict(where, kind="driver", id=d["id"], driver=D[d["id"]], te=te,
+                            no=numbers.get((d["te"], d["id"])), gone=D[d["id"]]["status"] == "retired")
+                if d["wins"]:
+                    rows["driver-season-wins"].append(dict(base, value=d["wins"], of=se["rounds"], flag=""))
+                if d["points"]:
+                    rows["driver-season-points"].append(dict(base, value=d["points"], flag=""))
+            for t in t_rows:
+                te = E.get(t["id"])
+                if te is None:
+                    continue
+                base = dict(where, **_season_holder(te))
+                if t["wins"]:
+                    rows["constructor-season-wins"].append(dict(base, value=t["wins"], of=se["rounds"],
+                                                                flag=_entry_mark(te, "wins")))
+                if t["points"]:
+                    rows["constructor-season-points"].append(dict(base, value=t["points"],
+                                                                  flag=_entry_mark(te, "points")))
+                one_two, dbl = pairs.get(te["id"], (0, 0))
+                if one_two:
+                    rows["constructor-season-one-twos"].append(dict(base, value=one_two, flag=""))
+                if dbl:
+                    rows["constructor-season-doubles"].append(dict(base, value=dbl, flag=""))
+
+            # -- title margins: the champion against second place
+            if len(d_rows) > 1 and d_rows[0]["id"] in D:
+                a, b = d_rows[0], d_rows[1]
+                rows["driver-margin"].append(dict(
+                    where, kind="driver", id=a["id"], driver=D[a["id"]], te=E.get(a["te"]),
+                    no=numbers.get((a["te"], a["id"])), gone=D[a["id"]]["status"] == "retired",
+                    value=a["points"] - b["points"], flag="",
+                    second=D.get(b["id"]), second_te=E.get(b["te"])))
+            t = T.get(se["id"], {})
+            pts = {x["id"]: x["points"] for x in t_rows}
+            second = next((k for k, v in t.get("trank", {}).items() if v == 2), None)
+            wcc = E.get(t.get("wcc"))
+            if wcc and second in pts:
+                rows["constructor-margin"].append(dict(
+                    where, value=pts.get(wcc["id"], 0) - pts[second], flag="",
+                    second_team=E.get(second), **_season_holder(wcc)))
+
+        by_name = lambda r: (r["driver"]["full_name"] if r["kind"] == "driver" else r["name"]).lower()
+        when = lambda r: (order.get(r["series"]["id"], 99), r["season"]["n"]) if "season" in r else (0, 0)
+        out = {}
+        for key, group, kind, title, unit, scope in HALL_RECORDS:
+            rs = rows[key]
+            if key == "driver-closest":
+                rs = [dict(r) for r in rows["driver-margin"]]
+            elif key == "constructor-closest":
+                rs = [dict(r) for r in rows["constructor-margin"]]
+            closest = key.endswith("-closest")
+            if closest:
+                rs.sort(key=lambda r: (r["value"], when(r)))
+            elif scope == "career":
+                rs.sort(key=lambda r: (-r["value"], -r.get("wins", 0), -r.get("podiums", 0), by_name(r)))
+            else:
+                rs.sort(key=lambda r: (-r["value"], when(r)))
+            out[key] = {"key": key, "group": group, "kind": kind, "title": title, "unit": unit,
+                        "scope": scope, "closest": closest, "rows": _placed(rs, closest)}
+        return out
+    return _memo(("hall", series["id"] if series else 0), build)
+
+
+def hall_view(series=None):
+    """The Hall of fame (PLAN.md 4.9): the wall of champions, the records in
+    their four groups, and 2.0's champions and leaders tables, full size."""
+    recs = hall_records(series)
+    picked = _picked(series)
+    wall = []
+    for s in picked:
+        roll = roll_of_honour(s)
+        wall.append({"series": s, "roll": roll,
+                     "titles": sum(1 for r in roll if r["wdc"]),
+                     "crowns": sum(1 for r in roll if r["crown"])})
+    groups = []
+    for key, title, lede in HALL_GROUPS:
+        mine = [r for r in recs.values() if r["group"] == key]
+        groups.append({"key": key, "title": title, "lede": lede,
+                       "drivers": [r for r in mine if r["kind"] == "driver"],
+                       "constructors": [r for r in mine if r["kind"] == "constructor"]})
+    # 2.0's leaders tables, full size: the ten with the most wins.
+    by_wins = lambda r: (-r["wins"], -r["podiums"], -r["titles"],
+                         (r["driver"]["full_name"] if r["kind"] == "driver" else r["name"]).lower())
+    most_wins = sorted((d for d in _hall_drivers(series) if d["wins"]), key=by_wins)[:10]
+    most_successful = sorted((c for c in _hall_constructors(series) if c["wins"]), key=by_wins)[:10]
+    return {"series": series, "picked": picked, "wall": wall, "groups": groups, "records": recs,
+            "most_wins": most_wins, "most_successful": most_successful,
+            "champions": [{"series": w["series"], "roll": list(reversed(w["roll"]))} for w in wall],
+            "crowns": sum(w["crowns"] for w in wall), "titles": sum(w["titles"] for w in wall)}

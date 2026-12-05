@@ -13,6 +13,7 @@ import tempfile
 import base64
 import unittest
 from html import unescape as html_unescape
+from html import escape as html_escape
 import sqlite3
 import contextlib
 import io
@@ -4492,7 +4493,9 @@ class TestTheFront(SeasonEntryWorld):
         # The choice is kept, so the doors of the next page open on it.
         home = self._html("/")
         self.assertIn('class="door" href="/paddock/drivers">Paddock', home)
-        self.assertIn('class="door" href="/formula-s/records">Hall of fame', home)
+        self.assertIn('class="door" href="/hall-of-fame">Hall of fame', home)
+        self.assertIn('aria-current="true"><i class="dotc" aria-hidden="true"></i>Formula S',
+                      self._html("/hall-of-fame"), "the Hall of fame opens on the series chosen")
         self.assertIn('aria-current="true"><i class="dotc" aria-hidden="true"></i>Formula S',
                       self._html("/paddock/drivers"), "the Paddock opens on the series chosen")
         self._html("/timeline?series=all")
@@ -4503,7 +4506,8 @@ class TestTheFront(SeasonEntryWorld):
     def test_a_switch_to_a_series_that_is_not_there_is_ignored(self):
         self._html("/timeline?series=formula-s")
         self._html("/timeline?series=nowhere")
-        self.assertIn('class="door" href="/formula-s/records">Hall of fame', self._html("/"))
+        self.assertIn('aria-current="true"><i class="dotc" aria-hidden="true"></i>Formula S',
+                      self._html("/hall-of-fame"))
 
     def test_search_finds_championships_papers_and_manufacturers(self):
         self.db.execute("INSERT INTO news_channel (id, name, tagline) VALUES (1, 'Helios', 'The record')")
@@ -4602,7 +4606,7 @@ class TestTheFront(SeasonEntryWorld):
         for head in ("No.", "Best place", "Titles", "Wins", "Podiums", "Fastest laps", "Retirements", "Starts"):
             self.assertRegex(drv, r'scope="col"( title="[^"]*")?>%s</th>' % re.escape(head))
         self.assertIn('class="nil"', cons, "a dot where a constructor did not enter")
-        self.assertIn('href="/formula-x/records">Hall of fame</a>', html)
+        self.assertIn('href="/hall-of-fame?series=formula-x">Hall of fame</a>', html)
         self.assertIn("GEN 1", html[html.index('data-part="eras"'):])
 
     def test_a_championship_keeps_2_0_s_champions_and_leaders_smaller(self):
@@ -6114,6 +6118,228 @@ class TestSeasonsAndTimeEmpty(IsolatedDBTestCase):
                                                       "legend", "overviews")), [])
         self.assertIn("No season is placed on the years yet", html)
         self.assertIn("No championship is recorded yet", html)
+
+
+class TestTheHallOfFame(SeasonEntryWorld):
+    """Stage 4 of 3.0 (PLAN.md 4.9): the Hall of fame. The one dark room of
+    the app; the wall of champions; the records as plaques in four groups,
+    drivers and constructors, each with its holder large, the next four
+    and the way to its full table; 2.0's champions and leaders tables at
+    full size. Every part is marked data-part and named here, with the
+    series switch on All and on each championship."""
+
+    HALL = ("head", "wall", "records", "tables", "champions", "leaders")
+    GROUPS = ("all-time", "season", "margins", "podiums")
+    TABLE = ("head", "index", "table")
+    _missing = staticmethod(TestTheFront._missing)
+
+    def _crown(self):
+        """Ada wins Formula X season 2 for Alpha GP: both titles to one
+        team, a Crown Championship. Season 1 is no crown: Ada won it for
+        Alpha, and Beta is recorded first among the constructors."""
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (2, 1, 2, 1, 'classified')")
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (2, 2, 2, 2, 'classified')")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+
+    @staticmethod
+    def _part(html, part):
+        return html.split('data-part="%s"' % part, 1)[1].split("</section>", 1)[0]
+
+    @staticmethod
+    def _plaque(html, key):
+        return html.split('data-record="%s"' % key, 1)[1].split("</article>", 1)[0]
+
+    def test_the_hall_has_every_planned_part(self):
+        for url in ("/hall-of-fame?series=all", "/hall-of-fame?series=formula-x",
+                    "/hall-of-fame?series=formula-s"):
+            html = self._html(url)
+            self.assertEqual(self._missing(html, self.HALL), [], url)
+            for g in self.GROUPS:
+                self.assertIn('data-group="%s"' % g, html, url)
+
+    def test_it_is_the_dark_room_in_day_and_in_night(self):
+        for theme in ("day", "night"):
+            self.client.set_cookie("fw_theme", theme)
+            html = self._html("/hall-of-fame")
+            self.assertIn('<html lang="en" data-theme="%s" class="room">' % theme, html)
+            self.assertIn('class="room">', self._html("/hall-of-fame/driver-wins"))
+        self.assertNotIn('class="room"', self._html("/"), "only the hall is dark")
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "static", "fw", "fw.css"), encoding="utf-8") as f:
+            self.assertIn(":root.room, :root.room[data-theme] {", f.read())
+
+    def test_the_door_opens_the_hall_and_2_0_s_records_forward_to_it(self):
+        self.assertIn('class="door" href="/hall-of-fame">Hall of fame', self._html("/"))
+        r = self.client.get("/formula-x/records")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/hall-of-fame?series=formula-x"))
+        html = self._html("/hall-of-fame")
+        self.assertIn('class="door on" href="/hall-of-fame" aria-current="true">Hall of fame', html)
+        self.assertIn('href="/formula-x/compare">Compare two</a>', html, "Compare beside it")
+
+    # -- the wall of champions (item 2) --------------------------------------
+
+    def test_the_wall_has_a_plaque_for_every_season_and_marks_a_crown(self):
+        self._crown()
+        wall = self._part(self._html("/hall-of-fame"), "wall")
+        for s in ("formula-x", "formula-s"):
+            self.assertIn('id="h-wall-%s"' % s, wall)
+        self.assertEqual(wall.count('<li class="pq'), 4, "FX 1, 2 and 5, FS 1")
+        fx = wall.split('id="h-wall-formula-x"', 1)[1].split('id="h-wall-formula-s"', 1)[0]
+        plaques = re.findall(r'<li class="(pq[^"]*)".*?</li>', fx, re.S)
+        self.assertEqual(plaques, ["pq", "pq crown", "pq open"])
+        s2 = re.findall(r'<li class="pq crown".*?</li>', fx, re.S)[0]
+        self.assertIn(">Ada</a>", s2)
+        self.assertIn("<span>Alpha GP</span>", s2, "the constructors' champion in its livery")
+        self.assertIn(">Crown Championship</a>", s2)
+        s1 = re.findall(r'<li class="pq".*?</li>', fx, re.S)[0]
+        self.assertIn("<span>Beta Racing</span>", s1)
+        self.assertNotIn("Crown Championship", s1)
+        self.assertIn("1 Crown Championship", fx)
+        self.assertIn("Running. No round run yet.", fx, "season 5 keeps its place, open")
+
+    def test_the_switch_narrows_the_wall_to_one_championship(self):
+        wall = self._part(self._html("/hall-of-fame?series=formula-s"), "wall")
+        self.assertIn('id="h-wall-formula-s"', wall)
+        self.assertNotIn('id="h-wall-formula-x"', wall)
+
+    # -- the records (items 3 to 5 and 7) ------------------------------------
+
+    def test_records_come_in_four_groups_for_drivers_and_constructors(self):
+        import fw_data
+        html = self._html("/hall-of-fame")
+        for key, group, kind, title, _unit, _scope in fw_data.HALL_RECORDS:
+            g = html.split('data-group="%s"' % group, 1)[1].split('class="rec-group"', 1)[0]
+            self.assertIn('data-record="%s"' % key, g, key)
+            self.assertIn(">%s</h4>" % html_escape(title, quote=False).replace("'", "&#39;"),
+                          self._plaque(html, key))
+        kinds = {kind for _k, _g, kind, *_r in fw_data.HALL_RECORDS}
+        self.assertEqual(kinds, {"driver", "constructor"})
+        self.assertIn("driver-starts", fw_data.HALL_KEYS, "starts are a record")
+        podiums = [k for k, g, *_r in fw_data.HALL_RECORDS if g == "podiums"]
+        self.assertEqual(podiums, ["constructor-one-twos", "constructor-doubles",
+                                   "constructor-season-one-twos", "constructor-season-doubles"])
+
+    def test_a_plaque_shows_the_holder_large_and_the_way_to_the_full_table(self):
+        self._crown()
+        self.db.execute("UPDATE driver SET nationality = 'GB' WHERE id = 1")
+        self.db.execute("UPDATE contract SET race_number = 7 WHERE driver_id = 1")
+        self.db.commit()
+        wins = self._plaque(self._html("/hall-of-fame?series=formula-x"), "driver-wins")
+        top = wins.split('class="rec-top"', 1)[1].split('class="rec-rest"', 1)[0]
+        self.assertIn('class="plate plate-mid"', top, "the number plate")
+        self.assertIn("<b>7</b>", top)
+        self.assertIn("flag-svg", top, "the flag")
+        self.assertIn('<p class="rec-fig"><b>2</b>', top, "the figure: two wins")
+        self.assertIn('href="/paddock/drivers/1">Ada</a>', top, "the name")
+        self.assertIn('href="/hall-of-fame/driver-wins"', wins)
+        self.assertIn("Nobody else yet.", wins, "Bo has no win, so is not on the table")
+        teams = self._plaque(self._html("/hall-of-fame?series=formula-x"), "constructor-titles")
+        self.assertIn('class="badge badge-drawn badge-mid"', teams, "a constructor holds with its badge")
+
+    def test_the_next_four_follow_the_holder_and_a_level_figure_shares_the_place(self):
+        import fw_data
+        self._crown()
+        with ifma_app.app.test_request_context("/"):
+            rows = fw_data.hall_records(None)["driver-starts"]["rows"]
+        self.assertEqual([(r["driver"]["full_name"], r["value"], r["place"]) for r in rows],
+                         [("Ada", 2, 1), ("Bo", 1, 2)])
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (1, 2, 1, 2, 'classified')")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        html = self._html("/hall-of-fame")
+        starts = self._plaque(html, "driver-starts")
+        self.assertIn('class="rec-shared">Shared by 2</span>', starts)
+        self.assertIn('<span class="medal g">1</span>', starts.split('class="rec-rest"', 1)[1])
+
+    def test_a_closest_title_is_the_smallest_lead_first(self):
+        import fw_data
+        self._crown()
+        # Bo fifth in season 1: Ada leads him by 25 to 10 there, by 25 to 18 in season 2.
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (1, 2, 1, 5, 'classified')")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        with ifma_app.app.test_request_context("/"):
+            recs = fw_data.hall_records(fw_data.series_by_slug("formula-x"))
+        biggest = [(r["season"]["n"], r["value"]) for r in recs["driver-margin"]["rows"]]
+        closest = [(r["season"]["n"], r["value"]) for r in recs["driver-closest"]["rows"]]
+        self.assertEqual(biggest, [(1, 15), (2, 7)])
+        self.assertEqual(closest, [(2, 7), (1, 15)])
+        self.assertEqual(recs["driver-closest"]["rows"][0]["second"]["full_name"], "Bo")
+
+    def test_a_figure_that_differs_from_your_own_record_keeps_its_mark(self):
+        self.db.execute("INSERT INTO recorded_figure (subject, subject_id, through_season_id, "
+                        "figure, value, source) VALUES ('driver', 1, 2, 'wins', 5, 'drivers')")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        wins = self._plaque(self._html("/hall-of-fame?series=formula-x"), "driver-wins")
+        self.assertIn('class="differs"', wins.split('class="rec-rest"', 1)[0])
+        self.assertIn("gives 5 wins", html_unescape(wins))
+        fs = self._plaque(self._html("/hall-of-fame?series=formula-s"), "driver-wins")
+        self.assertNotIn('class="differs"', fs, "the record covers Formula X only")
+
+    def test_an_empty_record_says_why(self):
+        html = self._html("/hall-of-fame?series=formula-s")
+        self.assertIn("Nobody yet: no wins on record.", self._plaque(html, "driver-wins"))
+        self.assertIn("Nobody yet: no points on record in a finished season.",
+                      self._plaque(html, "driver-season-points"))
+
+    # -- 2.0's tables, full size (item 6) ------------------------------------
+
+    def test_the_champions_and_leaders_tables_are_full_size(self):
+        html = self._html("/hall-of-fame")
+        champs = html.split('data-part="champions"', 1)[1].split('data-part="leaders"', 1)[0]
+        self.assertIn(">Champions of Formula X</h2>", champs)
+        self.assertIn(">Champions of Formula S</h2>", champs)
+        self.assertIn(">Won by</th>", champs)
+        rows = re.findall(r'<td class="pos"><a href="/championships/formula-x/season/(\d+)">', champs)
+        self.assertEqual(rows, ["5", "2", "1"], "every season, newest first")
+        leaders = html.split('data-part="leaders"', 1)[1]
+        for title in ("Most wins", "Most successful constructors"):
+            self.assertIn(">%s</h2>" % title, leaders)
+        self.assertIn('href="/paddock/drivers/1">', leaders)
+
+    # -- the full table of one record ----------------------------------------
+
+    def test_a_full_table_lists_every_holder_and_every_other_record(self):
+        import fw_data
+        self._crown()
+        html = self._html("/hall-of-fame/driver-season-points")
+        self.assertEqual(self._missing(html, self.TABLE), [])
+        index = html.split('data-part="index"', 1)[1].split("</nav>", 1)[0]
+        for key in fw_data.HALL_KEYS:
+            self.assertIn('href="/hall-of-fame/%s"' % key, index)
+        self.assertIn('aria-current="page">Most points in a season</a>', index)
+        table = html.split('data-part="table"', 1)[1]
+        self.assertEqual(len(re.findall(r'<td class="pos">', table)), 3,
+                         "Ada in seasons 1 and 2, Bo in season 2")
+        self.assertIn(">Team</th>", table)
+        self.assertEqual(self.client.get("/hall-of-fame/nothing-like-it").status_code, 404)
+
+    def test_every_full_table_answers_in_every_championship(self):
+        import fw_data
+        for key in fw_data.HALL_KEYS:
+            for pick in ("all", "formula-x", "formula-s"):
+                self._html("/hall-of-fame/%s?series=%s" % (key, pick))
+
+
+class TestTheHallOfFameEmpty(IsolatedDBTestCase):
+    """The hall of an empty world keeps every part and says it is empty."""
+
+    def test_an_empty_hall_keeps_its_parts(self):
+        client = ifma_app.app.test_client()
+        html = client.get("/hall-of-fame").get_data(as_text=True)
+        self.assertEqual(TestTheFront._missing(html, TestTheHallOfFame.HALL), [])
+        self.assertIn("No championship is recorded yet.", html)
+        self.assertIn("Nobody yet: no titles on record.", html)
+        r = client.get("/hall-of-fame/driver-wins")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Nobody yet: no wins on record.", r.get_data(as_text=True))
 
 
 class FullWorld(SeasonEntryWorld):

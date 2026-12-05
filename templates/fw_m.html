@@ -54,7 +54,7 @@
 {%- endmacro %}
 
 {% macro recordtabs(series, current) -%}
-{{ subnav((('records', 'All-time tables', url_for('fw.records', slug=series.slug)),
+{{ subnav((('records', 'Hall of fame', url_for('fw.hall', series=series.slug)),
            ('compare', 'Compare two', url_for('fw.compare', slug=series.slug))), current, 'Records') }}
 {%- endmacro %}
 
@@ -289,4 +289,77 @@
     </div>
   </div>
 </div>
+{%- endmacro %}
+
+
+{# ------------------------------------------------ 3.0, stage 4: Hall of fame #}
+
+{# A champion's plaque on the wall (PLAN.md 4.9, item 2): one season, its
+   drivers' champion with the car's number and its constructors' champion,
+   on a band of the constructors' champion's livery. A Crown Championship
+   (both titles to one team) wears a gold edge and says so. A season still
+   running keeps its place on the wall, open. line: fw_data.roll_of_honour. #}
+{% macro champlaque(s, line) -%}
+{% set se = line.season %}{% set t = line.wcc %}
+<li class="pq{% if line.crown %} crown{% endif %}{% if not se.done %} open{% endif %}{% if se.done and not line.wdc %} bare{% endif %}"{% if t %} style="--c:{{ t.cp }};--s:{{ t.cs or t.cp }};--a:{{ t.ca or t.cs or t.cp }}"{% endif %}>
+  <span class="pq-band" aria-hidden="true"></span>
+  <p class="pq-n"><a href="{{ url_for('fw.season', slug=s.slug, n=se.n) }}">Season {{ se.n }}</a>{% if se.year %}<span>{{ se.year }}</span>{% endif %}</p>
+  {% if line.wdc %}
+  <p class="pq-d"><span class="vh">Drivers' champion: </span>{{ plate(line.wdc_te, line.no) }}{{ flag(line.wdc.nationality, 15) }}{{ who(line.wdc, s.slug) }}</p>
+  <p class="pq-t"><span class="vh">Constructors' champion: </span>{% if t %}{{ nameplate(t, t.name, url_for('fw.constructor', fid=t.franchise_id)) }}{% else %}<span class="dim">Constructors' title not decided</span>{% endif %}</p>
+  {% if line.crown %}<p class="pq-crown"><a class="crown-tag" href="{{ url_for('fw.glossary') }}#crown-championship">Crown Championship</a></p>{% endif %}
+  {% elif not se.done %}
+  <p class="pq-d dim">Running.{% if line.leader %} {{ who(line.leader, s.slug) }} leads.{% elif se.rounds %} No round run yet.{% else %} No round on the calendar yet.{% endif %}</p>
+  {% else %}
+  <p class="pq-d dim">Finished with no result on record.</p>
+  {% endif %}
+</li>
+{%- endmacro %}
+
+{# The name a record row is held by: a driver, or a constructor under the
+   name it raced as (that season's, in a season's record). Grey and upright
+   when no longer racing. #}
+{% macro holder(r) -%}
+{% if r.kind == 'driver' %}{{ pname(url_for('fw.driver', did=r.id), r.driver.full_name, r.gone, r.driver.nationality) }}
+{%- else %}{{ pname(url_for('fw.constructor', fid=r.id), r.name, r.gone, r.country) }}{% endif %}
+{%- endmacro %}
+
+{# Where a record was set, for a record of one season. #}
+{% macro recwhere(r) -%}
+{% if r.season is defined and r.season %}{{ seasonlink(r.series, r.season) }}{% endif %}
+{%- endmacro %}
+
+{# A record as a plaque (PLAN.md 4.9, item 3): the holder large (name, flag,
+   number plate or badge, the figure), the next four small beneath, and the
+   way to the full table. rec: one record of fw_data.hall_records. #}
+{% macro recplaque(rec) -%}
+{% set rows = rec.rows %}{% set top = rows[0] if rows else none %}
+<article class="rec" data-record="{{ rec.key }}" aria-labelledby="rec-{{ rec.key }}">
+  <header class="rec-head">
+    <p class="rec-who">{{ 'Drivers' if rec.kind == 'driver' else 'Constructors' }}</p>
+    <h4 id="rec-{{ rec.key }}">{{ rec.title }}</h4>
+    <a class="crumb" href="{{ url_for('fw.hall_table', key=rec.key) }}" aria-label="The full table: {{ rec.title }}, {{ 'drivers' if rec.kind == 'driver' else 'constructors' }}">Full table</a>
+  </header>
+  {% if top %}
+  <div class="rec-top">
+    <div class="rec-mark">
+      {% if top.kind == 'driver' %}{{ plate(top.te, top.no, 'plate-mid') }}{% else %}{{ badge(top.logo if top.logo is defined else none, top.name, top.te, 'badge-mid') }}{% endif %}
+      {{ flag(top.driver.nationality if top.kind == 'driver' else top.country, 22) }}
+    </div>
+    <p class="rec-fig"><b>{{ top.value }}</b>{{ flagmark(top.flag) }}<span class="rec-unit">{{ rec.unit }}{% if top.of is defined %}, of {{ top.of }} rounds{% endif %}</span></p>
+    <p class="rec-name">{% if top.kind == 'driver' %}<a class="{% if top.gone %}gone{% endif %}" href="{{ url_for('fw.driver', did=top.id) }}">{{ top.driver.full_name }}</a>{% else %}<a class="{% if top.gone %}gone{% endif %}" href="{{ url_for('fw.constructor', fid=top.id) }}">{{ top.name }}</a>{% endif %}</p>
+    <p class="rec-sub">{% if top.season is defined %}{{ recwhere(top) }}{% if top.kind == 'driver' and top.te %}{{ team(top.te, top.series.slug) }}{% endif %}{% if top.second is defined and top.second %}<span class="dim">over {{ top.second.full_name }}</span>{% elif top.second_team is defined and top.second_team %}<span class="dim">over {{ top.second_team.name }}</span>{% endif %}{% endif %}
+      {%- set shared = rows|selectattr('place', 'equalto', 1)|list|length %}{% if shared > 1 %}<span class="rec-shared">Shared by {{ shared }}</span>{% endif %}</p>
+  </div>
+  {% if rows|length > 1 %}
+  <ol class="rec-rest">
+    {% for r in rows[1:5] %}
+    <li><span class="rec-place">{{ medalpos(r.place) }}</span><span class="rec-holder">{{ holder(r) }}{% if r.season is defined %}<span class="rec-when">{{ sbadge(r.series) }}<span>season {{ r.season.n }}</span></span>{% endif %}</span><span class="rec-n">{{ r.value }}{{ flagmark(r.flag) }}</span></li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="rec-none dim">Nobody else yet.</p>{% endif %}
+  {% else %}
+  <p class="rec-none">Nobody yet: no {{ rec.unit }} on record{% if rec.scope != 'career' %} in a finished season{% endif %}.</p>
+  {% endif %}
+</article>
 {%- endmacro %}

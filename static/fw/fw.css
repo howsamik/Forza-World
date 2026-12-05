@@ -1193,3 +1193,113 @@ html:not(.js) .fight-handle, html:not(.js) .fight-over { display: none; }
 .tl-ovs .ov { margin: 0 0 var(--s5); background: var(--surface); scroll-margin-top: 72px; }
 @media (max-width: 760px) { .tlw { --lab: 64px; } .tlw-bar-row .tls-name span { display: none; } .tlw-lab { font-size: 11.5px; } }
 .ov .ov-h-teams { margin-top: var(--s4); }
+
+/* ------------------------------------------------- 3.0, stage 4: Hall of fame
+   PLAN.md 4.9. The one dark room of the app, in Day and in Night: the
+   page is set on the html element (`room`), so the frame darkens with it.
+   It is a shade below Night, so the two never read alike; the colour in it
+   is the liveries, the medals and the gold edge of a Crown Championship. */
+:root.room, :root.room[data-theme] {
+  --ground: #060708;
+  --surface: #121315;
+  --surface-2: #1c1e21;
+  --ink: #f3f4f6;
+  --ink-2: #b9bfc7;
+  --ink-3: #8f97a1;
+  --line: #262a2f;
+  --rule: #f3f4f6;
+  --edge: rgb(255 255 255 / .26);
+  --mast-line: #262a2f;
+  --seg-on: #3b4047;
+  --lift: 0 1px 3px rgb(0 0 0 / .5);
+  --pts: #33373d;    --pts-ink: #f3f4f6;
+  --fin-ink: #8f97a1; --ret-ink: #8f97a1;
+  --dsq: #f3f4f6;    --dsq-ink: #000000;
+  --good: #3ecf7a;
+  --bad: #ff6b5e;
+  --field-line: #4a5058;
+  --series: #f3f4f6;
+  --series-ink: #000000;
+  color-scheme: dark;
+}
+.hall-head .jump a { background: var(--surface-2); }
+.hall-part { margin-bottom: var(--s7); scroll-margin-top: 64px; }
+.part-head { display: grid; gap: var(--s2); margin-bottom: var(--s5); }
+.part-head h2 { font-size: 28px; font-stretch: var(--wide); font-weight: 800; }
+.part-head .note a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+
+/* the wall of champions: a plaque a season, on its constructors' livery */
+.wall-series { margin-bottom: var(--s6); }
+.wall-series h3 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s3); margin-bottom: var(--s3); font-size: 18px; font-stretch: 106%; font-weight: 750; }
+.wall-series h3 a { color: inherit; }
+.wall-series h3 .dim { font-size: 14px; font-weight: 550; font-stretch: 100%; }
+.wall-series h3 .sb { font-size: 14px; margin-right: 0; }
+.wall { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: var(--s3); }
+.pq { position: relative; display: grid; align-content: start; gap: 10px; padding: 0 14px 14px; border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
+.pq-band { display: block; height: 8px; margin: 0 -14px 2px; background: linear-gradient(90deg, var(--c, var(--surface-2)) 0 72%, var(--s, var(--surface-2)) 72% 88%, var(--a, var(--surface-2)) 88%); }
+.pq-n { display: flex; justify-content: space-between; gap: var(--s2); font-size: 13px; color: var(--ink-3); font-weight: 600; }
+.pq-n a { color: var(--ink); font-weight: 750; }
+.pq-d { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 16px; }
+.pq-d .plate { flex: none; font-size: 13px; }
+.pq-d .flag-svg { margin-right: 0; }
+.pq-d .who { overflow: hidden; text-overflow: ellipsis; }
+.pq-d.dim { font-size: 14px; display: block; }
+.pq-t .np { min-height: 30px; font-size: 14px; }
+.pq.crown { box-shadow: inset 0 0 0 2px var(--gold); }
+.pq-crown .crown-tag { height: 22px; font-size: 12px; }
+.pq.open { background: transparent; box-shadow: inset 0 0 0 1px var(--line); border: 1px dashed var(--ink-3); }
+.pq.open .pq-band { background: var(--surface-2); }
+
+/* the records: a plaque each, the holder large, the next four beneath */
+.rec-group { margin-bottom: var(--s6); }
+.rec-group-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s1) var(--s4); margin-bottom: var(--s3); padding-bottom: var(--s2); border-bottom: 1px solid var(--line); }
+.rec-group-head h3 { font-size: 18px; font-stretch: 106%; font-weight: 750; }
+.rec-group-head p { font-size: 13.5px; }
+.recs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); }
+.rec { display: grid; grid-template-rows: auto auto 1fr; gap: var(--s4); padding: var(--s5); border-radius: var(--r-panel); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
+.rec-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--s3); }
+.rec-who { grid-column: 1 / -1; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+.rec-head h4 { font-size: 17px; font-weight: 750; font-stretch: 106%; line-height: 1.2; }
+.rec-head .crumb { font-size: 13px; white-space: nowrap; }
+.rec-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "mark fig" "name name" "sub sub"; gap: var(--s2) var(--s3); align-items: end; padding-bottom: var(--s4); border-bottom: 1px solid var(--line); }
+.rec-mark { grid-area: mark; display: flex; align-items: center; gap: 10px; padding-bottom: 2px; }
+.rec-mark .flag-svg { margin-right: 0; }
+.plate-mid { font-size: 24px; line-height: 1.3; min-width: 2.1em; }
+.badge-mid { width: 44px; height: 44px; border-radius: 11px; font-size: 16px; }
+.rec-fig { grid-area: fig; display: flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: 0 6px; text-align: right; }
+.rec-fig b { font-size: 52px; line-height: .95; font-weight: 800; font-stretch: var(--wide); }
+.rec-fig .rec-unit { flex-basis: 100%; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+.rec-fig .differs { align-self: flex-start; }
+.rec-name { grid-area: name; font-size: 22px; line-height: 1.15; font-weight: 800; font-stretch: 108%; overflow-wrap: anywhere; }
+.rec-name a { color: var(--ink); }
+.rec-name a.gone { color: var(--ink-3); font-weight: 650; }
+.rec-sub { grid-area: sub; display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s3); font-size: 13.5px; min-height: 0; }
+.rec-sub:empty { display: none; }
+.rec-shared { font-size: 12.5px; font-weight: 650; color: var(--ink-2); }
+.rec-rest { list-style: none; display: grid; gap: 2px; align-content: start; }
+.rec-rest li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-height: 32px; font-size: 14px; }
+.rec-place { text-align: center; font-weight: 750; color: var(--ink-2); }
+.rec-holder { display: flex; flex-direction: column; min-width: 0; }
+.rec-holder .pn { max-width: 100%; }
+.rec-when { display: flex; align-items: center; font-size: 12px; color: var(--ink-3); }
+.rec-when .sb { font-size: 10.5px; min-width: 16px; margin-right: 5px; }
+.rec-n { font-weight: 750; text-align: right; white-space: nowrap; }
+.rec-n .differs, .t .differs { margin-left: 4px; }
+.rec-none { font-size: 14px; color: var(--ink-3); }
+
+/* the full table of one record, and the way to every other */
+.rec-index { display: grid; gap: var(--s2); }
+.rec-index-g { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.rec-index-t { width: 160px; font-size: 13px; font-weight: 700; }
+.rec-index-k { margin-left: var(--s2); font-size: 12.5px; font-weight: 600; }
+.rec-index-t + .rec-index-k { margin-left: 0; }
+.rec-index a { padding: 5px 12px; border-radius: var(--r-pill); background: var(--surface); font-size: 13px; font-weight: 650; color: var(--ink-2); }
+.rec-index a:hover { text-decoration: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.rec-index a.on { background: var(--ink); color: var(--surface); }
+#h-full .dim { font-size: 15px; font-weight: 550; margin-left: 6px; }
+.t-full .np { display: inline-flex; max-width: 320px; }
+.t-full .plate { font-size: 13px; }
+.t-champs-full .plate { font-size: 13px; }
+
+@media (max-width: 1180px) { .recs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .recs { grid-template-columns: minmax(0, 1fr); } .rec-index-t { width: 100%; } }

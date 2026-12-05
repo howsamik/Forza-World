@@ -39,7 +39,7 @@ data as that, not as test rows.
   test that wants it imports `app` first. New scoring code goes here, not in `app.py`. Its last
   section, "Recorded figures", reads the user's own records (`docs/standings.md`).
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
-- `templates/` — 66 Jinja2 templates, all `fw_*.html`. Reading pages extend
+- `templates/` — 67 Jinja2 templates, all `fw_*.html`. Reading pages extend
   `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
   in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.

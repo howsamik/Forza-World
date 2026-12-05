@@ -213,7 +213,7 @@
 
 <div class="cols even" data-part="records">
   <section class="panel" aria-labelledby="h-rd">
-    <div class="panel-head"><h2 id="h-rd">Driver points records</h2><a class="crumb" href="{{ url_for('fw.records', slug=series.slug) }}">Hall of fame</a></div>
+    <div class="panel-head"><h2 id="h-rd">Driver points records</h2><a class="crumb" href="{{ url_for('fw.hall', series=series.slug) }}">Hall of fame</a></div>
     {% if v.records.drivers %}
     <table class="t">
       <thead><tr><th class="pos">#</th><th>Driver</th><th>Team</th><th class="num">Points</th><th class="num">Season</th></tr></thead>
@@ -227,7 +227,7 @@
     <p class="note">Each driver's best season, the most points first.</p>
   </section>
   <section class="panel" aria-labelledby="h-rc">
-    <div class="panel-head"><h2 id="h-rc">Constructor points records</h2><a class="crumb" href="{{ url_for('fw.records', slug=series.slug) }}">Hall of fame</a></div>
+    <div class="panel-head"><h2 id="h-rc">Constructor points records</h2><a class="crumb" href="{{ url_for('fw.hall', series=series.slug) }}">Hall of fame</a></div>
     {% if v.records.constructors %}
     <table class="t">
       <thead><tr><th class="pos">#</th><th>Constructor</th><th class="num">Points</th><th class="num">Season</th></tr></thead>
@@ -246,7 +246,7 @@
 <section class="panel" aria-label="Champions and leaders" data-part="leaders">
   <div class="trio">
     <div class="trio-part">
-      <div class="panel-head"><h2 id="h-every">Every champion</h2><a class="crumb" href="{{ url_for('fw.records', slug=series.slug) }}">Hall of fame</a></div>
+      <div class="panel-head"><h2 id="h-every">Every champion</h2><a class="crumb" href="{{ url_for('fw.hall', series=series.slug) }}">Hall of fame</a></div>
       {% macro champrow(r) -%}
       <tr>
         <td class="pos"><a href="{{ url_for('fw.season', slug=series.slug, n=r.season.n) }}">{{ r.season.n }}</a></td>

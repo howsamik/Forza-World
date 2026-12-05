@@ -65,6 +65,17 @@ roster, which counts them to that season; seasons 1 to 18 no longer say who
 set the fastest lap, and their fastest-lap points come from the codex's
 season totals. Season 19's rounds record every lap and decide its points.
 
+**Hall of fame** (`/hall-of-fame`) — **Built** 3.0 (stage 4), replacing 2.0's
+records page of one series (`/<series>/records` forwards to it). The one dark
+room of the app, in Day and in Night: the wall of champions (every season's
+drivers' and constructors' champion as a plaque on its livery, Crown
+Championships marked); twenty records as plaques in four groups (all time,
+single season, title margins, constructor podiums), drivers and
+constructors, each with its holder large, the next four and its full table
+(`/hall-of-fame/<record>`); and 2.0's Champions, Most wins and Most
+successful constructors tables at full size. The series switch narrows all
+of it; a figure your own record gives otherwise keeps its amber mark.
+
 **The super-win rule** — **Built** 2026-11-16. A season rule with three
 settings, set on the era and departed from by a season: a win with the
 fastest lap (the default, and the user's own), a win from pole, or a win
