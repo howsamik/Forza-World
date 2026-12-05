@@ -43,15 +43,13 @@ data as that, not as test rows.
   `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
   in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 629 tests: standings, titles, forms,
-  the handlers, and the three whole-app checks below. `docs/tests-removed-2.0.md`
-  lists the 1.6 tests that went with the pages they described.
+- `test_rules.py` — the unittest suite, 629 tests: standings, titles, forms, the handlers, and
+  the three whole-app checks below. `docs/tests-removed-2.0.md` lists the 1.6 tests that went.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for
-  `docs_data/source/IFMA_Master_Data_Codex.md`, the consolidated export of the
-  old Excel files; the import that built Formula X and Formula S from it; and
-  the checker that compares a database with it. `import_codex.py` refuses a
-  database holding real rows unless forced. Do not run it at `ifma.db`.
+  `docs_data/source/IFMA_Master_Data_Codex.md`, the consolidated export of the old Excel files;
+  the import that built Formula X and Formula S from it; and the checker that compares a database
+  with it. `import_codex.py` refuses a database holding real rows unless forced. Do not run it at `ifma.db`.
 - `docs_data/` — the history documents as JSON, and `source/` with the codex.
   `archive/` — one-off scripts of September 2026. `specs/` — 1.6's briefs: history.
 - `clear_arbitrary.py` — removes values the app invented (`--apply` writes).
@@ -233,6 +231,8 @@ Each topic file records why. When a rule in one stops being true, correct it the
 
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
+
+**2026-12-05, the user, on stage 3:** results use no red or green (points plain ink, a finish without points grey, a retirement a grey "Ret", a disqualification black, medals as they are); 1.6's FL and Pen columns and the non-starters stay on a season's results; the Seasons zoom keeps 2.0's champions, an overview both top threes, a grid card its CEO and Technical Director (`docs/forza-world-2.md`).
 
 **2026-12-04, the user, on stage 1:** 1.6's extra figures stay on a championship's tables; 2.0's champions and leaders tables stay, full in the Hall of fame and smaller on a championship; retired names are grey and upright, never italic; a league move keeps 1.6's licence behaviour, marked for a rethink (`PLAN.md` section 11, `docs/licence.md`).
 

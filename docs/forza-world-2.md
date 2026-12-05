@@ -63,9 +63,12 @@ colour along a driver's row is a change of team.
 3. **A livery is shown at full strength**, never as a tint: a cell of a grid, a
    name plate, a number plate, a chip beside a name. The ink on it (black or
    white) is worked out per colour by `fw_data.ink_on` (WCAG luminance).
-4. **Gold, silver, bronze mean first, second, third** and nothing else. Green is
-   a points finish, grey a finish without points, red a retirement, black a
-   disqualification.
+4. **Gold, silver, bronze mean first, second, third** and nothing else. 3.0
+   (Sam, 2026-12-05): results use no red or green, which are championship
+   colours now. A points finish is plain ink on a light grey cell, a finish
+   without points a grey number, a retirement a grey "Ret", a
+   disqualification black (`--pts`, `--fin`, `--ret`, `--dsq` in `fw.css`).
+   2.0 had green for points and red for a retirement.
 5. **The slant belongs to two things**: number plates (and the small series
    badge), and the tab of the series you are in. Everything else is round:
    cards 18 px, cells 5 to 7 px, controls are pills.
@@ -328,7 +331,7 @@ Each can be reversed; the pull request asks Sam about them.
 
 ### Rulings made while building stage 3
 
-Each can be reversed; the pull request asks Sam about them.
+Sam agreed to all five on 2026-12-05.
 
 - 1.6's FL and Pen columns stay on a season's results, and drivers under
   contract who never started are listed under the starters.
@@ -336,9 +339,8 @@ Each can be reversed; the pull request asks Sam about them.
 - A season's overview lists the constructors' top three as well as the
   drivers' (1.6 showed both podiums).
 - A grid card names the CEO and Technical Director in post that season.
-- Results cells keep 2.0's colours (gold, silver, bronze, green in the
-  points, red for a retirement) until Sam answers the open question of
-  `PLAN.md` section 11, whether results give up red and green.
+- Results give up red and green, as `PLAN.md` section 6 proposed: the look's
+  rule 4, above.
 
 ## The Workshop: forms
 

@@ -73,9 +73,13 @@
   --gold: #f0bf2c;   --gold-ink: #000000;
   --silver: #c5cad1; --silver-ink: #000000;
   --bronze: #d08c52; --bronze-ink: #000000;
-  --pts: #cfe9d6;    --pts-ink: #0c3a1d;
-  --fin: #eceef0;    --fin-ink: #434a53;
-  --ret: #f6d6d3;    --ret-ink: #8a1c12;
+  /* Results without red or green, which are championship colours now
+     (Sam, 2026-12-05, PLAN.md section 6): points in plain ink, a finish
+     outside the points grey, a retirement a grey "Ret", a disqualification
+     black. Medals keep gold, silver and bronze. */
+  --pts: #eceef1;    --pts-ink: #0f1114;
+  --fin: transparent; --fin-ink: #636c77;
+  --ret: transparent; --ret-ink: #636c77;
   --dsq: #0f1114;    --dsq-ink: #ffffff;
 
   --warn: #f2a93b;   --warn-ink: #000000;
@@ -116,9 +120,9 @@
   --seg-on: #3b4047;
   --lift: 0 1px 3px rgb(0 0 0 / .5);
 
-  --pts: #17402a;    --pts-ink: #c3ebcf;
-  --fin: #25282d;    --fin-ink: #b9bfc7;
-  --ret: #4a211d;    --ret-ink: #ffb9b0;
+  --pts: #33373d;    --pts-ink: #f3f4f6;
+  --fin: transparent; --fin-ink: #8f97a1;
+  --ret: transparent; --ret-ink: #8f97a1;
   --dsq: #f3f4f6;    --dsq-ink: #000000;
 
   --good: #3ecf7a;
@@ -327,7 +331,7 @@ h3 { font-weight: 700; font-size: 15px; line-height: 1.3; }
 .rc-p3 { background-color: var(--bronze); color: var(--bronze-ink); }
 .rc-pts { background-color: var(--pts); color: var(--pts-ink); }
 .rc-fin { background-color: var(--fin); color: var(--fin-ink); font-weight: 550; }
-.rc-ret { background-color: var(--ret); color: var(--ret-ink); font-size: 11.5px; }
+.rc-ret { background-color: var(--ret); color: var(--ret-ink); font-size: 11.5px; font-weight: 600; }
 .rc-dsq { background-color: var(--dsq); color: var(--dsq-ink); font-size: 11px; }
 .fl { position: absolute; right: 2px; top: 2px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .strip { display: flex; gap: 0; }

@@ -224,7 +224,7 @@ Compare (two drivers or two constructors side by side, opened from a page or fro
 - **Type:** Archivo, as in 2.0. Headings are wide and upright. Italics stay in the wordmark only.
 - **Chrome:** black, white and greys, in Day and in Night.
 - **Colour, and what it means:** a championship's colour (Formula X red, Formula S green, Endurance blue; later ones from amber, teal, orange, pink, lime); liveries; medals; a paper's own colour in the Newsroom; the dark Hall of fame.
-- **Results stop using red and green,** because those are now championship colours. Points are plain ink, a finish without points is grey, a retirement is a grey "Ret", a disqualification is black. Medals stay gold, silver and bronze. *This is my proposal, not yet yours.*
+- **Results stop using red and green,** because those are now championship colours. Points are plain ink, a finish without points is grey, a retirement is a grey "Ret", a disqualification is black. Medals stay gold, silver and bronze. *Agreed by Sam on 2026-12-05; built in stage 3.*
 - **The number plate stays the signature.** The slant is kept for plates and championship badges only, which answers "maybe too much".
 - **Tables:** thin lines, a head that stays in view, numbers in line, a dot in every empty cell.
 - No glow, no glass, no colour fades behind content, no purple.
@@ -292,7 +292,6 @@ Compare (two drivers or two constructors side by side, opened from a page or fro
 
 None of these blocks stage 1.
 
-- Whether results may give up red and green (section 6).
 - The colours of championships after Endurance: yours to name when they exist.
 - **Licence points after a league move: may need a rethink** (Sam, 2026-12-04). Moving a championship to another league changes its licence class, as 1.6 did, and recounts nothing at that moment. At the next recount (any saved result, a season's end, a re-open) every finished season of a championship whose class comes from its league is priced at the new class, past ones included. Formula X and Formula S each carry a class of their own, so for them a move changes no licence points. Kept as 1.6 had it; to look at again in stage 6 (Race control).
 - Whether dragging a list into a custom order comes back.
