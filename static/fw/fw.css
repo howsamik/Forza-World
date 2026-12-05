@@ -1286,11 +1286,18 @@ html:not(.js) .fight-handle, html:not(.js) .fight-over { display: none; }
 .rec-n { font-weight: 750; text-align: right; white-space: nowrap; }
 .rec-n .differs, .t .differs { margin-left: 4px; }
 .rec-none { font-size: 14px; color: var(--ink-3); }
+/* A record of fastest laps or super wins, counted in fewer seasons than are
+   shown: what it covers, at the foot of the plaque. */
+.rec-cover { margin: auto 0 0; padding-top: var(--s2); border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; color: var(--ink-3); }
+.panel > .rec-cover { margin: 0 0 var(--s3); padding-top: 0; border-top: 0; }
+.recs > .rec-break { grid-column-start: 1; }
 
 /* the full table of one record, and the way to every other */
 .rec-index { display: grid; gap: var(--s2); }
-.rec-index-g { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.rec-index-t { width: 160px; font-size: 13px; font-weight: 700; }
+/* The group's name in a column of its own, so a row of records that wraps
+   lines up under its first record and not under the name. */
+.rec-index-g { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding-left: 168px; }
+.rec-index-t { position: absolute; left: 0; top: 6px; width: 160px; font-size: 13px; font-weight: 700; }
 .rec-index-k { margin-left: var(--s2); font-size: 12.5px; font-weight: 600; }
 .rec-index-t + .rec-index-k { margin-left: 0; }
 .rec-index a { padding: 5px 12px; border-radius: var(--r-pill); background: var(--surface); font-size: 13px; font-weight: 650; color: var(--ink-2); }
@@ -1302,4 +1309,4 @@ html:not(.js) .fight-handle, html:not(.js) .fight-over { display: none; }
 .t-champs-full .plate { font-size: 13px; }
 
 @media (max-width: 1180px) { .recs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .recs { grid-template-columns: minmax(0, 1fr); } .rec-index-t { width: 100%; } }
+@media (max-width: 640px) { .recs { grid-template-columns: minmax(0, 1fr); } .rec-index-g { padding-left: 0; } .rec-index-t { position: static; width: 100%; } }

@@ -43,7 +43,7 @@ data as that, not as test rows.
   `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
   in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 644 tests: standings, titles, forms, the handlers, and
+- `test_rules.py` — the unittest suite, 649 tests: standings, titles, forms, the handlers, and
   the three whole-app checks below. `docs/tests-removed-2.0.md` lists the 1.6 tests that went.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for
@@ -232,6 +232,8 @@ Each topic file records why. When a rule in one stops being true, correct it the
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
+**2026-12-05, the user, on stage 4:** fastest laps and super wins are Hall of fame records though few seasons record their laps yet ("data I have, just not in the database yet"): each says how many seasons it is counted in and fills in as laps are entered; single-season records count finished seasons only; a Crown Championship plaque keeps its gold edge (`docs/forza-world-2.md`).
+
 **2026-12-05, the user, on stage 3:** results use no red or green (points plain ink, a finish without points grey, a retirement a grey "Ret", a disqualification black, medals as they are); 1.6's FL and Pen columns and the non-starters stay on a season's results; the Seasons zoom keeps 2.0's champions, an overview both top threes, a grid card its CEO and Technical Director (`docs/forza-world-2.md`).
 
 **2026-12-04, the user, on stage 1:** 1.6's extra figures stay on a championship's tables; 2.0's champions and leaders tables stay, full in the Hall of fame and smaller on a championship; retired names are grey and upright, never italic; a league move keeps 1.6's licence behaviour, marked for a rethink (`PLAN.md` section 11, `docs/licence.md`).
@@ -246,9 +248,7 @@ yet") and is built by a Claude Code project, a stage per pull request.
 
 **2026-11-19, the user:** the main technical role is **Technical Director** (an engineer is someone else); the app's face is **Forza World**.
 
-**2026-11-16, the user, evening:** the content is there to see the systems work; its truth is not a priority.
-**No corrections to it now: build and polish the app.** 1.6 called done; round 3 answered "go" (the plan's recommendations). Earlier
-that day: FX S7 R14 is a dead heat; licence points keep the app's count; a bump zips the old version, renames the folder.
+**2026-11-16, the user, evening:** the content is there to see the systems work; its truth is not a priority. **No corrections to it now: build and polish the app.** 1.6 called done; round 3 answered "go" (the plan's recommendations). Earlier that day: FX S7 R14 is a dead heat; licence points keep the app's count; a bump zips the old version, renames the folder.
 
 **2026-11-16, the user, on round 2:** yes to all.
 - **The invented fastest laps come out** of the points, super wins, licences

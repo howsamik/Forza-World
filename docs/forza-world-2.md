@@ -361,14 +361,32 @@ Sam agreed to all five on 2026-12-05.
   constructors' champion's livery across the top. A Crown Championship has a
   gold edge and says so. A running season keeps its place, open, with who
   leads.
-- **Records** (`fw_data.HALL_RECORDS`, `hall_records`): twenty, in the four
-  groups of `HALL_GROUPS`. All time: drivers' titles, wins, podiums, starts;
-  constructors' titles, Crown Championships, wins, podiums. Single season
-  (finished seasons): most wins and most points, drivers and constructors.
+- **Records** (`fw_data.HALL_RECORDS`, `hall_records`): twenty-six, in the four
+  groups of `HALL_GROUPS`. All time: drivers' titles, wins, podiums, starts,
+  fastest laps, super wins; constructors' titles, Crown Championships, wins,
+  podiums, super wins. Single season (finished seasons): most wins, most
+  points, drivers and constructors; most fastest laps, drivers; most super
+  wins, drivers and constructors.
   Title margins: the biggest and the closest, drivers' and constructors'.
   Constructor podiums: one-twos and double podiums, in a career and in a
   season. Each is a plaque (`fw_m.recplaque`): the holder large (name, flag,
   number plate or badge, the figure), the next four, and its full table.
+  A drivers' group that fills more than a row starts the constructors on a
+  row of their own (`rec-break`).
+- **Fastest laps and super wins say what they cover** (Sam, 2026-12-05:
+  "this is data I have, just not in the database yet"). A season's laps are
+  on record when every round records its lap, or the codex gives its totals
+  (`engine.fl_known`); its super wins only when its rounds can give them
+  (`super_wins_known`), and a driver's career ones also where the roster
+  covers the season. Each of the six records counts the seasons shown that
+  qualify and says so at the foot of its plaque and on its full table
+  ("Counted in 18 of 30 seasons...", `_hall_cover`); a season that does not
+  is left out of a single-season record, never counted as nought. On the
+  full table a career figure that leaves out a season of its holder's has
+  the `?` mark (`fw_m.lapsure`). As laps are entered, the seasons count and
+  the notes go. The per-season figures are `championship_view`'s own count,
+  kept season by season (`fl_by`, `sup_by`), so the hall and the
+  championship's tables cannot disagree.
 - **The figures are the ones the other pages count.** A career is the
   Paddock's row (`paddock_drivers`) or `championship_view`'s constructor
   row summed across championships; a season is the engine's final table;
@@ -385,7 +403,11 @@ Sam agreed to all five on 2026-12-05.
   in the championships shown (`_driver_mark`); a season entry's wins,
   podiums and points against the teams' history, and a constructor's career
   wins and podiums as the sum of its seasons' marks, each named (`_entry_mark`).
-  Titles, starts, Crown Championships and margins are on no record of Sam's.
+  A driver's career fastest laps against the drivers' history, and a
+  season's against the codex where the rounds decide (the contradiction
+  names the driver: `driver_id`). Titles, starts, Crown Championships,
+  margins and a constructor's super wins are on no record of Sam's; a
+  driver's career super wins are, but there the roster is the figure.
 - **A constructor holds a record of one season under the name it raced as
   then**, in that season's livery; a career record under its lineage's name,
   in its latest livery. A driver's career plate is the number the Paddock
@@ -405,12 +427,15 @@ Sam agreed to all five on 2026-12-05.
 
 Each can be reversed; the pull request asks Sam about them.
 
-- The records are 2.0's ten, 1.6's two points records, and the constructors'
-  side of each group (item 5), not a longer list. Fastest laps and super
-  wins are left out of the hall: super wins cannot be counted in most
-  seasons (no fastest lap on record), and a record needs a count.
+- The records are 2.0's ten, 1.6's two points records, the constructors'
+  side of each group (item 5), and fastest laps and super wins (Sam,
+  2026-12-05, reversing the first build, which left them out). A
+  constructor has no fastest-laps record: the codex records the laps per
+  driver, and a driver who changed teams in a season would hand them to one
+  team by guess.
 - A record shows every season only once it is finished; careers count the
-  running season too, as the Paddock does.
+  running season too, as the Paddock does (Sam, 2026-12-05: yes).
+- A Crown Championship's plaque keeps its gold edge (Sam, 2026-12-05: yes).
 
 ## The Workshop: forms
 
@@ -450,7 +475,7 @@ wording are new.
 | `/championships/<series>/season/<n>/round/<r>` | A round (3.0): classification, fastest lap, penalties, both tables after it. 2.0's `/<series>/season/<n>/round/<r>` forwards here |
 | `/paddock/drivers`, `/ceos`, `/directors`, `/constructors`, `/manufacturers`, `/circuits` | The Paddock (3.0): six lists, each in two views (Figures, Career), narrowed by the series switch, a tile or a flag. `/paddock` opens Drivers |
 | `/paddock/drivers/<id>`, `/ceos/<id>`, `/directors/<id>`, `/constructors/<id>`, `/manufacturers/<id>`, `/circuits/<id>` | The page of one, the same in every championship. 2.0's `/<series>/drivers` and the like, and 1.6's `/drivers/<id>`, forward here |
-| `/hall-of-fame`, `/hall-of-fame/<record>` | The Hall of fame (3.0): the wall of champions, twenty records as plaques in four groups, 2.0's champions and leaders tables; one record's full table. 2.0's `/<series>/records` forwards here |
+| `/hall-of-fame`, `/hall-of-fame/<record>` | The Hall of fame (3.0): the wall of champions, twenty-six records as plaques in four groups, 2.0's champions and leaders tables; one record's full table. 2.0's `/<series>/records` forwards here |
 | `/<series>/compare`, `/<series>/news` | Two drivers or two constructors side by side; the stories, by paper |
 | `/timeline`, `/glossary`, `/search.json` | The Timeline (3.0): every championship on the years, in two zooms (`?zoom=overview`, `?zoom=seasons`), a season's overview a click away; what the words mean; the search box's index |
 | `/workshop`, `/workshop/seasons` | The Workshop's overview and every season with the ways into it |

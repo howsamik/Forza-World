@@ -1321,6 +1321,14 @@ def fl_known_by_round(season_id):
     return known[season_id]
 
 
+def fl_known(season_id):
+    """Whether a season's fastest laps are on record, driver by driver:
+    its rounds say who set each one (fl_known_by_round), or the codex gives
+    its totals. Where neither, a count of them is not the season's count;
+    the Hall of fame says how many seasons a record covers (2026-12-05)."""
+    return fl_known_by_round(season_id) or bool(fl_codex_totals(season_id))
+
+
 def super_wins_known(season_id):
     """Whether a season's super wins can be counted race by race. Not where
     its rule needs the fastest lap and its races record none: then a count
@@ -1382,10 +1390,11 @@ def contradictions():
     found = []
     facts = season_facts()
 
-    def add(kind, subject, sid, figure, app, rec, text, season_id=None):
+    def add(kind, subject, sid, figure, app, rec, text, season_id=None, driver_id=None):
         found.append({"kind": kind, "key": (subject, sid, figure), "subject": subject,
                       "subject_id": sid, "figure": figure, "app": app,
-                      "record": rec, "text": text, "season_id": season_id})
+                      "record": rec, "text": text, "season_id": season_id,
+                      "driver_id": driver_id})
 
     # -- a team's season, against the teams' history --------------------
     team_rows = [r for r in recorded_rows()
@@ -1518,7 +1527,7 @@ def contradictions():
                     "The codex gives %s %d fastest-lap points this season; its rounds give "
                     "%d, which decide the points." % (
                         names.get(did, "driver %d" % did), codex.get(did, 0), got.get(did, 0)),
-                    sid)
+                    sid, driver_id=did)
 
     # -- more fastest-lap points on record than the season had rounds ----
     for sid in facts:

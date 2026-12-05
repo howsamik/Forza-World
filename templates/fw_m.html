@@ -329,12 +329,22 @@
 {% if r.season is defined and r.season %}{{ seasonlink(r.series, r.season) }}{% endif %}
 {%- endmacro %}
 
+{# A count of fastest laps or super wins that leaves out seasons whose
+   rounds do not record the lap: n, the number of seasons. On a record's
+   full table, row by row; its plaque says it once, at the foot. #}
+{% macro lapsure(n) -%}
+{% if n %}<span class="unsure" title="Not counted in full in {{ plural(n, 'season') }}: not every round there records its fastest lap" aria-label="Not counted in full in {{ plural(n, 'season') }}">?</span>{% endif %}
+{%- endmacro %}
+
 {# A record as a plaque (PLAN.md 4.9, item 3): the holder large (name, flag,
    number plate or badge, the figure), the next four small beneath, and the
-   way to the full table. rec: one record of fw_data.hall_records. #}
-{% macro recplaque(rec) -%}
+   way to the full table. rec: one record of fw_data.hall_records. A record
+   of fastest laps or super wins says how many seasons it is counted in.
+   brk: start a new row of the grid (the first constructors' record after
+   more drivers' records than fill one). #}
+{% macro recplaque(rec, brk=false) -%}
 {% set rows = rec.rows %}{% set top = rows[0] if rows else none %}
-<article class="rec" data-record="{{ rec.key }}" aria-labelledby="rec-{{ rec.key }}">
+<article class="rec{% if brk %} rec-break{% endif %}" data-record="{{ rec.key }}" aria-labelledby="rec-{{ rec.key }}">
   <header class="rec-head">
     <p class="rec-who">{{ 'Drivers' if rec.kind == 'driver' else 'Constructors' }}</p>
     <h4 id="rec-{{ rec.key }}">{{ rec.title }}</h4>
@@ -361,5 +371,6 @@
   {% else %}
   <p class="rec-none">Nobody yet: no {{ rec.unit }} on record{% if rec.scope != 'career' %} in a finished season{% endif %}.</p>
   {% endif %}
+  {% if rec.cover %}<p class="rec-cover">{{ rec.cover }}</p>{% endif %}
 </article>
 {%- endmacro %}

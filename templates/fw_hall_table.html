@@ -26,6 +26,7 @@
 
 <section class="panel" aria-labelledby="h-full" data-part="table">
   <div class="panel-head"><h2 id="h-full">The full table <span class="dim">{{ m.plural(rec.rows|length, 'row') }}</span></h2><a class="crumb" href="{{ url_for('fw.hall') }}#rec-{{ rec.key }}">Back to the plaque</a></div>
+  {% if rec.cover %}<p class="note rec-cover">{{ rec.cover }}{% if rec.rows and rec.scope == 'career' %} A figure marked <span class="unsure" aria-hidden="true">?</span> leaves out a season of its holder's.{% endif %}</p>{% endif %}
   {% if rec.rows %}
   <div class="scroll">
   <table class="t t-full">
@@ -50,7 +51,7 @@
         {% if season_scope %}<td>{{ m.recwhere(r) }}{% if r.season.year %} <span class="dim">{{ r.season.year }}</span>{% endif %}</td>{% endif %}
         {% if rec.kind == 'driver' and season_scope %}<td>{{ m.team(r.te, r.series.slug) }}</td>{% endif %}
         {% if rec.scope == 'margin' %}<td>{% if r.second is defined and r.second %}{{ m.who(r.second, r.series.slug) }}{% elif r.second_team is defined and r.second_team %}{{ m.team(r.second_team, r.series.slug) }}{% else %}{{ m.nil() }}{% endif %}</td>{% endif %}
-        <td class="pts">{{ r.value }}{% if r.of is defined %} <span class="sub">of {{ r.of }}</span>{% endif %}{{ m.flagmark(r.flag) }}</td>
+        <td class="pts">{{ r.value }}{% if r.of is defined %} <span class="sub">of {{ r.of }}</span>{% endif %}{{ m.flagmark(r.flag) }}{{ m.lapsure(r.unsure|default(0)) }}</td>
       </tr>
       {% endfor %}
     </tbody>

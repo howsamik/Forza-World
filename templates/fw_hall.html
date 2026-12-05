@@ -43,7 +43,7 @@
     <div class="rec-group-head"><h3 id="h-g-{{ g.key }}">{{ g.title }}</h3><p class="dim">{{ g.lede }}</p></div>
     <div class="recs">
       {% for rec in g.drivers %}{{ m.recplaque(rec) }}{% endfor %}
-      {% for rec in g.constructors %}{{ m.recplaque(rec) }}{% endfor %}
+      {% for rec in g.constructors %}{{ m.recplaque(rec, loop.first and g.drivers|length > 4) }}{% endfor %}
     </div>
   </div>
   {% endfor %}

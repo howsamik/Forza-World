@@ -1855,13 +1855,18 @@ def championship_view(series, sort="grid"):
         JOIN team_entry te ON te.id = rr.team_entry_id
         WHERE e.championship_id = ?""", (series["id"],)).fetchall()
 
+    # sup_by: {season entry: super wins} in the seasons that can count them,
+    # for the Hall of fame's single-season record.
     cx = {fid: {"p1": 0, "p2": 0, "p3": 0, "super": 0, "one_two": 0, "dbl": 0,
-                "sids": set(), "by_race": {}} for fid in cgrid}
+                "sids": set(), "by_race": {}, "sup_by": {}} for fid in cgrid}
     tex = collections.defaultdict(lambda: {"wins": 0, "podiums": 0})
     dx = {}
     for r in res:
+        # fl_by, sup_by: {season: fastest laps, super wins}, one season at
+        # a time, as the Hall of fame's single-season records read them.
         d = dx.setdefault(r["did"], {"p1": 0, "p2": 0, "p3": 0, "super": 0, "fl": 0, "dnf": 0,
-                                     "best": None, "best_n": 0, "sids": set()})
+                                     "best": None, "best_n": 0, "sids": set(),
+                                     "fl_by": {}, "sup_by": {}})
         c = cx.get(r["fid"])
         d["sids"].add(r["sid"])
         if c is not None:
@@ -1872,6 +1877,7 @@ def championship_view(series, sort="grid"):
         # (added below), not its races.
         if r["fl"] and not engine.fl_points_on_record(r["sid"]):
             d["fl"] += 1
+            d["fl_by"][r["sid"]] = d["fl_by"].get(r["sid"], 0) + 1
         pos = r["pos"]
         if r["status"] != "classified" or not pos:
             continue
@@ -1887,8 +1893,14 @@ def championship_view(series, sort="grid"):
             # season; a constructor has no such record.
             if not engine.super_wins_on_record(r["did"], r["sid"]):
                 d["super"] += 1
+            # One season's own count, where its rounds can give it: the
+            # roster counts a career, not a season.
+            if engine.super_wins_known(r["sid"]):
+                d["sup_by"][r["sid"]] = d["sup_by"].get(r["sid"], 0) + 1
             if c is not None:
                 c["super"] += 1
+                if engine.super_wins_known(r["sid"]):
+                    c["sup_by"][r["te"]] = c["sup_by"].get(r["te"], 0) + 1
         if d["best"] is None or pos < d["best"]:
             d["best"], d["best_n"] = pos, 1
         elif pos == d["best"]:
@@ -1899,6 +1911,7 @@ def championship_view(series, sort="grid"):
         for did, n in engine.fl_points_on_record(sid).items():
             if did in dx:
                 dx[did]["fl"] += n
+                dx[did]["fl_by"][sid] = dx[did]["fl_by"].get(sid, 0) + n
 
     # --- constructors
     on_grid_now = {te["franchise_id"] for te in entries_by_season().get(latest["id"], [])} if latest else set()
@@ -1947,11 +1960,14 @@ def championship_view(series, sort="grid"):
     drivers_out = []
     for did, row in dgrid.items():
         x = dx.get(did) or {"p1": 0, "p2": 0, "p3": 0, "super": 0, "fl": 0, "dnf": 0,
-                            "best": None, "best_n": 0, "sids": set()}
+                            "best": None, "best_n": 0, "sids": set(), "fl_by": {}, "sup_by": {}}
         rec = engine.career_record(did, "super_wins")
         x["in_roster"] = rec is not None and any(engine.in_record_span(sid, rec["through_season_id"]) for sid in sids)
         if x["in_roster"]:
             x["super"] += int(rec["value"])
+        # The seasons raced whose fastest laps are not on record, so the
+        # count of them is not the whole of it.
+        x["fl_unknown"] = sum(1 for sid in x["sids"] if not engine.fl_known(sid))
         x["unknown"] = sum(1 for sid in x.pop("sids") if not engine.super_wins_known(sid)
                            and not engine.super_wins_on_record(did, sid))
         placed = [c["rank"] for n, c in row["cells"].items() if c["rank"] and n in done_ns]
@@ -2301,6 +2317,7 @@ def paddock_drivers(series=None):
                 f["dnf"] += x["dnf"]
                 f["super"] += x["super"]
                 row["unknown"] += x["unknown"]
+                row["fl_unknown"] += x["fl_unknown"]
                 if x["best"] and (row["best"] is None or x["best"] < row["best"]):
                     row["best"], row["best_n"] = x["best"], x["best_n"]
                 elif x["best"] and x["best"] == row["best"]:
@@ -2337,7 +2354,8 @@ def paddock_drivers(series=None):
 def _driver_row(d):
     return {"id": d["id"], "name": d["full_name"], "country": d["nationality"],
             "status": d["status"] or "", "gone": d["status"] == "retired",
-            "no": d["preferred_number"], "best": None, "best_n": 0, "unknown": 0, "flag": "",
+            "no": d["preferred_number"], "best": None, "best_n": 0, "unknown": 0, "fl_unknown": 0,
+            "flag": "",
             "cells_all": [], "f": {"name": d["full_name"], "country": country_name(d["nationality"]),
                                    "status": d["status"] or "", "value": d["base_value"],
                                    "starts": 0, "wins": 0, "podiums": 0,
@@ -3166,14 +3184,21 @@ HALL_RECORDS = (
     ("driver-wins", "all-time", "driver", "Wins", "wins", "career"),
     ("driver-podiums", "all-time", "driver", "Podiums", "podiums", "career"),
     ("driver-starts", "all-time", "driver", "Starts", "starts", "career"),
+    ("driver-fastest-laps", "all-time", "driver", "Fastest laps", "fastest laps", "career"),
+    ("driver-super-wins", "all-time", "driver", "Super wins", "super wins", "career"),
     ("constructor-titles", "all-time", "constructor", "Constructors' titles", "titles", "career"),
     ("constructor-crowns", "all-time", "constructor", "Crown Championships", "Crown Championships", "career"),
     ("constructor-wins", "all-time", "constructor", "Wins", "wins", "career"),
     ("constructor-podiums", "all-time", "constructor", "Podiums", "podiums", "career"),
+    ("constructor-super-wins", "all-time", "constructor", "Super wins", "super wins", "career"),
     ("driver-season-wins", "season", "driver", "Most wins in a season", "wins", "season"),
     ("driver-season-points", "season", "driver", "Most points in a season", "points", "season"),
+    ("driver-season-fastest-laps", "season", "driver", "Most fastest laps in a season", "fastest laps", "season"),
+    ("driver-season-super-wins", "season", "driver", "Most super wins in a season", "super wins", "season"),
     ("constructor-season-wins", "season", "constructor", "Most wins in a season", "wins", "season"),
     ("constructor-season-points", "season", "constructor", "Most points in a season", "points", "season"),
+    ("constructor-season-super-wins", "season", "constructor", "Most super wins in a season",
+     "super wins", "season"),
     ("driver-margin", "margins", "driver", "Biggest drivers' title margin", "points clear", "margin"),
     ("driver-closest", "margins", "driver", "Closest drivers' title", "points clear", "margin"),
     ("constructor-margin", "margins", "constructor", "Biggest constructors' title margin", "points clear", "margin"),
@@ -3185,10 +3210,17 @@ HALL_RECORDS = (
      "double podiums", "season"),
 )
 HALL_KEYS = tuple(r[0] for r in HALL_RECORDS)
+# The records that count fastest laps, and so super wins: most seasons do
+# not record their laps yet, and these say how many they are counted in
+# (Sam, 2026-12-05: "this is data I have, just not in the database yet").
+_HALL_LAPS = {"driver-fastest-laps": "fl", "driver-season-fastest-laps": "fl",
+              "driver-super-wins": "super", "driver-season-super-wins": "super",
+              "constructor-super-wins": "super", "constructor-season-super-wins": "super"}
 # The figures of a driver that the drivers' history records, by the word a
 # hall record counts them in: a figure that differs keeps its mark (PLAN.md
-# 4.9, item 7). Titles and starts are on no record of Sam's.
-_DRIVER_RECORDED = {"wins": "wins", "podiums": "podiums"}
+# 4.9, item 7). Titles and starts are on no record of Sam's; super wins
+# are, but the record is the figure there, so it cannot differ.
+_DRIVER_RECORDED = {"wins": "wins", "podiums": "podiums", "fl": "fastest_laps"}
 _TEAM_RECORDED = {"wins": "wins", "podiums": "podiums", "points": "points"}
 
 
@@ -3239,6 +3271,8 @@ def _hall_drivers(series):
         out.append({"kind": "driver", "id": r["id"], "driver": drivers()[r["id"]], "te": te, "no": no,
                     "gone": r["gone"], "titles": f["titles"] or 0, "wins": f["wins"] or 0,
                     "podiums": f["podiums"] or 0, "starts": f["starts"] or 0,
+                    "fl": f["fl"] or 0, "super": f["super"] or 0,
+                    "unsure": {"fl": r["fl_unknown"], "super": r["unknown"]},
                     "marks": {k: _driver_mark(r["id"], k, picked) for k in _DRIVER_RECORDED}})
     return out
 
@@ -3258,11 +3292,12 @@ def _hall_constructors(series):
                 "country": f["country"], "gone": f["status"] != "active",
                 "logo": _upload(f["logo_image"]), "te": None, "te_key": None, "entries": [],
                 "titles": 0, "crowns": 0, "wins": 0, "podiums": 0, "seasons": 0,
-                "one_two": 0, "dbl": 0})
+                "one_two": 0, "dbl": 0, "super": 0, "unsure": {"super": 0}})
             for k in ("titles", "crowns", "wins", "podiums", "seasons"):
                 row[k] += r[k] or 0
-            row["one_two"] += r["x"]["one_two"]
-            row["dbl"] += r["x"]["dbl"]
+            for k in ("one_two", "dbl", "super"):
+                row[k] += r["x"][k]
+            row["unsure"]["super"] += r["x"]["unknown"]
             for n, c in r["cells"].items():
                 te = c["te"]
                 row["entries"].append(te)
@@ -3328,6 +3363,23 @@ def _season_holder(te):
             "logo": _upload(te["logo"]) or _upload(f.get("logo_image"))}
 
 
+def _hall_cover(what, known, of, finished):
+    """What a record of fastest laps or super wins covers, in words, or ''
+    when it covers every season shown. Sam has the laps of the others and
+    will enter them (2026-12-05): the record fills in as he does."""
+    if not of or known >= of:
+        return ""
+    word = "finished season" if finished else "season"
+    why = ", and a super win needs one" if what == "super" else ""
+    if of == 1:
+        return "Not counted yet: the %s shown does not record its fastest laps%s." % (word, why)
+    if not known:
+        return "Not counted yet: none of the %d %ss shown records its fastest laps%s." % (of, word, why)
+    rest = ("The other one does not record its fastest laps yet" if of - known == 1 else
+            "The other %d do not record their fastest laps yet" % (of - known))
+    return "Counted in %d of %d %ss. %s%s." % (known, of, word, rest, why)
+
+
 def hall_records(series=None):
     """{record key: record}, each with every row in order and its place.
     A record is a dict: key, group, kind, title, unit, scope, rows."""
@@ -3337,22 +3389,44 @@ def hall_records(series=None):
         order = {s["id"]: i for i, s in enumerate(all_series())}
         rows = {k: [] for k in HALL_KEYS}
 
-        # -- careers
+        # -- careers. `unsure`: the seasons a holder raced in that do not
+        # record their fastest laps, so the figure is not the whole of it.
         drv = _hall_drivers(series)
-        for fig in ("titles", "wins", "podiums", "starts"):
+        for key, fig in (("titles", "titles"), ("wins", "wins"), ("podiums", "podiums"),
+                         ("starts", "starts"), ("fastest-laps", "fl"), ("super-wins", "super")):
             for d in drv:
                 if d[fig]:
-                    rows["driver-" + fig].append(dict(d, value=d[fig], flag=d["marks"].get(fig, "")))
+                    rows["driver-" + key].append(dict(d, value=d[fig], flag=d["marks"].get(fig, ""),
+                                                      unsure=d["unsure"].get(fig, 0)))
         con = _hall_constructors(series)
         for key, fig in (("titles", "titles"), ("crowns", "crowns"), ("wins", "wins"),
-                         ("podiums", "podiums"), ("one-twos", "one_two"), ("doubles", "dbl")):
+                         ("podiums", "podiums"), ("one-twos", "one_two"), ("doubles", "dbl"),
+                         ("super-wins", "super")):
             for c in con:
                 if c[fig]:
-                    rows["constructor-" + key].append(dict(c, value=c[fig], flag=c["marks"].get(fig, "")))
+                    rows["constructor-" + key].append(dict(c, value=c[fig], flag=c["marks"].get(fig, ""),
+                                                           unsure=c["unsure"].get(fig, 0)))
+
+        # -- one season's fastest laps and super wins, as championship_view
+        # counts them season by season; only where the season can give them.
+        laps, sups, te_sups = {}, {}, {}
+        for s in _picked(series):
+            cv = _cv(s)
+            for r in cv["drivers"]:
+                for sid, n in r["x"]["fl_by"].items():
+                    laps[(r["id"], sid)] = n
+                for sid, n in r["x"]["sup_by"].items():
+                    sups[(r["id"], sid)] = n
+            for r in cv["constructors"]:
+                te_sups.update(r["x"]["sup_by"])
+        lap_marks = {(c["driver_id"], c["season_id"]): c["text"] for c in engine.contradictions()
+                     if c["figure"] == "fl_points" and c.get("driver_id")}
 
         # -- seasons: the final tables
         pairs = _podium_pairs()
-        for s, se, d_rows, t_rows in _season_rows(series):
+        finished = _season_rows(series)
+        for s, se, d_rows, t_rows in finished:
+            lapped, supered = engine.fl_known(se["id"]), engine.super_wins_known(se["id"])
             where = {"series": s, "season": se}
             for d in d_rows:
                 if d["id"] not in D:
@@ -3364,6 +3438,13 @@ def hall_records(series=None):
                     rows["driver-season-wins"].append(dict(base, value=d["wins"], of=se["rounds"], flag=""))
                 if d["points"]:
                     rows["driver-season-points"].append(dict(base, value=d["points"], flag=""))
+                n = laps.get((d["id"], se["id"]), 0) if lapped else 0
+                if n:
+                    rows["driver-season-fastest-laps"].append(dict(
+                        base, value=n, of=se["rounds"], flag=lap_marks.get((d["id"], se["id"]), "")))
+                n = sups.get((d["id"], se["id"]), 0) if supered else 0
+                if n:
+                    rows["driver-season-super-wins"].append(dict(base, value=n, of=se["rounds"], flag=""))
             for t in t_rows:
                 te = E.get(t["id"])
                 if te is None:
@@ -3375,6 +3456,9 @@ def hall_records(series=None):
                 if t["points"]:
                     rows["constructor-season-points"].append(dict(base, value=t["points"],
                                                                   flag=_entry_mark(te, "points")))
+                n = te_sups.get(te["id"], 0) if supered else 0
+                if n:
+                    rows["constructor-season-super-wins"].append(dict(base, value=n, of=se["rounds"], flag=""))
                 one_two, dbl = pairs.get(te["id"], (0, 0))
                 if one_two:
                     rows["constructor-season-one-twos"].append(dict(base, value=one_two, flag=""))
@@ -3398,6 +3482,21 @@ def hall_records(series=None):
                     where, value=pts.get(wcc["id"], 0) - pts[second], flag="",
                     second_team=E.get(second), **_season_holder(wcc)))
 
+        # -- how many seasons the lap records are counted in
+        raced = [se for s in _picked(series) for se in s["seasons"] if se["run"]]
+        done = [se for _s, se, _d, _t in finished]
+        spans = {r["through_season_id"] for r in engine.recorded_rows()
+                 if r["subject"] == "driver" and r["season_id"] is None and r["figure"] == "super_wins"}
+
+        def counted(key, se):
+            if _HALL_LAPS[key] == "fl":
+                return engine.fl_known(se["id"])
+            # A driver's career super wins are on record in the roster
+            # where it covers the season; a season's own, or a
+            # constructor's, only where its rounds can give them.
+            return engine.super_wins_known(se["id"]) or (
+                key == "driver-super-wins" and any(engine.in_record_span(se["id"], t) for t in spans))
+
         by_name = lambda r: (r["driver"]["full_name"] if r["kind"] == "driver" else r["name"]).lower()
         when = lambda r: (order.get(r["series"]["id"], 99), r["season"]["n"]) if "season" in r else (0, 0)
         out = {}
@@ -3414,8 +3513,14 @@ def hall_records(series=None):
                 rs.sort(key=lambda r: (-r["value"], -r.get("wins", 0), -r.get("podiums", 0), by_name(r)))
             else:
                 rs.sort(key=lambda r: (-r["value"], when(r)))
+            cover = ""
+            if key in _HALL_LAPS:
+                pool = raced if scope == "career" else done
+                cover = _hall_cover(_HALL_LAPS[key], sum(1 for se in pool if counted(key, se)),
+                                    len(pool), scope != "career")
             out[key] = {"key": key, "group": group, "kind": kind, "title": title, "unit": unit,
-                        "scope": scope, "closest": closest, "rows": _placed(rs, closest)}
+                        "scope": scope, "closest": closest, "rows": _placed(rs, closest),
+                        "laps": _HALL_LAPS.get(key), "cover": cover}
         return out
     return _memo(("hall", series["id"] if series else 0), build)
 
