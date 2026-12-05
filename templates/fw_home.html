@@ -102,7 +102,7 @@
       <ul class="stand-more">
         {% for n in c.more %}<li>{{ n.text }}<span class="dim">{% if n.year is not none %}Year {{ n.year }}{% endif %}{% if n.series %}{% if n.year is not none %}, {% endif %}{{ n.series.name }}{% if n.season %} season {{ n.season.n }}{% endif %}{% endif %}</span></li>{% endfor %}
       </ul>
-      <p class="stand-foot">{{ m.plural(c.total, 'post') }}</p>
+      <p class="stand-foot">{{ m.plural(c.total, 'post') }} in all</p>
     </div>
     {% else %}
     <p class="empty">No paper yet. <a href="{{ url_for('list_channels') }}">Start one in Race control</a>.</p>
