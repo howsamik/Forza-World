@@ -9094,11 +9094,50 @@ class TestRaceControl(SeasonEntryWorld):
         self.assertEqual(tuple(self._seat(5))[:3], (1, 3, 1))
         self.assertIn(("warn", "A driver moves within one season: that seat is in another."), self._flashes())
 
-    def test_a_release_keeps_the_results_raced(self):
+    def test_a_driver_who_raced_for_the_team_is_not_released(self):
+        """Sam, 2026-12-05: contracts change in mid-season. Until that is
+        built, a contract with rounds raced under it stays with its team:
+        the results screen lists a team's drivers by their contracts, and
+        deleting one would take those rounds off it."""
         self.client.post("/race-control/market/1/release")
-        self.assertIsNone(self._seat(1))
-        self.assertEqual(self._count("race_result"), 1)
-        self.assertIn(("ok", "Released Ada from Alpha GP. The result already raced for the team stays."), self._flashes())
+        self.assertIsNotNone(self._seat(1), "Ada raced round 1 for Alpha GP")
+        self.assertEqual(self._flashes()[0][0], "warn")
+        self.assertIn("Ada raced 1 round for Alpha GP this season, so the contract stays", self._flashes()[0][1])
+        self.client.post("/race-control/contracts/1/delete")
+        self.assertIsNotNone(self._seat(1), "nor deleted from the contract's own form")
+        board = self._part(self._html("/race-control/market/formula-x/1"), "board")
+        self.assertNotIn('action="/race-control/market/1/release"', board)
+        self.assertIn("Raced 1 round for Alpha GP", board)
+        self.assertIn('action="/race-control/market/2/release"', board, "Bo never raced, and can go")
+        self.client.post("/race-control/market/2/release")
+        self.assertIsNone(self._seat(2))
+        self.assertIn(("ok", "Released Bo from Alpha GP."), self._flashes())
+
+    def test_a_driver_who_raced_moves_within_the_team_only(self):
+        self.client.post("/race-control/market/move", data={"contract_id": "1", "seat": "5:r"})
+        self.assertEqual(tuple(self._seat(1))[:3], (1, 1, 1), "not to Beta Racing")
+        self.assertEqual(self._flashes()[0][0], "warn")
+        # Nor is a driver who raced swapped out of the team by another's move.
+        self._sign_cy()
+        self.db.execute("INSERT INTO contract (id, driver_id, team_entry_id, priority_order) VALUES (20, 3, 5, 1)")
+        self.db.commit()
+        self.client.post("/race-control/market/move", data={"contract_id": "20", "seat": "1:1"})
+        self.assertEqual(tuple(self._seat(20))[:3], (3, 5, 1))
+        self.assertEqual(tuple(self._seat(1))[:3], (1, 1, 1))
+        self.assertIn("Ada raced 1 round for Alpha GP", " ".join(m for _k, m in self._flashes()))
+        self.client.post("/race-control/market/move", data={"contract_id": "1", "seat": "1:r"})
+        self.assertEqual(tuple(self._seat(1))[:3], (1, 1, None), "a reserve of the same team")
+
+    def test_the_table_keeps_a_driver_who_raced(self):
+        table = self._html("/race-control/market/formula-x/1?view=table")
+        row = table.split('name="c1_driver"', 1)[1].split("</td>", 1)[0]
+        self.assertNotIn('<option value="">Empty</option>', row, "no Empty for a driver who raced")
+        self.assertIn("Raced 1 round: stays", row)
+        self.client.post("/race-control/market/table", data={
+            "season_id": "1", "c1_driver": "", "c1_no": "4", "c1_years": "1"})
+        self.assertEqual(tuple(self._seat(1))[:3], (1, 1, 1))
+        self.assertIsNone(self._seat(1)["race_number"], "nothing at all was saved")
+        self.assertTrue(self._flashes()[0][1].startswith("Nothing was saved. Ada raced 1 round"))
 
     def test_the_table_saves_only_what_was_changed(self):
         self._sign_cy()

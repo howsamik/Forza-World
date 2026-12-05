@@ -1678,3 +1678,4 @@ a.rc-sc:hover { text-decoration: none; box-shadow: inset 0 0 0 1.5px var(--ink);
 a.nd-pinbtn { padding: 0; }
 @media (max-width: 800px) { .dk-staff-i { grid-template-columns: minmax(0, 1fr); } }
 .nd-filter + .f-h { margin-bottom: var(--s3); }
+.mk-raced { margin: 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.4; }

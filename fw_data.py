@@ -3881,6 +3881,12 @@ def market_view(series, n):
     ranks = engine.constructor_ranks(sid)[0] if se["done"] and teams else {}
     teams.sort(key=lambda e: (ranks.get(e["id"], 10 ** 6), e["name"].lower()))
     by_te = {}
+    # Rounds raced under each contract: such a contract stays with its team
+    # (app._raced_for), so the market offers no release for it.
+    raced = {(r[0], r[1]): r[2] for r in db().execute("""
+            SELECT rr.driver_id, rr.team_entry_id, COUNT(*) FROM race_result rr
+            JOIN race ON race.id = rr.race_id WHERE race.season_id = ?
+            GROUP BY rr.driver_id, rr.team_entry_id""", (sid,))}
     for r in db().execute("""
             SELECT c.* FROM contract c JOIN team_entry te ON te.id = c.team_entry_id
             WHERE te.season_id = ? ORDER BY c.priority_order IS NULL, c.priority_order, c.id""", (sid,)):
@@ -3889,7 +3895,8 @@ def market_view(series, n):
             "id": r["id"], "did": r["driver_id"], "name": d.get("full_name") or "?",
             "nat": d.get("nationality"), "status": d.get("status") or "active",
             "no": r["race_number"], "role": r["role"], "seat": r["priority_order"],
-            "salary": r["salary"], "years": r["duration_years"], "te_id": r["team_entry_id"]})
+            "salary": r["salary"], "years": r["duration_years"], "te_id": r["team_entry_id"],
+            "raced": raced.get((r["driver_id"], r["team_entry_id"]), 0)})
     cards = []
     for te in teams:
         cs = by_te.get(te["id"], [])

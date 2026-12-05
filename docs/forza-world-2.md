@@ -587,9 +587,14 @@ Each can be reversed; the pull request asks Sam about them.
   drivers put in one seat save nothing at all. The **Loans** tab is 2.0's
   loans page. `/race-control/contracts` forwards to the market
   (`?team_entry_id=` to that season, on that team's card).
-- **Releasing a driver deletes the contract.** A result already raced stays,
-  and the season's Grid then lists the driver as having raced with no
-  contract. A finished season can be changed in the market; it says so.
+- **Releasing a driver deletes the contract**, but **a driver who has raced
+  for the team that season is not released, nor moved to another team**
+  (`_raced_for`): the results screen lists a team's drivers by their
+  contracts, so those rounds would drop off it while still counting. The
+  market says why and offers a reserve seat of the same team; the table
+  offers no Empty for that seat and saves nothing if one is forced; the
+  contract's own form will not delete it either. A finished season can be
+  changed in the market; it says so.
 - **The Newsdesk** (`/race-control/newsdesk`, `fw_ws_news.html`,
   `fw_data.newsdesk_view`) is 2.0's stories and papers lists on one page.
   Write a post: paper, text, year (chosen, never set for you), championship,
@@ -633,6 +638,29 @@ Each can be reversed; the pull request asks Sam about them.
   in Race control posting to a `/race-control` address. The Newsdesk's parts
   (head, compose, papers, posts, paper-filter, kinds), its pin and the
   paper's cover are tested with the Newsroom's posts in `TestTheNewsroom`.
+
+### Sam's answers on stage 6 (2026-12-05)
+
+1. Releasing a driver deletes the contract: yes. But contracts change in
+   mid-season: a team can have several drivers across a season, only a set
+   number racing at once (2 by default, set by championship or season). And a
+   wrongly entered driver should be easy to replace by the right one, the
+   stats, records and contract moving with it. Neither is in `PLAN.md`; both
+   were proposed to him and wait for his word. Meanwhile a driver who has
+   raced for the team that season is not released (above).
+2. The market's table saves at once: yes.
+3. A finished season stays editable in the market: yes.
+4. A name a driver shares with a CEO or Technical Director links the driver:
+   yes. He wants the driver page to be an identity page ("all the info about
+   them, where they raced, what post they occupied"): proposed, waiting.
+5. A person's and a manufacturer's "In the news" keep plain matching: yes.
+6. Most mentioned counts drivers and teams: yes.
+7. The pin left behind when a post moves year or paper: he asked for it
+   explained; kept as built until he answers.
+8. Licence points after a league move: he asked for it explained; kept as
+   1.6 had it until he answers.
+9. Each page as one page: he asked for the other option; kept until he
+   answers.
 
 ### Rulings made while building stage 6
 

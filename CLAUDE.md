@@ -43,7 +43,7 @@ data as that, not as test rows.
   `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
   in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 706 tests: standings, titles, forms, the handlers, and
+- `test_rules.py` — the unittest suite, 708 tests: standings, titles, forms, the handlers, and
   the three whole-app checks below. `docs/tests-removed-2.0.md` lists the 1.6 tests that went.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for
@@ -232,6 +232,8 @@ Each topic file records why. When a rule in one stops being true, correct it the
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
+**2026-12-05, the user, on stage 6:** release deletes a contract, the market's table saves at once, a finished season stays editable, a name a driver shares with a CEO links the driver, a person's and a manufacturer's "In the news" keep plain matching, Most mentioned counts drivers and teams. A driver who raced for a team that season is not released or moved off it (contracts change in mid-season; not built). Mid-season contracts, replacing a wrong driver and the driver page as an identity page await his word (`docs/forza-world-2.md`).
+
 **2026-12-05, the user, on stage 5:** the five cover styles, covers dark in Day and Night, the feed as one page, Most mentioned at eight names, an issue as a paper's year led by its newest headline, and the name filter all stay; in stage 6 a post also links the CEOs, Technical Directors and manufacturers it names, a name shared with a team linking the team. Longest-name matching awaits his word (`docs/forza-world-2.md`).
 
 **2026-12-05, the user, on stage 4:** fastest laps and super wins are Hall of fame records though few seasons record their laps yet ("data I have, just not in the database yet"): each says how many seasons it is counted in and fills in as laps are entered; single-season records count finished seasons only; a Crown Championship plaque keeps its gold edge (`docs/forza-world-2.md`).
@@ -240,11 +242,7 @@ file; when you meet such a rule, correct the topic file.
 
 **2026-12-04, the user, on stage 1:** 1.6's extra figures stay on a championship's tables; 2.0's champions and leaders tables stay, full in the Hall of fame and smaller on a championship; retired names are grey and upright, never italic; a league move keeps 1.6's licence behaviour, marked for a rethink (`PLAN.md` section 11, `docs/licence.md`).
 
-**2026-12-04, the user:** 2.0 judged a downgrade from 1.6; **Forza World 3.0**
-is planned in `PLAN.md` and agreed: world first with a series switch, seven
-doors, Formula X red, Formula S green, Endurance blue, no Customize buttons.
-The code moved to this private GitHub repository (replacing "no GitHub copy
-yet") and is built by a Claude Code project, a stage per pull request.
+**2026-12-04, the user:** 2.0 judged a downgrade from 1.6; **Forza World 3.0** is planned in `PLAN.md` and agreed: world first with a series switch, seven doors, Formula X red, Formula S green, Endurance blue, no Customize buttons. The code moved to this private GitHub repository (replacing "no GitHub copy yet") and is built by a Claude Code project, a stage per pull request.
 
 **2026-11-30, the user:** no more data is asked of him; the work is the app. He dropped the charcoal-and-sand look whole ("it suits Loft") and asked for the app designed again from nothing: **Forza World 2.0**. Charcoal is fine, the sand accent was the problem; the two apps must not look alike; Archivo; dark mode; "very well organised, kinda minimalistic, clearly defined, each table should read nicely"; One UI and Airbnb for structure; no purple.
 

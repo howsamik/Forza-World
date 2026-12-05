@@ -7085,6 +7085,21 @@ def _role_for(seat, role):
     return SEAT_ROLES[seat]
 
 
+def _raced_for(db, driver_id, te_id):
+    """How many rounds a driver has a result in for one season entry. The
+    results screen lists a team's drivers by their contracts, so a contract
+    under raced rounds stays where it is: deleted or moved to another team,
+    those rounds would drop off the screen while still counting."""
+    return db.execute("SELECT COUNT(*) FROM race_result WHERE driver_id = ? AND team_entry_id = ?",
+                      (driver_id, te_id)).fetchone()[0]
+
+
+def _stays_words(name, raced, team):
+    return ("%s raced %s for %s this season, so the contract stays: the results screen lists a "
+            "team's drivers by their contracts, and those rounds would drop off it."
+            % (name, "1 round" if raced == 1 else "%d rounds" % raced, team))
+
+
 @app.route("/race-control/market/sign", methods=["POST"])
 def market_sign():
     """Sign a driver into a seat, from a card's open seat or from a free
@@ -7145,10 +7160,21 @@ def market_move():
             (c["driver_id"], te_id, c["id"])).fetchone():
         flash("%s already has a contract with %s." % (c["full_name"], te["team_name"]), "warn")
         return redirect(_market_back(c["team_entry_id"]))
+    if te_id != c["team_entry_id"]:
+        raced = _raced_for(db, c["driver_id"], c["team_entry_id"])
+        if raced:
+            flash(_stays_words(c["full_name"], raced, c["team_name"]), "warn")
+            return redirect(_market_back(c["team_entry_id"]))
     other = None
     if prio is not None:
         other = db.execute("""SELECT c.*, d.full_name FROM contract c JOIN driver d ON d.id = c.driver_id
                               WHERE c.team_entry_id = ? AND c.priority_order = ?""", (te_id, prio)).fetchone()
+    if other is not None and te_id != c["team_entry_id"]:
+        raced = _raced_for(db, other["driver_id"], te_id)
+        if raced:
+            flash(_stays_words(other["full_name"], raced, te["team_name"])
+                  + " Choose a seat that is free, or a reserve.", "warn")
+            return redirect(_market_back(c["team_entry_id"]))
     if other is not None and c["team_entry_id"] != te_id and db.execute(
             "SELECT 1 FROM contract WHERE driver_id = ? AND team_entry_id = ? AND id != ?",
             (other["driver_id"], c["team_entry_id"], other["id"])).fetchone():
@@ -7181,9 +7207,10 @@ def market_move():
 
 @app.route("/race-control/market/<int:cid>/release", methods=["POST"])
 def market_release(cid):
-    """Release a driver: the contract goes. A result already raced for the
-    team stays, and the season's Grid lists that driver as having raced
-    with no contract."""
+    """Release a driver: the contract goes. A driver who has raced for the
+    team this season is not released (_raced_for): the market says so and
+    offers a reserve seat instead (Sam, 2026-12-05: contracts change in
+    mid-season, which is not built yet)."""
     db = get_flask_db()
     c = db.execute("""SELECT c.*, d.full_name, te.team_name FROM contract c
                       JOIN driver d ON d.id = c.driver_id JOIN team_entry te ON te.id = c.team_entry_id
@@ -7191,13 +7218,14 @@ def market_release(cid):
     if c is None:
         flash("That contract is no longer in the record.", "alert")
         return redirect(_market_back())
-    raced = db.execute("SELECT COUNT(*) FROM race_result WHERE driver_id = ? AND team_entry_id = ?",
-                       (c["driver_id"], c["team_entry_id"])).fetchone()[0]
+    raced = _raced_for(db, c["driver_id"], c["team_entry_id"])
+    if raced:
+        flash(_stays_words(c["full_name"], raced, c["team_name"])
+              + " Move %s to a reserve instead." % c["full_name"], "warn")
+        return redirect(_market_back(c["team_entry_id"]))
     db.execute("DELETE FROM contract WHERE id = ?", (cid,))
     db.commit()
-    flash("Released %s from %s.%s" % (c["full_name"], c["team_name"],
-          " The %s already raced for the team stay%s." % (
-              "result" if raced == 1 else "%d results" % raced, "s" if raced == 1 else "") if raced else ""), "ok")
+    flash("Released %s from %s." % (c["full_name"], c["team_name"]), "ok")
     return redirect(_market_back(c["team_entry_id"]))
 
 
@@ -7227,6 +7255,15 @@ def bulk_contracts():
         return int(raw) if raw.lstrip("-").isdigit() else None
 
     said, signs, money = [], [], money_on()
+    for c in stored:
+        raw = form.get("c%d_driver" % c["id"])
+        if raw is None or raw == str(c["driver_id"]):
+            continue
+        raced = _raced_for(db, c["driver_id"], c["team_entry_id"])
+        if raced:
+            flash("Nothing was saved. " + _stays_words(names.get(c["driver_id"], "?"), raced,
+                  teams.get(c["team_entry_id"], "?")), "warn")
+            return redirect(back)
     try:
         for c in stored:
             k = "c%d" % c["id"]
@@ -7348,7 +7385,14 @@ def edit_contract(cid):
 @app.route("/contracts/<int:cid>/delete", methods=["POST"])
 @app.route("/race-control/contracts/<int:cid>/delete", methods=["POST"])
 def delete_contract(cid):
-    te = get_flask_db().execute("SELECT team_entry_id FROM contract WHERE id = ?", (cid,)).fetchone()
+    db = get_flask_db()
+    te = db.execute("""SELECT c.team_entry_id, c.driver_id, d.full_name, t.team_name FROM contract c
+                       JOIN driver d ON d.id = c.driver_id JOIN team_entry t ON t.id = c.team_entry_id
+                       WHERE c.id = ?""", (cid,)).fetchone()
+    raced = _raced_for(db, te["driver_id"], te["team_entry_id"]) if te else 0
+    if raced:
+        flash(_stays_words(te["full_name"], raced, te["team_name"]), "warn")
+        return redirect(url_for("edit_contract", cid=cid))
     return _safe_delete("contract", "id", cid, "list_contracts",
                         team_entry_id=te["team_entry_id"] if te else None)
 

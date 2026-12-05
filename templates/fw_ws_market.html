@@ -23,10 +23,11 @@
     </form>
     <span class="mk-pop-row">
       <a class="btn btn-quiet btn-sm" href="{{ url_for('edit_contract', cid=c.id, back=here) }}">Number and terms</a>
-      <form method="post" action="{{ url_for('market_release', cid=c.id) }}" data-confirm="Release {{ c.name }} from {{ te.name }}? The contract goes; any result already raced stays." data-confirm-yes="Release">
+      {% if not c.raced %}<form method="post" action="{{ url_for('market_release', cid=c.id) }}" data-confirm="Release {{ c.name }} from {{ te.name }}? The contract goes." data-confirm-yes="Release">
         <input type="hidden" name="back" value="{{ here }}">
-        <button class="btn btn-quiet btn-sm" type="submit">Release</button></form>
+        <button class="btn btn-quiet btn-sm" type="submit">Release</button></form>{% endif %}
     </span>
+    {% if c.raced %}<p class="mk-raced">Raced {{ m.plural(c.raced, 'round') }} for {{ te.name }}, so the contract stays with the team: it can move to another seat here, not be released.</p>{% endif %}
   </div>
 </details>
 {%- endmacro %}
@@ -184,8 +185,10 @@
           <td>{% if loop.first %}{{ m.chip(te) }}<b>{{ te.name }}</b>{% endif %}</td>
           <td class="sub">{{ label }}</td>
           <td><label class="vh" for="{{ key }}_driver">{{ te.name }}, {{ label }}: driver</label>
-            <select class="in" id="{{ key }}_driver" name="{{ key }}_driver"><option value="">Empty</option>
-              {% for d in v.drivers %}<option value="{{ d.id }}"{% if c and c.did == d.id %} selected{% endif %}>{{ d.full_name }}</option>{% endfor %}</select></td>
+            {% if c and c.raced %}<select class="in" id="{{ key }}_driver" name="{{ key }}_driver"><option value="{{ c.did }}" selected>{{ c.name }}</option></select>
+            <span class="mk-raced">Raced {{ m.plural(c.raced, 'round') }}: stays</span>
+            {% else %}<select class="in" id="{{ key }}_driver" name="{{ key }}_driver"><option value="">Empty</option>
+              {% for d in v.drivers %}<option value="{{ d.id }}"{% if c and c.did == d.id %} selected{% endif %}>{{ d.full_name }}</option>{% endfor %}</select>{% endif %}</td>
           <td class="num"><label class="vh" for="{{ key }}_no">{{ te.name }}, {{ label }}: number</label>
             <input class="in mk-n" id="{{ key }}_no" type="number" name="{{ key }}_no" min="0" max="999" value="{{ c.no if c and c.no is not none else '' }}"{% if not c %} placeholder="Own"{% endif %}></td>
           <td class="num">{% if c %}<label class="vh" for="{{ key }}_years">{{ te.name }}, {{ label }}: seasons it runs</label>
