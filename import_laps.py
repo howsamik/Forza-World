@@ -45,7 +45,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 DEFAULT_LIST = os.path.join(HERE, "docs_data", "source", "fastest-laps.csv")
-LAP_FIGURES = ("fl_points", "fastest_laps")
 
 
 # -- the list -----------------------------------------------------------------
@@ -168,13 +167,30 @@ def put_back(db, undo):
 
 
 # -- what moved -----------------------------------------------------------------
+def digest(ifma):
+    """Every season's drivers' and constructors' points and places, and every
+    licence total. A constructor's place is the one every page shows
+    (engine.constructor_ranks: a recorded place stands), not the one its
+    points alone would give."""
+    import engine
+    db = ifma.get_flask_db()
+    ifma.invalidate_standings()
+    out = {}
+    for s in db.execute("SELECT id FROM season"):
+        d, t, _u, _n = engine.compute_standings(s["id"])
+        ranks, _order = engine.constructor_ranks(s["id"], t)
+        out[s["id"]] = ({r["id"]: (r["rank"], r["points"]) for r in d},
+                        {r["id"]: (ranks.get(r["id"], r["rank"]), r["points"]) for r in t})
+    slp = {r["id"]: r["total_slp"] for r in db.execute("SELECT id, total_slp FROM driver")}
+    return out, slp
+
+
 def look(ifma):
     """What an import may move, read in a request of its own: the tables
-    and licences (import_recorded.digest), whether each season's laps and
+    and licences (digest), whether each season's laps and
     super wins can be counted, the super wins counted round by round, and
-    the differences with Sam's records about fastest laps."""
+    every difference with Sam's own records."""
     import engine
-    from import_recorded import digest
     with ifma.app.app_context(), ifma.app.test_request_context():
         db = ifma.get_flask_db()
         tables, slp = digest(ifma)
@@ -193,17 +209,20 @@ def look(ifma):
                 supers.setdefault(r["sid"], {}).setdefault(r["full_name"], 0)
                 supers[r["sid"]][r["full_name"]] += 1
         drivers = {r["id"]: r["full_name"] for r in db.execute("SELECT id, full_name FROM driver")}
+        teams = {r["id"]: r["n"] for r in db.execute(
+            "SELECT id, COALESCE(entry_name, team_name) AS n FROM team_entry")}
+        # Every difference with Sam's records, not only the laps': a point
+        # moved can put a recorded constructors' place behind the next.
         found = {}
         for c in engine.contradictions():
-            if c["figure"] not in LAP_FIGURES:
-                continue
+            where = ("%s season %d" % (seasons[c["season_id"]]["champ"], seasons[c["season_id"]]["n"])
+                     if c["season_id"] in seasons else "")
             who = (drivers.get(c["subject_id"], "") if c["subject"] == "driver" else
-                   "%s season %d" % (seasons[c["season_id"]]["champ"], seasons[c["season_id"]]["n"])
-                   if c["season_id"] in seasons else "")
+                   "%s, %s" % (where, teams.get(c["subject_id"], "")) if c["subject"] == "team_entry"
+                   else where)
             found[(c["key"], c["season_id"], c.get("driver_id"))] = "%s: %s" % (who, c["text"])
         names = {"d": drivers,
-                 "t": {r["id"]: r["n"] for r in db.execute(
-                     "SELECT id, COALESCE(entry_name, team_name) AS n FROM team_entry")},
+                 "t": teams,
                  "slp": drivers}
     return {"tables": tables, "slp": slp, "seasons": seasons, "counted": counted,
             "supers": supers, "found": found, "names": names}
@@ -253,7 +272,7 @@ def compare(before, after):
     new = [t for k, t in after["found"].items() if k not in before["found"]]
     changed = [(before["found"][k], t) for k, t in after["found"].items()
                if k in before["found"] and before["found"][k] != t]
-    out.append("differences with your records about fastest laps: %d before, %d after" % (
+    out.append("differences with your records: %d before, %d after" % (
         len(before["found"]), len(after["found"])))
     out.extend("  settled: " + t for t in gone)
     out.extend("  new:     " + t for t in new)
