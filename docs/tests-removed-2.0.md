@@ -106,3 +106,27 @@ moved to a new page, the note says which new test covers it.
 - `TestDesignTokens.test_the_sheet_builds`: as above
 - `TestSmallRepairs.test_a_linked_tile_and_a_tab_are_not_dressed_as_links`: a rule of the 1.6 stylesheet, which is gone
 - `TestSmallRepairs.test_the_flag_list_can_leave_its_panel_and_is_opaque`: a rule of the 1.6 stylesheet, which is gone
+
+## 3.0, after stage 8, 2026-12-06: the code only tests called
+
+Sam's yes of 2026-12-06 removed from `app.py` the 1.6 reading-page functions only tests still
+called (`franchise_chain`, `franchise_name_history`, `lineage_seasons`, `lineage_neighbours`,
+`timeline_lanes`, `entry_key`), the four handlers no page posted to (the gallery uploads and
+their delete, the several-rounds-at-once calendar builder, the quick scoring form with
+`set_season_rule`, which only it used, and `add_contract`), and 1.6's newsroom builder
+(`build_newsroom`, `_news_query`), which not even a test called. Their tests went with them.
+The `gallery_image` table stays: it is data, and the schema does not change.
+
+- `TestFranchiseLineage.test_chain_runs_from_oldest_ancestor_to_last_successor`, `test_chain_of_a_standalone_franchise_is_just_itself`, `test_chain_survives_a_parent_year`: `franchise_chain` fed the 1.6 profile; the constructor page draws the succession from `fw_data`, and `test_profile_prints_the_chain` still opens it
+- `TestFranchiseLineage.test_name_history_collapses_consecutive_seasons`, `test_name_history_splits_on_a_rename`, `test_name_history_keeps_the_two_championships_apart`: `franchise_name_history` fed the 1.6 profile; the constructor page's names come from `fw_data`
+- `TestTimelineLanes` (six tests): `timeline_lanes` and `entry_key` drew 1.6's timeline; 3.0's Timeline has its own tests
+- `TestGalleries` (eight tests): the gallery uploads went with the galleries in 2.0; nothing posts to them. Its one-pixel PNG is now `ONE_PIXEL_PNG`, which the Paddock's upload tests use
+- `TestPenalties.test_the_widget_saves_all_three`, `test_unticking_actually_clears`, `test_it_touches_nothing_else_on_the_season`, `test_the_switch_moves_the_standings_immediately`, `test_an_unknown_season_is_not_found`: the quick scoring form; the same three settings are rule fields of the season form, saved by `save_rule_values`, which also invalidates the standings
+- `TestSavesWriteOnlyWhatWasChanged.test_a_switch_nobody_moved_is_not_written`, `test_a_switch_that_was_moved_is_written_and_put_back_follows_the_era`: the quick scoring form, as above
+- `TestPenalties.test_it_numbers_the_rounds_in_the_order_given`, `test_blank_pickers_are_ignored`, `test_running_it_again_appends`, `test_a_circuit_that_does_not_exist_is_skipped`, `test_nothing_picked_creates_nothing`, `test_an_unknown_season_is_refused`: the calendar builder; the season desk's calendar (`save_season_calendar`) has its own tests
+- `TestIFMALogic.test_priority_order_app_handling`: signed through `add_contract`; the market refuses a taken seat (`TestRaceControl.test_a_taken_seat_is_refused`)
+- `TestSeasonEntryPage.test_a_contract_signed_from_an_entry_returns_to_it`: `add_contract`'s return address; the market returns to the team's seats
+- `TestSeasonEntryPage.test_lineage_neighbours_skips_gaps_and_other_series`: `lineage_neighbours` fed the 1.6 season-entry page
+- `TestLineageProfileListsItsSeasons.test_the_two_panels_count_podiums_the_same_way`: compared `franchise_entries` with `lineage_seasons`; the one panel left keeps the check as `test_a_top_three_finish_not_classified_is_no_podium`
+
+Rewritten, not removed: `TestTheResultsScreen.test_signing_a_second_seat_says_so` signs through the market, which calls the same `sign_contract`; `TestRecordedFigures.test_years_order_by_their_number_not_their_id` keeps its eras and drops the name history.

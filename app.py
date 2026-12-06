@@ -20,9 +20,9 @@ from engine import (  # noqa: E402 - the scoring code; see engine.py
     penalty_kinds, penalty_ledger, penalty_threshold, points_for_position,
     points_scheme, rank_by_countback, recompute_constructor_stats,
     recompute_driver_stats, recompute_slp, recompute_totals, rule_by_key,
-    rule_catalogue, rule_is_on, RULE_KINDS, rule_options, season_ban_list,
+    rule_catalogue, RULE_KINDS, rule_options, season_ban_list,
     season_bans, season_neighbours, season_penalty_tally,
-    season_rule_overrides, season_rule_value, season_scoring, season_titles,
+    season_rule_overrides, season_scoring, season_titles,
     SLP_BY_LEAGUE, SLP_CLASSES, SLP_DEFAULT_CLASS, slp_for_championship, slp_class_of,
     super_win_rule, team_entry_stats, team_entry_titles,
     DEFAULT_POINTS_SCHEME, cars_per_team, covers,
@@ -2189,74 +2189,6 @@ def read_status(raw):
 app.jinja_env.globals.update(read_status=read_status, STATUSES=STATUSES)
 
 # ===========================================================================
-#  GALLERIES
-# ===========================================================================
-# Pictures belong to a championship or to one of its seasons. The timeline
-# reads them as its wallpaper; where a subject has none it falls back to
-# the drawn car blueprint, so an empty gallery is a plain state rather
-# than a hole.
-
-
-def _add_gallery_images(files, captions, championship_id=None, season_id=None):
-    """Store an upload batch. Returns how many landed."""
-    db = get_flask_db()
-    nxt = db.execute(
-        "SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM gallery_image "
-        "WHERE championship_id IS ? AND season_id IS ?",
-        (championship_id, season_id)).fetchone()["n"]
-    saved = 0
-    for i, fs in enumerate(files):
-        fname = save_upload(fs, "gallery")
-        if not fname:
-            continue
-        cap = (captions[i].strip() or None) if i < len(captions) else None
-        db.execute(
-            "INSERT INTO gallery_image (championship_id, season_id, image, "
-            "caption, sort_order) VALUES (?, ?, ?, ?, ?)",
-            (championship_id, season_id, fname, cap, nxt + saved))
-        saved += 1
-    db.commit()
-    return saved
-
-
-@app.route("/championships/<int:cid>/images/add", methods=["POST"])
-def add_champ_image(cid):
-    n = _add_gallery_images(request.files.getlist("images"),
-                            request.form.getlist("caption"),
-                            championship_id=cid)
-    flash(f"{n} picture{'' if n == 1 else 's'} added." if n
-          else "Nothing was added - pick a PNG, JPG, GIF or WEBP.",
-          "ok" if n else "warn")
-    return redirect(url_for("championship_hub", cid=cid) + "#gallery")
-
-
-@app.route("/seasons/<int:sid>/images/add", methods=["POST"])
-def add_season_image(sid):
-    n = _add_gallery_images(request.files.getlist("images"),
-                            request.form.getlist("caption"),
-                            season_id=sid)
-    flash(f"{n} picture{'' if n == 1 else 's'} added." if n
-          else "Nothing was added - pick a PNG, JPG, GIF or WEBP.",
-          "ok" if n else "warn")
-    return redirect(url_for("season_detail", sid=sid) + "#gallery")
-
-
-@app.route("/images/<int:gid>/delete", methods=["POST"])
-def delete_gallery_image(gid):
-    db = get_flask_db()
-    row = db.execute("SELECT * FROM gallery_image WHERE id = ?", (gid,)).fetchone()
-    if row is None:
-        flash("That picture is already gone.", "alert")
-        return redirect(request.referrer or url_for("index"))
-    db.execute("DELETE FROM gallery_image WHERE id = ?", (gid,))
-    db.commit()
-    delete_upload(row["image"])       # only after the row is certainly gone
-    flash("Picture removed.", "ok")
-    if row["season_id"]:
-        return redirect(url_for("season_detail", sid=row["season_id"]) + "#gallery")
-    return redirect(url_for("championship_hub", cid=row["championship_id"]) + "#gallery")
-
-# ===========================================================================
 #  EXPORT
 # ===========================================================================
 
@@ -3860,19 +3792,6 @@ def save_rule_values(table, owner, owner_id, form, inherited=None):
     return changed
 
 
-def set_season_rule(season_id, key, value):
-    """Set one rule on one season by its key - the scoring switches on the
-    season page, and the tests. Follows the same no-copy-of-the-era rule."""
-    rule = rule_by_key(key)
-    if rule is None:
-        return
-    era = get_flask_db().execute(
-        "SELECT era_id FROM season WHERE id = ?", (season_id,)).fetchone()
-    save_rule_values("season_rule_value", "season_id", season_id,
-                     {"rule_%d" % rule["id"]: value or ""},
-                     inherited=era_rule_values(era["era_id"]) if era else {})
-
-
 # The car spec an era sets and a season may override, in the order the
 # forms show them: (column, label, placeholder, input type).
 SPEC_FIELDS = [
@@ -4648,99 +4567,6 @@ def season_detail(champ, n):
     return redirect(url_for("fw.season", slug=champ, n=n))
 
 
-@app.route("/seasons/<int:sid>/calendar", methods=["POST"])
-@app.route("/race-control/seasons/<int:sid>/calendar", methods=["POST"])
-def build_season_calendar(sid):
-    """Create several rounds at once, numbered in the order given.
-
-    One round per form submit, each redirecting to an unscoped /races,
-    is what building a twenty-four round season used to cost. Which
-    circuits a season visits is the customer's decision and nothing here
-    chooses any of them - this only stops the choosing costing a page
-    load a time.
-
-    Appends: the first new round is one past the highest that exists, so
-    running it twice extends rather than renumbers.
-    """
-    db = get_flask_db()
-    if db.execute("SELECT 1 FROM season WHERE id = ?", (sid,)).fetchone() is None:
-        abort(404)
-    ids = request.form.getlist("circuit_ids", type=int)
-    ids = [c for c in ids if c]
-    if not ids:
-        flash("Pick at least one circuit.", "warn")
-        return redirect(url_for("season_detail", sid=sid))
-
-    known = {r["id"] for r in db.execute("SELECT id FROM circuit")}
-    unknown = [c for c in ids if c not in known]
-    if unknown:
-        flash("Ignored %d circuit(s) that do not exist." % len(unknown), "warn")
-        ids = [c for c in ids if c in known]
-
-    start = (db.execute("SELECT COALESCE(MAX(round_number), 0) AS n FROM race "
-                        "WHERE season_id = ?", (sid,)).fetchone()["n"]) + 1
-    made = 0
-    for offset, circuit_id in enumerate(ids):
-        try:
-            db.execute(
-                "INSERT INTO race (season_id, circuit_id, round_number) "
-                "VALUES (?, ?, ?)", (sid, circuit_id, start + offset))
-            made += 1
-        except sqlite3.IntegrityError:
-            # A round number already taken. Skip it rather than renumber
-            # somebody else's calendar underneath them.
-            pass
-    db.commit()
-    flash("Calendar extended - %d round%s added, numbered %d to %d."
-          % (made, "" if made == 1 else "s", start, start + made - 1)
-          if made else "No rounds added.", "ok" if made else "warn")
-    return redirect(url_for("season_detail", sid=sid))
-
-
-@app.route("/seasons/<int:sid>/scoring", methods=["POST"])
-@app.route("/race-control/seasons/<int:sid>/scoring", methods=["POST"])
-def save_season_scoring(sid):
-    """The two scoring switches and the ban threshold, saved on their own.
-
-    Deliberately NOT a slice of edit_season: that form rewrites every
-    field on the season, so using it to flip one switch means every other
-    value on the page has to be correct at the same moment. This touches
-    three columns and nothing else.
-    """
-    db = get_flask_db()
-    if db.execute("SELECT 1 FROM season WHERE id = ?", (sid,)).fetchone() is None:
-        abort(404)
-    fl = 1 if request.form.get("fl_points") else 0
-    pen = 1 if request.form.get("penalty_points") else 0
-    threshold = request.form.get("penalty_threshold", type=int)
-    # Written as the season's rules, through the same save as the edit
-    # form - so a switch put back where the era has it stops being a
-    # departure from the era rather than becoming a copy of it.
-    #
-    # And only a switch that was MOVED is written. An unticked box on a
-    # season whose rule is not set anywhere used to be saved as "No" - a
-    # departure from the era stored by pressing Save on a form nobody had
-    # touched, which the season's own edit form then showed as a change.
-    for key, on in (("fl_points", fl), ("penalty_points", pen)):
-        rule = rule_by_key(key)
-        if rule is None:
-            continue
-        if bool(on) == rule_is_on(rule, season_rule_value(sid, key)):
-            continue
-        opts = rule_options(rule)
-        set_season_rule(sid, key, opts[0] if on else opts[-1])
-    set_season_rule(sid, "penalty_threshold",
-                    str(threshold) if threshold and threshold > 0 else "")
-    db.commit()
-    bits = []
-    bits.append("fastest lap %s" % ("scores a point" if fl else "scores nothing"))
-    bits.append("penalty points %s" % ("counted" if pen else "not counted"))
-    if pen and threshold:
-        bits.append("ban at %d" % threshold)
-    flash("Scoring updated - " + ", ".join(bits) + ".", "ok")
-    return redirect(url_for("season_detail", sid=sid))
-
-
 @app.route("/seasons/<int:sid>/end", methods=["POST"])
 @app.route("/race-control/seasons/<int:sid>/end", methods=["POST"])
 def end_season(sid):
@@ -5444,101 +5270,6 @@ def _appointment_rows(staff_id):
     """, (staff_id,)).fetchall()
 
 
-def franchise_chain(fid):
-    """The single succession path through fid, oldest ancestor first.
-
-    franchise_lineage_ids returns an unordered set because a franchise can
-    have several successors; this walks one line so the profile can print it
-    as "Velocity Racing -> Vanwall Racing".  Where a franchise has more than
-    one child the first by name is followed, which is enough for a headline.
-    """
-    db = get_flask_db()
-
-    def row(i):
-        return db.execute(
-            "SELECT id, original_name, parent_franchise_id FROM franchise WHERE id = ?",
-            (i,)).fetchone()
-
-    here = row(fid)
-    if here is None:
-        return []
-
-    back, node, guard = [], here["parent_franchise_id"], set()
-    while node is not None and node not in guard:
-        guard.add(node)
-        r = row(node)
-        if r is None:
-            break
-        back.append(r)
-        node = r["parent_franchise_id"]
-    back.reverse()
-
-    forward, node, guard = [], fid, {fid}
-    while True:
-        kid = db.execute(
-            "SELECT id, original_name, parent_franchise_id FROM franchise "
-            "WHERE parent_franchise_id = ? ORDER BY original_name LIMIT 1",
-            (node,)).fetchone()
-        if kid is None or kid["id"] in guard:
-            break
-        guard.add(kid["id"])
-        forward.append(kid)
-        node = kid["id"]
-
-    return back + [here] + forward
-
-
-def timeline_lanes(rows, keyfn):
-    """Group a season-by-season timeline into ranges, and into one lane
-    per championship.
-
-    A flat list of seasons gets two things wrong. It repeats — a driver
-    who spent six seasons at one team is one stint, not six entries with
-    the same name. And it interleaves — a career split across two
-    championships reads as a single column that keeps switching series.
-    So consecutive rows collapse while `keyfn` holds, and each
-    championship gets its own line to run down.
-
-    Each item carries `first`/`last` season numbers, the first `row` for
-    display, and every `rows` in the span for totalling.
-    """
-    lanes, order = {}, []
-    for r in rows:
-        cols = r.keys()
-        cid = r["champ_id"] if "champ_id" in cols else r["champ_name"]
-        lane = lanes.get(cid)
-        if lane is None:
-            lane = lanes[cid] = {
-                "id": cid, "champ": r["champ_name"],
-                "tier": r["champ_tier"] if "champ_tier" in cols else 3,
-                # Not "items": Jinja resolves attributes before keys, so a
-                # dict key named `items` comes back as dict.items, the
-                # method, and every `| length` on it fails.
-                "stints": [],
-            }
-            order.append(cid)
-        key, sn = keyfn(r), r["season_number"]
-        last = lane["stints"][-1] if lane["stints"] else None
-        # Only a run of consecutive seasons collapses: a team a driver
-        # left and came back to is two stints, and should read as two.
-        if last and last["key"] == key and sn <= last["last"] + 1:
-            last["last"] = max(last["last"], sn)
-            last["rows"].append(r)
-        else:
-            lane["stints"].append({"key": key, "first": sn, "last": sn,
-                                   "row": r, "rows": [r]})
-    return [lanes[c] for c in
-            sorted(order, key=lambda c: (lanes[c]["tier"], lanes[c]["champ"]))]
-
-
-def entry_key(r):
-    """A team's identity across seasons: its entry name where one is set,
-    otherwise the season's team name."""
-    cols = r.keys()
-    return ((r["entry_name"] if "entry_name" in cols else None)
-            or r["team_name"])
-
-
 def franchise_entries(fid):
     """A lineage's team entries, and its totals per championship.
 
@@ -5655,108 +5386,6 @@ def franchise_entries(fid):
                                   for sp in entries[k]["spans"]))
     return ([entries[k] for k in order],
             sorted(champs.values(), key=lambda c: (c["tier"], c["champ"])))
-
-
-def lineage_seasons(fid):
-    """Every season entry of one lineage, oldest first, with what each
-    season came to.
-
-    A season's team is not a thing of its own: it is one season of a
-    constructor lineage. So everything that shows a lineage's seasons -
-    the table and the timeline on the lineage page, the walker and the
-    chips on a season entry's own page - reads this one row set, and they
-    cannot disagree about which seasons there were.
-
-    `pos` is the place in the merged constructor order, constructor_ranks(),
-    the one answer to "who finished where": it agrees with the hub and the
-    season page, and it exists for Formula S, which records no position
-    at all. None means the entry has neither a result nor a recorded
-    place. `crown` is both titles, and only once the season has finished -
-    a leader is not a champion.
-    """
-    db = get_flask_db()
-    rows = db.execute("""
-        SELECT te.*, season.season_number, season.is_completed,
-               year.name AS year_name, year.year_number,
-               championship.name AS champ_name, championship.id AS champ_id,
-               championship.tier AS champ_tier,
-               manufacturer.name AS manufacturer_name,
-               (SELECT COUNT(*) FROM race_result rr
-                WHERE rr.team_entry_id = te.id AND rr.finish_position = 1
-                  AND rr.status = 'classified')                       AS wins,
-               (SELECT COUNT(*) FROM race_result rr
-                WHERE rr.team_entry_id = te.id AND rr.finish_position <= 3
-                  AND rr.status = 'classified')                       AS podiums,
-               (SELECT GROUP_CONCAT(d.full_name, ', ') FROM contract c
-                JOIN driver d ON c.driver_id = d.id
-                WHERE c.team_entry_id = te.id)                        AS drivers
-        FROM team_entry te
-        JOIN season ON te.season_id = season.id
-        JOIN year ON season.year_id = year.id
-        JOIN era ON season.era_id = era.id
-        JOIN championship ON era.championship_id = championship.id
-        JOIN manufacturer ON te.manufacturer_id = manufacturer.id
-        WHERE te.franchise_id = ?
-        ORDER BY year.year_number, season.season_number
-    """, (fid,)).fetchall()
-    out = []
-    for r in rows:
-        d = dict(r)
-        ranks, _order = constructor_ranks(r["season_id"])
-        d["pos"] = ranks.get(r["id"])
-        d["crown"] = bool(d["pos"] == 1 and r["is_completed"]
-                          and all(team_entry_titles(r["id"], r["season_id"])))
-        out.append(d)
-    return out
-
-
-def lineage_neighbours(seasons, te_id):
-    """(previous, next) season entry of the same lineage in the same
-    championship as `te_id`, from lineage_seasons() rows.
-
-    The neighbour that EXISTS, not the next number: a lineage sits seasons
-    out, and one in two championships must not walk from one into the
-    other."""
-    here = next((r for r in seasons if r["id"] == te_id), None)
-    if here is None:
-        return None, None
-    run = sorted((r for r in seasons if r["champ_id"] == here["champ_id"]),
-                 key=lambda r: r["season_number"])
-    i = run.index(here)
-    return (run[i - 1] if i > 0 else None,
-            run[i + 1] if i < len(run) - 1 else None)
-
-
-def franchise_name_history(fid):
-    """Every name the franchise has raced under, with the seasons it used it.
-
-    The name history is not stored: team_entry.team_name already carries one
-    name per season, so consecutive runs of the same name are the history.
-    """
-    db = get_flask_db()
-    rows = db.execute("""
-        SELECT te.team_name, season.season_number, championship.name AS champ_name,
-               championship.id AS champ_id, year.year_number AS year_order
-        FROM team_entry te
-        JOIN season ON te.season_id = season.id
-        JOIN year ON season.year_id = year.id
-        JOIN era ON season.era_id = era.id
-        JOIN championship ON era.championship_id = championship.id
-        WHERE te.franchise_id = ?
-        ORDER BY championship.id, year.year_number, season.season_number
-    """, (fid,)).fetchall()
-
-    spans = []
-    for r in rows:
-        last = spans[-1] if spans else None
-        if (last and last["name"] == r["team_name"]
-                and last["champ_id"] == r["champ_id"]):
-            last["last"] = r["season_number"]
-        else:
-            spans.append({"name": r["team_name"], "champ": r["champ_name"],
-                          "champ_id": r["champ_id"],
-                          "first": r["season_number"], "last": r["season_number"]})
-    return spans
 
 
 @app.route("/staff")
@@ -7343,29 +6972,6 @@ def _contract_warnings(db, driver_id, team_entry_id, race_number, first=None, la
             out.append((f"[WARNING] Number #{race_number} is claimed by multiple drivers "
                         f"in this season — resolve the clash.", "warn"))
     return out
-
-
-@app.route("/contracts/add", methods=["POST"])
-@app.route("/race-control/contracts/add", methods=["POST"])
-def add_contract():
-    driver_id = request.form.get("driver_id", type=int)
-    team_entry_id = request.form.get("team_entry_id", type=int)
-    role, is_reserve, priority_order, race_number = _contract_form_fields()
-    salary = request.form.get("salary", 0, type=float)
-    duration = request.form.get("duration_years", 1, type=int)
-    # Signed from a season entry's page, it goes back there.
-    done = local_path(request.form.get("back")) or url_for("list_contracts")
-
-    if not driver_id or not team_entry_id:
-        flash("A contract needs a driver and a season entry.", "warn")
-        return redirect(done)
-    if not is_reserve and priority_order not in (1, 2):
-        flash("Seat priority (1 or 2) is required for non-reserve roles.", "warn")
-        return redirect(done)
-    for text, kind in sign_contract(get_flask_db(), driver_id, team_entry_id, role,
-                                    priority_order, race_number, salary, duration):
-        flash(text, kind)
-    return redirect(done)
 
 
 # ---------------------------------------------------------------------------
@@ -9043,23 +8649,6 @@ def terminate_loan(lid):
 #  NEWS LOG
 # ===========================================================================
 
-def _news_query(db):
-    """All news with joined names, category colour and hotness score."""
-    return db.execute("""
-        SELECT news_log.*, year.name AS year_name,
-               championship.name AS champ_name,
-               season.season_number,
-               nc.color AS cat_color, COALESCE(nc.weight, 2) AS cat_weight,
-               (COALESCE(nc.weight, 2) * 100000 + news_log.id) AS hotness
-        FROM news_log
-        LEFT JOIN year        ON news_log.year_id        = year.id
-        LEFT JOIN championship ON news_log.championship_id = championship.id
-        LEFT JOIN season       ON news_log.season_id       = season.id
-        LEFT JOIN news_category nc ON news_log.category_tag = nc.name
-        ORDER BY news_log.id DESC
-    """).fetchall()
-
-
 # The codex import left a few dozen rows whose description is a bare number,
 # a stray "True"/"False", or a dangling label. They are real rows and are
 # left alone in the database, but they are not headlines and must not be
@@ -9074,42 +8663,6 @@ def is_headline(text):
         return False
     # Nothing but digits, separators and whitespace.
     return any(ch.isalpha() for ch in t)
-
-
-def build_newsroom(db, pick_limit=8):
-    """Return (rows, latest_picks, champ_tabs, worldwide) for the newsroom.
-    Championship news groups by season; worldwide groups by year."""
-    rows = _news_query(db)
-    latest_picks = sorted(rows, key=lambda r: -r["hotness"])[:pick_limit]
-
-    champ_tabs, champ_news = [], {}
-    for n in rows:
-        if n["championship_id"]:
-            champ_news.setdefault(n["championship_id"], []).append(n)
-    for champ_id, items in champ_news.items():
-        groups, order = {}, []
-        for n in items:  # already newest-first
-            key = n["season_number"] if n["season_id"] else None
-            if key not in groups:
-                groups[key] = []
-                order.append(key)
-            groups[key].append(n)
-        champ_tabs.append({
-            "id": champ_id, "name": items[0]["champ_name"],
-            "groups": [(k, groups[k]) for k in order],
-        })
-    champ_tabs.sort(key=lambda t: t["name"] or "")
-
-    world_groups, world_order = {}, []
-    for n in rows:
-        if not n["championship_id"]:
-            key = n["year_name"] or "Unplaced"
-            if key not in world_groups:
-                world_groups[key] = []
-                world_order.append(key)
-            world_groups[key].append(n)
-    worldwide = [(k, world_groups[k]) for k in world_order]
-    return rows, latest_picks, champ_tabs, worldwide
 
 
 @app.route("/channels")
