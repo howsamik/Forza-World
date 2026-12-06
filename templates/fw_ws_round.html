@@ -2,7 +2,7 @@
 {% import "fw_f.html" as f with context %}
 {% block wspart %}seasons{% endblock %}
 {% set label = fwd.season_label(race.season_id) %}
-{% block title %}Edit round {{ race.round_number }}, {{ label }} · Workshop · Forza World{% endblock %}
+{% block title %}Edit round {{ race.round_number }}, {{ label }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head('Round ' ~ race.round_number, url_for('list_races', season_id=race.season_id), 'Rounds of ' ~ (label or 'the season'), label) }}
 <form class="form" method="post" action="{{ url_for('edit_race', rid=race.id) }}">

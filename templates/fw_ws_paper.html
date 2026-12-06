@@ -1,21 +1,28 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
-{% block wspart %}news{% endblock %}
-{% block title %}Edit {{ channel.name }} · Workshop · Forza World{% endblock %}
+{% block wspart %}newsdesk{% endblock %}
+{% block title %}Edit {{ channel.name }} · Race control · Forza World{% endblock %}
 {% block main %}
-{{ f.head(channel.name, url_for('list_channels'), 'Papers') }}
-<form class="form" method="post" action="{{ url_for('edit_channel', chid=channel.id) }}">
+{{ f.head(channel.name, url_for('list_news') ~ '#papers', 'Newsdesk') }}
+<form class="form" method="post" action="{{ url_for('edit_channel', chid=channel.id) }}" enctype="multipart/form-data">
   <section class="panel" aria-labelledby="h-p">
     <div class="panel-head"><h2 id="h-p">The paper</h2></div>
     <div class="fgrid">
       {{ f.text('name', 'Name', channel.name, required=True) }}
       {{ f.text('tagline', 'Line under the name', channel.tagline) }}
       {{ f.number('sort_order', 'Place in the list', channel.sort_order or 0, 'Low numbers come first.', attrs='min="0" max="99"') }}
-      {{ f.colour('color', 'Its colour', channel.color, 'Kept on record; the pages of 2.0 do not paint papers.') }}
+      {{ f.colour('color', 'Its colour', channel.color, 'The colour of its cover and its badge in the Newsroom.') }}
       {{ f.area('remit', 'What it covers', channel.remit, rows=3) }}
     </div>
   </section>
-  {{ f.bar('Save ' ~ channel.name, url_for('list_channels')) }}
+  <section class="panel" aria-labelledby="h-cover" data-part="cover">
+    <div class="panel-head"><h2 id="h-cover">Its cover</h2></div>
+    <p class="f-h">With no picture, its badge and cover are drawn in its own style and colour. A picture takes the badge's place and sits on its cover.</p>
+    <div class="fgrid">
+      {{ f.file('artwork', 'Cover picture', channel.artwork, remove='remove_artwork', hint='A square picture reads best as its badge.') }}
+    </div>
+  </section>
+  {{ f.bar('Save ' ~ channel.name, url_for('list_news') ~ '#papers') }}
 </form>
 {{ f.remove(url_for('delete_channel', chid=channel.id), 'Delete this paper', 'Delete ' ~ channel.name ~ '? Its stories stay, filed under no paper.',
             'Its stories are kept and become unfiled.') }}

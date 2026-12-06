@@ -4,7 +4,7 @@
 {% block wspart %}seasons{% endblock %}
 {% set label = season.champ_name ~ ', season ' ~ season.season_number %}
 {% set desk = url_for('season_manage', sid=season.id) %}
-{% block title %}Carry the grid, {{ label }} · Workshop · Forza World{% endblock %}
+{% block title %}Carry the grid, {{ label }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head('Carry the grid', desk, 'The season desk',
    ('The constructors and line-ups of season ' ~ prev.season_number ~ ', ready to enter season ' ~ season.season_number ~ '. Untick who is not coming back and change what changed: one save enters every ticked constructor and signs every ticked driver.') if prev and rows

@@ -40,8 +40,15 @@ portrait cards (car photo or blueprint dissolving into the glass, logo on a
 frosted island, live pip, name, league, flavour text, Enter), and five league
 columns of frosted pills. Dragging a pill between columns changes the series'
 league level and so its payouts; dragging within a column orders it. — **Built**
+3.0 (stage 1): restored at `/championships` without the glass: a card per
+championship (its car in its colour, league, running state, description,
+reigning champions, Enter), a New championship card, and the five leagues
+as a plain ladder with class, licence points and prize.
 
-**Championship hub** (`/championships/<id>`) — name with the live pill, league,
+**Championship hub** (`/championships/<id>`; 3.0: `/championships/<slug>`,
+stage 1, with 2.0's champions' row and grouped names, each season's overview
+opened from its block, and the eras and rules on the page; the showcar list
+is left out, the picture takes its place) — name with the live pill, league,
 flavour text and the series' own counts; then a timeline with the eras washed
 under the season bars; a constructors table (crowns, super wins, wins, podiums
 with the medal breakdown, one-twos, double podiums) with a season-by-season
@@ -57,6 +64,19 @@ fastest lap. Up to Formula X season 19 a driver's super wins come from the
 roster, which counts them to that season; seasons 1 to 18 no longer say who
 set the fastest lap, and their fastest-lap points come from the codex's
 season totals. Season 19's rounds record every lap and decide its points.
+
+**Hall of fame** (`/hall-of-fame`) — **Built** 3.0 (stage 4), replacing 2.0's
+records page of one series (`/<series>/records` forwards to it). The one dark
+room of the app, in Day and in Night: the wall of champions (every season's
+drivers' and constructors' champion as a plaque on its livery, Crown
+Championships marked); twenty-six records as plaques in four groups (all time,
+single season, title margins, constructor podiums), drivers and
+constructors, each with its holder large, the next four and its full table
+(`/hall-of-fame/<record>`); and 2.0's Champions, Most wins and Most
+successful constructors tables at full size. The series switch narrows all
+of it; a figure your own record gives otherwise keeps its amber mark. Fastest
+laps and super wins are records too, each saying how many seasons it is
+counted in until every season records its laps.
 
 **The super-win rule** — **Built** 2026-11-16. A season rule with three
 settings, set on the era and departed from by a season: a win with the
@@ -116,7 +136,14 @@ rows, places gained) are not built; plan package 5E.
     scroll sideways. Driver cells are painted in the team's colour.
   - The progressive leaderboards are **hidden for now** (still in Show
     or hide), pending the race result slider.
-  - **Race result slider** — **Later.** See Build order § 6.
+  - **Race result slider** — **Built** 3.0 (stage 3), as the title fight's
+    handle: drag it to any run round and both tables show as they stood
+    after it, with how far each place moved.
+  - 3.0 (stage 3): the season moved to `/championships/<slug>/season/<n>`,
+    with 1.6's grid of entered teams (now cards with arrivals and
+    departures since the season before), its awards and stewards, 2.0's
+    results, constructors, car and rules, calendar and news. A round has
+    its own page with the tables after it.
 - **per-season scoring** — the points scheme, the fastest-lap point and
   penalty points are properties of the season, not of the app — **Built**
 - **penalty threshold** — the penalty points that earn a ban from the
@@ -386,6 +413,31 @@ Bind a driver to a team entry:
 - role: lead, second, reserve, test, or a custom role. Reserve greys out seat
   priority. — **Built**
 
+**The Driver market** (`/race-control/market/<series>/<n>`) — **Built** 3.0
+(stage 6), replacing the contracts list of 642 rows. One season at a time:
+every team a card in its livery with its lead, second and reserve seats;
+sign, move (a taken seat swaps) and release in place; the free agents
+beside, with where each last raced; arrivals and departures against the
+season before; every seat as one table for bulk work; Loans as a tab.
+A driver who has raced for a team that season is not released from it or
+moved off it, since the results screen lists a team's drivers by contract.
+
+**Contracts and corrections** (`PLAN.md` 4.13) — **Built** 3.0 (stage 7): a
+contract's first and last round, shown on the market, the contract form, the
+Grid and the driver page, with a release after a round and a signing from
+one; a "cars per team" rule, 2 when not set, that the results screen keeps;
+replacing a driver entered by mistake, for a season or chosen rounds, posts
+included (their possessives kept right), with preview and undo, giving the
+right driver's own number or their fallback number (`/race-control/replace/<entry>`); a CEO or
+Technical Director linked to the driver they are, confirmed pair by pair
+(`/race-control/identities`; the six of today linked at the first start, on Sam's word), with "Posts held" on the driver page; a league
+move that asks whether to recount past seasons or keep their class; the
+Newsdesk one year at a time, with All years beside. Sam's asks on the stage: a driver standing in
+for some rounds marked "Substitution" in place of Lead or Second (by hand, or
+by the app, which says so and can be told otherwise), and a
+season entry that names its seats #1 and #2 for a team whose drivers are
+equal.
+
 ---
 
 ## 7. Staff — CEOs and Technical Directors
@@ -527,6 +579,27 @@ publishing order that can be dragged into a custom order; a main feed showing
 hot stories ranked by prestige and topic; filtering in the feed; editing any
 story.
 
+**The Newsroom** (`/newsroom`) — **Built** 3.0 (stage 5), replacing 1.6's
+`/news` and 2.0's stories by paper (`/<series>/news` forwards to it). One feed
+of every post, newest year first; the papers down the side as accounts that
+narrow it; every paper's latest issue as a cover in its own style; the names
+mentioned most in the year shown; filters by paper, series, year and name;
+a page for each paper (`/newsroom/<paper>`) with its cover, figures, issues
+and posts. Every driver and constructor a post names is a link, matched when
+the page is read. The same post sits under "In the news" on a driver, a
+constructor and a season. 1.6's hot picks, the dragged order and the
+category tabs are left out of the reading pages (`PLAN.md` 4.10); the
+categories and the order are still stored and edited in Race control.
+3.0 (stage 6): a post also links the CEOs, Technical Directors and
+manufacturers it names; a name a manufacturer shares with a team links the
+team.
+
+**The Newsdesk** (`/race-control/newsdesk`) — **Built** 3.0 (stage 6),
+replacing 2.0's stories and papers lists: write a post (paper, text, year,
+championship, season, kind); the papers with their line, colour, latest
+lead and cover picture; every post, narrowed to a paper; a pin that makes a
+post its paper's lead headline of that year on the covers.
+
 **Categories:** WCC win, WDC win, record, transfer, new entry (driver, track,
 team), leave sport (driver, track, team), engine change, rule or regulation
 change, info, tech, season end, driver ban, loans, scandal.
@@ -557,7 +630,10 @@ A horizontal, left-to-right timeline split by years, each year divided into
 Q1–Q4. Every season of every championship is drawn as a bar spanning its start
 and end quarter; overlapping seasons stack in layers, earliest at the bottom.
 Clicking a bar opens that season. Horizontally scrollable, fading at both ends.
-— **Built**
+— **Built**. 3.0 (stage 3): rebuilt flat, with no fade: two zooms, Overview
+(a bar per championship split by era) and Seasons (every season a block, both
+champions under it); a click opens the season's overview; the current year
+ringed; each championship's era key.
 
 ---
 
@@ -599,6 +675,12 @@ terms. — **Built**
 
 ## 12. Settings
 
+3.0 (stage 6): one column of cards with a jump list beside it, under Race
+control (`/race-control/settings`). Every Workshop page moved under
+`/race-control`, with an Overview (running seasons and their next round,
+seasons with no calendar, the open data checks, four shortcuts) and The
+record (every list); the season desk gained the staff check. — **Built**
+
 Team prize money per league level. — **Built**. Points scoring is no longer
 a setting: it belongs to eras and seasons.
 
@@ -617,7 +699,9 @@ use the same columns. — **Built** 2026-09-18.
 
 Customisable dashboards: every view is an 8-column widget grid where widgets
 can be dragged, resized and removed, remembered per view. Optional top
-navigation. — **Built**
+navigation. — **Built** in 1.6; 3.0 leaves the layout editor out (`PLAN.md`
+4.1) and composes Home once: world figures, the championship cards, the slim
+timeline, coming up, running seasons, figure tiles, the newsstand.
 
 ---
 
@@ -717,9 +801,8 @@ Bulk entry exists for the first three; the rest need a form or a script.
   card is visible with no sense of how many there are.
 - **Sliders are not keyboard-operable** (#19). Low value for a local
   single-user app; the icon-name fix above is worth far more.
-- **The newsroom still renders every story twice** when not searching
-  (#25) — picks and archive. Searching now shows one set; browsing does
-  not.
+- ~~**The newsroom still renders every story twice**~~ (#25) — gone with
+  1.6's page: 3.0's Newsroom (stage 5) is one feed.
 - **No import path.** Export is one-way: the CSV bundle is for
   longevity, and restoring means swapping `ifma.db` by hand. That is a
   defensible choice, but it should be a decision rather than an

@@ -1,4 +1,4 @@
-{# The pieces every Forza World 2.0 page is built from. #}
+{# The pieces every Forza World page is built from (2.0, and 3.0 as it is built). #}
 
 {% macro flag(code, size=16) %}{% if code %}{{ code|flagsvg(size) }}{% endif %}{% endmacro %}
 
@@ -6,6 +6,14 @@
    that says "a car" everywhere a driver or a place is shown. #}
 {% macro plate(te, text, cls='') -%}
 <span class="plate {{ cls }}" style="--c:{{ te.cp if te else '#8a929c' }};--i:{{ te.ink if te else '#000000' }}"><b>{{ text if text is not none else '' }}</b></span>
+{%- endmacro %}
+
+{# A championship's car picture, repainted in the championship's own colour
+   by fw.js (PLAN.md section 7). A championship with no picture keeps an
+   empty slot of the same shape, which says so. #}
+{% macro car(s) -%}
+{% if s.car %}<img class="car" src="{{ s.car.src }}" alt="{{ s.car.alt }}" data-paint="{{ s.colour }}" width="1200" height="400" decoding="async">
+{%- else %}<span class="car car-empty" role="img" aria-label="No picture of the {{ s.name }} car yet"></span>{% endif %}
 {%- endmacro %}
 
 {# A team's colours as a small block: the primary, with the secondary under it. #}
@@ -22,66 +30,16 @@
 {%- endmacro %}
 
 {# A team's name on its own colours, the way a row of the old spreadsheet
-   wore them. Italic when the team no longer races. #}
+   wore them. Grey when the team no longer races (Sam, 2026-12-04). #}
 {% macro nameplate(te, name, href, gone=False, code=None) -%}
 <a class="np{% if gone %} gone{% endif %}" href="{{ href }}"
    style="--c:{{ te.cp if te else '#8a929c' }};--i:{{ te.ink if te else '#000000' }};--s:{{ (te.cs or te.cp) if te else '#8a929c' }};--a:{{ (te.ca or te.cs or te.cp) if te else '#8a929c' }}">{% if code %}{{ flag(code, 15) }}{% endif %}<span>{{ name }}</span></a>
 {%- endmacro %}
 
-{# One result in a results table. #}
+{# One result in a results table: the place, a dot where there was no
+   start, and the marks of a fastest lap and of a penalty. #}
 {% macro rc(c) -%}
-<td class="rc rc-{{ c.k or 'no' }}">{{ c.t }}{% if c.fl %}<i class="fl" title="Fastest lap"></i>{% endif %}</td>
-{%- endmacro %}
-
-{% macro sortbar(sort, endpoint, slug) -%}
-<div class="sorts"><span class="sorts-label" id="sorts-label">Order by</span>
-  <div class="seg" role="group" aria-labelledby="sorts-label">
-  {% for key, label in (('debut', 'First season'), ('titles', 'Titles'), ('wins', 'Wins'), ('name', 'Name')) %}
-  <a class="{% if sort == key %}on{% endif %}" href="{{ url_for(endpoint, slug=slug, sort=key) }}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
-  {% endfor %}
-  </div>
-</div>
-{%- endmacro %}
-
-{# The history grid: every row of a series against every season. `kind` is
-   'c' for constructors (the cell is the place in the constructors' table,
-   the row wears the team's colours) or 'd' for drivers (the cell is the
-   place in the drivers' table, in the colours of the team they drove for). #}
-{% macro hgrid(rows, series, kind, stats) -%}
-<div class="hg-scroll">
-<table class="hg hg-{{ kind }}">
-  <thead>
-    <tr>
-      <th class="hg-who" scope="col">{{ 'Constructor' if kind == 'c' else 'Driver' }}</th>
-      {% for s in series.seasons %}
-      <th scope="col" class="hg-s"><a href="{{ url_for('fw.season', slug=series.slug, n=s.n) }}" title="Season {{ s.n }}{% if s.year %}, {{ s.year }}{% endif %}">{{ s.n }}</a></th>
-      {% endfor %}
-      {% for key, label in stats %}<th scope="col" class="num hg-stat">{{ label }}</th>{% endfor %}
-    </tr>
-  </thead>
-  <tbody>
-    {% for r in rows %}
-    <tr>
-      <th scope="row" class="hg-who">
-        {% if kind == 'c' %}
-        {{ nameplate(r.paint, r.name, url_for('fw.constructor', slug=series.slug, fid=r.id), r.status != 'active', r.country) }}
-        {% else %}
-        <a class="hg-driver{% if r.status == 'retired' %} gone{% endif %}" href="{{ url_for('fw.driver', slug=series.slug, did=r.id) }}">{{ flag(r.country, 15) }}<span>{{ r.name }}</span></a>
-        {% endif %}
-      </th>
-      {% for s in series.seasons %}
-      {% set c = r.cells.get(s.n) %}
-      <td>{% if c and c.te %}<a class="hc{% if c.champ %} champ{% endif %}{% if c.crown %} crown{% endif %}"
-            style="--c:{{ c.te.cp }};--i:{{ c.te.ink }};--s:{{ c.te.cs or c.te.cp }}"
-            href="{{ url_for('fw.season', slug=series.slug, n=s.n) }}"
-            title="{{ c.te.name }}, season {{ s.n }}{% if c.rank %}: {{ c.rank }}{{ 'st' if c.rank == 1 else 'nd' if c.rank == 2 else 'rd' if c.rank == 3 else 'th' }}{% if c.points is not none %}, {{ c.points }} points{% endif %}{% else %}: entered{% endif %}{% if c.crown %}, both titles{% elif c.champ %}, champion{% endif %}"><b>{{ c.rank or '' }}</b></a>{% endif %}</td>
-      {% endfor %}
-      {% for key, label in stats %}<td class="num hg-stat">{{ r[key] or '' }}</td>{% endfor %}
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-</div>
+<td class="rc rc-{{ c.k or 'no' }}"{% if c.title %} title="{{ c.title }}"{% endif %}>{% if c.k %}{{ c.t }}{% else %}<i class="nil" aria-label="{{ c.title or 'No start' }}"></i>{% endif %}{% if c.fl %}<i class="fl" aria-label="Fastest lap"></i>{% endif %}{% if c.pen %}<i class="penmk" aria-label="Penalty"></i>{% endif %}</td>
 {%- endmacro %}
 
 {% macro ord(n) -%}{{ n }}{{ 'st' if n % 10 == 1 and n % 100 != 11 else 'nd' if n % 10 == 2 and n % 100 != 12 else 'rd' if n % 10 == 3 and n % 100 != 13 else 'th' }}{%- endmacro %}
@@ -95,14 +53,8 @@
 </nav>
 {%- endmacro %}
 
-{% macro teamtabs(series, current) -%}
-{{ subnav((('constructors', 'Constructors', url_for('fw.constructors', slug=series.slug)),
-           ('engines', 'Engine makers', url_for('fw.engines', slug=series.slug)),
-           ('staff', 'Staff', url_for('fw.staff', slug=series.slug))), current, 'Constructors and the people behind them') }}
-{%- endmacro %}
-
 {% macro recordtabs(series, current) -%}
-{{ subnav((('records', 'All-time tables', url_for('fw.records', slug=series.slug)),
+{{ subnav((('records', 'Hall of fame', url_for('fw.hall', series=series.slug)),
            ('compare', 'Compare two', url_for('fw.compare', slug=series.slug))), current, 'Records') }}
 {%- endmacro %}
 
@@ -126,4 +78,384 @@
 {# Fastest laps and super wins, said after the main figures. x: fw_data.extra_figures(). #}
 {% macro extras(x) -%}
 {% if x %}<span class="extras">{{ plural(x.fl, 'fastest lap') }}, {{ plural(x.supers, 'super win') }}.{% if x.unknown %}<span class="unsure" title="Not counted in {{ plural(x.unknown, 'season') }}: their rounds record no fastest lap" aria-label="Not counted in {{ plural(x.unknown, 'season') }}">?</span>{% endif %}</span>{% endif %}
+{%- endmacro %}
+
+{# ------------------------------------------------------------------ 3.0 #}
+
+{# The dot of an empty cell (PLAN.md section 6, Astra's): nothing here, on purpose. #}
+{% macro nil(text='Nothing') -%}<i class="nil" aria-label="{{ text }}"></i>{%- endmacro %}
+
+{# A championship's running state, in words. #}
+{% macro running(c) -%}
+{% if c.running %}{% set o = c.running %}<span class="state live">Season {{ o.n }} running</span>
+<span class="dim">{% if not o.rounds %}no round on the calendar yet{% else %}{{ o.run }} of {{ plural(o.rounds, 'round') }} run{% endif %}</span>
+{%- else %}<span class="state">No season running</span>{% endif %}
+{%- endmacro %}
+
+{# The reigning champions of a championship: the drivers' champion with
+   the champion's car number, and the constructors' champion in livery. #}
+{% macro reigning(c) -%}
+{% set s = c.series %}{% set r = c.reigning %}
+<dl class="reign">
+  <div><dt>Drivers' champion{% if r %}, season {{ r.season.n }}{% endif %}</dt>
+    <dd>{% if r %}{{ plate(r.wdc_te, r.no) }}{{ who(r.wdc, s.slug) }}{% else %}<span class="dim">No season finished yet</span>{% endif %}</dd></div>
+  <div><dt>Constructors' champion</dt>
+    <dd>{% if r and r.wcc %}{{ nameplate(r.wcc, r.wcc.name, url_for('fw.constructor', slug=s.slug, fid=r.wcc.franchise_id)) }}{% elif r %}<span class="dim">Not decided</span>{% else %}<span class="dim">No season finished yet</span>{% endif %}</dd></div>
+  {% if r and r.crown %}<div class="reign-crown"><dt class="vh">Both titles</dt><dd><a href="{{ url_for('fw.glossary') }}#crown-championship" class="crown-tag">Crown Championship</a></dd></div>{% endif %}
+</dl>
+{%- endmacro %}
+
+{# A championship as a card (PLAN.md 4.1 item 2 and 4.2 item 2): its car in
+   its colour, name, league, running state, the reigning champions and the
+   way in. `desc` adds the one-sentence description. #}
+{% macro champcard(c, desc=False) -%}
+{% set s = c.series %}
+<article class="cc" style="--c: {{ s.colour }}; --i: {{ s.ink }}" aria-labelledby="cc-{{ s.slug }}" data-id="{{ s.id }}">
+  <a class="cc-pic" href="{{ url_for('fw.series', slug=s.slug) }}" tabindex="-1" aria-hidden="true">{{ car(s) }}</a>
+  <div class="cc-body">
+    <p class="cc-league">{{ sbadge(s) }}<span data-league>{{ s.league }}</span></p>
+    <h2 id="cc-{{ s.slug }}"><a href="{{ url_for('fw.series', slug=s.slug) }}">{{ s.name }}</a></h2>
+    <p class="cc-run">{{ running(c) }}</p>
+    {% if desc %}<p class="cc-desc">{% if s.blurb %}{{ s.blurb }}{% else %}{{ plural(c.figures.season_count or 0, 'season') }} across {{ plural(c.figures.era_count or 0, 'era') }}, {{ plural(c.figures.team_count or 0, 'constructor') }} and {{ plural(c.figures.race_count or 0, 'race') }}.{% endif %}</p>{% endif %}
+    {{ reigning(c) }}
+    <a class="enter" href="{{ url_for('fw.series', slug=s.slug) }}">Enter {{ s.name }}</a>
+  </div>
+</article>
+{%- endmacro %}
+
+{# Figures as a row: [(label, value)]. #}
+{% macro figures(items, cls='') -%}
+<dl class="figs {{ cls }}">
+  {% for label, value in items %}<div><dt>{{ label }}</dt><dd>{{ value if value is not none else 0 }}</dd></div>{% endfor %}
+</dl>
+{%- endmacro %}
+
+{# The timeline at its slim size (fw_data.timeline_strip). Without `one`,
+   every championship is one bar split by era. With `one`, a championship's
+   own years, every season a block in its era's colour, and a click on a
+   block opens that season's overview beneath (fw.js). #}
+{% macro strip(st, one=None) -%}
+<div class="tls{% if one %} tls-one{% endif %}" style="--n: {{ st.n }}">
+  <div class="tls-row tls-years" aria-hidden="true">
+    <span class="tls-lab">Year</span>
+    <div class="tls-ys">{% for y in st.years %}<span{% if loop.index0 == st.now %} class="now"{% endif %}>{{ y.label }}</span>{% endfor %}</div>
+  </div>
+  {% for lane in st.lanes %}
+  {% set s = lane.series %}
+  <div class="tls-row">
+    <a class="tls-lab tls-name" href="{{ url_for('fw.series', slug=s.slug) }}">{{ sbadge(s) }}<span>{{ s.name }}</span></a>
+    <div class="tls-track">
+      {% if st.now_left is not none %}<i class="tls-now" style="left: {{ st.now_left }}%; width: {{ 100 / st.n }}%" title="The current year"></i>{% endif %}
+      {% if one %}
+      {% for b in lane.blocks %}{% set se = b.season %}
+      <a class="tls-b{% if not se.done %} open{% endif %}" style="left: {{ b.left }}%; width: {{ b.width }}%; --e: {{ b.colour }}; --ei: {{ b.ink }}"
+         href="{{ url_for('fw.season', slug=s.slug, n=se.n) }}" data-ov="ov-{{ se.id }}" aria-controls="ov-{{ se.id }}" aria-expanded="false"
+         title="Season {{ se.n }}, {{ se.era }}{% if se.year %}, {{ se.year }}{% endif %}{% if not se.done %} (running){% endif %}"><b>{{ se.n }}</b></a>
+      {% endfor %}
+      {% else %}
+      {% for r in lane.runs %}
+      <a class="tls-b" style="left: {{ r.left }}%; width: {{ r.width }}%; --e: {{ r.colour }}; --ei: {{ r.ink }}"
+         href="{{ url_for('fw.series', slug=s.slug) }}#timeline" title="{{ s.name }}, {{ r.name }}: season {{ r.first }}{% if r.last != r.first %} to {{ r.last }}{% endif %}"><span>{{ r.name }}</span></a>
+      {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <p class="empty">No season is placed on the years yet.</p>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{# The era key under a strip. #}
+{% macro erakey(legend) -%}
+<ul class="erakey">{% for e in legend %}<li><i style="--e: {{ e.colour }}"></i>{{ e.name }}{% if e.first is not none %} <span class="dim">{{ e.first }}{% if e.last != e.first %} to {{ e.last }}{% endif %}</span>{% endif %}</li>{% endfor %}</ul>
+{%- endmacro %}
+
+{# ------------------------------------------------- 3.0, stage 2: Paddock #}
+
+{# The logo slot (PLAN.md section 5): the badge where one is stored, else a
+   badge drawn from the name, in the team's colours where it has any. #}
+{% macro badge(src, name, te=None, cls='') -%}
+{% if src %}<img class="badge {{ cls }}" src="{{ src }}" alt="{{ name }} badge" loading="lazy">
+{%- else %}{% set words = (name or '?').replace('-', ' ').split() %}<span class="badge badge-drawn {{ cls }}" role="img" aria-label="No badge of {{ name }} yet"{% if te %} style="--c:{{ te.cp }};--i:{{ te.ink }};--s:{{ te.cs or te.cp }}"{% endif %}><b>{{ (words[0][0] ~ (words[1][0] if words|length > 1 else (words[0][1] if words[0]|length > 1 else '')))|upper }}</b></span>{% endif %}
+{%- endmacro %}
+
+{# One cell of a career view (fw_data._ccell): a season in the team's
+   colours with the place in it. Two championships in one year share it. #}
+{% macro ccells(cs, all=False) -%}
+{% if not cs %}{{ nil() }}
+{%- else %}<span class="cc2{% if cs|length > 1 %} split{% endif %}">{% for c in cs %}
+<a class="hc{% if c.champ %} champ{% endif %}{% if c.crown %} crown{% endif %}{% if c.live %} live{% endif %}{% if c.off %} off{% endif %}{% if not c.te %} bare{% endif %}"
+   style="{% if c.te %}--c:{{ c.te.cp }};--i:{{ c.te.ink }};--s:{{ c.te.cs or c.te.cp }};{% endif %}{% if all %}--sc:{{ c.series.colour }}{% endif %}"
+   href="{{ url_for('fw.season', slug=c.series.slug, n=c.season.n) }}" title="{{ c.title }}{% if c.live %} (running){% endif %}{% if c.crown %}, Crown Championship{% elif c.champ %}, champion{% endif %}"><b>{{ c.t }}</b></a>{% endfor %}</span>{% endif %}
+{%- endmacro %}
+
+{# The timeline at its thinnest (PLAN.md 4.8): one person's, team's or
+   name's seasons on the world's years. st: fw_data.thin_strip(). #}
+{% macro thin(st, label) -%}
+<div class="thin" style="--n: {{ st.n }}" role="img" aria-label="{{ label }}">
+  <div class="thin-row thin-years" aria-hidden="true"><span></span>
+    <div class="tls-ys">{% for y in st.years %}<span{% if loop.index0 == st.now %} class="now"{% endif %}>{{ y.label }}</span>{% endfor %}</div></div>
+  {% for lane in st.lanes %}
+  <div class="thin-row">
+    <span class="thin-lab">{% if lane.series %}{{ sbadge(lane.series) }}{% endif %}<span>{{ lane.label }}</span></span>
+    <div class="thin-track">
+      {% for b in lane.blocks %}
+      <a class="thin-b{% if not b.te %} plain{% endif %}{% if b.champ %} champ{% endif %}" style="left: {{ b.left }}%; width: {{ b.width }}%;{% if b.te %} --c:{{ b.te.cp }};--i:{{ b.te.ink }};--s:{{ b.te.cs or b.te.cp }}{% endif %}"
+         {% if b.href %}href="{{ b.href }}"{% endif %} title="{{ b.title }}"><span>{{ b.text }}</span></a>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}<p class="empty">Nothing to place on the years yet.</p>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{# A name in a Paddock list or page: grey and upright when the person or the
+   team no longer races (Sam, 2026-12-04). #}
+{% macro pname(href, name, gone=False, code=None) -%}
+<a class="pn{% if gone %} gone{% endif %}" href="{{ href }}">{% if code %}{{ flag(code, 15) }}{% endif %}<span>{{ name }}</span></a>
+{%- endmacro %}
+
+
+{# ------------------------------------------- 3.0, stage 3: seasons and time #}
+
+{# How far a place moved since the round before: up, down, or level. A
+   place with nothing to compare with (the first round, a newcomer) is a dot. #}
+{% macro move(n) -%}
+{% if n is none %}{{ nil('No round before to compare with') }}{% elif n > 0 %}<span class="mv mv-up" title="Up {{ plural(n, 'place') }}"><i class="arrow"></i>{{ n }}</span>{% elif n < 0 %}<span class="mv mv-dn" title="Down {{ plural(-n, 'place') }}"><i class="arrow dn"></i>{{ -n }}</span>{% else %}<span class="mv mv-eq" title="No change">=</span>{% endif %}
+{%- endmacro %}
+
+{# What the title fight's tables stand after: a round of the season. #}
+{% macro fightmain(s, fx, se) -%}
+{% if s.full and se.done %}The final table, after round {{ s.rnd }}{% else %}After round {{ s.rnd }} of {{ fx.of }}{% endif %}
+{%- endmacro %}
+{% macro fightcap(s, fx, se) -%}
+{{ fightmain(s, fx, se) }}{% if s.circuit %}<span class="dim">, {{ s.circuit }}</span>{% endif %}
+{%- endmacro %}
+
+{# A season's overview (PLAN.md 4.8, item 3), opened from its block on a
+   timeline: the champions, the top three drivers and constructors, the
+   rounds, the headline posts and the way to the season. o: one entry of
+   fw_data.season_overviews. #}
+{% macro seasonov(s, se, o) -%}
+{% set line = o.line if o else none %}
+<div class="ov" id="ov-{{ se.id }}" hidden>
+  <div class="ov-head">
+    <h3>{{ sbadge(s) }}Season {{ se.n }}{% if se.year %} <span class="dim">{{ se.year }}</span>{% endif %}</h3>
+    <span class="dim">{{ se.era }}</span>
+    <span class="state{% if not se.done %} live{% endif %}">{% if se.done %}Finished{% else %}Running{% endif %}</span>
+    <a class="enter" href="{{ url_for('fw.season', slug=s.slug, n=se.n) }}">Open season {{ se.n }}</a>
+  </div>
+  <div class="ov-cols">
+    <div>
+      <dl class="reign">
+        <div><dt>Drivers' champion</dt><dd>{% if line and line.wdc %}{{ plate(line.wdc_te, line.no) }}{{ who(line.wdc, s.slug) }}{% if line.margin is not none %} <span class="dim">by {{ plural(line.margin, 'point') }}</span>{% endif %}{% else %}<span class="dim">{% if se.done %}Not decided{% else %}Not decided yet{% endif %}</span>{% endif %}</dd></div>
+        <div><dt>Constructors' champion</dt><dd>{% if line and line.wcc %}{{ nameplate(line.wcc, line.wcc.name, url_for('fw.constructor', fid=line.wcc.franchise_id)) }}{% else %}<span class="dim">{% if se.done %}Not decided{% else %}Not decided yet{% endif %}</span>{% endif %}</dd></div>
+        {% if line and line.crown %}<div><dt class="vh">Both titles</dt><dd><span class="crown-tag">Crown Championship</span></dd></div>{% endif %}
+      </dl>
+      <p class="dim ov-rounds">{{ se.run }} of {{ plural(se.rounds, 'round') }} run</p>
+    </div>
+    <div>
+      <h4>Top three drivers</h4>
+      {% if o and o.top %}<ol class="ov-top">{% for t in o.top %}<li>{{ medalpos(t.rank) }}{{ plate(t.te, t.no) }}{{ who(t.driver, s.slug) }}<span class="dim">{{ plural(t.points, 'point') }}</span></li>{% endfor %}</ol>
+      {% else %}<p class="dim">No round run yet.</p>{% endif %}
+      <h4 class="ov-h-teams">Top three constructors</h4>
+      {% if o and o.teams %}<ol class="ov-top ov-teams">{% for t in o.teams %}<li>{{ medalpos(t.rank) }}{{ team(t.te, s.slug) }}<span class="dim">{{ plural(t.points or 0, 'point') }}</span></li>{% endfor %}</ol>
+      {% else %}<p class="dim">No round run yet.</p>{% endif %}
+    </div>
+    <div>
+      <h4>In the news</h4>
+      {% if o and o.posts %}<ul class="ov-posts">{% for p in o.posts %}<li style="--p: {{ p.paper_colour }}"><span class="dim">{{ p.paper or 'No paper' }}</span>{{ p.description }}</li>{% endfor %}</ul>
+      {% else %}<p class="dim">No post is filed under this season.</p>{% endif %}
+    </div>
+  </div>
+</div>
+{%- endmacro %}
+
+
+{# ------------------------------------------------ 3.0, stage 4: Hall of fame #}
+
+{# A champion's plaque on the wall (PLAN.md 4.9, item 2): one season, its
+   drivers' champion with the car's number and its constructors' champion,
+   on a band of the constructors' champion's livery. A Crown Championship
+   (both titles to one team) wears a gold edge and says so. A season still
+   running keeps its place on the wall, open. line: fw_data.roll_of_honour. #}
+{% macro champlaque(s, line) -%}
+{% set se = line.season %}{% set t = line.wcc %}
+<li class="pq{% if line.crown %} crown{% endif %}{% if not se.done %} open{% endif %}{% if se.done and not line.wdc %} bare{% endif %}"{% if t %} style="--c:{{ t.cp }};--s:{{ t.cs or t.cp }};--a:{{ t.ca or t.cs or t.cp }}"{% endif %}>
+  <span class="pq-band" aria-hidden="true"></span>
+  <p class="pq-n"><a href="{{ url_for('fw.season', slug=s.slug, n=se.n) }}">Season {{ se.n }}</a>{% if se.year %}<span>{{ se.year }}</span>{% endif %}</p>
+  {% if line.wdc %}
+  <p class="pq-d"><span class="vh">Drivers' champion: </span>{{ plate(line.wdc_te, line.no) }}{{ flag(line.wdc.nationality, 15) }}{{ who(line.wdc, s.slug) }}</p>
+  <p class="pq-t"><span class="vh">Constructors' champion: </span>{% if t %}{{ nameplate(t, t.name, url_for('fw.constructor', fid=t.franchise_id)) }}{% else %}<span class="dim">Constructors' title not decided</span>{% endif %}</p>
+  {% if line.crown %}<p class="pq-crown"><a class="crown-tag" href="{{ url_for('fw.glossary') }}#crown-championship">Crown Championship</a></p>{% endif %}
+  {% elif not se.done %}
+  <p class="pq-d dim">Running.{% if line.leader %} {{ who(line.leader, s.slug) }} leads.{% elif se.rounds %} No round run yet.{% else %} No round on the calendar yet.{% endif %}</p>
+  {% else %}
+  <p class="pq-d dim">Finished with no result on record.</p>
+  {% endif %}
+</li>
+{%- endmacro %}
+
+{# The name a record row is held by: a driver, or a constructor under the
+   name it raced as (that season's, in a season's record). Grey and upright
+   when no longer racing. #}
+{% macro holder(r) -%}
+{% if r.kind == 'driver' %}{{ pname(url_for('fw.driver', did=r.id), r.driver.full_name, r.gone, r.driver.nationality) }}
+{%- else %}{{ pname(url_for('fw.constructor', fid=r.id), r.name, r.gone, r.country) }}{% endif %}
+{%- endmacro %}
+
+{# Where a record was set, for a record of one season. #}
+{% macro recwhere(r) -%}
+{% if r.season is defined and r.season %}{{ seasonlink(r.series, r.season) }}{% endif %}
+{%- endmacro %}
+
+{# A count of fastest laps or super wins that leaves out seasons whose
+   rounds do not record the lap: n, the number of seasons. On a record's
+   full table, row by row; its plaque says it once, at the foot. #}
+{% macro lapsure(n) -%}
+{% if n %}<span class="unsure" title="Not counted in full in {{ plural(n, 'season') }}: not every round there records its fastest lap" aria-label="Not counted in full in {{ plural(n, 'season') }}">?</span>{% endif %}
+{%- endmacro %}
+
+{# A record as a plaque (PLAN.md 4.9, item 3): the holder large (name, flag,
+   number plate or badge, the figure), the next four small beneath, and the
+   way to the full table. rec: one record of fw_data.hall_records. A record
+   of fastest laps or super wins says how many seasons it is counted in.
+   brk: start a new row of the grid (the first constructors' record after
+   more drivers' records than fill one). #}
+{% macro recplaque(rec, brk=false) -%}
+{% set rows = rec.rows %}{% set top = rows[0] if rows else none %}
+<article class="rec{% if brk %} rec-break{% endif %}" data-record="{{ rec.key }}" aria-labelledby="rec-{{ rec.key }}">
+  <header class="rec-head">
+    <p class="rec-who">{{ 'Drivers' if rec.kind == 'driver' else 'Constructors' }}</p>
+    <h4 id="rec-{{ rec.key }}">{{ rec.title }}</h4>
+    <a class="crumb" href="{{ url_for('fw.hall_table', key=rec.key) }}" aria-label="The full table: {{ rec.title }}, {{ 'drivers' if rec.kind == 'driver' else 'constructors' }}">Full table</a>
+  </header>
+  {% if top %}
+  <div class="rec-top">
+    <div class="rec-mark">
+      {% if top.kind == 'driver' %}{{ plate(top.te, top.no, 'plate-mid') }}{% else %}{{ badge(top.logo if top.logo is defined else none, top.name, top.te, 'badge-mid') }}{% endif %}
+      {{ flag(top.driver.nationality if top.kind == 'driver' else top.country, 22) }}
+    </div>
+    <p class="rec-fig"><b>{{ top.value }}</b>{{ flagmark(top.flag) }}<span class="rec-unit">{{ rec.unit }}{% if top.of is defined %}, of {{ top.of }} rounds{% endif %}</span></p>
+    <p class="rec-name">{% if top.kind == 'driver' %}<a class="{% if top.gone %}gone{% endif %}" href="{{ url_for('fw.driver', did=top.id) }}">{{ top.driver.full_name }}</a>{% else %}<a class="{% if top.gone %}gone{% endif %}" href="{{ url_for('fw.constructor', fid=top.id) }}">{{ top.name }}</a>{% endif %}</p>
+    <p class="rec-sub">{% if top.season is defined %}{{ recwhere(top) }}{% if top.kind == 'driver' and top.te %}{{ team(top.te, top.series.slug) }}{% endif %}{% if top.second is defined and top.second %}<span class="dim">over {{ top.second.full_name }}</span>{% elif top.second_team is defined and top.second_team %}<span class="dim">over {{ top.second_team.name }}</span>{% endif %}{% endif %}
+      {%- set shared = rows|selectattr('place', 'equalto', 1)|list|length %}{% if shared > 1 %}<span class="rec-shared">Shared by {{ shared }}</span>{% endif %}</p>
+  </div>
+  {% if rows|length > 1 %}
+  <ol class="rec-rest">
+    {% for r in rows[1:5] %}
+    <li><span class="rec-place">{{ medalpos(r.place) }}</span><span class="rec-holder">{{ holder(r) }}{% if r.season is defined %}<span class="rec-when">{{ sbadge(r.series) }}<span>season {{ r.season.n }}</span></span>{% endif %}</span><span class="rec-n">{{ r.value }}{{ flagmark(r.flag) }}</span></li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="rec-none dim">Nobody else yet.</p>{% endif %}
+  {% else %}
+  <p class="rec-none">Nobody yet: no {{ rec.unit }} on record{% if rec.scope != 'career' %} in a finished season{% endif %}.</p>
+  {% endif %}
+  {% if rec.cover %}<p class="rec-cover">{{ rec.cover }}</p>{% endif %}
+</article>
+{%- endmacro %}
+
+
+{# ------------------------------------------------ 3.0, stage 5: the Newsroom #}
+
+{# Helios' sun, drawn: its badge and the mark over its masthead. #}
+{% macro sun(cls='sun') -%}
+<svg class="{{ cls }}" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="7.5" fill="currentColor"/><path d="M20 3.5V8.5M28.2 5.7L25.8 10M34.3 11.7L30 14.2M36.5 20H31.5M34.3 28.2L30 25.7M28.2 34.3L25.8 30M20 36.5V31.5M11.7 34.3L14.2 30M5.7 28.3L10 25.8M3.5 20H8.5M5.7 11.7L10 14.2M11.7 5.7L14.2 10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+{%- endmacro %}
+
+{# A paper's badge: its picture where one is stored, else drawn in its own
+   style and colour. A post filed under no paper has an empty one. #}
+{% macro pbadge(pp, cls='') -%}
+{% if pp %}<span class="pbadge st-{{ pp.style }}{% if cls %} {{ cls }}{% endif %}" style="--p: {{ pp.colour }}; --pi: {{ pp.ink }}" aria-hidden="true">
+{%- if pp.art %}<img src="{{ pp.art }}" alt="">{% elif pp.style == 'helios' %}{{ sun() }}{% elif pp.style == 'subverge' %}<b>{{ pp.main[:1]|lower }}</b>{% elif pp.style == 'fourth' %}<b>{{ pp.mark[:1] }}</b>{% else %}<b>{{ pp.mark }}</b>{% endif %}</span>
+{%- else %}<span class="pbadge st-none{% if cls %} {{ cls }}{% endif %}" aria-hidden="true"></span>{% endif %}
+{%- endmacro %}
+
+{# A paper's masthead, set in its style: "The" small over the name,
+   "Magazine" beside it, a name of two parts in two weights. #}
+{% macro masthead(pp) -%}
+<span class="cv-mast">{% if pp.style == 'helios' %}{{ sun('sun cv-sun') }}{% endif %}
+{%- if pp.kicker %}<span class="cv-kick">{{ pp.kicker }}</span>{% endif %}
+<span class="cv-name">{% for w in pp.pieces %}<span class="cv-word">{% for part in w %}<span class="cv-part">{{ part }}</span>{% endfor %}</span>{% if not loop.last %} {% endif %}{% endfor %}</span>
+{%- if pp.tail %}<span class="cv-tail">{{ pp.tail }}</span>{% endif %}</span>
+{%- endmacro %}
+
+{# A cover (PLAN.md 4.10, item 3): the masthead, the year, the lead
+   headline, in the paper's own style. `c` is fw_data.paper_cover or one of
+   a paper's issues; `href` where it leads; `size` '' for a cover, 'banner'
+   for the head of a paper's page, 'issue' for one year in its archive. #}
+{% macro cover(c, pp, href=None, size='', tag='h3') -%}
+{% set el = 'a' if href else 'div' %}
+<{{ el }} class="cover st-{{ pp.style }}{% if size %} cover-{{ size }}{% endif %}" style="--p: {{ pp.colour }}; --pi: {{ pp.ink }}"{% if href %} href="{{ href }}"{% endif %}>
+  {{ masthead(pp) }}
+  {% if size != 'issue' %}<span class="cv-line">{{ pp.line or pp.remit }}</span>{% endif %}
+  {% if pp.art and size != 'issue' %}<img class="cv-art" src="{{ pp.art }}" alt="">{% endif %}
+  <{{ tag }} class="cv-lead">{% if c.lead %}{{ c.lead.text }}{% elif c.count %}{{ plural(c.count, 'post') }}, none of them a headline{% else %}Nothing filed here yet.{% endif %}</{{ tag }}>
+  <span class="cv-issue"><span>{% if c.year is not none %}Year {{ c.year }}{% elif c.lead %}No year{% else %}No issue yet{% endif %}</span>{% if c.lead or c.count %}<span>{{ plural(c.count, 'post') }}</span>{% endif %}</span>
+</{{ el }}>
+{%- endmacro %}
+
+{# Who arrived and who left since the season before (fw_data._comings):
+   on a season's Grid and in Race control's Driver market. #}
+{% macro comings(mv, series, n) -%}
+  <div class="s-moves" data-part="arrivals">
+    <h3 class="s-moves-h">{% if mv %}Since season {{ mv.before.n }}{% else %}Arrivals and departures{% endif %}</h3>
+    {% if mv %}
+    <div class="s-moves-cols">
+      <div><h4>Arrived</h4>
+        <ul>{% for e in mv.teams_in %}<li>{{ team(e, series.slug) }}<span class="dim">constructor</span></li>{% endfor %}
+          {% for x in mv.drivers_in %}<li>{{ plate(x.te, x.no) }}{{ who(x.driver, series.slug) }}<span class="dim">{{ x.te.name if x.te else '' }}</span></li>{% endfor %}
+          {% if not mv.teams_in and not mv.drivers_in %}<li class="dim">Nobody: the grid of season {{ mv.before.n }} came back whole</li>{% endif %}</ul></div>
+      <div><h4>Left</h4>
+        <ul>{% for e in mv.teams_out %}<li>{{ team(e, series.slug) }}<span class="dim">constructor</span></li>{% endfor %}
+          {% for x in mv.drivers_out %}<li>{{ plate(x.te, x.no) }}{{ who(x.driver, series.slug) }}<span class="dim">was at {{ x.te.name if x.te else 'no team' }}</span></li>{% endfor %}
+          {% if not mv.teams_out and not mv.drivers_out %}<li class="dim">Nobody left after season {{ mv.before.n }}</li>{% endif %}</ul></div>
+      <div><h4>Changed team</h4>
+        <ul>{% for x in mv.moved %}<li>{{ plate(x.te, x.no) }}{{ who(x.driver, series.slug) }}<span class="dim">{{ x.was.name if x.was else '' }} to {{ x.te.name if x.te else '' }}</span></li>
+          {% else %}<li class="dim">No driver changed team</li>{% endfor %}</ul></div>
+      <div><h4>Raced under a new name</h4>
+        <ul>{% for x in mv.renamed %}<li>{{ team(x.now, series.slug) }}<span class="dim">was {{ x.was.name }}</span></li>
+          {% else %}<li class="dim">No team changed its name</li>{% endfor %}</ul></div>
+    </div>
+    {% else %}
+    <p class="empty">Season {{ n }} is the first of {{ series.name }}: there is no season before it to compare with.</p>
+    {% endif %}
+  </div>
+{%- endmacro %}
+
+{# Where a name in a post leads: a driver, a constructor, a CEO or Technical
+   Director, a manufacturer (fw_data.MENTION_KINDS). #}
+{% macro mention_href(x) -%}
+{%- if x.k == 'driver' %}{{ url_for('fw.driver', did=x.id) }}{% elif x.k == 'team' %}{{ url_for('fw.constructor', fid=x.id) }}{% elif x.k == 'person' %}{{ url_for('fw.person', sid=x.id) }}{% else %}{{ url_for('fw.manufacturer', mid=x.id) }}{% endif -%}
+{%- endmacro %}
+
+{# A post of the newsroom (PLAN.md 4.10, item 1, and section 5): the
+   paper's badge and name, the year, the championship and season, the
+   words, and the drivers, teams, people and manufacturers it names as links to their pages. On
+   the page of one of them, `own` is that one, and its name is set bold
+   rather than linked to the page it is on. #}
+{% macro post(p, own=None, cls='') -%}
+<li class="post{% if cls %} {{ cls }}{% endif %}" style="--p: {{ p.paper_colour }}">
+  <p class="post-by">{{ pbadge(p.pap) }}<b>{% if p.pap %}<a href="{{ url_for('fw.paper', pslug=p.pap.slug) }}">{{ p.pap.name }}</a>{% else %}No paper{% endif %}</b>{% if p.year is not none %}<span>Year {{ p.year }}</span>{% endif %}{% if p.series %}<span>{{ sbadge(p.series) }}{% if p.season %}<a href="{{ url_for('fw.season', slug=p.series.slug, n=p.season.n) }}">Season {{ p.season.n }}</a>{% else %}{{ p.series.name }}{% endif %}</span>{% endif %}</p>
+  <p class="post-text">{% for x in p.parts %}{% if not x.k %}{{ x.t }}{% elif own and x.k == own[0] and x.id == own[1] %}<b class="mention-own">{{ x.t }}</b>{% else %}<a class="mention" href="{{ mention_href(x) }}">{{ x.t }}</a>{% endif %}{% endfor %}</p>
+</li>
+{%- endmacro %}
+
+{# A page's "In the news": the ten newest show, the rest wait behind one
+   click, and the way into the Newsroom closes it. #}
+{% macro news(posts, whom, empty=None, own=None, more=None) -%}
+{% if posts %}<ul class="posts">{% for p in posts[:10] %}{{ post(p, own) }}{% endfor %}</ul>
+{%- if posts|length > 10 %}
+<details class="more-posts"><summary>{{ posts|length - 10 }} older {{ 'post' if posts|length == 11 else 'posts' }}</summary>
+<ul class="posts">{% for p in posts[10:] %}{{ post(p, own) }}{% endfor %}</ul></details>{% endif %}
+{%- else %}<p class="empty">{{ empty or 'No post names %s.'|format(whom) }}</p>{% endif %}
+{%- if more %}<p class="news-more"><a href="{{ more[0] }}">{{ more[1] }}</a></p>{% endif %}
+{%- endmacro %}
+
+{# A driver or a team in "Most mentioned": the flag or the livery, the
+   name, how many posts name it. The row narrows the feed to the name. #}
+{% macro named(r, href) -%}
+<li class="named"><a href="{{ href }}"><span class="named-r">{{ r.rank }}</span>{% if r.kind == 'driver' %}<span class="named-mark">{{ flag(r.flag, 16) }}</span>{% else %}<span class="named-mark">{{ chip(r.te) }}</span>{% endif %}<span class="named-n">{{ r.label }}</span><b>{{ r.n }}</b></a><a class="named-page" href="{{ r.href }}" aria-label="The page of {{ r.label }}" title="The page of {{ r.label }}">&rsaquo;</a></li>
 {%- endmacro %}

@@ -157,8 +157,8 @@ Whoever is racing now comes first, in the order they finished the last
 that block); everyone else follows in the order they left — most recent
 departure first, and within one season by where they finished it. A
 constructor is "on the grid" if it has an entry in the latest season; a
-driver, if they hold a contract in it. Off-grid rows are dimmed. The
-league columns on `/championships` post every column to
+driver, if they hold a contract in it. Off-grid rows sit below a line
+(3.0; dimmed in 1.6). The league columns on `/championships` post every column to
 `/championships/tiers` after a drop, which writes `tier` and
 `sort_order` together. Showcars over time live in `champ_showcar`
 (era- or season-tied, most specific match wins, the championship's own

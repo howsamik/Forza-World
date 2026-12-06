@@ -1,7 +1,9 @@
 {% if false %}{% block tabname %}{% endblock %}{% endif %}
 {%- set tab = tab if tab is defined and tab else self.tabname()|trim -%}
+{%- set door = DOOR_OF.get(tab, '') -%}
+{%- set at_series = series if series is defined and series else None -%}
 <!doctype html>
-<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
+<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}{% block room %}{% endblock %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,64 +11,107 @@
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='fw/icon.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='fw/fw.css') }}">
 {# Before the first paint, so a page never flashes the other theme. With no
-   choice saved, the theme follows the computer's own setting. #}
+   choice saved, the theme follows the computer's own setting. The "js" mark
+   keeps a car picture hidden until fw.js has repainted it. #}
 <script>
 (function () {
   var r = document.documentElement;
+  r.classList.add("js");
   if (!r.dataset.theme) r.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "day";
 })();
 </script>
 </head>
-<body{% if series %} style="--series: {{ series.colour }}; --series-ink: {{ series.ink }}"{% endif %}>
+{%- set painted = at_series or (pick_series if pick_series is defined else None) -%}
+<body{% if painted %} style="--series: {{ painted.colour }}; --series-ink: {{ painted.ink }}"{% endif %}>
 <a class="skip" href="#main">Skip to the page</a>
 
+{# The frame of 3.0 (PLAN.md section 3): the mark, the six reading doors,
+   search, Day and Night, and the way into Race control. #}
 <header class="mast">
   <div class="mast-in">
-    <a class="mark" href="{{ url_for('fw.home') }}" aria-label="Forza World, home">Forza World</a>
-    <nav class="books" aria-label="Racing series">
-      {% for s in all_series %}
-      <a class="book{% if series and series.id == s.id %} on{% endif %}" style="--c: {{ s.colour }}; --i: {{ s.ink }}"
-         href="{{ url_for('fw.series', slug=s.slug) }}"{% if series and series.id == s.id %} aria-current="true"{% endif %}><span>{{ s.name }}</span></a>
+    <a class="mark" href="{{ url_for('fw.home') }}" aria-label="Forza World, home"><img src="{{ url_for('static', filename='fw/icon.svg') }}" alt="" width="26" height="26"><span>Forza World</span></a>
+    <nav class="doors" aria-label="Forza World">
+      {% for key, label in DOORS %}
+      <a class="door{% if door == key %} on{% endif %}" href="{{ door_href(key, at_series) }}"{% if door == key %} aria-current="true"{% endif %}>{{ label }}</a>
       {% endfor %}
-      <a class="book book-all{% if tab == 'timeline' %} on{% endif %}" href="{{ url_for('fw.timeline') }}"><span>Timeline</span></a>
     </nav>
     <div class="find" role="search">
-      <label class="vh" for="find">Find a driver, constructor, circuit or season</label>
-      <input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="Find a driver, team, circuit, season"
+      <label class="vh" for="find">Find a championship, a driver, a person, a team, a manufacturer, a circuit, a season or a paper</label>
+      <input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="Find anything"
              data-src="{{ url_for('fw.search_json') }}" aria-controls="find-list" aria-expanded="false">
       <kbd class="find-key" aria-hidden="true">/</kbd>
       <ul id="find-list" class="find-list" hidden></ul>
     </div>
     <button class="tool" id="theme" type="button" aria-label="Switch between the day and the night theme"><span class="when-day">Night</span><span class="when-night">Day</span></button>
-    <a class="tool{% if tab == 'workshop' %} on{% endif %}" href="{{ url_for('fw.workshop') }}" title="Where the record is entered and edited">Workshop</a>
+    <a class="tool race{% if door == 'race' %} on{% endif %}" href="{{ door_href('race') }}" title="Where the record is entered and edited"{% if door == 'race' %} aria-current="true"{% endif %}>Race control</a>
   </div>
 </header>
 
-{% if series %}
-<nav class="lane" aria-label="{{ series.name }}">
+{# The second row: the parts of the door you are in and, where it applies,
+   the series switch. Race control draws its own (fw_ws.html). #}
+{% block lane %}
+{% if door == 'championships' %}
+<nav class="lane" aria-label="Championships">
   <div class="lane-in">
-    <a class="lane-a{% if tab == 'overview' %} on{% endif %}" href="{{ url_for('fw.series', slug=series.slug) }}">Overview</a>
+    <a class="lane-a{% if tab == 'championships' %} on{% endif %}" href="{{ url_for('fw.championships') }}"{% if tab == 'championships' %} aria-current="page"{% endif %}>All championships</a>
+    {% for s in all_series %}
+    {% set on = at_series and at_series.id == s.id %}
+    <a class="lane-a lane-s{% if on %} on{% endif %}" style="--c: {{ s.colour }}" href="{{ url_for('fw.series', slug=s.slug) }}"{% if on and tab == 'overview' %} aria-current="page"{% endif %}><i class="dotc" aria-hidden="true"></i>{{ s.name }}</a>
+    {% endfor %}
+    {% if at_series %}
     <div class="lane-seasons">
       <span class="lane-label" id="lane-seasons">Season</span>
       <ol aria-labelledby="lane-seasons">
-        {% for s in series.seasons %}
+        {% for s in at_series.seasons %}
         <li><a class="sn{% if se is defined and se.id == s.id %} on{% endif %}{% if not s.done %} open{% endif %}"
-               href="{{ url_for('fw.season', slug=series.slug, n=s.n) }}"
+               href="{{ url_for('fw.season', slug=at_series.slug, n=s.n) }}"
                title="Season {{ s.n }}{% if s.year %}, {{ s.year }}{% endif %}{% if not s.done %} (running){% endif %}"
                {% if se is defined and se.id == s.id %}aria-current="page"{% endif %}>{{ s.n }}</a></li>
         {% endfor %}
       </ol>
     </div>
-    <a class="lane-a{% if tab == 'drivers' %} on{% endif %}" href="{{ url_for('fw.drivers', slug=series.slug) }}">Drivers</a>
-    <a class="lane-a{% if tab == 'constructors' %} on{% endif %}" href="{{ url_for('fw.constructors', slug=series.slug) }}">Constructors</a>
-    <a class="lane-a{% if tab == 'circuits' %} on{% endif %}" href="{{ url_for('fw.circuits', slug=series.slug) }}">Circuits</a>
-    <a class="lane-a{% if tab == 'records' %} on{% endif %}" href="{{ url_for('fw.records', slug=series.slug) }}">Records</a>
-    <a class="lane-a{% if tab == 'news' %} on{% endif %}" href="{{ url_for('fw.news', slug=series.slug) }}">News</a>
+    {% endif %}
+  </div>
+</nav>
+{% elif door in SWITCHED %}
+{% set part = sub if (sub is defined and sub) else tab %}
+<nav class="lane" aria-label="{{ dict(DOORS)[door] }}">
+  <div class="lane-in">
+    {% if door == 'paddock' %}
+    {# The six parts of the Paddock (PLAN.md 3 and 4.6). #}
+    {% for key, text in fwd.PADDOCK %}
+    <a class="lane-a{% if part == key %} on{% endif %}" href="{{ url_for('fw.people', part=key) if key in ('ceos', 'directors') else url_for('fw.' ~ key) }}"{% if part == key and listing is defined and listing %} aria-current="page"{% endif %}>{{ text }}</a>
+    {% endfor %}
+    {% elif door == 'hall' %}
+    {# The hall, and Compare beside it (PLAN.md 4.12). Compare is of one
+       championship: the one on the switch, else the first. #}
+    {% set cmp = at_series or (pick_series if pick_series is defined else None) or (all_series[0] if all_series else None) %}
+    <a class="lane-a{% if part == 'hall' %} on{% endif %}" href="{{ url_for('fw.hall') }}"{% if part == 'hall' and tab == 'hall' and rec is not defined %} aria-current="page"{% endif %}>Hall of fame</a>
+    {% if cmp %}<a class="lane-a{% if part == 'compare' %} on{% endif %}" href="{{ url_for('fw.compare', slug=cmp.slug) }}">Compare two</a>{% endif %}
+    {% elif door == 'newsroom' %}
+    {# The feed, and the page of each paper (PLAN.md 4.10). #}
+    <a class="lane-a{% if part == 'feed' %} on{% endif %}" href="{{ url_for('fw.newsroom') }}"{% if part == 'feed' %} aria-current="page"{% endif %}>The feed</a>
+    {% for p in fwd.news_papers() %}
+    <a class="lane-a lane-s{% if part == p.slug %} on{% endif %}" style="--c: {{ p.colour }}" href="{{ url_for('fw.paper', pslug=p.slug) }}"{% if part == p.slug %} aria-current="page"{% endif %}><i class="dotc" aria-hidden="true"></i>{{ p.name }}</a>
+    {% endfor %}
+    {% endif %}
+    {# The switch. On a page of one series it changes the series; with
+       every series on the page (the timeline) it narrows them, and "All" is
+       one of the choices. #}
+    {% set pick = at_series.slug if at_series else series_pick() %}
+    {# On the page of one driver, team or place the switch has nothing to narrow. #}
+    {% if door != 'paddock' or (listing is defined and listing) %}
+    <div class="switch seg" role="group" aria-label="Series">
+      {% if not at_series %}<a class="{% if pick == 'all' %}on{% endif %}" href="{{ switch_href('all') }}"{% if pick == 'all' %} aria-current="true"{% endif %}>All</a>{% endif %}
+      {% for s in all_series %}
+      <a class="{% if pick == s.slug %}on{% endif %}" style="--c: {{ s.colour }}" href="{{ switch_href(s.slug) }}"{% if pick == s.slug %} aria-current="true"{% endif %}><i class="dotc" aria-hidden="true"></i>{{ s.name }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
   </div>
 </nav>
 {% endif %}
-
-{% block lane %}{% endblock %}
+{% endblock %}
 
 {% with notes = get_flashed_messages(with_categories=true) %}
 {% if notes %}
@@ -84,7 +129,7 @@
   <nav aria-label="More">
     <a href="{{ url_for('fw.timeline') }}">Timeline</a>
     <a href="{{ url_for('fw.glossary') }}">Glossary</a>
-    <a href="{{ url_for('fw.workshop') }}">Workshop</a>
+    <a href="{{ url_for('fw.workshop') }}">Race control</a>
   </nav>
   <p>Forza World {{ APP_VERSION }}, the record of IFMA.</p>
 </footer>

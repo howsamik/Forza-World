@@ -6,7 +6,7 @@ Flask backend with CRUD routes, edit routes, and core season-end financial logic
 import re
 import sqlite3
 from flask import (Flask, g, render_template, request, redirect, url_for,
-                   flash, abort, session)
+                   flash, abort, session, jsonify)
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from types import SimpleNamespace
 from database import init_db, DATABASE_PATH, SEEDABLE_TABLES
@@ -23,9 +23,9 @@ from engine import (  # noqa: E402 - the scoring code; see engine.py
     rule_catalogue, rule_is_on, RULE_KINDS, rule_options, season_ban_list,
     season_bans, season_neighbours, season_penalty_tally,
     season_rule_overrides, season_rule_value, season_scoring, season_titles,
-    SLP_BY_LEAGUE, SLP_CLASSES, SLP_DEFAULT_CLASS, slp_for_championship,
+    SLP_BY_LEAGUE, SLP_CLASSES, SLP_DEFAULT_CLASS, slp_for_championship, slp_class_of,
     super_win_rule, team_entry_stats, team_entry_titles,
-    DEFAULT_POINTS_SCHEME,
+    DEFAULT_POINTS_SCHEME, cars_per_team, covers,
 )
 
 import sys
@@ -143,7 +143,8 @@ DIFFICULTY_LABELS = {1: "Easy 1/5", 2: "Medium 2/5", 3: "Medium+ 3/5",
                      4: "Hard 4/5", 5: "Very Hard 5/5"}
 CIRCUIT_TYPES = ["open outdoor", "closed outdoor", "street", "semi-street", "stadium"]
 PITLANE_TYPES = ["trackside", "dedicated-lane", "open pitlane", "no pitlane", "TBD"]
-CONTRACT_ROLES = ["Lead", "Second", "Reserve", "Test"]
+CONTRACT_ROLES = ["Lead", "Second", "Reserve", "Test", "Substitution"]
+SUBSTITUTION = "Substitution"   # a driver standing in for some rounds (Sam, on stage 7)
 LOAN_TYPES = ["voluntary", "emergency"]
 DRIVER_STATUSES = ["active", "benched", "retired"]
 STAFF_ROLES = ["ceo", "engineer"]
@@ -157,7 +158,7 @@ SPONSOR_TIERS = ["Title", "Main", "Driver", "Minor"]
 # The application's version. The menu, Settings and the export read it;
 # the README's title and "what's new" are written by hand, and the project
 # folder is renamed "IFMA v<version>" at every bump (docs/build.md).
-APP_VERSION = "2.0"
+APP_VERSION = "3.0"
 
 
 COUNTRIES = {
@@ -850,6 +851,30 @@ def _own_forms_only():
                        "pages to make changes.")
 
 
+RACE_CONTROL = "/race-control"
+
+
+@app.before_request
+def _forward_old_addresses():
+    """Race control moved under /race-control in 3.0 (PLAN.md section 3).
+
+    Each handler keeps its 1.6 and 2.0 address as a second route, written
+    above the new one so that url_for builds the new one (the rule nearest
+    the function is registered first, and the first is the one built). A
+    page opened at an old address is forwarded to its new one, query and
+    all; a form posted to an old address is still saved, so a page left
+    open from before the move loses nothing."""
+    rule = request.url_rule
+    if rule is None or request.method not in ("GET", "HEAD") \
+            or rule.rule.startswith(RACE_CONTROL):
+        return None
+    if not any(r.rule.startswith(RACE_CONTROL)
+               for r in app.url_map.iter_rules(request.endpoint)):
+        return None
+    return redirect(url_for(request.endpoint, **(request.view_args or {}),
+                            **request.args.to_dict(flat=False)))
+
+
 @app.errorhandler(404)
 def _not_found(_e):
     return _error_page(404, "That page is not here",
@@ -982,6 +1007,32 @@ def _rank_from(table, score):
             return _tier_name(key, fallback), color
     last = table[-1]
     return _tier_name(last[1], last[2]), last[3]
+
+
+# Constructor and manufacturer prestige, restored from 1.6 (d4bb0d0) for the
+# Paddock of 3.0 (PLAN.md 4.6, 4.7). 1.6 fed them the stored totals; 3.0 hands
+# them the figures counted from the results (fw_data.franchise_figures and
+# maker_figures), under the same names, so the formula is unchanged. The tier
+# colours are 1.6's and are not painted (PLAN.md section 6): the tier is said
+# in words.
+def franchise_prestige(row, entries=0):
+    """A weighted prestige score for a franchise."""
+    return int((row["stat_championships"] or 0) * 100
+               + (row["stat_total_wins"] or 0) * 10
+               + (row["stat_total_podiums"] or 0) * 3
+               + entries * 5)
+
+
+def manufacturer_prestige(row, supplied=0):
+    return int((row["stat_total_wins"] or 0) * 10
+               + (row["stat_total_podiums"] or 0) * 3
+               + (row["stat_total_points"] or 0) * 0.1
+               + supplied * 5)
+
+
+def prestige_rank(score):
+    """Map a prestige score to a label + colour tier (franchises, makers)."""
+    return _rank_from(FRANCHISE_TIERS, score)
 
 
 # ---------------------------------------------------------------------------
@@ -1725,10 +1776,8 @@ def world():
     return redirect(url_for("fw.workshop"))
 
 
-@app.route("/paddock")
-def paddock():
-    """The 1.6 hub of people and teams, forwarded to the Workshop."""
-    return redirect(url_for("fw.workshop"))
+# "/paddock" was 1.6's hub of people and teams, forwarded to the Workshop in
+# 2.0. In 3.0 it is the Paddock door (fw_views.paddock).
 
 
 # ===========================================================================
@@ -2222,6 +2271,7 @@ def _table_names(db):
 
 
 @app.route("/export")
+@app.route("/race-control/export")
 def export_index():
     """Getting a copy out, in two formats."""
     db = get_flask_db()
@@ -2234,6 +2284,7 @@ def export_index():
 
 
 @app.route("/export/database")
+@app.route("/race-control/export/database")
 def export_database():
     """A consistent snapshot of the whole database.
 
@@ -2270,6 +2321,7 @@ def export_database():
 
 
 @app.route("/export/csv")
+@app.route("/race-control/export/csv")
 def export_csv():
     """Every table as a CSV, in one zip.
 
@@ -2627,6 +2679,7 @@ def health_checks():
 
 
 @app.route("/health")
+@app.route("/race-control/health")
 def data_health():
     """What is missing, what contradicts itself, and where to fix it."""
     groups = health_checks()
@@ -2649,6 +2702,7 @@ RECORD_KINDS = [
 
 
 @app.route("/health/records")
+@app.route("/race-control/health/records")
 def health_records():
     """Every place where one of the user's records and the app disagree.
 
@@ -2895,12 +2949,14 @@ def _bulk_gaps(db):
 
 
 @app.route("/bulk")
+@app.route("/race-control/bulk")
 def bulk_index():
     """Where to go to fill something in across the board."""
     return render_template("fw_ws_bulk.html", gaps=_bulk_gaps(get_flask_db()))
 
 
 @app.route("/bulk/fastestlaps", methods=["GET", "POST"])
+@app.route("/race-control/bulk/fastestlaps", methods=["GET", "POST"])
 def bulk_fastest_laps():
     """One fastest lap per round, a season at a time.
 
@@ -3006,6 +3062,7 @@ def bulk_fastest_laps():
 
 
 @app.route("/bulk/liveries", methods=["GET", "POST"])
+@app.route("/race-control/bulk/liveries", methods=["GET", "POST"])
 def bulk_liveries():
     """One row per team entry; saving writes the colours to every season
     row in that entry."""
@@ -3076,6 +3133,7 @@ def bulk_liveries():
 
 
 @app.route("/bulk/circuits", methods=["GET", "POST"])
+@app.route("/race-control/bulk/circuits", methods=["GET", "POST"])
 def bulk_circuits():
     """Every circuit's specs on one screen."""
     db = get_flask_db()
@@ -3109,6 +3167,7 @@ def bulk_circuits():
 
 
 @app.route("/bulk/laps", methods=["GET", "POST"])
+@app.route("/race-control/bulk/laps", methods=["GET", "POST"])
 def bulk_laps():
     """Lap counts, a season at a time — 560 rounds is not one screen."""
     db = get_flask_db()
@@ -3262,8 +3321,11 @@ def circuit_iteration(name):
     return int(m.group(1)) if m else 1
 
 
-@app.route("/championships")
+@app.route("/workshop/championships")
+@app.route("/race-control/championships")
 def list_championships():
+    """Race control's list of the championships and their eras. Its 1.6
+    address, /championships, is the reading page of 3.0 (fw_views)."""
     db = get_flask_db()
     rows = db.execute(CHAMP_SQL + " ORDER BY tier, sort_order, name").fetchall()
     columns = {t: [] for t in LEAGUES}
@@ -3274,6 +3336,144 @@ def list_championships():
                            counts=hero_counts(db))
 
 
+# ---------------------------------------------------------------------------
+#  A league move asks (3.0 stage 7, PLAN.md 4.13, docs/licence.md)
+# ---------------------------------------------------------------------------
+LICENCE_MOVES = ("recount", "keep")
+
+
+def _champ_seasons(db, cid):
+    return db.execute("""SELECT s.id, s.season_number, s.is_completed, s.slp_class
+                         FROM season s JOIN era e ON e.id = s.era_id
+                         WHERE e.championship_id = ? ORDER BY s.season_number""", (cid,)).fetchall()
+
+
+def _licence_choice(db, cid, choice, before):
+    """Write what a league move's answer means for the seasons' classes.
+    recount: every season is priced at the championship's class as it now
+    stands. keep: each finished season keeps the class it was raced under
+    (`before`, unless an earlier move kept one already); a season not
+    finished takes the new one."""
+    eras = "SELECT id FROM era WHERE championship_id = ?"
+    if choice == "recount":
+        db.execute("UPDATE season SET slp_class = NULL WHERE era_id IN (%s)" % eras, (cid,))
+    else:
+        db.execute("UPDATE season SET slp_class = ? WHERE is_completed = 1 AND slp_class IS NULL "
+                   "AND era_id IN (%s)" % eras, (before, cid))
+        db.execute("UPDATE season SET slp_class = NULL WHERE is_completed = 0 AND era_id IN (%s)" % eras, (cid,))
+
+
+def licence_move(db, cid, tier, preset):
+    """What moving championship `cid` to league `tier`, with `preset` as its
+    class of its own, does to its licence class; None when the class stays
+    (a class of its own decides it, or both leagues race to one class).
+    For each answer, how many drivers' licence totals change: the real
+    routine run inside a savepoint and taken back."""
+    c = db.execute("SELECT * FROM championship WHERE id = ?", (cid,)).fetchone()
+    if c is None or tier not in LEAGUES:
+        return None
+    before = slp_class_of(c)
+    after = slp_class_of({"tier": tier, "slp_rules_preset": preset})
+    if before == after:
+        return None
+    seasons = _champ_seasons(db, cid)
+    open_ = [x for x in seasons if not x["is_completed"]]
+    effect = {}
+    db.execute("SAVEPOINT league_move")
+    try:
+        was = recompute_slp()       # the totals as they stand, recounted
+    finally:
+        db.execute("ROLLBACK TO league_move")
+        db.execute("RELEASE league_move")
+    for choice in LICENCE_MOVES:
+        db.execute("SAVEPOINT league_move")
+        try:
+            db.execute("UPDATE championship SET tier = ?, slp_rules_preset = ? WHERE id = ?",
+                       (tier, preset, cid))
+            _licence_choice(db, cid, choice, before)
+            now = recompute_slp()
+            moved = [d for d in set(was) | set(now) if round(was.get(d, 0)) != round(now.get(d, 0))]
+            effect[choice] = {"drivers": len(moved),
+                              "points": int(round(sum(now.get(d, 0) - was.get(d, 0) for d in moved)))}
+        finally:
+            db.execute("ROLLBACK TO league_move")
+            db.execute("RELEASE league_move")
+    return {"id": cid, "name": c["name"], "from": before, "to": after,
+            "from_league": LEAGUES.get(c["tier"], ("League %s" % c["tier"],))[0], "to_league": LEAGUES[tier][0],
+            "finished": sum(1 for x in seasons if x["is_completed"]),
+            "kept": sum(1 for x in seasons if x["is_completed"] and x["slp_class"]),
+            "from_season": open_[-1]["season_number"] if open_ else None,
+            "next": (seasons[-1]["season_number"] + 1) if seasons else 1,
+            "effect": effect}
+
+
+def licence_move_words(m, choice):
+    """One line saying what an answer did, for the message after a save."""
+    if choice == "recount":
+        return "%s: every season recounted at the %s class." % (m["name"], m["to"])
+    return "%s: the seasons already raced keep their class; the %s class counts from season %d on." % (
+        m["name"], m["to"], m["from_season"] or m["next"])
+
+
+@app.route("/championships/tiers", methods=["POST"])
+@app.route("/race-control/championships/tiers", methods=["POST"])
+def set_championship_tiers():
+    """The league columns of the Championships page, after a drag (1.6,
+    restored for 3.0). Body: {"columns": {tier: [championship ids]},
+    "licence": {championship id: "recount" | "keep"}}.
+
+    Every column is sent, not just the two that changed, so the order and
+    the tier are written together and a stale page cannot half-apply. A
+    championship that is not sent keeps its league and its place.
+
+    A move that changes a championship's licence class asks first (3.0
+    stage 7): without an answer for it nothing is saved, and the answer is
+    409 with `ask`, a line for each such move, what each answer does."""
+    data = request.get_json(silent=True)
+    cols = data.get("columns", {}) if isinstance(data, dict) else None
+    if not isinstance(cols, dict):
+        return jsonify(ok=False, updated=0), 400
+    answers = data.get("licence") if isinstance(data.get("licence"), dict) else {}
+    db = get_flask_db()
+    known = {r["id"]: r for r in db.execute("SELECT id, tier, slp_rules_preset FROM championship")}
+    plan = []
+    for tier, ids in cols.items():
+        try:
+            tier = int(tier)
+        except (TypeError, ValueError):
+            continue
+        if tier not in LEAGUES or not isinstance(ids, list):
+            continue
+        for order, cid in enumerate(ids):
+            try:
+                cid = int(cid)
+            except (TypeError, ValueError):
+                continue
+            if cid in known:
+                plan.append((cid, tier, order))
+    moves, ask = {}, []
+    for cid, tier, _order in plan:
+        if known[cid]["tier"] != tier:
+            m = licence_move(db, cid, tier, known[cid]["slp_rules_preset"])
+            if m:
+                moves[cid] = m
+                if answers.get(str(cid)) not in LICENCE_MOVES:
+                    ask.append(m)
+    if ask:
+        return jsonify(ok=False, updated=0, ask=ask), 409
+    for cid, tier, order in plan:
+        db.execute("UPDATE championship SET tier = ?, sort_order = ? WHERE id = ?",
+                   (tier, order, cid))
+    said = []
+    for cid, m in moves.items():
+        _licence_choice(db, cid, answers[str(cid)], m["from"])
+        said.append(licence_move_words(m, answers[str(cid)]))
+    if moves:
+        recompute_slp()
+    db.commit()
+    return jsonify(ok=True, updated=len(plan), said=" ".join(said))
+
+
 @app.route("/championships/<int:cid>")
 def championship_hub(cid):
     """The 1.6 address of a series, forwarded to the new front."""
@@ -3281,6 +3481,7 @@ def championship_hub(cid):
 
 
 @app.route("/championships/add", methods=["POST"])
+@app.route("/race-control/championships/add", methods=["POST"])
 def add_championship():
     name = request.form.get("name", "").strip()
     tier = request.form.get("tier", 1, type=int)
@@ -3305,6 +3506,7 @@ def add_championship():
 
 
 @app.route("/championships/<int:cid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/championships/<int:cid>/edit", methods=["GET", "POST"])
 def edit_championship(cid):
     db = get_flask_db()
     if request.method == "POST":
@@ -3333,6 +3535,15 @@ def edit_championship(cid):
         elif request.form.get("remove_showcar_image"):
             delete_upload(car_img)
             car_img = None
+        # A new league, or a class of its own, that changes the licence
+        # class asks first (3.0 stage 7): no answer, nothing saved.
+        move = licence_move(db, cid, tier, slp) if tier in LEAGUES else None
+        choice = request.form.get("licence")
+        if move and choice not in LICENCE_MOVES:
+            flash("Nothing was saved: this changes %s's licence class from %s to %s. Choose whether every "
+                  "season is recounted at %s, or the seasons already raced keep their class."
+                  % (name, move["from"], move["to"], move["to"]), "warn")
+            return redirect(url_for("edit_championship", cid=cid, tier=tier, cls=slp or "") + "#league-move")
         db.execute(
             "UPDATE championship SET name = ?, tier = ?, slp_rules_preset = ?, "
             "logo_image = ?, flavour_text = ?, showcar = ?, accent_color = ?, "
@@ -3344,8 +3555,11 @@ def edit_championship(cid):
              posted_colour("accent_color", existing["accent_color"] if existing else None),
              car_img, cid),
         )
+        if move:
+            _licence_choice(db, cid, choice, move["from"])
+            recompute_slp()
         db.commit()
-        flash("Championship updated.", "ok")
+        flash("Championship updated." + (" " + licence_move_words(move, choice) if move else ""), "ok")
         return redirect(url_for("list_championships"))
     row = db.execute("SELECT * FROM championship WHERE id = ?", (cid,)).fetchone()
     if row is None:
@@ -3354,10 +3568,26 @@ def edit_championship(cid):
     eras = get_flask_db().execute("""
         SELECT e.id, e.name, (SELECT COUNT(*) FROM season s WHERE s.era_id = e.id) AS n
         FROM era e WHERE e.championship_id = ? ORDER BY e.id""", (cid,)).fetchall()
-    return render_template("fw_ws_series.html", championship=row, eras=eras)
+    seasons = _champ_seasons(db, cid)
+    open_ = [x for x in seasons if not x["is_completed"]]
+    # The league question, for each league and class the form can pick:
+    # what each answer changes (a savepoint each, taken back).
+    # The effect turns on the class alone, so one for each other class.
+    moves = {}
+    for cls in SLP_CLASSES:
+        m = licence_move(db, cid, row["tier"], cls)
+        if m:
+            moves[cls] = m
+    return render_template("fw_ws_series.html", championship=row, eras=eras, moves=moves,
+                           by_league=SLP_BY_LEAGUE, classes=list(SLP_CLASSES),
+                           finished=sum(1 for x in seasons if x["is_completed"]),
+                           from_season=open_[-1]["season_number"] if open_ else
+                           ((seasons[-1]["season_number"] + 1) if seasons else 1),
+                           running=bool(open_))
 
 
 @app.route("/championships/<int:cid>/delete", methods=["POST"])
+@app.route("/race-control/championships/<int:cid>/delete", methods=["POST"])
 def delete_championship(cid):
     return _safe_delete("championship", "id", cid, "list_championships")
 
@@ -3418,12 +3648,14 @@ def prune_era_copies(era_id):
 
 
 @app.route("/eras")
+@app.route("/race-control/eras")
 def list_eras():
     """Eras are listed with their series, on one page of the Workshop."""
     return redirect(url_for("list_championships"))
 
 
 @app.route("/eras/add", methods=["POST"])
+@app.route("/race-control/eras/add", methods=["POST"])
 def add_era():
     """An era is named and given a championship here; everything it sets -
     spec, scoring, rules - is filled in on its own page, which is where
@@ -3442,6 +3674,7 @@ def add_era():
 
 
 @app.route("/eras/<int:eid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/eras/<int:eid>/edit", methods=["GET", "POST"])
 def edit_era(eid):
     db = get_flask_db()
     era = db.execute("SELECT * FROM era WHERE id = ?", (eid,)).fetchone()
@@ -3506,6 +3739,7 @@ def edit_era(eid):
 
 
 @app.route("/eras/<int:eid>/delete", methods=["POST"])
+@app.route("/race-control/eras/<int:eid>/delete", methods=["POST"])
 def delete_era(eid):
     """The era's preset goes with it - but only if the era itself can go.
     One transaction: if seasons still use the era, the delete fails and
@@ -3769,6 +4003,7 @@ def arbitrary_counts():
 
 
 @app.route("/penalties/add", methods=["POST"])
+@app.route("/race-control/penalties/add", methods=["POST"])
 def add_penalty_kind():
     name = request.form.get("name", "").strip()
     if not name:
@@ -3786,6 +4021,7 @@ def add_penalty_kind():
 
 
 @app.route("/penalties/<int:pid>/edit", methods=["POST"])
+@app.route("/race-control/penalties/<int:pid>/edit", methods=["POST"])
 def edit_penalty_kind(pid):
     """Editing the points changes what FUTURE results are worth.
 
@@ -3808,6 +4044,7 @@ def edit_penalty_kind(pid):
 
 
 @app.route("/penalties/<int:pid>/archive", methods=["POST"])
+@app.route("/race-control/penalties/<int:pid>/archive", methods=["POST"])
 def archive_penalty_kind(pid):
     """Keep it off the entry form without disturbing the results that used it."""
     db = get_flask_db()
@@ -3823,6 +4060,7 @@ def archive_penalty_kind(pid):
 
 
 @app.route("/penalties/<int:pid>/delete", methods=["POST"])
+@app.route("/race-control/penalties/<int:pid>/delete", methods=["POST"])
 def delete_penalty_kind(pid):
     """Only ever possible while no result names it."""
     db = get_flask_db()
@@ -4216,6 +4454,7 @@ def season_has_raced(season_id):
 
 
 @app.route("/health/rebuild", methods=["POST"])
+@app.route("/race-control/health/rebuild", methods=["POST"])
 def rebuild_totals():
     """Rebuild every figure that is derived from results, on request.
 
@@ -4256,6 +4495,7 @@ def season_by_id(sid):
 
 
 @app.route("/seasons/add", methods=["POST"])
+@app.route("/race-control/seasons/add", methods=["POST"])
 def add_season():
     era_id = request.form.get("era_id", type=int)
     year_id = posted_year_id("year_number", "year_id")
@@ -4288,6 +4528,7 @@ def add_season():
 
 
 @app.route("/seasons/<int:sid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/seasons/<int:sid>/edit", methods=["GET", "POST"])
 def edit_season(sid):
     """A season plays by its era - its spec, its scoring, its rules - and
     this form holds only what the season does differently. Every inherited
@@ -4360,6 +4601,7 @@ def edit_season(sid):
 
 
 @app.route("/seasons/<int:sid>/delete", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/delete", methods=["POST"])
 def delete_season(sid):
     row = get_flask_db().execute(
         "SELECT era.championship_id AS cid FROM season "
@@ -4401,6 +4643,7 @@ def season_detail(champ, n):
 
 
 @app.route("/seasons/<int:sid>/calendar", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/calendar", methods=["POST"])
 def build_season_calendar(sid):
     """Create several rounds at once, numbered in the order given.
 
@@ -4449,6 +4692,7 @@ def build_season_calendar(sid):
 
 
 @app.route("/seasons/<int:sid>/scoring", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/scoring", methods=["POST"])
 def save_season_scoring(sid):
     """The two scoring switches and the ban threshold, saved on their own.
 
@@ -4492,6 +4736,7 @@ def save_season_scoring(sid):
 
 
 @app.route("/seasons/<int:sid>/end", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/end", methods=["POST"])
 def end_season(sid):
     """End a season: snapshot, apply, record what changed.
 
@@ -4539,6 +4784,7 @@ def end_season(sid):
 
 
 @app.route("/seasons/<int:sid>/reopen", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/reopen", methods=["POST"])
 def reopen_season(sid):
     """Undo the ending of a season: put back what it changed, clear the
     mark, rebuild the totals.
@@ -4617,6 +4863,7 @@ def _season_blockers(db, sid):
 
 
 @app.route("/<champ>/season<int:n>/manage")
+@app.route("/race-control/seasons/<champ>/<int:n>")
 def season_manage(champ, n):
     """The tools that change a season, on one page: its calendar, ending
     it or re-opening it, deleting it. The season's own page is for
@@ -4653,8 +4900,15 @@ def season_manage(champ, n):
                 "SELECT COUNT(*) FROM team_entry WHERE season_id = ? AND franchise_id NOT IN "
                 "(SELECT franchise_id FROM team_entry WHERE season_id = ?)",
                 (prev["id"], sid)).fetchone()[0]
+    # The staff check ends an open post at the end of this season.
+    srow = db.execute("SELECT year_id, end_year_id, end_quarter FROM season WHERE id = ?",
+                      (sid,)).fetchone()
+    end_year = srow["end_year_id"] or srow["year_id"]
+    end_at = {"year_id": end_year, "quarter": srow["end_quarter"] or 4,
+              "name": db.execute("SELECT name FROM year WHERE id = ?", (end_year,)).fetchone()["name"]}
     return render_template(
         "fw_ws_desk.html", carry_left=carry_left, prev=prev,
+        staff=fw_data.staff_check(sid), end_at=end_at,
         season=season, rounds=rounds, by_n=by_n, span=span,
         highest=highest, close=close, undo=undo,
         raced=sum(1 for r in live if r["results"]), live=len(live),
@@ -4666,6 +4920,7 @@ def season_manage(champ, n):
 
 
 @app.route("/<champ>/season<int:n>/end")
+@app.route("/race-control/seasons/<champ>/<int:n>/end")
 def season_end_page(champ, n):
     """Before a season is ended: what it still lacks, and every stored
     value the ending will change. The button is at the bottom of this."""
@@ -4684,6 +4939,7 @@ def season_end_page(champ, n):
 
 
 @app.route("/seasons/<int:sid>/calendar/save", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/calendar/save", methods=["POST"])
 def save_season_calendar(sid):
     """The whole calendar from one form: one row per round.
 
@@ -4753,6 +5009,7 @@ def save_season_calendar(sid):
 # ===========================================================================
 
 @app.route("/circuits")
+@app.route("/race-control/circuits")
 def list_circuits():
     db = get_flask_db()
     rows = db.execute("""
@@ -4773,6 +5030,7 @@ def list_circuits():
 
 
 @app.route("/circuits/add", methods=["POST"])
+@app.route("/race-control/circuits/add", methods=["POST"])
 def add_circuit():
     name = request.form.get("name", "").strip()
     gp_tag = request.form.get("gp_tag", "").strip()
@@ -4812,6 +5070,7 @@ def add_circuit():
 
 
 @app.route("/circuits/<int:cid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/circuits/<int:cid>/edit", methods=["GET", "POST"])
 def edit_circuit(cid):
     db = get_flask_db()
     if request.method == "POST":
@@ -4860,6 +5119,7 @@ def edit_circuit(cid):
 
 
 @app.route("/circuits/<int:cid>/delete", methods=["POST"])
+@app.route("/race-control/circuits/<int:cid>/delete", methods=["POST"])
 def delete_circuit(cid):
     return _safe_delete("circuit", "id", cid, "list_circuits")
 
@@ -4873,7 +5133,7 @@ def _number_conflicts():
     same season.  Returns {driver_id: set(conflicting numbers)}."""
     db = get_flask_db()
     rows = db.execute("""
-        SELECT c.driver_id, te.season_id,
+        SELECT c.driver_id, te.season_id, c.first_round, c.last_round,
                COALESCE(c.race_number, d.preferred_number) AS num
         FROM contract c
         JOIN team_entry te ON c.team_entry_id = te.id
@@ -4883,12 +5143,18 @@ def _number_conflicts():
     for r in rows:
         if r["num"] is None:
             continue
-        by_slot.setdefault((r["season_id"], r["num"]), set()).add(r["driver_id"])
+        by_slot.setdefault((r["season_id"], r["num"]), []).append(r)
     conflicts = {}
-    for (season_id, num), driver_ids in by_slot.items():
-        if len(driver_ids) > 1:
-            for did in driver_ids:
-                conflicts.setdefault(did, set()).add(num)
+    # Two drivers on one number clash only where their rounds meet: a
+    # driver who takes over a seat from round 7 may carry the number of
+    # the one who left after round 6 (3.0 stage 7).
+    for (season_id, num), held in by_slot.items():
+        for i, a in enumerate(held):
+            for b in held[i + 1:]:
+                if a["driver_id"] != b["driver_id"] and rounds_overlap(
+                        a["first_round"], a["last_round"], b["first_round"], b["last_round"]):
+                    conflicts.setdefault(a["driver_id"], set()).add(num)
+                    conflicts.setdefault(b["driver_id"], set()).add(num)
     return conflicts
 
 
@@ -4960,6 +5226,7 @@ DRIVER_SORTS = ("custom", "number", "nat", "name", "champs")
 
 
 @app.route("/drivers")
+@app.route("/race-control/drivers")
 def list_drivers():
     db = get_flask_db()
     # The sort is remembered. Choosing one stores it; arriving without one
@@ -5028,6 +5295,7 @@ def list_drivers():
 
 
 @app.route("/drivers/add", methods=["POST"])
+@app.route("/race-control/drivers/add", methods=["POST"])
 def add_driver():
     name = request.form.get("full_name", "").strip()
     if not name:
@@ -5057,12 +5325,13 @@ def driver_profile(did):
 
 
 @app.route("/drivers/<int:did>/edit", methods=["GET", "POST"])
+@app.route("/race-control/drivers/<int:did>/edit", methods=["GET", "POST"])
 def edit_driver(did):
     db = get_flask_db()
     if request.method == "POST":
         db.execute(
             "UPDATE driver SET full_name=?, nationality=?, base_value=?, slp_tier=?, "
-            "preferred_number=?, status=? WHERE id=?",
+            "preferred_number=?, status=?, fallback_number=? WHERE id=?",
             (
                 request.form.get("full_name", "").strip(),
                 request.form.get("nationality", "").strip() or None,
@@ -5070,6 +5339,9 @@ def edit_driver(did):
                 request.form.get("slp_tier", "").strip() or None,
                 request.form.get("preferred_number", type=int),
                 request.form.get("status", "active"),
+                # A form without the field leaves it as stored.
+                request.form.get("fallback_number", type=int) if "fallback_number" in request.form
+                else db.execute("SELECT fallback_number FROM driver WHERE id = ?", (did,)).fetchone()[0],
                 did,
             ),
         )
@@ -5090,6 +5362,7 @@ def edit_driver(did):
 
 
 @app.route("/drivers/<int:did>/delete", methods=["POST"])
+@app.route("/race-control/drivers/<int:did>/delete", methods=["POST"])
 def delete_driver(did):
     return _safe_delete("driver", "id", did, "list_drivers")
 
@@ -5481,6 +5754,7 @@ def franchise_name_history(fid):
 
 
 @app.route("/staff")
+@app.route("/race-control/staff")
 def list_staff():
     db = get_flask_db()
     sort = request.args.get("sort", "custom")
@@ -5532,6 +5806,7 @@ def list_staff():
     rows, countries = country_filter(rows, "nationality", "list_staff", sort=sort,
                                      role=role_filter, status=status_filter, q=q)
     return render_template("fw_ws_staff.html", staff=rows, meta=meta, sort=sort, q=q,
+                           identity_pending=len(identity_pairs(db)[0]),
                            roles=roles, role_filter=role_filter,
                            status_filter=status_filter,
                            countries=countries, nat=countries.chosen,
@@ -5541,6 +5816,7 @@ def list_staff():
 
 
 @app.route("/staff/add", methods=["POST"])
+@app.route("/race-control/staff/add", methods=["POST"])
 def add_staff():
     name = request.form.get("full_name", "").strip()
     if not name:
@@ -5587,18 +5863,29 @@ def _staff_profile_page(sid, appt_form=None, status=200):
         franchises=db.execute(
             "SELECT * FROM franchise ORDER BY original_name").fetchall(),
         years=db.execute("SELECT * FROM year ORDER BY year_number").fetchall(),
+        drivers=db.execute("SELECT id, full_name FROM driver ORDER BY full_name COLLATE NOCASE").fetchall(),
     ), status
 
 
 @app.route("/staff/<int:sid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/staff/<int:sid>/edit", methods=["GET", "POST"])
 def edit_staff(sid):
     db = get_flask_db()
     if request.method == "POST":
         override = request.form.get("prestige_override", "").strip()
+        # The driver this person is (3.0 stage 7): written only when the
+        # form carries the field, so a form without it changes nothing.
+        was = db.execute("SELECT driver_id FROM staff WHERE id = ?", (sid,)).fetchone()
+        driver_id = was["driver_id"] if was else None
+        if "driver_id" in request.form:
+            driver_id = request.form.get("driver_id", type=int)
+            if driver_id is not None and not db.execute(
+                    "SELECT 1 FROM driver WHERE id = ?", (driver_id,)).fetchone():
+                driver_id = None
         db.execute(
             "UPDATE staff SET full_name=?, role=?, nationality=?, "
             "experience_rating=?, achievements=?, founded_franchise_id=?, "
-            "prestige_override=?, status=? WHERE id=?",
+            "prestige_override=?, status=?, driver_id=? WHERE id=?",
             (
                 request.form.get("full_name", "").strip(),
                 _staff_role_from_form() or "engineer",
@@ -5608,6 +5895,7 @@ def edit_staff(sid):
                 request.form.get("founded_franchise_id", type=int) or None,
                 override or None,
                 request.form.get("status", "active"),
+                driver_id,
                 sid,
             ),
         )
@@ -5622,7 +5910,73 @@ def edit_staff(sid):
     return _staff_profile_page(sid)
 
 
+# ---------------------------------------------------------------------------
+#  A driver's posts held (3.0 stage 7, PLAN.md 4.13)
+# ---------------------------------------------------------------------------
+def identity_pairs(db):
+    """(to confirm, linked): the CEOs and Technical Directors who share
+    their full name with a driver and are not linked to one yet, each with
+    that driver; and every person linked to a driver. The app links none on
+    its own: each pair is confirmed from this list."""
+    def key(name):
+        return " ".join((name or "").split()).lower()
+    drivers = {}
+    for d in db.execute("SELECT id, full_name, status FROM driver"):
+        drivers.setdefault(key(d["full_name"]), []).append(d)
+    posts = {r[0]: r[1] for r in db.execute("SELECT staff_id, COUNT(*) FROM appointment GROUP BY staff_id")}
+    starts = {r[0]: r[1] for r in db.execute("SELECT driver_id, COUNT(*) FROM race_result GROUP BY driver_id")}
+    pending, linked = [], []
+    for p in db.execute("SELECT * FROM staff ORDER BY full_name COLLATE NOCASE"):
+        if p["driver_id"]:
+            d = db.execute("SELECT id, full_name FROM driver WHERE id = ?", (p["driver_id"],)).fetchone()
+            linked.append({"p": p, "d": d, "posts": posts.get(p["id"], 0),
+                           "starts": starts.get(p["driver_id"], 0)})
+            continue
+        for d in drivers.get(key(p["full_name"]), []):
+            pending.append({"p": p, "d": d, "posts": posts.get(p["id"], 0), "starts": starts.get(d["id"], 0)})
+    return pending, linked
+
+
+@app.route("/race-control/identities")
+def identities():
+    """People who are also drivers (PLAN.md 4.13): each pair a name shares,
+    with what the driver's page gains, linked only when confirmed."""
+    db = get_flask_db()
+    pending, linked = identity_pairs(db)
+    for x in pending:
+        x["held"] = fw_data._posts().get(x["p"]["id"], [])
+    return render_template("fw_ws_identities.html", pending=pending, linked=linked)
+
+
+@app.route("/race-control/identities/link", methods=["POST"])
+def link_identity():
+    """Link one CEO or Technical Director to the driver they are, or with
+    `unlink`, take the link off. Nothing else is touched."""
+    db = get_flask_db()
+    sid = request.form.get("staff_id", type=int)
+    p = db.execute("SELECT id, full_name, driver_id FROM staff WHERE id = ?", (sid,)).fetchone()
+    if p is None:
+        flash("That person is no longer in the record.", "alert")
+        return redirect(url_for("identities"))
+    if request.form.get("unlink"):
+        db.execute("UPDATE staff SET driver_id = NULL WHERE id = ?", (sid,))
+        db.commit()
+        flash("%s is no longer linked to a driver. The driver's page no longer lists the posts." % p["full_name"], "ok")
+        return redirect(url_for("identities"))
+    did = request.form.get("driver_id", type=int)
+    d = db.execute("SELECT id, full_name FROM driver WHERE id = ?", (did,)).fetchone()
+    if d is None:
+        flash("Choose the driver %s is." % p["full_name"], "warn")
+        return redirect(url_for("identities"))
+    db.execute("UPDATE staff SET driver_id = ? WHERE id = ?", (did, sid))
+    db.commit()
+    flash("Linked: %s the person is %s the driver. The driver's page lists the posts held."
+          % (p["full_name"], d["full_name"]), "ok")
+    return redirect(local_path(request.form.get("back")) or url_for("identities"))
+
+
 @app.route("/staff/<int:sid>/delete", methods=["POST"])
+@app.route("/race-control/staff/<int:sid>/delete", methods=["POST"])
 def delete_staff(sid):
     return _safe_delete("staff", "id", sid, "list_staff")
 
@@ -5632,6 +5986,7 @@ def delete_staff(sid):
 # ---------------------------------------------------------------------------
 
 @app.route("/staff/<int:sid>/appointments/add", methods=["POST"])
+@app.route("/race-control/staff/<int:sid>/appointments/add", methods=["POST"])
 def add_appointment(sid):
     db = get_flask_db()
     values = _appointment_form_values(request.form)
@@ -5658,6 +6013,7 @@ def add_appointment(sid):
 
 
 @app.route("/appointments/<int:aid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/appointments/<int:aid>/edit", methods=["GET", "POST"])
 def edit_appointment(aid):
     db = get_flask_db()
     appt = db.execute("SELECT * FROM appointment WHERE id = ?", (aid,)).fetchone()
@@ -5720,6 +6076,7 @@ def edit_appointment(aid):
 
 
 @app.route("/appointments/<int:aid>/end", methods=["POST"])
+@app.route("/race-control/appointments/<int:aid>/end", methods=["POST"])
 def end_appointment(aid):
     """Close an open post. Mirrors terminating a sponsorship."""
     db = get_flask_db()
@@ -5746,10 +6103,13 @@ def end_appointment(aid):
     )
     db.commit()
     flash("Appointment ended.", "ok")
-    return redirect(url_for("staff_profile", sid=appt["staff_id"]))
+    # The season desk's staff check ends a post in place and stays there.
+    return redirect(local_path(request.form.get("back"))
+                    or url_for("staff_profile", sid=appt["staff_id"]))
 
 
 @app.route("/appointments/<int:aid>/delete", methods=["POST"])
+@app.route("/race-control/appointments/<int:aid>/delete", methods=["POST"])
 def delete_appointment(aid):
     db = get_flask_db()
     appt = db.execute("SELECT staff_id FROM appointment WHERE id = ?", (aid,)).fetchone()
@@ -5767,6 +6127,7 @@ def delete_appointment(aid):
 # ===========================================================================
 
 @app.route("/franchises")
+@app.route("/race-control/constructors")
 def list_franchises():
     db = get_flask_db()
     # raced_as, entered_as and engines exist to be searched. This is the
@@ -5852,6 +6213,7 @@ def list_franchises():
 
 
 @app.route("/franchises/add", methods=["POST"])
+@app.route("/race-control/constructors/add", methods=["POST"])
 def add_franchise():
     name = request.form.get("original_name", "").strip()
     if not name:
@@ -5877,6 +6239,7 @@ def franchise_profile(fid):
 
 
 @app.route("/franchises/<int:fid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/constructors/<int:fid>/edit", methods=["GET", "POST"])
 def edit_franchise(fid):
     db = get_flask_db()
     if request.method == "POST":
@@ -5929,6 +6292,7 @@ def edit_franchise(fid):
 
 
 @app.route("/franchises/<int:fid>/delete", methods=["POST"])
+@app.route("/race-control/constructors/<int:fid>/delete", methods=["POST"])
 def delete_franchise(fid):
     return _safe_delete("franchise", "id", fid, "list_franchises")
 
@@ -5938,6 +6302,7 @@ def delete_franchise(fid):
 # ===========================================================================
 
 @app.route("/manufacturers")
+@app.route("/race-control/manufacturers")
 def list_manufacturers():
     db = get_flask_db()
     rows = db.execute("""
@@ -5953,6 +6318,7 @@ def list_manufacturers():
 
 
 @app.route("/manufacturers/add", methods=["POST"])
+@app.route("/race-control/manufacturers/add", methods=["POST"])
 def add_manufacturer():
     name = request.form.get("name", "").strip()
     if not name:
@@ -5981,17 +6347,31 @@ def manufacturer_profile(mid):
 
 
 @app.route("/manufacturers/<int:mid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/manufacturers/<int:mid>/edit", methods=["GET", "POST"])
 def edit_manufacturer(mid):
     db = get_flask_db()
     if request.method == "POST":
+        # The badge (3.0): kept unless a new one is sent or it is taken
+        # off, exactly as a constructor's is (edit_franchise).
+        existing = db.execute(
+            "SELECT logo_image FROM manufacturer WHERE id = ?", (mid,)).fetchone()
+        logo = existing["logo_image"] if existing else None
+        new_logo = save_upload(request.files.get("logo_image"), "maker")
+        if new_logo:
+            delete_upload(logo)
+            logo = new_logo
+        elif request.form.get("remove_logo"):
+            delete_upload(logo)
+            logo = None
         db.execute(
-            "UPDATE manufacturer SET name=?, base_fee=?, status=?, country=? "
-            "WHERE id=?",
+            "UPDATE manufacturer SET name=?, base_fee=?, status=?, country=?, "
+            "logo_image=? WHERE id=?",
             (
                 request.form.get("name", "").strip(),
                 request.form.get("base_fee", 0, type=float),
                 request.form.get("status", "active"),
                 request.form.get("country", "").strip() or None,
+                logo,
                 mid,
             ),
         )
@@ -6006,8 +6386,16 @@ def edit_manufacturer(mid):
 
 
 @app.route("/manufacturers/<int:mid>/delete", methods=["POST"])
+@app.route("/race-control/manufacturers/<int:mid>/delete", methods=["POST"])
 def delete_manufacturer(mid):
-    return _safe_delete("manufacturer", "id", mid, "list_manufacturers")
+    row = get_flask_db().execute(
+        "SELECT logo_image FROM manufacturer WHERE id = ?", (mid,)).fetchone()
+    resp = _safe_delete("manufacturer", "id", mid, "list_manufacturers")
+    # Its badge goes with it, and only if the row really went.
+    if row and row["logo_image"] and get_flask_db().execute(
+            "SELECT 1 FROM manufacturer WHERE id = ?", (mid,)).fetchone() is None:
+        delete_upload(row["logo_image"])
+    return resp
 
 
 # ===========================================================================
@@ -6208,6 +6596,7 @@ def _entry_lineage_picker(db, season, back):
 
 
 @app.route("/teams/new")
+@app.route("/race-control/entries/new")
 def new_team():
     """Register a season entry: one more season of a constructor lineage.
 
@@ -6234,6 +6623,7 @@ def new_team():
 
 
 @app.route("/teams/add", methods=["POST"])
+@app.route("/race-control/entries/add", methods=["POST"])
 def add_team():
     db = get_flask_db()
     back = local_path(request.form.get("back"))
@@ -6268,12 +6658,12 @@ def add_team():
         cur = db.execute(
             "INSERT INTO team_entry (franchise_id, season_id, manufacturer_id, team_name, "
             "entry_name, car_model, engine_model, current_budget, strikes, wcc_position, "
-            "color_primary, color_secondary, color_accent, logo_image) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "color_primary, color_secondary, color_accent, logo_image, numbered_seats) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (fid, season["id"], v["manufacturer_id"], v["team_name"], v["entry_name"],
              v["car_model"], v["engine_model"], v["current_budget"], v["strikes"],
              v["wcc_position"], v["color_primary"], v["color_secondary"],
-             v["color_accent"], logo))
+             v["color_accent"], logo, 1 if request.form.get("numbered_seats") else None))
         db.commit()
     except sqlite3.IntegrityError:
         db.rollback()
@@ -6315,6 +6705,7 @@ def _entry_blockers(db, tid):
 
 
 @app.route("/teams/<int:tid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/entries/<int:tid>/edit", methods=["GET", "POST"])
 def edit_team(tid):
     db = get_flask_db()
     if request.method == "POST":
@@ -6327,6 +6718,10 @@ def edit_team(tid):
         back = local_path(request.form.get("back"))
         v = _entry_form_values(request.form)
         new_fid = request.form.get("franchise_id", type=int) or existing["franchise_id"]
+        # How its two seats are named (Sam, on stage 7): written only when
+        # the form carries the field.
+        numbered = (1 if request.form.get("numbered_seats") else None) if "numbered_seats" in request.form \
+            else db.execute("SELECT numbered_seats FROM team_entry WHERE id = ?", (tid,)).fetchone()[0]
         if not v["team_name"] or not v["manufacturer_id"]:
             flash("A season entry needs a name and a manufacturer.", "warn")
             return redirect(url_for("edit_team", tid=tid, back=back))
@@ -6341,13 +6736,13 @@ def edit_team(tid):
                 "UPDATE team_entry SET team_name=?, entry_name=?, franchise_id=?, "
                 "manufacturer_id=?, current_budget=?, strikes=?, color_primary=?, "
                 "color_secondary=?, color_accent=?, logo_image=?, car_model=?, "
-                "engine_model=?, wcc_position=? WHERE id=?",
+                "engine_model=?, wcc_position=?, numbered_seats=? WHERE id=?",
                 # A blank team entry means "group me by my name", which is
                 # what an ordinary rename wants.
                 (v["team_name"], v["entry_name"], new_fid, v["manufacturer_id"],
                  v["current_budget"], v["strikes"], v["color_primary"],
                  v["color_secondary"], v["color_accent"], logo, v["car_model"],
-                 v["engine_model"], v["wcc_position"], tid))
+                 v["engine_model"], v["wcc_position"], numbered, tid))
             db.commit()
         except sqlite3.IntegrityError:
             # Almost always: moved to a lineage that already has this
@@ -6407,6 +6802,7 @@ def edit_team(tid):
 
 
 @app.route("/teams/<int:tid>/delete", methods=["POST"])
+@app.route("/race-control/entries/<int:tid>/delete", methods=["POST"])
 def delete_team(tid):
     """Delete a season entry, and land on the lineage it was a season of.
 
@@ -6491,6 +6887,13 @@ def carry_plan(db, season, prev):
                      d.full_name COLLATE NOCASE""", (prev["id"],)):
         if c["driver_id"] in signed:
             why, blocked = "already signed for %s" % signed[c["driver_id"]], True
+        elif c["last_round"] is not None:
+            # Released in mid-season (3.0 stage 7): the seat went on with
+            # whoever came after, and that is the contract carried.
+            why, blocked = "left the team after round %d" % c["last_round"], True
+        elif any(d["driver_id"] == c["driver_id"] and not d["blocked"]
+                 for d in lineups.get(c["team_entry_id"], [])):
+            why, blocked = "already listed for this team", True
         elif c["driver_status"] == "retired":
             why, blocked = "retired", False
         elif c["driver_id"] in banned:
@@ -6555,6 +6958,7 @@ def _carry_page(db, season, prev, posted=None):
 
 
 @app.route("/<champ>/season<int:n>/carry")
+@app.route("/race-control/seasons/<champ>/<int:n>/carry")
 def carry_grid(champ, n):
     sid = season_by_address(champ, n)
     if sid is None:
@@ -6566,6 +6970,7 @@ def carry_grid(champ, n):
 
 
 @app.route("/seasons/<int:sid>/carry", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/carry", methods=["POST"])
 def save_carried_grid(sid):
     """Enter every ticked constructor and sign every ticked driver, as one
     piece of work: either the whole grid is carried or none of it is."""
@@ -6621,12 +7026,12 @@ def save_carried_grid(sid):
             cur = db.execute(
                 "INSERT INTO team_entry (franchise_id, season_id, manufacturer_id, team_name, "
                 "entry_name, car_model, engine_model, current_budget, strikes, "
-                "color_primary, color_secondary, color_accent) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "color_primary, color_secondary, color_accent, numbered_seats) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (r["fid"], sid, t["manufacturer_id"], t["name"],
                  src["entry_name"] if same_name else None, t["car"], t["engine"],
                  t["budget"], src["strikes"], src["color_primary"],
-                 src["color_secondary"], src["color_accent"]))
+                 src["color_secondary"], src["color_accent"], src["numbered_seats"]))
             entered += 1
             for d in r["drivers"]:
                 if d["contract"] not in signing or d["driver_id"] in taken:
@@ -6635,8 +7040,11 @@ def save_carried_grid(sid):
                 db.execute(
                     "INSERT INTO contract (driver_id, team_entry_id, role, priority_order, "
                     "salary, duration_years, race_number) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (c["driver_id"], cur.lastrowid, c["role"], c["priority_order"],
-                     c["salary"], c["duration_years"], c["race_number"]))
+                    # A substitution stood in for a season; carried, the
+                    # driver holds the seat as its own.
+                    (c["driver_id"], cur.lastrowid,
+                     SEAT_ROLES.get(c["priority_order"], c["role"]) if c["role"] == SUBSTITUTION else c["role"],
+                     c["priority_order"], c["salary"], c["duration_years"], c["race_number"]))
                 taken.add(d["driver_id"])
                 signed += 1
         db.commit()
@@ -6670,6 +7078,7 @@ def save_carried_grid(sid):
 # ===========================================================================
 
 @app.route("/teams/<int:tid>/sponsors/add", methods=["POST"])
+@app.route("/race-control/entries/<int:tid>/sponsors/add", methods=["POST"])
 def add_sponsor(tid):
     db = get_flask_db()
     name = request.form.get("name", "").strip()
@@ -6693,6 +7102,7 @@ def add_sponsor(tid):
 
 
 @app.route("/sponsors/<int:sid>/terminate", methods=["POST"])
+@app.route("/race-control/sponsors/<int:sid>/terminate", methods=["POST"])
 def terminate_sponsor(sid):
     db = get_flask_db()
     sp = db.execute("SELECT * FROM sponsor WHERE id = ?", (sid,)).fetchone()
@@ -6706,6 +7116,7 @@ def terminate_sponsor(sid):
 
 
 @app.route("/sponsors/<int:sid>/delete", methods=["POST"])
+@app.route("/race-control/sponsors/<int:sid>/delete", methods=["POST"])
 def delete_sponsor(sid):
     db = get_flask_db()
     sp = db.execute("SELECT * FROM sponsor WHERE id = ?", (sid,)).fetchone()
@@ -6745,6 +7156,7 @@ def _grant_voluntary_loan(tid, amount):
 
 
 @app.route("/teams/<int:tid>/loan", methods=["POST"])
+@app.route("/race-control/entries/<int:tid>/loan", methods=["POST"])
 def team_loan(tid):
     """A voluntary loan, asked for on the season entry's own page."""
     flash(*_loan_answer(_grant_voluntary_loan(
@@ -6759,50 +7171,17 @@ def team_loan(tid):
 # ===========================================================================
 
 @app.route("/contracts")
+@app.route("/race-control/contracts")
 def list_contracts():
-    db = get_flask_db()
-    rows = db.execute("""
-        SELECT contract.*,
-               driver.full_name   AS driver_name,
-               te.team_name       AS team_name,
-               season.season_number,
-               year.name         AS year_name,
-               championship.name AS champ_name
-        FROM contract
-        JOIN driver     ON contract.driver_id     = driver.id
-        JOIN team_entry te ON contract.team_entry_id = te.id
-        JOIN season     ON te.season_id            = season.id
-        JOIN year      ON season.year_id         = year.id
-        JOIN era        ON season.era_id           = era.id
-        JOIN championship ON era.championship_id   = championship.id
-        ORDER BY year.year_number DESC, te.team_name,
-                 (contract.priority_order IS NULL), contract.priority_order
-    """).fetchall()
-    drivers = db.execute(
-        "SELECT id, full_name, preferred_number FROM driver ORDER BY full_name"
-    ).fetchall()
-    # Who can be signed for: the season entries of running seasons - plus
-    # the one this page was opened for, whatever its season. "Sign a
-    # driver" on a season entry's page comes here with that entry named,
-    # and an entry filled in for a finished season needs a line-up too.
-    pick = request.args.get("team_entry_id", type=int)
-    teams = db.execute("""
-        SELECT te.id, te.team_name, season.season_number,
-               championship.name AS champ_name
-        FROM team_entry te
-        JOIN season ON te.season_id = season.id
-        JOIN era ON season.era_id = era.id
-        JOIN championship ON era.championship_id = championship.id
-        WHERE season.is_completed = 0 OR te.id = ?
-        ORDER BY te.team_name COLLATE NOCASE
-    """, (pick,)).fetchall()
-    if pick not in [t["id"] for t in teams]:
-        pick = None
-    q = request.args.get("q", "").strip()
-    rows = search_rows(rows, q, "driver_name", "team_name", "role", "champ_name")
-    return render_template("fw_ws_contracts.html", contracts=rows, drivers=drivers,
-                           teams=teams, q=q, pick=pick,
-                           back=local_path(request.args.get("back")))
+    """2.0's list of every contract, replaced by the Driver market (PLAN.md
+    4.11). "Sign a driver" on a season entry comes here with the entry
+    named, and lands on that team's card in its season's market."""
+    tid = request.args.get("team_entry_id", type=int)
+    te = fw_data.entries().get(tid) if tid else None
+    hit = fw_data.season_index().get(te["season_id"]) if te else None
+    if hit:
+        return redirect(url_for("fw.market", slug=hit[0]["slug"], n=hit[1]["n"]) + "#te-%d" % tid)
+    return redirect(url_for("fw.market"))
 
 
 def _contract_form_fields():
@@ -6819,7 +7198,149 @@ def _contract_form_fields():
     return role, is_reserve, priority, race_number
 
 
+# ---------------------------------------------------------------------------
+#  A contract's rounds (3.0 stage 7, PLAN.md 4.13)
+# ---------------------------------------------------------------------------
+# A contract names its first and last round; NULL at either end is open, so
+# a contract with neither is the whole season, as every contract made
+# before stage 7 is. Two contracts in one seat may not share a round, and a
+# contract always covers every round its driver raced for the team.
+_NO_END = 10 ** 6
+
+
+def rounds_overlap(a_first, a_last, b_first, b_last):
+    """Whether two runs of rounds (None: open at that end) share a round."""
+    return ((a_first or 1) <= (b_last if b_last is not None else _NO_END)
+            and (b_first or 1) <= (a_last if a_last is not None else _NO_END))
+
+
+def rounds_words(first, last):
+    """'the whole season', 'from round 7', 'until round 6', 'rounds 3 to 5'."""
+    if first is None and last is None:
+        return "the whole season"
+    if first is None:
+        return "until round %d" % last
+    if last is None:
+        return "from round %d" % first
+    return "round %d" % first if first == last else "rounds %d to %d" % (first, last)
+
+
+def season_round_numbers(db, season_id):
+    """The round numbers on a season's calendar, in order."""
+    return [r[0] for r in db.execute(
+        "SELECT round_number FROM race WHERE season_id = ? ORDER BY round_number", (season_id,))]
+
+
+def _seat_clash(db, te_id, prio, first, last, skip=()):
+    """The contracts already in seat `prio` of a season entry whose rounds
+    meet `first`..`last`. A reserve has no seat and never clashes."""
+    if prio is None:
+        return []
+    return [c for c in db.execute(
+        """SELECT c.*, d.full_name FROM contract c JOIN driver d ON d.id = c.driver_id
+           WHERE c.team_entry_id = ? AND c.priority_order = ? ORDER BY c.first_round, c.id""",
+        (te_id, prio)) if c["id"] not in skip
+        and rounds_overlap(first, last, c["first_round"], c["last_round"])]
+
+
+def _team_clash(db, driver_id, te_id, first, last, skip=()):
+    """The driver's other contracts with the same season entry whose rounds
+    meet `first`..`last`: one driver, one contract a round at a team."""
+    return [c for c in db.execute(
+        "SELECT * FROM contract WHERE driver_id = ? AND team_entry_id = ?", (driver_id, te_id))
+        if c["id"] not in skip and rounds_overlap(first, last, c["first_round"], c["last_round"])]
+
+
+def _raced_rounds(db, driver_id, te_id):
+    """The rounds a driver has a result in for one season entry, in order."""
+    return [r[0] for r in db.execute("""
+        SELECT DISTINCT race.round_number FROM race_result rr JOIN race ON race.id = rr.race_id
+        WHERE rr.driver_id = ? AND rr.team_entry_id = ? ORDER BY race.round_number""",
+        (driver_id, te_id))]
+
+
+def _uncovered(db, driver_id, te_id, first, last):
+    """The rounds a driver raced for a team that `first`..`last` leaves out."""
+    return [n for n in _raced_rounds(db, driver_id, te_id) if not covers(first, last, n)]
+
+
+def _rounds_list(numbers):
+    return "round %d" % numbers[0] if len(numbers) == 1 else "rounds %s" % ", ".join(str(n) for n in numbers)
+
+
+def sign_contract(db, driver_id, team_entry_id, role, priority_order, race_number=None,
+                  salary=0, duration=1, done="Contract signed.", first=None, last=None):
+    """Sign a driver to a season entry: the one way a contract is made, from
+    the contract form and from the Driver market. Returns [(message, kind)]
+    to flash. A number left empty takes the driver's own, as it always has.
+    `first` and `last` are the rounds it covers, None at an open end."""
+    if race_number is None:
+        drv = db.execute(
+            "SELECT preferred_number FROM driver WHERE id = ?", (driver_id,)
+        ).fetchone()
+        race_number = drv["preferred_number"] if drv else None
+    if first is not None and last is not None and first > last:
+        return [("A contract's first round comes before its last.", "warn")]
+    clash = _seat_clash(db, team_entry_id, priority_order, first, last)
+    if clash:
+        if first is None and last is None and all(
+                c["first_round"] is None and c["last_round"] is None for c in clash):
+            return [(f"Priority #{priority_order} is already assigned for this season entry.", "warn")]
+        return [("That seat is taken in those rounds: %s holds it %s." % (
+            clash[0]["full_name"], rounds_words(clash[0]["first_round"], clash[0]["last_round"])), "warn")]
+    if _team_clash(db, driver_id, team_entry_id, first, last):
+        return [("This driver is already signed to that team in those rounds.", "warn")]
+    try:
+        db.execute(
+            "INSERT INTO contract (driver_id, team_entry_id, role, priority_order, "
+            "salary, duration_years, race_number, first_round, last_round) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (driver_id, team_entry_id, role, priority_order, salary, duration, race_number,
+             first, last),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        return [(f"Priority #{priority_order} is already assigned for this season entry.", "warn")]
+    return [(done, "ok")] + _contract_warnings(db, driver_id, team_entry_id, race_number, first, last)
+
+
+def _contract_warnings(db, driver_id, team_entry_id, race_number, first=None, last=None):
+    """What a contract just made or moved should say beside it. `first`
+    and `last` are its rounds: another seat, or another driver on the same
+    number, only matters in the rounds they share."""
+    out = []
+    # Two seats in one season is allowed - a stand-in, a move in
+    # mid-season - but it is said, because it used to be silent and
+    # the results grid then showed one result on both rows.
+    other = [r for r in db.execute("""
+        SELECT te.team_name, c.first_round, c.last_round FROM contract c
+        JOIN team_entry te ON te.id = c.team_entry_id
+        WHERE c.driver_id = ? AND c.team_entry_id != ?
+          AND te.season_id = (SELECT season_id FROM team_entry WHERE id = ?)
+    """, (driver_id, team_entry_id, team_entry_id)) if rounds_overlap(
+        first, last, r["first_round"], r["last_round"])]
+    if other:
+        out.append(("This driver already has a seat this season, with %s. Both stand; "
+                    "each round's result goes on the row of the team it was driven for."
+                    % " and ".join(r["team_name"] for r in other), "warn"))
+    if race_number is not None:
+        clash = {r["driver_id"] for r in db.execute("""
+            SELECT c.driver_id, c.first_round, c.last_round
+            FROM contract c
+            JOIN team_entry te ON c.team_entry_id = te.id
+            JOIN driver d ON c.driver_id = d.id
+            WHERE te.season_id = (SELECT season_id FROM team_entry WHERE id = ?)
+              AND COALESCE(c.race_number, d.preferred_number) = ?
+        """, (team_entry_id, race_number)) if r["driver_id"] == driver_id
+            or rounds_overlap(first, last, r["first_round"], r["last_round"])}
+        if len(clash) > 1:
+            out.append((f"[WARNING] Number #{race_number} is claimed by multiple drivers "
+                        f"in this season — resolve the clash.", "warn"))
+    return out
+
+
 @app.route("/contracts/add", methods=["POST"])
+@app.route("/race-control/contracts/add", methods=["POST"])
 def add_contract():
     driver_id = request.form.get("driver_id", type=int)
     team_entry_id = request.form.get("team_entry_id", type=int)
@@ -6835,52 +7356,1008 @@ def add_contract():
     if not is_reserve and priority_order not in (1, 2):
         flash("Seat priority (1 or 2) is required for non-reserve roles.", "warn")
         return redirect(done)
-
-    db = get_flask_db()
-    if race_number is None:
-        drv = db.execute(
-            "SELECT preferred_number FROM driver WHERE id = ?", (driver_id,)
-        ).fetchone()
-        race_number = drv["preferred_number"] if drv else None
-    try:
-        db.execute(
-            "INSERT INTO contract (driver_id, team_entry_id, role, priority_order, "
-            "salary, duration_years, race_number) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (driver_id, team_entry_id, role, priority_order, salary, duration, race_number),
-        )
-        db.commit()
-        flash("Contract signed.", "ok")
-        # Two seats in one season is allowed - a stand-in, a move in
-        # mid-season - but it is said, because it used to be silent and
-        # the results grid then showed one result on both rows.
-        other = db.execute("""
-            SELECT te.team_name FROM contract c
-            JOIN team_entry te ON te.id = c.team_entry_id
-            WHERE c.driver_id = ? AND c.team_entry_id != ?
-              AND te.season_id = (SELECT season_id FROM team_entry WHERE id = ?)
-        """, (driver_id, team_entry_id, team_entry_id)).fetchall()
-        if other:
-            flash("This driver already has a seat this season, with %s. Both stand; "
-                  "each round's result goes on the row of the team it was driven for."
-                  % " and ".join(r["team_name"] for r in other), "warn")
-        if race_number is not None:
-            clash = db.execute("""
-                SELECT COUNT(DISTINCT c.driver_id) AS n
-                FROM contract c
-                JOIN team_entry te ON c.team_entry_id = te.id
-                JOIN driver d ON c.driver_id = d.id
-                WHERE te.season_id = (SELECT season_id FROM team_entry WHERE id = ?)
-                  AND COALESCE(c.race_number, d.preferred_number) = ?
-            """, (team_entry_id, race_number)).fetchone()
-            if clash and clash["n"] > 1:
-                flash(f"[WARNING] Number #{race_number} is claimed by multiple drivers "
-                      f"in this season — resolve the clash.", "warn")
-    except sqlite3.IntegrityError:
-        flash(f"Priority #{priority_order} is already assigned for this season entry.", "warn")
+    for text, kind in sign_contract(get_flask_db(), driver_id, team_entry_id, role,
+                                    priority_order, race_number, salary, duration):
+        flash(text, kind)
     return redirect(done)
 
 
+# ---------------------------------------------------------------------------
+#  The Driver market (3.0 stage 6, PLAN.md 4.11)
+# ---------------------------------------------------------------------------
+# A seat is named "<season entry>:<1|2|r>": the first car, the second car,
+# or a reserve's place, which has no seat. Its contract is called by it.
+SEAT_ROLES = {1: "Lead", 2: "Second", None: "Reserve"}
+
+
+def _read_slot(value):
+    """A place a driver can be signed to: '12:1' -> (12, 1, None, None),
+    '12:r' -> (12, None, None, None), and with the rounds of an open part of
+    a seat, '12:1:7:' -> (12, 1, 7, None), '12:2:3:5' -> (12, 2, 3, 5).
+    Anything else None."""
+    parts = (value or "").split(":")
+    if len(parts) not in (2, 4) or not parts[0].isdigit() or parts[1] not in ("1", "2", "r"):
+        return None
+    bounds = [None, None]
+    for i, raw in enumerate(parts[2:]):
+        if raw and not raw.isdigit():
+            return None
+        bounds[i] = int(raw) if raw else None
+    return int(parts[0]), (None if parts[1] == "r" else int(parts[1])), bounds[0], bounds[1]
+
+
+def _read_seat(value):
+    """'12:1' -> (12, 1), '12:r' -> (12, None); anything else None."""
+    slot = _read_slot(value)
+    return slot[:2] if slot else None
+
+
+def _seat_words(team_name, seat, numbered=False, sub=False):
+    """"Alpha as lead driver", "Alpha in seat #1", "Alpha as a substitution
+    in the lead seat": a seat said as the team names it (Sam, on stage 7)."""
+    if seat not in (1, 2):
+        return "%s as a reserve" % team_name
+    if sub:
+        return "%s as a substitution in %s" % (
+            team_name, ("seat #%d" % seat) if numbered else ("the %s seat" % SEAT_ROLES[seat].lower()))
+    if numbered:
+        return "%s in seat #%d" % (team_name, seat)
+    return "%s as %s driver" % (team_name, SEAT_ROLES[seat].lower())
+
+
+def _numbered(db, te_id):
+    row = db.execute("SELECT numbered_seats FROM team_entry WHERE id = ?", (te_id,)).fetchone()
+    return bool(row and row[0])
+
+
+def _stand_ins(db, te_id, seat):
+    """Who stands in for whom in one seat: a contract with the same other
+    driver in the seat before it and after it (Kimi until round 2, Liam
+    rounds 3 to 4, Kimi from round 5). {contract id: (its driver, the
+    regular driver, its rounds, its role)}. A reserve has no seat to stand
+    in."""
+    if seat not in (1, 2):
+        return {}
+    rows = db.execute("""SELECT c.id, c.driver_id, c.first_round, c.last_round, c.role, d.full_name
+                         FROM contract c JOIN driver d ON d.id = c.driver_id
+                         WHERE c.team_entry_id = ? AND c.priority_order = ?""", (te_id, seat)).fetchall()
+    out = {}
+    for c in rows:
+        if c["first_round"] is None or c["last_round"] is None:
+            continue
+        before = [o for o in rows if o["last_round"] is not None and o["last_round"] < c["first_round"]]
+        after = [o for o in rows if o["first_round"] is not None and o["first_round"] > c["last_round"]]
+        if not before or not after:
+            continue
+        b = max(before, key=lambda o: o["last_round"])
+        a = min(after, key=lambda o: o["first_round"])
+        if b["driver_id"] == a["driver_id"] != c["driver_id"]:
+            out[c["id"]] = (c["full_name"], b["full_name"],
+                            rounds_words(c["first_round"], c["last_round"]), c["role"])
+    return out
+
+
+def _stood_in(db, seats):
+    """The contracts that stand in, in these seats [(team entry, seat)],
+    before a change: only one that comes to stand in BY the change is
+    marked, so a mark taken off stays off."""
+    return {cid for te_id, seat in set(seats) for cid in _stand_ins(db, te_id, seat)}
+
+
+def _new_stand_ins(db, seats, before, skip=()):
+    """The contracts a change has just made stand in for the seat's regular
+    driver and that still have their seat's own name: [(id, driver,
+    regular driver, rounds)]."""
+    out = []
+    for te_id, seat in sorted(set(seats), key=str):
+        for cid, (name, regular, rounds, role) in sorted(_stand_ins(db, te_id, seat).items()):
+            if cid not in before and cid not in skip and (role or "") in ("", SEAT_ROLES[seat]):
+                out.append((cid, name, regular, rounds))
+    return out
+
+
+def _mark_stand_ins(db, seats, before, skip=()):
+    """Mark a substitution (Sam, on stage 7): each contract that a change
+    has just made stand in for the seat's regular driver, if it still has
+    its seat's own name, is marked Substitution, and said, with the way to
+    take the mark off. Returns the contracts marked."""
+    marked = []
+    for cid, name, regular, rounds in _new_stand_ins(db, seats, before, skip):
+        db.execute("UPDATE contract SET role = ? WHERE id = ?", (SUBSTITUTION, cid))
+        marked.append(cid)
+        flash("%s stands in for %s, %s, so the app marked the seat Substitution. If it is not "
+              "one, press \"Not a substitution\" on the seat in the Driver market." % (name, regular, rounds),
+              "info")
+    if marked:
+        db.commit()
+    return marked
+
+
+def _with_marked(url, marked):
+    """A return address that shows the market card's notice for the
+    contracts just marked."""
+    return with_query(url, marked=",".join(map(str, marked))) if marked else url
+
+
+def _market_back(te_id=None):
+    """Where a change made in the market returns: the page it came from,
+    on the team's card."""
+    back = local_path(request.form.get("back"))
+    if not back:
+        te = fw_data.entries().get(te_id) if te_id else None
+        hit = fw_data.season_index().get(te["season_id"]) if te else None
+        back = url_for("fw.market", slug=hit[0]["slug"], n=hit[1]["n"]) if hit else url_for("fw.market")
+    return back + ("#te-%d" % te_id if te_id and "#" not in back else "")
+
+
+def _role_for(seat, role):
+    """A contract's role in a new seat: the seat's own name, except that a
+    role of the user's own (not one of CONTRACT_ROLES) is kept while it has
+    a seat. A reserve has no seat, and is called one."""
+    if seat is not None and role and (role not in CONTRACT_ROLES or role == SUBSTITUTION):
+        return role
+    return SEAT_ROLES[seat]
+
+
+def _raced_for(db, driver_id, te_id):
+    """How many rounds a driver has a result in for one season entry. The
+    results screen lists a team's drivers by their contracts, so a contract
+    under raced rounds stays where it is: deleted or moved to another team,
+    those rounds would drop off the screen while still counting."""
+    return db.execute("SELECT COUNT(*) FROM race_result WHERE driver_id = ? AND team_entry_id = ?",
+                      (driver_id, te_id)).fetchone()[0]
+
+
+def _stays_words(name, raced, team):
+    return ("%s raced %s for %s this season, so the contract stays: the results screen lists a "
+            "team's drivers by their contracts, and those rounds would drop off it. Release "
+            "%s after a round instead: the rounds raced stay with the team."
+            % (name, "1 round" if raced == 1 else "%d rounds" % raced, team, name))
+
+
+@app.route("/race-control/market/sign", methods=["POST"])
+def market_sign():
+    """Sign a driver into a seat, from a card's open seat or from a free
+    agent's row. A seat open only for some rounds carries them in its
+    value; a whole-season seat may be signed from a round (3.0 stage 7)."""
+    db = get_flask_db()
+    driver_id = request.form.get("driver_id", type=int)
+    slot = _read_slot(request.form.get("seat"))
+    if not driver_id or slot is None:
+        flash("Choose a driver and a seat to sign.", "warn")
+        return redirect(_market_back())
+    te_id, prio, first, last = slot
+    chosen = request.form.get("first_round", type=int)
+    if chosen is not None:
+        first = chosen
+    te = db.execute("SELECT id, team_name FROM team_entry WHERE id = ?", (te_id,)).fetchone()
+    drv = db.execute("SELECT id, full_name FROM driver WHERE id = ?", (driver_id,)).fetchone()
+    if te is None or drv is None:
+        flash("That driver or that team is no longer in the record.", "alert")
+        return redirect(_market_back())
+    if first is not None and last is not None and first > last:
+        flash("That seat is open %s: sign from one of those rounds." % rounds_words(slot[2], last), "warn")
+        return redirect(_market_back(te_id))
+    if _team_clash(db, driver_id, te_id, first, last):
+        flash("%s is already signed to %s." % (drv["full_name"], te["team_name"]), "warn")
+        return redirect(_market_back(te_id))
+    held = _seat_clash(db, te_id, prio, first, last)
+    if held:
+        flash("That seat is taken: %s holds it %s. Move or release its driver first, sign "
+              "from a later round, or sign a reserve." % (
+                  held[0]["full_name"], rounds_words(held[0]["first_round"], held[0]["last_round"])), "warn")
+        return redirect(_market_back(te_id))
+    # A driver standing in for the regular one (Sam, on stage 7): the
+    # seat reads Substitution. Only a seat has a regular driver to stand in for.
+    role = SUBSTITUTION if request.form.get("substitute") and prio is not None else SEAT_ROLES[prio]
+    words = _seat_words(te["team_name"], prio, _numbered(db, te_id), role == SUBSTITUTION)
+    if first is not None or last is not None:
+        words += ", " + rounds_words(first, last)
+    before = _stood_in(db, [(te_id, prio)])
+    said = sign_contract(db, driver_id, te_id, role, prio,
+                         done="Signed %s to %s." % (drv["full_name"], words), first=first, last=last)
+    for text, kind in said:
+        flash(text, kind)
+    marked = _mark_stand_ins(db, [(te_id, prio)], before) if said and said[0][1] == "ok" else []
+    return redirect(_with_marked(_market_back(te_id), marked))
+
+
+@app.route("/race-control/market/move", methods=["POST"])
+def market_move():
+    """Move a signed driver to another seat of the same season. A seat that
+    is taken is swapped: its driver takes the seat the mover left. The
+    number and the terms go with each driver."""
+    db = get_flask_db()
+    c = db.execute("""SELECT c.*, d.full_name, te.team_name, te.season_id FROM contract c
+                      JOIN driver d ON d.id = c.driver_id JOIN team_entry te ON te.id = c.team_entry_id
+                      WHERE c.id = ?""", (request.form.get("contract_id", type=int),)).fetchone()
+    seat = _read_seat(request.form.get("seat"))
+    if c is None:
+        flash("That contract is no longer in the record.", "alert")
+        return redirect(_market_back())
+    if seat is None:
+        flash("Choose the seat to move %s to." % c["full_name"], "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    te_id, prio = seat
+    te = db.execute("SELECT id, team_name, season_id FROM team_entry WHERE id = ?", (te_id,)).fetchone()
+    if te is None or te["season_id"] != c["season_id"]:
+        flash("A driver moves within one season: that seat is in another.", "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    if (te_id, prio) == (c["team_entry_id"], c["priority_order"]):
+        flash("%s is already in that seat." % c["full_name"], "info")
+        return redirect(_market_back(te_id))
+    if te_id != c["team_entry_id"] and _team_clash(db, c["driver_id"], te_id, c["first_round"],
+                                                   c["last_round"], skip=(c["id"],)):
+        flash("%s already has a contract with %s." % (c["full_name"], te["team_name"]), "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    if te_id != c["team_entry_id"]:
+        raced = _raced_for(db, c["driver_id"], c["team_entry_id"])
+        if raced:
+            flash(_stays_words(c["full_name"], raced, c["team_name"])
+                  + " Then sign %s to %s from the next round." % (c["full_name"], te["team_name"]), "warn")
+            return redirect(_market_back(c["team_entry_id"]))
+    other = None
+    held = _seat_clash(db, te_id, prio, c["first_round"], c["last_round"], skip=(c["id"],))
+    if len(held) > 1 or (held and (held[0]["first_round"], held[0]["last_round"])
+                         != (c["first_round"], c["last_round"])):
+        # A swap trades two contracts of the same rounds. A seat held by
+        # someone else for other rounds is not swapped into.
+        flash("That seat is held %s, which %s's contract does not match round for round: "
+              "release or move its driver first." % (
+                  " and ".join("by %s %s" % (h["full_name"], rounds_words(h["first_round"], h["last_round"]))
+                               for h in held), c["full_name"]), "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    if held:
+        other = held[0]
+    if other is not None and te_id != c["team_entry_id"]:
+        raced = _raced_for(db, other["driver_id"], te_id)
+        if raced:
+            flash(_stays_words(other["full_name"], raced, te["team_name"])
+                  + " Choose a seat that is free, or a reserve.", "warn")
+            return redirect(_market_back(c["team_entry_id"]))
+    if other is not None and c["team_entry_id"] != te_id and _team_clash(
+            db, other["driver_id"], c["team_entry_id"], other["first_round"], other["last_round"],
+            skip=(other["id"],)):
+        flash("%s cannot take the seat %s leaves: %s already has a contract with %s."
+              % (other["full_name"], c["full_name"], other["full_name"], c["team_name"]), "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    seats = [(te_id, prio), (c["team_entry_id"], c["priority_order"])]
+    before = _stood_in(db, seats)
+    try:
+        ids = [c["id"]] + ([other["id"]] if other is not None else [])
+        db.execute("UPDATE contract SET priority_order = NULL WHERE id IN (%s)"
+                   % ",".join("?" * len(ids)), ids)
+        if other is not None:
+            db.execute("UPDATE contract SET team_entry_id = ?, priority_order = ?, role = ? WHERE id = ?",
+                       (c["team_entry_id"], c["priority_order"],
+                        _role_for(c["priority_order"], other["role"]), other["id"]))
+        db.execute("UPDATE contract SET team_entry_id = ?, priority_order = ?, role = ? WHERE id = ?",
+                   (te_id, prio, _role_for(prio, c["role"]), c["id"]))
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        flash("Nothing was moved: the seats did not fit together.", "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    said = "Moved %s to %s." % (c["full_name"], _seat_words(
+        te["team_name"], prio, _numbered(db, te_id), _role_for(prio, c["role"]) == SUBSTITUTION))
+    if other is not None:
+        said += " %s takes the seat left: %s." % (other["full_name"], _seat_words(
+            c["team_name"], c["priority_order"], _numbered(db, c["team_entry_id"]),
+            _role_for(c["priority_order"], other["role"]) == SUBSTITUTION))
+    flash(said, "ok")
+    for text, kind in _contract_warnings(db, c["driver_id"], te_id, None, c["first_round"], c["last_round"]):
+        flash(text, kind)
+    return redirect(_with_marked(_market_back(te_id), _mark_stand_ins(db, seats, before)))
+
+
+@app.route("/race-control/market/seats/<int:te_id>", methods=["POST"])
+def market_seat_names(te_id):
+    """How one season entry names its two seats (Sam, on stage 7): Lead and
+    Second, or #1 and #2 for a team whose drivers are equal."""
+    db = get_flask_db()
+    te = db.execute("SELECT id, team_name FROM team_entry WHERE id = ?", (te_id,)).fetchone()
+    if te is None:
+        flash("That season entry is no longer in the record.", "alert")
+        return redirect(_market_back())
+    numbered = 1 if request.form.get("numbered") else None
+    db.execute("UPDATE team_entry SET numbered_seats = ? WHERE id = ?", (numbered, te_id))
+    db.commit()
+    flash("%s's seats are now %s." % (te["team_name"], "#1 and #2" if numbered else "Lead and Second"), "ok")
+    return redirect(_market_back(te_id))
+
+
+@app.route("/race-control/market/<int:cid>/release", methods=["POST"])
+def market_release(cid):
+    """Release a driver. With `after` (a round), the contract ends after
+    that round and keeps every round raced under it (3.0 stage 7, PLAN.md
+    4.13: contracts change in mid-season). Without, the contract goes,
+    which a driver who has raced for the team this season cannot have
+    (_raced_for): those rounds would drop off the results screen."""
+    db = get_flask_db()
+    c = db.execute("""SELECT c.*, d.full_name, te.team_name FROM contract c
+                      JOIN driver d ON d.id = c.driver_id JOIN team_entry te ON te.id = c.team_entry_id
+                      WHERE c.id = ?""", (cid,)).fetchone()
+    if c is None:
+        flash("That contract is no longer in the record.", "alert")
+        return redirect(_market_back())
+    after = request.form.get("after", type=int)
+    if after is not None:
+        raced = _raced_rounds(db, c["driver_id"], c["team_entry_id"])
+        if raced and after < raced[-1]:
+            flash("%s raced round %d for %s, so the contract runs at least until then."
+                  % (c["full_name"], raced[-1], c["team_name"]), "warn")
+        elif c["first_round"] is not None and after < c["first_round"]:
+            flash("%s's contract starts in round %d: release after that round or later, or "
+                  "release the contract whole." % (c["full_name"], c["first_round"]), "warn")
+        elif c["last_round"] is not None and after >= c["last_round"]:
+            flash("%s's contract already ends after round %d." % (c["full_name"], c["last_round"]), "info")
+        else:
+            db.execute("UPDATE contract SET last_round = ? WHERE id = ?", (after, cid))
+            db.commit()
+            flash("Released %s from %s after round %d: the contract now covers %s, and the seat "
+                  "is open from round %d." % (c["full_name"], c["team_name"], after,
+                                              rounds_words(c["first_round"], after), after + 1), "ok")
+        return redirect(_market_back(c["team_entry_id"]))
+    raced = _raced_for(db, c["driver_id"], c["team_entry_id"])
+    if raced:
+        flash(_stays_words(c["full_name"], raced, c["team_name"]), "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    db.execute("DELETE FROM contract WHERE id = ?", (cid,))
+    db.commit()
+    flash("Released %s from %s." % (c["full_name"], c["team_name"]), "ok")
+    return redirect(_market_back(c["team_entry_id"]))
+
+
+@app.route("/race-control/market/<int:cid>/substitution", methods=["POST"])
+def market_substitution(cid):
+    """Mark a seat's driver a substitution, or take the mark off (Sam, on
+    stage 7): the app marks a driver standing in between two contracts of
+    the regular one, and says so; this is how it is told it is not one.
+    Only a seat has a regular driver to stand in for."""
+    db = get_flask_db()
+    c = db.execute("""SELECT c.*, d.full_name, te.team_name FROM contract c
+                      JOIN driver d ON d.id = c.driver_id JOIN team_entry te ON te.id = c.team_entry_id
+                      WHERE c.id = ?""", (cid,)).fetchone()
+    if c is None:
+        flash("That contract is no longer in the record.", "alert")
+        return redirect(_market_back())
+    if c["priority_order"] not in (1, 2):
+        flash("A reserve has no seat to stand in for.", "warn")
+        return redirect(_market_back(c["team_entry_id"]))
+    role = SUBSTITUTION if request.form.get("on") else SEAT_ROLES[c["priority_order"]]
+    db.execute("UPDATE contract SET role = ? WHERE id = ?", (role, cid))
+    db.commit()
+    shown = fw_data.role_shown(role, c["priority_order"], _numbered(db, c["team_entry_id"]))
+    flash("%s's seat at %s reads %s." % (c["full_name"], c["team_name"], shown), "ok")
+    return redirect(_market_back(c["team_entry_id"]))
+
+
+@app.route("/race-control/market/table", methods=["POST"])
+def bulk_contracts():
+    """The market's plain table, saved: every seat of one season a row.
+    Only a row somebody changed does anything. A seat set to Empty is
+    released, another driver chosen replaces the one there (a new contract
+    in the same seat), a driver chosen for an empty seat is signed, and a
+    changed number or term is written. Every change is listed."""
+    db = get_flask_db()
+    sid = request.form.get("season_id", type=int)
+    hit = fw_data.season_index().get(sid)
+    if hit is None:
+        flash("That season is no longer in the record.", "alert")
+        return redirect(url_for("fw.market"))
+    back = url_for("fw.market", slug=hit[0]["slug"], n=hit[1]["n"], view="table")
+    names = {r["id"]: r["full_name"] for r in db.execute("SELECT id, full_name FROM driver")}
+    teams = {r["id"]: r["team_name"] for r in db.execute(
+        "SELECT id, team_name FROM team_entry WHERE season_id = ?", (sid,))}
+    stored = db.execute("""SELECT c.* FROM contract c JOIN team_entry te ON te.id = c.team_entry_id
+                           WHERE te.season_id = ?""", (sid,)).fetchall()
+    form = request.form
+
+    def number(key):
+        raw = (form.get(key) or "").strip()
+        return int(raw) if raw.lstrip("-").isdigit() else None
+
+    said, signs, money = [], [], money_on()
+    for c in stored:
+        raw = form.get("c%d_driver" % c["id"])
+        if raw is None or raw == str(c["driver_id"]):
+            continue
+        raced = _raced_for(db, c["driver_id"], c["team_entry_id"])
+        if raced:
+            flash("Nothing was saved. " + _stays_words(names.get(c["driver_id"], "?"), raced,
+                  teams.get(c["team_entry_id"], "?")), "warn")
+            return redirect(back)
+    try:
+        for c in stored:
+            k = "c%d" % c["id"]
+            if k + "_driver" not in form:
+                continue
+            raw = form.get(k + "_driver", "")
+            did = int(raw) if raw.isdigit() and int(raw) in names else None
+            team = teams.get(c["team_entry_id"], "?")
+            if did is None:
+                db.execute("DELETE FROM contract WHERE id = ?", (c["id"],))
+                said.append("released %s from %s" % (names.get(c["driver_id"], "?"), team))
+                continue
+            no = number(k + "_no")
+            if did != c["driver_id"]:
+                db.execute("DELETE FROM contract WHERE id = ?", (c["id"],))
+                # The new driver takes the seat for the rounds it was held.
+                signs.append((did, c["team_entry_id"], c["priority_order"], c["role"],
+                              no if no != c["race_number"] else None,
+                              "replaced %s with %s at %s" % (names.get(c["driver_id"], "?"), names[did], team),
+                              c["first_round"], c["last_round"]))
+                continue
+            sets = {}
+            if no != c["race_number"]:
+                sets["race_number"] = no
+            years = number(k + "_years")
+            if years is not None and years >= 1 and years != c["duration_years"]:
+                sets["duration_years"] = years
+            if money and k + "_salary" in form:
+                sal = form.get(k + "_salary", type=float)
+                if sal is not None and sal != c["salary"]:
+                    sets["salary"] = sal
+            if sets:
+                db.execute("UPDATE contract SET %s WHERE id = ?" % ", ".join("%s = ?" % x for x in sets),
+                           list(sets.values()) + [c["id"]])
+                said.append("changed the terms of %s at %s" % (names.get(c["driver_id"], "?"), team))
+        for te_id in teams:
+            for key, prio in (("1", 1), ("2", 2), ("r", None)):
+                k = "s%d_%s" % (te_id, key)
+                raw = form.get(k + "_driver", "")
+                if not raw.isdigit() or int(raw) not in names:
+                    continue
+                signs.append((int(raw), te_id, prio, SEAT_ROLES[prio], number(k + "_no"),
+                              "signed %s to %s" % (names[int(raw)], _seat_words(teams[te_id], prio, _numbered(db, te_id))),
+                              None, None))
+        warnings = []
+        for did, te_id, prio, role, no, words, first, last in signs:
+            if _seat_clash(db, te_id, prio, first, last) or _team_clash(db, did, te_id, first, last):
+                raise sqlite3.IntegrityError("seat taken")
+            if no is None:
+                row = db.execute("SELECT preferred_number FROM driver WHERE id = ?", (did,)).fetchone()
+                no = row["preferred_number"] if row else None
+            db.execute("INSERT INTO contract (driver_id, team_entry_id, role, priority_order, salary, "
+                       "duration_years, race_number, first_round, last_round) "
+                       "VALUES (?, ?, ?, ?, 0, 1, ?, ?, ?)",
+                       (did, te_id, _role_for(prio, role), prio, no, first, last))
+            said.append(words)
+            warnings.append((did, te_id, no, first, last))
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        flash("Nothing was saved: two drivers were put in one seat.", "warn")
+        return redirect(back)
+    if not said:
+        flash("Nothing changed: no seat was edited.", "info")
+        return redirect(back)
+    flash("Saved %d change%s: %s." % (len(said), "" if len(said) == 1 else "s", "; ".join(said)), "ok")
+    seen = set()
+    for did, te_id, no, first, last in warnings:
+        for text, kind in _contract_warnings(db, did, te_id, no, first, last):
+            if text not in seen:
+                seen.add(text)
+                flash(text, kind)
+    return redirect(back)
+
+
+# ---------------------------------------------------------------------------
+#  Replacing a driver entered by mistake (3.0 stage 7, PLAN.md 4.13)
+# ---------------------------------------------------------------------------
+# Plan, preview, apply, record, undo, as ending a season is: the preview runs
+# the real routine inside a savepoint and takes it back, and the record holds
+# every stored value it changed, so the undo puts back exactly that. Totals,
+# titles and licence points are not in the record: they are recounted from
+# the results.
+
+def _result_points(sid, r):
+    """The championship points one result is worth, as compute_standings
+    counts them."""
+    scheme = points_scheme(sid)
+    fl_on, _pen = season_scoring(sid)
+    pts = points_for_position(r["finish_position"], scheme) if r["status"] == "classified" else 0
+    if fl_on and not fl_points_on_record(sid) and r["status"] == "classified" and r["fastest_lap"]:
+        pts += 1
+    return pts
+
+
+def _number_holders(db, sid, number, span, skip=()):
+    """Who else carries `number` on the grid of season `sid` in the rounds
+    of `span` (first, last; None at an open end): their names."""
+    return sorted({r["full_name"] for r in db.execute("""
+        SELECT d.id, d.full_name, c.first_round, c.last_round FROM contract c
+        JOIN team_entry te ON te.id = c.team_entry_id JOIN driver d ON d.id = c.driver_id
+        WHERE te.season_id = ? AND COALESCE(c.race_number, d.preferred_number) = ?""", (sid, number))
+        if r["id"] not in skip and rounds_overlap(span[0], span[1], r["first_round"], r["last_round"])})
+
+
+def possessive(name, mark="'"):
+    """A name's possessive: Thayakaran's, and Higgins' for a name ending in
+    s (Sam, on stage 7: the common rule, not every rule of English)."""
+    return name + mark if name[-1:].lower() == "s" else name + mark + "s"
+
+
+app.add_template_filter(possessive, "possessive")
+
+_POSSESSIVE = re.compile(r"(['\u2019])(s(?![A-Za-z]))?")
+
+
+def swap_name(parts, wrong, right_name):
+    """A post's parts (fw_data._segments) with driver `wrong` named
+    `right_name` instead: [{"t": text, "in": True for the new name}]. A
+    possessive follows the new name: "Jodie Higgins' win" becomes "Yuwan
+    Thayakaran's win", and back. An apostrophe after a name ending in s
+    counts as one only when no quote mark opens just before the name."""
+    out, i = [], 0
+    while i < len(parts):
+        p = parts[i]
+        if p.get("k") != "driver" or p.get("id") != wrong:
+            out.append({"t": p["t"]})
+            i += 1
+            continue
+        nxt = parts[i + 1]["t"] if i + 1 < len(parts) and "k" not in parts[i + 1] else None
+        before = out[-1]["t"][-1:] if out else ""
+        m = _POSSESSIVE.match(nxt or "")
+        if m and (m.group(2) or (p["t"][-1:].lower() == "s" and before not in ("'", "\u2018") )):
+            out.append({"t": possessive(right_name, m.group(1)), "in": True})
+            out.append({"t": nxt[m.end():]})
+            i += 2
+            continue
+        out.append({"t": right_name, "in": True})
+        i += 1
+    return out
+
+
+def replacement_plan(db, te_id, wrong, right, first=None, last=None, whole=True, fallback=None):
+    """What replacing driver `wrong` by `right` on season entry `te_id`
+    would change: for the whole season, or for rounds `first` to `last`.
+    Every row is listed with what happens to it; `blockers` says why it
+    cannot be done. Nothing is written."""
+    te = db.execute("""SELECT te.*, s.id AS sid, s.season_number, s.year_id, s.end_year_id
+                       FROM team_entry te JOIN season s ON s.id = te.season_id WHERE te.id = ?""",
+                    (te_id,)).fetchone()
+    if te is None:
+        return None
+    sid = te["sid"]
+    names = {r["id"]: r["full_name"] for r in db.execute(
+        "SELECT id, full_name FROM driver WHERE id IN (?, ?)", (wrong, right))}
+    rounds = season_round_numbers(db, sid)
+    plan = {"te": te, "sid": sid, "wrong": wrong, "right": right, "whole": whole,
+            "first": None if whole else first, "last": None if whole else last,
+            "wrong_name": names.get(wrong, "?"), "right_name": names.get(right, "?"),
+            "results": [], "contracts": [], "laps": [], "figures": [], "posts": [],
+            "blockers": [], "notes": []}
+    if wrong not in names or right not in names:
+        plan["blockers"].append("Choose both drivers: the one entered by mistake and the right one.")
+        return plan
+    if wrong == right:
+        plan["blockers"].append("The right driver is the one already entered: there is nothing to replace.")
+        return plan
+    if not whole:
+        if not rounds:
+            plan["blockers"].append("The season has no calendar, so there is no round to choose: replace for the whole season.")
+            return plan
+        first = first if first is not None else rounds[0]
+        last = last if last is not None else rounds[-1]
+        if first > last:
+            plan["blockers"].append("The first round chosen comes after the last.")
+            return plan
+        plan["first"], plan["last"] = first, last
+    inside = (lambda n: True) if whole else (lambda n: first <= n <= last)
+    W, R = plan["wrong_name"], plan["right_name"]
+
+    # The results, with their points, penalties and fastest laps.
+    kinds = {k["id"]: k["name"] for k in db.execute("SELECT id, name FROM penalty_kind")}
+    for r in db.execute("""
+            SELECT rr.*, race.round_number AS rnd, race.circuit_id, c.name AS circuit
+            FROM race_result rr JOIN race ON race.id = rr.race_id
+            LEFT JOIN circuit c ON c.id = race.circuit_id
+            WHERE rr.driver_id = ? AND rr.team_entry_id = ? ORDER BY race.round_number""",
+            (wrong, te_id)):
+        if inside(r["rnd"]):
+            plan["results"].append(dict(r, points=_result_points(sid, r),
+                                        kind=kinds.get(r["penalty_kind_id"])))
+    moved = {r["rnd"] for r in plan["results"]}
+    for r in db.execute("""
+            SELECT race.round_number AS rnd, te.team_name FROM race_result rr
+            JOIN race ON race.id = rr.race_id JOIN team_entry te ON te.id = rr.team_entry_id
+            WHERE rr.driver_id = ? AND race.season_id = ? ORDER BY race.round_number""", (right, sid)):
+        if r["rnd"] in moved:
+            plan["blockers"].append("%s already has a result in round %d, for %s: one driver has one "
+                                    "result a round." % (R, r["rnd"], r["team_name"]))
+
+    # The contract: moved for the whole season, split for chosen rounds. The
+    # right driver carries their own number, as a contract signed for them
+    # would; with none of their own, the seat's number stays. When another
+    # driver on the grid carries it in those rounds, their fallback number;
+    # with no fallback that is free, the user gives one, kept as their
+    # fallback (Sam, 2026-12-06, on stage 7).
+    span = (None, None) if whole else (first, last)
+    drv = db.execute("SELECT preferred_number, fallback_number FROM driver WHERE id = ?", (right,)).fetchone()
+    own, fb = drv["preferred_number"], drv["fallback_number"]
+    plan.update(number=own, number_kind="own", ask_number=None, new_fallback=None)
+    held = _number_holders(db, sid, own, span, skip=(wrong, right)) if own is not None else []
+    if held:
+        fb_held = _number_holders(db, sid, fb, span, skip=(wrong, right)) if fb is not None else []
+        why = "%s own number, %d, is carried by %s in those rounds" % (possessive(R), own, " and ".join(held))
+        if fallback is not None:
+            taken = _number_holders(db, sid, fallback, span, skip=(wrong, right))
+            if taken:
+                plan["blockers"].append("Number %d is carried by %s in those rounds too: give another."
+                                        % (fallback, " and ".join(taken)))
+            plan.update(number=fallback, number_kind="given", new_fallback=fallback)
+            plan["notes"].append("%s, so %s carries %d, kept as %s fallback number." % (why, R, fallback, possessive(R)))
+        elif fb is not None and not fb_held:
+            plan.update(number=fb, number_kind="fallback")
+            plan["notes"].append("%s, so %s carries their fallback number, %d." % (why, R, fb))
+        else:
+            plan["number"] = None
+            plan["ask_number"] = {"why": why + (", and the fallback, %d, by %s" % (fb, " and ".join(fb_held))
+                                                if fb is not None else "")}
+
+    def numbered(c):
+        if plan["ask_number"]:
+            return ", with the number you give below"
+        n = plan["number"]
+        if n is None or n == c["race_number"]:
+            return ""
+        if plan["number_kind"] == "given":
+            return ", with number %s" % n
+        return ", with %s %s number, %s" % (possessive(R), plan["number_kind"], n)
+    s0, sN = (rounds[0], rounds[-1]) if rounds else (1, _NO_END)
+    for c in db.execute("SELECT * FROM contract WHERE driver_id = ? AND team_entry_id = ? "
+                        "ORDER BY COALESCE(first_round, 0), id", (wrong, te_id)):
+        ef, el = c["first_round"] or s0, c["last_round"] if c["last_round"] is not None else sN
+        if whole or (ef >= first and el <= last):
+            plan["contracts"].append({"op": "move", "c": dict(c), "words": "%s contract (%s) becomes %s%s"
+                                      % (possessive(W), rounds_words(c["first_round"], c["last_round"]),
+                                         possessive(R), numbered(c))})
+            continue
+        if el < first or ef > last:
+            continue
+        keep = []
+        if ef < first:
+            keep.append((c["first_round"], first - 1))
+        if el > last:
+            keep.append((last + 1, c["last_round"]))
+        rf = c["first_round"] if c["first_round"] is not None and c["first_round"] >= first else (
+            None if c["first_round"] is None and first <= s0 else first)
+        rl = c["last_round"] if c["last_round"] is not None and c["last_round"] <= last else (
+            None if c["last_round"] is None and last >= sN else last)
+        plan["contracts"].append({"op": "split", "c": dict(c), "keep": keep, "right": (rf, rl),
+                                  "words": "%s contract (%s) is split: %s keeps %s, %s takes %s%s" % (
+                                      possessive(W), rounds_words(c["first_round"], c["last_round"]), W,
+                                      " and ".join(rounds_words(a, b) for a, b in keep),
+                                      R, rounds_words(rf, rl), numbered(c))})
+    if _team_clash(db, right, te_id, *span):
+        plan["blockers"].append("%s is already signed to %s in those rounds." % (R, te["team_name"]))
+    if not plan["results"] and not plan["contracts"]:
+        plan["blockers"].append("%s has no result and no contract with %s %s: there is nothing to replace."
+                                % (W, te["team_name"], "this season" if whole else "in those rounds"))
+    for c in db.execute("""SELECT te.team_name, c.first_round, c.last_round FROM contract c
+                           JOIN team_entry te ON te.id = c.team_entry_id
+                           WHERE c.driver_id = ? AND te.season_id = ? AND te.id != ?""", (right, sid, te_id)):
+        if rounds_overlap(span[0], span[1], c["first_round"], c["last_round"]):
+            plan["notes"].append("%s is also signed to %s %s, so the results screen lists them for both "
+                                 "teams in those rounds." % (R, c["team_name"], rounds_words(c["first_round"], c["last_round"])))
+
+    # A circuit's lap record set in those rounds: held by the wrong driver,
+    # dated in the season's years, at a circuit where the moved rounds ran.
+    years = [r[0] for r in db.execute("SELECT year_number FROM year WHERE id IN (?, ?)",
+                                      (te["year_id"], te["end_year_id"] or te["year_id"]))]
+    lo, hi = (min(years), max(years)) if years else (None, None)
+    there = {r["circuit_id"] for r in plan["results"]}
+    for c in db.execute("""SELECT c.id, c.name, c.lap_record_time, y.year_number, c.lap_record_quarter
+                           FROM circuit c LEFT JOIN year y ON y.id = c.lap_record_year_id
+                           WHERE c.lap_record_driver_id = ?""", (wrong,)):
+        if c["id"] in there and c["year_number"] is not None and lo is not None and lo <= c["year_number"] <= hi:
+            plan["laps"].append(dict(c, year=year_label(c["year_number"])))
+        elif c["id"] in there and c["year_number"] is None:
+            plan["notes"].append("%s holds the lap record at %s, but the record is not dated in this "
+                                 "season, so it stays with %s." % (W, c["name"], W))
+
+    # The season's recorded figures (Sam's own records): the whole season only.
+    if whole:
+        for f in db.execute("""SELECT * FROM recorded_figure WHERE subject = 'driver'
+                               AND subject_id = ? AND season_id = ?""", (wrong, sid)):
+            plan["figures"].append(dict(f))
+            if db.execute("""SELECT 1 FROM recorded_figure WHERE subject = 'driver' AND subject_id = ?
+                             AND season_id = ? AND figure = ? AND source = ?""",
+                          (right, sid, f["figure"], f["source"])).fetchone():
+                plan["blockers"].append("%s already has a recorded %s for this season." % (R, f["figure"].replace("_", " ")))
+    elif db.execute("SELECT 1 FROM recorded_figure WHERE subject = 'driver' AND subject_id = ? "
+                    "AND season_id = ?", (wrong, sid)).fetchone():
+        plan["notes"].append("%s recorded figures for the season stay: they are moved only when the "
+                             "whole season is replaced." % possessive(W))
+
+    # The posts of the season that name the wrong driver, before and after.
+    for n in db.execute("""SELECT n.id, n.description, y.year_number, ch.name AS paper
+                           FROM news_log n LEFT JOIN year y ON y.id = n.year_id
+                           LEFT JOIN news_channel ch ON ch.id = n.channel_id
+                           WHERE n.season_id = ? ORDER BY n.id""", (sid,)):
+        parts, found = fw_data._segments(n["description"] or "")
+        if ("driver", wrong) not in found:
+            continue
+        swapped = swap_name(parts, wrong, R)
+        plan["posts"].append({"id": n["id"], "before": n["description"],
+                              "after": "".join(x["t"] for x in swapped), "after_parts": swapped,
+                              "parts": parts, "year": year_label(n["year_number"]) if n["year_number"] else None,
+                              "paper": n["paper"]})
+    return plan
+
+
+def _replace_core(db, plan, posts):
+    """Make the replacement `plan` describes, with the posts whose ids are
+    in `posts`. Writes, does not commit. Returns the record: every value it
+    changed as it was and as it was left, for the undo."""
+    right = plan["right"]
+    rec = {"results": [], "contracts": {"moved": [], "deleted": [], "inserted": []},
+           "laps": [], "figures": [], "posts": []}
+    for r in plan["results"]:
+        db.execute("UPDATE race_result SET driver_id = ? WHERE id = ?", (right, r["id"]))
+        rec["results"].append(r["id"])
+    cols = ("driver_id", "team_entry_id", "role", "priority_order", "salary", "duration_years",
+            "race_number", "is_seed", "first_round", "last_round")
+
+    def insert(row, **over):
+        vals = dict((k, row[k]) for k in cols)
+        vals.update(over)
+        cur = db.execute("INSERT INTO contract (%s) VALUES (%s)" % (", ".join(cols), ", ".join("?" * len(cols))),
+                         [vals[k] for k in cols])
+        rec["contracts"]["inserted"].append(cur.lastrowid)
+
+    own = plan.get("number")
+    for a in plan["contracts"]:
+        c = a["c"]
+        number = own if own is not None else c["race_number"]
+        if a["op"] == "move":
+            db.execute("UPDATE contract SET driver_id = ?, race_number = ? WHERE id = ?",
+                       (right, number, c["id"]))
+            rec["contracts"]["moved"].append([c["id"], c["race_number"]])
+            continue
+        db.execute("DELETE FROM contract WHERE id = ?", (c["id"],))
+        rec["contracts"]["deleted"].append(c)
+        for f, l in a["keep"]:
+            insert(c, first_round=f, last_round=l)
+        insert(c, driver_id=right, first_round=a["right"][0], last_round=a["right"][1],
+               race_number=number)
+    if plan.get("new_fallback") is not None:
+        was = db.execute("SELECT fallback_number FROM driver WHERE id = ?", (right,)).fetchone()[0]
+        db.execute("UPDATE driver SET fallback_number = ? WHERE id = ?", (plan["new_fallback"], right))
+        rec["fallback"] = [was, plan["new_fallback"]]
+    for c in plan["laps"]:
+        db.execute("UPDATE circuit SET lap_record_driver_id = ? WHERE id = ?", (right, c["id"]))
+        rec["laps"].append(c["id"])
+    for f in plan["figures"]:
+        db.execute("UPDATE recorded_figure SET subject_id = ? WHERE id = ?", (right, f["id"]))
+        rec["figures"].append(f["id"])
+    for p in plan["posts"]:
+        if p["id"] in posts:
+            db.execute("UPDATE news_log SET description = ? WHERE id = ?", (p["after"], p["id"]))
+            rec["posts"].append([p["id"], p["before"], p["after"]])
+    recompute_totals()
+    return rec
+
+
+def _replacement_effect(db, plan):
+    """What the replacement does to the season's table, its titles and the
+    two drivers' licences: the routine run inside a savepoint, read, and
+    taken back (as season_end_preview)."""
+    sid, who = plan["sid"], (plan["wrong"], plan["right"])
+
+    def state():
+        invalidate_standings()
+        g.pop("season_titles", None)
+        table = {d["id"]: d for d in compute_standings(sid)[0]}
+        lic = {r["id"]: r["total_slp"] for r in db.execute(
+            "SELECT id, total_slp FROM driver WHERE id IN (?, ?)", who)}
+        won = season_titles().get(sid) or {}
+        return {"table": {d: (table[d]["points"], table[d]["rank"]) if d in table else (None, None) for d in who},
+                "licence": lic, "wdc": won.get("wdc")}
+
+    before = state()
+    seats = _replace_seats(plan)
+    stood = _stood_in(db, seats)
+    db.execute("SAVEPOINT replace_preview")
+    try:
+        _replace_core(db, plan, {p["id"] for p in plan["posts"]})
+        after = state()
+        stands_in = [{"name": n, "regular": r, "rounds": w} for _i, n, r, w in _new_stand_ins(db, seats, stood)]
+    finally:
+        db.execute("ROLLBACK TO replace_preview")
+        db.execute("RELEASE replace_preview")
+        invalidate_standings()
+        g.pop("season_titles", None)
+    names = {plan["wrong"]: plan["wrong_name"], plan["right"]: plan["right_name"]}
+    rows = [{"name": names[d], "points": (before["table"][d][0], after["table"][d][0]),
+             "rank": (before["table"][d][1], after["table"][d][1]),
+             "licence": (before["licence"].get(d), after["licence"].get(d))} for d in who]
+    champ = None
+    if before["wdc"] != after["wdc"]:
+        champ = [db.execute("SELECT full_name FROM driver WHERE id = ?", (x,)).fetchone() if x else None
+                 for x in (before["wdc"], after["wdc"])]
+        champ = [c["full_name"] if c else "nobody" for c in champ]
+    return {"rows": rows, "champion": champ, "stands_in": stands_in}
+
+
+def _replace_seats(plan):
+    """The seats a replacement changes: [(team entry, seat)]."""
+    return [(plan["te"]["id"], a["c"]["priority_order"]) for a in plan["contracts"]]
+
+
+def _replace_args(src):
+    """(wrong, right, whole, first, last) from a query string or a form."""
+    scope = src.get("scope")
+    return (src.get("wrong", type=int), src.get("right", type=int),
+            None if scope not in ("season", "rounds") else scope == "season",
+            src.get("first", type=int), src.get("last", type=int))
+
+
+@app.route("/race-control/replace/<int:te_id>")
+def replace_driver(te_id):
+    """Replace a driver entered by mistake on one team's season (PLAN.md
+    4.13): choose the wrong driver and the right one, for the whole season
+    or for chosen rounds; the preview lists every row that changes."""
+    db = get_flask_db()
+    te = db.execute("SELECT * FROM team_entry WHERE id = ?", (te_id,)).fetchone()
+    if te is None:
+        abort(404)
+    sid = te["season_id"]
+    wrong, right, whole, first, last = _replace_args(request.args)
+    plan = effect = None
+    if wrong and right and whole is not None:
+        plan = replacement_plan(db, te_id, wrong, right, first, last, whole)
+        if plan and not plan["blockers"]:
+            effect = _replacement_effect(db, plan)
+    entered = db.execute("""
+        SELECT DISTINCT d.id, d.full_name FROM driver d WHERE d.id IN (
+            SELECT driver_id FROM contract WHERE team_entry_id = ?
+            UNION SELECT driver_id FROM race_result WHERE team_entry_id = ?)
+        ORDER BY d.full_name COLLATE NOCASE""", (te_id, te_id)).fetchall()
+    made = db.execute("""
+        SELECT r.*, w.full_name AS wrong_name, g.full_name AS right_name, te.team_name
+        FROM driver_replacement r JOIN team_entry te ON te.id = r.team_entry_id
+        LEFT JOIN driver w ON w.id = r.wrong_id LEFT JOIN driver g ON g.id = r.right_id
+        WHERE r.season_id = ? ORDER BY r.id DESC""", (sid,)).fetchall()
+    slug, n = season_address(sid)
+    return render_template(
+        "fw_ws_replace.html", te=te, season=_season_brief(db, sid), slug=slug, n=n,
+        entered=entered, everyone=db.execute("SELECT id, full_name FROM driver ORDER BY full_name COLLATE NOCASE").fetchall(),
+        rounds=season_round_numbers(db, sid), wrong=wrong, right=right, whole=whole,
+        first=first, last=last, plan=plan, effect=effect, made=made,
+        rounds_words=rounds_words)
+
+
+@app.route("/race-control/replace/<int:te_id>", methods=["POST"])
+def apply_replacement(te_id):
+    """Make the replacement the preview showed: snapshot, apply, record.
+    The plan is built again here rather than trusted from the form."""
+    db = get_flask_db()
+    wrong, right, whole, first, last = _replace_args(request.form)
+    if whole is None:
+        flash("Choose the whole season or the rounds. Nothing was changed.", "warn")
+        return redirect(url_for("replace_driver", te_id=te_id))
+    plan = replacement_plan(db, te_id, wrong, right, first, last, whole,
+                            fallback=request.form.get("fallback", type=int))
+    if plan is None:
+        abort(404)
+    back = url_for("replace_driver", te_id=te_id, wrong=wrong, right=right,
+                   scope="season" if whole else "rounds", first=first, last=last)
+    if plan["blockers"]:
+        flash("Nothing was changed: %s" % " ".join(plan["blockers"]), "warn")
+        return redirect(back)
+    if plan["ask_number"]:
+        flash("Nothing was changed: %s. Give %s a fallback number." % (plan["ask_number"]["why"], plan["right_name"]),
+              "warn")
+        return redirect(back)
+    posts = set(request.form.getlist("post", type=int))
+    slug, n = season_address(plan["sid"])
+    snap = snapshot_database(label="before-replacing-%s-with-%s-%s-season-%s" % (
+        plan["wrong_name"], plan["right_name"], slug, n))
+    seats = _replace_seats(plan)
+    stood = _stood_in(db, seats)
+    rec = _replace_core(db, plan, posts)
+    db.execute(
+        "INSERT INTO driver_replacement (season_id, team_entry_id, wrong_id, right_id, first_round, "
+        "last_round, made_at, record, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (plan["sid"], te_id, wrong, right, plan["first"], plan["last"],
+         datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), json.dumps(rec),
+         os.path.basename(snap) if snap else None))
+    db.commit()
+    invalidate_standings()
+    flash("Replaced %s with %s at %s, %s: %s, %s%s%s%s. Totals, titles and licence points are recounted."
+          % (plan["wrong_name"], plan["right_name"], plan["te"]["team_name"],
+             rounds_words(plan["first"], plan["last"]),
+             _count(len(rec["results"]), "result"),
+             _count(len(rec["contracts"]["moved"]) + len(rec["contracts"]["deleted"]), "contract"),
+             ", " + _count(len(rec["laps"]), "lap record") if rec["laps"] else "",
+             ", " + _count(len(rec["figures"]), "recorded figure") if rec["figures"] else "",
+             ", " + _count(len(rec["posts"]), "post") if rec["posts"] else ""), "ok")
+    # The right driver standing in between the wrong one's rounds is marked,
+    # after the record: the undo takes the contract it made away whole.
+    _mark_stand_ins(db, seats, stood)
+    return redirect(url_for("replace_driver", te_id=te_id) + "#made")
+
+
+def _count(n, word):
+    return "%d %s%s" % (n, word, "" if n == 1 else "s")
+
+
+@app.route("/race-control/replace/<int:rid>/undo", methods=["POST"])
+def undo_replacement(rid):
+    """Put back what one replacement changed: each value still as the
+    replacement left it. A value changed since is left as it is, and named."""
+    db = get_flask_db()
+    r = db.execute("SELECT * FROM driver_replacement WHERE id = ?", (rid,)).fetchone()
+    if r is None:
+        abort(404)
+    back = url_for("replace_driver", te_id=r["team_entry_id"]) + "#made"
+    if r["undone_at"]:
+        flash("That replacement was already undone. Nothing was changed.", "warn")
+        return redirect(back)
+    rec = json.loads(r["record"])
+    wrong, right, te_id = r["wrong_id"], r["right_id"], r["team_entry_id"]
+    snapshot_database(label="before-undoing-replacement-%d" % rid)
+    left = []
+    for i in rec["results"]:
+        row = db.execute("SELECT driver_id, team_entry_id FROM race_result WHERE id = ?", (i,)).fetchone()
+        if row and row["driver_id"] == right and row["team_entry_id"] == te_id:
+            db.execute("UPDATE race_result SET driver_id = ? WHERE id = ?", (wrong, i))
+        else:
+            left.append("a result changed since")
+    for i, number in rec["contracts"]["moved"]:
+        row = db.execute("SELECT driver_id FROM contract WHERE id = ?", (i,)).fetchone()
+        if row and row["driver_id"] == right:
+            db.execute("UPDATE contract SET driver_id = ?, race_number = ? WHERE id = ?", (wrong, number, i))
+        else:
+            left.append("a contract changed since")
+    for i in rec["contracts"]["inserted"]:
+        db.execute("DELETE FROM contract WHERE id = ?", (i,))
+    for c in rec["contracts"]["deleted"]:
+        if db.execute("SELECT 1 FROM contract WHERE id = ?", (c["id"],)).fetchone():
+            left.append("a contract whose place is taken")
+            continue
+        keys = [k for k in c if k in ("id", "driver_id", "team_entry_id", "role", "priority_order", "salary",
+                                      "duration_years", "race_number", "is_seed", "first_round", "last_round")]
+        db.execute("INSERT INTO contract (%s) VALUES (%s)" % (", ".join(keys), ", ".join("?" * len(keys))),
+                   [c[k] for k in keys])
+    if rec.get("fallback"):
+        was, given = rec["fallback"]
+        if db.execute("SELECT 1 FROM driver WHERE id = ? AND fallback_number = ?", (right, given)).fetchone():
+            db.execute("UPDATE driver SET fallback_number = ? WHERE id = ?", (was, right))
+        else:
+            left.append("a fallback number changed since")
+    for i in rec["laps"]:
+        if db.execute("SELECT 1 FROM circuit WHERE id = ? AND lap_record_driver_id = ?", (i, right)).fetchone():
+            db.execute("UPDATE circuit SET lap_record_driver_id = ? WHERE id = ?", (wrong, i))
+        else:
+            left.append("a lap record changed since")
+    for i in rec["figures"]:
+        if db.execute("SELECT 1 FROM recorded_figure WHERE id = ? AND subject_id = ?", (i, right)).fetchone():
+            db.execute("UPDATE recorded_figure SET subject_id = ? WHERE id = ?", (wrong, i))
+        else:
+            left.append("a recorded figure changed since")
+    for i, before, after in rec["posts"]:
+        if db.execute("SELECT 1 FROM news_log WHERE id = ? AND description = ?", (i, after)).fetchone():
+            db.execute("UPDATE news_log SET description = ? WHERE id = ?", (before, i))
+        else:
+            left.append("a post edited since")
+    db.execute("UPDATE driver_replacement SET undone_at = ? WHERE id = ?",
+               (datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), rid))
+    recompute_totals()
+    db.commit()
+    invalidate_standings()
+    if left:
+        flash("Undone, except what changed after it: %s. Those were left as they are."
+              % ", ".join(sorted(set(left))), "warn")
+    else:
+        flash("Undone: every value the replacement changed is as it was, and the totals are recounted.", "ok")
+    return redirect(back)
+
+
 @app.route("/contracts/<int:cid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/contracts/<int:cid>/edit", methods=["GET", "POST"])
 def edit_contract(cid):
     db = get_flask_db()
     if request.method == "POST":
@@ -6888,24 +8365,64 @@ def edit_contract(cid):
         if not is_reserve and priority_order not in (1, 2):
             flash("Seat priority (1 or 2) is required for non-reserve roles.", "warn")
             return redirect(url_for("edit_contract", cid=cid))
-        try:
+        was = db.execute("""SELECT c.*, d.full_name, te.team_name FROM contract c
+                            JOIN driver d ON d.id = c.driver_id JOIN team_entry te ON te.id = c.team_entry_id
+                            WHERE c.id = ?""", (cid,)).fetchone()
+        if was is None:
+            flash("Contract not found.", "alert")
+            return redirect(url_for("list_contracts"))
+        # The rounds it covers (3.0 stage 7). A form that does not carry
+        # them leaves them as they are.
+        first, last = was["first_round"], was["last_round"]
+        if "first_round" in request.form:
+            first = request.form.get("first_round", type=int)
+        if "last_round" in request.form:
+            last = request.form.get("last_round", type=int)
+        if first is not None and last is not None and first > last:
+            flash("The first round comes before the last: nothing was saved.", "warn")
+            return redirect(url_for("edit_contract", cid=cid, back=local_path(request.form.get("back"))))
+        left = _uncovered(db, was["driver_id"], was["team_entry_id"], first, last)
+        if left:
+            flash("Nothing was saved: %s raced %s for %s, so the contract has to cover %s."
+                  % (was["full_name"], _rounds_list(left), was["team_name"],
+                     "it" if len(left) == 1 else "them"), "warn")
+            return redirect(url_for("edit_contract", cid=cid, back=local_path(request.form.get("back"))))
+        marked = []
+        held = _seat_clash(db, was["team_entry_id"], priority_order, first, last, skip=(cid,))
+        if held:
+            flash("Priority conflict: that priority is already assigned for this season entry "
+                  "(%s, %s)." % (held[0]["full_name"], rounds_words(held[0]["first_round"], held[0]["last_round"])),
+                  "warn")
+        elif _team_clash(db, was["driver_id"], was["team_entry_id"], first, last, skip=(cid,)):
+            flash("Nothing was saved: %s has another contract with %s in those rounds."
+                  % (was["full_name"], was["team_name"]), "warn")
+        else:
+            seats = [(was["team_entry_id"], was["priority_order"]), (was["team_entry_id"], priority_order)]
+            before = _stood_in(db, seats)
             db.execute(
                 "UPDATE contract SET role=?, priority_order=?, salary=?, "
-                "duration_years=?, race_number=? WHERE id=?",
+                "duration_years=?, race_number=?, first_round=?, last_round=? WHERE id=?",
                 (
                     role,
                     priority_order,
                     request.form.get("salary", 0, type=float),
                     request.form.get("duration_years", 1, type=int),
                     race_number,
+                    first,
+                    last,
                     cid,
                 ),
             )
             db.commit()
             flash("Contract updated.", "ok")
-        except sqlite3.IntegrityError:
-            flash("Priority conflict: that priority is already assigned for this season entry.", "warn")
-        return redirect(url_for("list_contracts"))
+            # A role chosen on this form is the user's: the app marks only the others.
+            marked = _mark_stand_ins(db, seats, before, skip=(cid,) if role != was["role"] else ())
+        # Back to where it was opened (the Driver market), else to the
+        # market on the team's card.
+        te = db.execute("SELECT team_entry_id FROM contract WHERE id = ?", (cid,)).fetchone()
+        return redirect(_with_marked(local_path(request.form.get("back"))
+                        or url_for("list_contracts", team_entry_id=te["team_entry_id"] if te else None),
+                        marked))
     row = db.execute("""
         SELECT contract.*, driver.full_name AS driver_name, te.team_name
         FROM contract
@@ -6916,12 +8433,26 @@ def edit_contract(cid):
     if row is None:
         flash("Contract not found.", "alert")
         return redirect(url_for("list_contracts"))
-    return render_template("fw_ws_contract.html", contract=row)
+    te = db.execute("SELECT season_id FROM team_entry WHERE id = ?", (row["team_entry_id"],)).fetchone()
+    return render_template("fw_ws_contract.html", contract=row,
+                           back=local_path(request.args.get("back")),
+                           rounds=season_round_numbers(db, te["season_id"]) if te else [],
+                           raced=_raced_rounds(db, row["driver_id"], row["team_entry_id"]))
 
 
 @app.route("/contracts/<int:cid>/delete", methods=["POST"])
+@app.route("/race-control/contracts/<int:cid>/delete", methods=["POST"])
 def delete_contract(cid):
-    return _safe_delete("contract", "id", cid, "list_contracts")
+    db = get_flask_db()
+    te = db.execute("""SELECT c.team_entry_id, c.driver_id, d.full_name, t.team_name FROM contract c
+                       JOIN driver d ON d.id = c.driver_id JOIN team_entry t ON t.id = c.team_entry_id
+                       WHERE c.id = ?""", (cid,)).fetchone()
+    raced = _raced_for(db, te["driver_id"], te["team_entry_id"]) if te else 0
+    if raced:
+        flash(_stays_words(te["full_name"], raced, te["team_name"]), "warn")
+        return redirect(url_for("edit_contract", cid=cid))
+    return _safe_delete("contract", "id", cid, "list_contracts",
+                        team_entry_id=te["team_entry_id"] if te else None)
 
 
 # ===========================================================================
@@ -6929,6 +8460,7 @@ def delete_contract(cid):
 # ===========================================================================
 
 @app.route("/races")
+@app.route("/race-control/rounds")
 def list_races():
     db = get_flask_db()
     # Arriving from a season keeps that season: the whole point of the
@@ -7000,6 +8532,7 @@ def list_races():
 
 
 @app.route("/races/add", methods=["POST"])
+@app.route("/race-control/rounds/add", methods=["POST"])
 def add_race():
     season_id = request.form.get("season_id", type=int)
     circuit_id = request.form.get("circuit_id", type=int)
@@ -7029,6 +8562,7 @@ def add_race():
 
 
 @app.route("/races/<int:rid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/rounds/<int:rid>/edit", methods=["GET", "POST"])
 def edit_race(rid):
     db = get_flask_db()
     # Read it before the write: the season is where the customer came
@@ -7063,6 +8597,7 @@ def edit_race(rid):
 
 
 @app.route("/races/<int:rid>/delete", methods=["POST"])
+@app.route("/race-control/rounds/<int:rid>/delete", methods=["POST"])
 def delete_race(rid):
     owner = get_flask_db().execute(
         "SELECT season_id FROM race WHERE id = ?", (rid,)).fetchone()
@@ -7081,6 +8616,7 @@ def delete_race(rid):
 # next round rather than sending you back through a list.
 
 @app.route("/<champ>/season<int:n>/results")
+@app.route("/race-control/seasons/<champ>/<int:n>/results")
 def season_results(champ, n):
     sid = season_by_address(champ, n)
     if sid is None:
@@ -7119,12 +8655,36 @@ def season_results(champ, n):
     if race is not None:
         i = ids.index(race["id"])
         next_round = rounds[i + 1] if i < len(rounds) - 1 else None
-        # By driver AND season entry: a row of the grid is a contract.
+        # By driver AND season entry: a row of the grid is a contract, and
+        # only a contract that covers this round (3.0 stage 7), or holds a
+        # result in it, is a row.
         existing = {(r["driver_id"], r["team_entry_id"]): r for r in db.execute(
             "SELECT * FROM race_result WHERE race_id = ?", (race["id"],))}
-        for c in db.execute("""
+        for c in round_contracts(db, sid, race["round_number"], existing):
+            grid.append({"c": c, "r": existing.get((c["driver_id"], c["team_entry_id"]))})
+
+    circuits = db.execute(
+        "SELECT id, name, gp_tag FROM circuit ORDER BY name COLLATE NOCASE").fetchall()
+    return render_template("fw_ws_results.html", season=season, rounds=rounds,
+                           race=race, grid=grid, next_round=next_round,
+                           cars=cars_per_team(sid),
+                           circuits=circuits, penalties=penalty_kinds(),
+                           threshold=penalty_threshold(sid),
+                           tally=season_penalty_tally(sid),
+                           scoring=season_scoring(sid),
+                           scheme=points_scheme(sid),
+                           problems=round_problems(db, race["id"]) if race else [])
+
+
+def round_contracts(db, sid, round_number, existing=None):
+    """The contracts the results screen lists for one round (3.0 stage 7,
+    PLAN.md 4.13): those whose rounds cover it, in team and seat order, and
+    any other that already holds a result in it, so no result is ever
+    hidden. `existing` is the round's results by (driver, season entry)."""
+    existing = existing or {}
+    rows = db.execute("""
             SELECT c.id AS contract_id, c.driver_id, c.team_entry_id,
-                   c.priority_order,
+                   c.priority_order, c.first_round, c.last_round,
                    COALESCE(c.race_number, d.preferred_number) AS number,
                    d.full_name AS driver_name,
                    te.team_name, te.entry_name, te.color_primary
@@ -7132,20 +8692,27 @@ def season_results(champ, n):
             JOIN driver d ON d.id = c.driver_id
             JOIN team_entry te ON te.id = c.team_entry_id
             WHERE te.season_id = ?
-            ORDER BY te.team_name, (c.priority_order IS NULL), c.priority_order
-        """, (sid,)):
-            grid.append({"c": c, "r": existing.get((c["driver_id"], c["team_entry_id"]))})
+            ORDER BY te.team_name, (c.priority_order IS NULL), c.priority_order, c.first_round
+        """, (sid,)).fetchall()
+    keep = {c["contract_id"] for c in rows if covers(c["first_round"], c["last_round"], round_number)}
+    seen = {(c["driver_id"], c["team_entry_id"]) for c in rows if c["contract_id"] in keep}
+    for c in rows:
+        key = (c["driver_id"], c["team_entry_id"])
+        if key in existing and key not in seen:
+            keep.add(c["contract_id"])
+            seen.add(key)
+    return [c for c in rows if c["contract_id"] in keep]
 
-    circuits = db.execute(
-        "SELECT id, name, gp_tag FROM circuit ORDER BY name COLLATE NOCASE").fetchall()
-    return render_template("fw_ws_results.html", season=season, rounds=rounds,
-                           race=race, grid=grid, next_round=next_round,
-                           circuits=circuits, penalties=penalty_kinds(),
-                           threshold=penalty_threshold(sid),
-                           tally=season_penalty_tally(sid),
-                           scoring=season_scoring(sid),
-                           scheme=points_scheme(sid),
-                           problems=round_problems(db, race["id"]) if race else [])
+
+def _row_touched(form, cid):
+    """Whether a row of the results screen comes back with a result in it:
+    a place, a status, or a penalty. The save keeps such a row and deletes
+    the rest (save_season_results)."""
+    status = (form.get("status_%d" % cid) or "").strip()
+    return (form.get("pos_%d" % cid, type=int) is not None or (status and status != "-")
+            or bool((form.get("pen_%d" % cid) or "").strip())
+            or form.get("penkind_%d" % cid, type=int) is not None
+            or bool(form.get("penpts_%d" % cid, type=int)))
 
 
 def round_problems(db, race_id):
@@ -7186,6 +8753,7 @@ def round_problems(db, race_id):
 
 
 @app.route("/seasons/<int:sid>/results/save", methods=["POST"])
+@app.route("/race-control/seasons/<int:sid>/results/save", methods=["POST"])
 def save_season_results(sid):
     """Save one round: its conditions and its whole result grid, together.
 
@@ -7207,6 +8775,36 @@ def save_season_results(sid):
     if race is None:
         abort(404)
 
+    existing = {(r["driver_id"], r["team_entry_id"]): r for r in db.execute(
+        "SELECT * FROM race_result WHERE race_id = ?", (race_id,))}
+    contracts = round_contracts(db, sid, race["round_number"], existing)
+
+    # Cars per team (3.0 stage 7, PLAN.md 4.13): a round where a team would
+    # have more drivers than the season's rule allows is refused whole,
+    # before anything is written, and the screen says why.
+    limit, per_team = cars_per_team(sid), {}
+    listed = set()
+    for c in contracts:
+        listed.add((c["driver_id"], c["team_entry_id"]))
+        if _row_touched(request.form, c["contract_id"]):
+            per_team.setdefault(c["team_entry_id"], []).append(c["driver_name"])
+    for (did, te_id), r in existing.items():
+        if (did, te_id) not in listed:
+            per_team.setdefault(te_id, []).append("a driver with no contract")
+    over = {te_id: names for te_id, names in per_team.items() if len(names) > limit}
+    if over:
+        teams = {r["id"]: r["team_name"] for r in db.execute(
+            "SELECT id, team_name FROM team_entry WHERE season_id = ?", (sid,))}
+        db.rollback()
+        flash("Nothing was saved: %s, and this season races %d car%s per team (the rule "
+              "Cars per team). Clear a driver, or change the rule for the season." % (
+                  "; ".join("%s has %d drivers in round %d (%s)" % (
+                      teams.get(te_id, "a team"), len(names), race["round_number"], ", ".join(names))
+                            for te_id, names in sorted(over.items(), key=lambda x: teams.get(x[0], ""))),
+                  limit, "" if limit == 1 else "s"), "warn")
+        slug, n = season_address(sid)
+        return redirect(url_for("season_results", champ=slug, n=n, race_id=race_id))
+
     # -- the round's own conditions --
     # Weather and time are written only when a different one was chosen.
     # The boxes open on how the stored text READS ("L. Rain" as Light
@@ -7219,14 +8817,6 @@ def save_season_results(sid):
         "time_of_day = ?, dead_heat = ? WHERE id = ?",
         (circuit_id, request.form.get("laps_count", type=int), weather, when,
          1 if request.form.get("dead_heat") else 0, race_id))
-
-    contracts = db.execute("""
-        SELECT c.id AS contract_id, c.driver_id, c.team_entry_id,
-               d.full_name AS driver_name
-        FROM contract c JOIN team_entry te ON te.id = c.team_entry_id
-        JOIN driver d ON d.id = c.driver_id
-        WHERE te.season_id = ?
-    """, (sid,)).fetchall()
 
     # The fastest lap: a contract's id, or 0 for "nobody" - which is how a
     # lap marked by mistake is taken off again. Absent, it is left alone.
@@ -7335,6 +8925,7 @@ def save_season_results(sid):
 # ===========================================================================
 
 @app.route("/loans")
+@app.route("/race-control/loans")
 def list_loans():
     db = get_flask_db()
     rows = db.execute("""
@@ -7364,6 +8955,7 @@ def list_loans():
 
 
 @app.route("/loans/grant", methods=["POST"])
+@app.route("/race-control/loans/grant", methods=["POST"])
 def grant_loan():
     """A voluntary loan, granted from the ledger: the borrower is chosen
     in the form rather than named by the address."""
@@ -7377,6 +8969,7 @@ def grant_loan():
 
 
 @app.route("/loans/<int:lid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/loans/<int:lid>/edit", methods=["GET", "POST"])
 def edit_loan(lid):
     """Correct a loan's type or the date it was taken.
 
@@ -7412,6 +9005,7 @@ def edit_loan(lid):
 
 
 @app.route("/loans/<int:lid>/terminate", methods=["POST"])
+@app.route("/race-control/loans/<int:lid>/terminate", methods=["POST"])
 def terminate_loan(lid):
     """Repay a loan immediately: full amount (incl. interest) is deducted
     from the team's budget right away."""
@@ -7513,26 +9107,19 @@ def build_newsroom(db, pick_limit=8):
 
 
 @app.route("/channels")
+@app.route("/race-control/newsdesk/papers")
 def list_channels():
-    """The mastheads, with how much each one is carrying."""
-    db = get_flask_db()
-    rows = db.execute("""
-        SELECT news_channel.*,
-               (SELECT COUNT(*) FROM news_log
-                WHERE news_log.channel_id = news_channel.id) AS stories
-        FROM news_channel ORDER BY sort_order, name
-    """).fetchall()
-    unfiled = db.execute(
-        "SELECT COUNT(*) FROM news_log WHERE channel_id IS NULL").fetchone()[0]
-    return render_template("fw_ws_papers.html", channels=rows, unfiled=unfiled)
+    """The papers are managed on the Newsdesk, beside the posts."""
+    return redirect(url_for("list_news") + "#papers")
 
 
 @app.route("/channels/add", methods=["POST"])
+@app.route("/race-control/newsdesk/papers/add", methods=["POST"])
 def add_channel():
     name = request.form.get("name", "").strip()
     if not name:
-        flash("A masthead needs a name.", "warn")
-        return redirect(url_for("list_channels"))
+        flash("A paper needs a name.", "warn")
+        return redirect(url_for("list_news") + "#papers")
     db = get_flask_db()
     nxt = db.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM news_channel"
                      ).fetchone()[0]
@@ -7542,17 +9129,18 @@ def add_channel():
                 request.form.get("remit", "").strip() or None,
                 posted_colour("color") or "#9ba1b6", nxt))
     db.commit()
-    flash(f"Masthead '{name}' created.", "ok")
-    return redirect(url_for("list_channels"))
+    flash(f"Paper '{name}' added.", "ok")
+    return redirect(url_for("list_news") + "#papers")
 
 
 @app.route("/channels/<int:chid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/newsdesk/papers/<int:chid>/edit", methods=["GET", "POST"])
 def edit_channel(chid):
     db = get_flask_db()
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         if not name:
-            flash("A masthead needs a name.", "warn")
+            flash("A paper needs a name.", "warn")
             return redirect(url_for("edit_channel", chid=chid))
         existing = db.execute("SELECT artwork, color FROM news_channel WHERE id = ?",
                               (chid,)).fetchone()
@@ -7575,31 +9163,38 @@ def edit_channel(chid):
              request.form.get("sort_order", 0, type=int),
              chid))
         db.commit()
-        flash("Masthead updated.", "ok")
-        return redirect(url_for("list_channels"))
+        flash("Paper saved.", "ok")
+        return redirect(url_for("list_news") + "#papers")
     row = db.execute("SELECT * FROM news_channel WHERE id = ?", (chid,)).fetchone()
     if row is None:
-        flash("Masthead not found.", "alert")
-        return redirect(url_for("list_channels"))
+        flash("Paper not found.", "alert")
+        return redirect(url_for("list_news") + "#papers")
     return render_template("fw_ws_paper.html", channel=row)
 
 
 @app.route("/channels/<int:chid>/delete", methods=["POST"])
+@app.route("/race-control/newsdesk/papers/<int:chid>/delete", methods=["POST"])
 def delete_channel(chid):
     # Stories outlive their masthead: unfile them rather than lose them.
     db = get_flask_db()
     db.execute("UPDATE news_log SET channel_id = NULL WHERE channel_id = ?", (chid,))
     db.execute("DELETE FROM news_channel WHERE id = ?", (chid,))
     db.commit()
-    flash("Masthead deleted; its stories are now unfiled.", "ok")
-    return redirect(url_for("list_channels"))
+    flash("Paper deleted; its posts stay, under no paper.", "ok")
+    return redirect(url_for("list_news") + "#papers")
 
 
 @app.route("/news")
+@app.route("/race-control/newsdesk")
 def list_news():
+    """The Newsdesk (PLAN.md 4.11): write a post; every post, each marked
+    where it leads its issue and pinned from here; the papers with their
+    covers; the kinds of story. `paper` narrows the posts to one paper, or
+    to those under none."""
     db = get_flask_db()
-    rows, latest_picks, champ_tabs, worldwide = build_newsroom(db)
-
+    paper = request.args.get("paper") or None
+    if paper and paper != "none" and fw_data.paper_by_slug(paper) is None:
+        paper = None
     years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
     seasons = db.execute("""
@@ -7611,17 +9206,49 @@ def list_news():
         JOIN championship ON era.championship_id = championship.id
         ORDER BY year.year_number DESC, season.season_number DESC
     """).fetchall()
-    categories = db.execute("SELECT * FROM news_category ORDER BY id").fetchall()
-
-    q = request.args.get("q", "").strip()
-    rows = search_rows(rows, q, "description", "champ_name", "year_name", "category_tag")
-    return render_template("fw_ws_news.html", news=rows, latest_picks=latest_picks,
-                           champ_tabs=champ_tabs, worldwide=worldwide,
+    categories = db.execute("""
+        SELECT news_category.*, (SELECT COUNT(*) FROM news_log
+                                 WHERE news_log.category_tag = news_category.name) AS posts
+        FROM news_category ORDER BY id""").fetchall()
+    return render_template("fw_ws_news.html", v=fw_data.newsdesk_view(paper, request.args.get("year") or None),
+                           paper=paper,
                            years=years, championships=championships,
-                           seasons=seasons, categories=categories, q=q)
+                           seasons=seasons, categories=categories)
+
+
+@app.route("/race-control/newsdesk/posts/<int:nid>/lead", methods=["POST"])
+def lead_news(nid):
+    """Pin a post as the lead of its issue (its paper's posts of its year),
+    or take the pin off. One pin to an issue: pinning a post unpins the one
+    that led before. A post under no paper, or one that is not a headline,
+    has no issue to lead."""
+    db = get_flask_db()
+    row = db.execute("SELECT * FROM news_log WHERE id = ?", (nid,)).fetchone()
+    back = local_path(request.form.get("back")) or url_for("list_news")
+    if row is None:
+        flash("Post not found.", "alert")
+        return redirect(back)
+    if row["is_lead"]:
+        db.execute("UPDATE news_log SET is_lead = 0 WHERE id = ?", (nid,))
+        db.commit()
+        flash("The pin is off: the issue leads with its newest headline again.", "ok")
+        return redirect(back)
+    if row["channel_id"] is None:
+        flash("This post is under no paper, so it has no issue to lead. File it under a paper first.", "warn")
+        return redirect(back)
+    if not is_headline(row["description"]):
+        flash("This post is not a headline, so it cannot lead an issue.", "warn")
+        return redirect(back)
+    db.execute("UPDATE news_log SET is_lead = 0 WHERE channel_id = ? AND year_id IS ? AND id != ?",
+               (row["channel_id"], row["year_id"], nid))
+    db.execute("UPDATE news_log SET is_lead = 1 WHERE id = ?", (nid,))
+    db.commit()
+    flash("Pinned: it leads its paper's issue of that year, on the covers and the paper's page.", "ok")
+    return redirect(back)
 
 
 @app.route("/news/add", methods=["POST"])
+@app.route("/race-control/newsdesk/posts/add", methods=["POST"])
 def add_news():
     desc = request.form.get("description", "").strip()
     year_id = request.form.get("year_id", type=int)
@@ -7629,8 +9256,8 @@ def add_news():
     season_id = request.form.get("season_id", type=int) or None
     tag = request.form.get("category_tag", "").strip() or None
     if not desc or not year_id:
-        flash("Description and year are required.", "warn")
-        return redirect(url_for("list_news"))
+        flash("A post needs its text and its year.", "warn")
+        return redirect(url_for("list_news") + "#compose")
     db = get_flask_db()
     db.execute(
         "INSERT INTO news_log (year_id, championship_id, season_id, description, "
@@ -7639,11 +9266,12 @@ def add_news():
          request.form.get("channel_id", type=int) or None),
     )
     db.commit()
-    flash("News story published.", "ok")
-    return redirect(url_for("list_news"))
+    flash("Post published.", "ok")
+    return redirect(url_for("list_news") + "#posts")
 
 
 @app.route("/news/<int:nid>/edit", methods=["GET", "POST"])
+@app.route("/race-control/newsdesk/posts/<int:nid>/edit", methods=["GET", "POST"])
 def edit_news(nid):
     db = get_flask_db()
     if request.method == "POST":
@@ -7653,8 +9281,9 @@ def edit_news(nid):
         season_id = request.form.get("season_id", type=int) or None
         tag = request.form.get("category_tag", "").strip() or None
         if not desc or not year_id:
-            flash("Description and year are required.", "warn")
+            flash("A post needs its text and its year.", "warn")
             return redirect(url_for("edit_news", nid=nid))
+        before = db.execute("SELECT * FROM news_log WHERE id = ?", (nid,)).fetchone()
         db.execute(
             "UPDATE news_log SET year_id=?, championship_id=?, season_id=?, "
             "description=?, category_tag=? WHERE id=?",
@@ -7665,12 +9294,20 @@ def edit_news(nid):
         if "channel_id" in request.form:
             db.execute("UPDATE news_log SET channel_id = ? WHERE id = ?",
                        (request.form.get("channel_id", type=int) or None, nid))
+        # A pin leads one issue, a paper's year: moved to another, the post
+        # leaves the pin behind (and the issue its newest headline).
+        moved = before is not None and before["is_lead"] and (
+            before["year_id"] != year_id
+            or ("channel_id" in request.form
+                and before["channel_id"] != (request.form.get("channel_id", type=int) or None)))
+        if moved:
+            db.execute("UPDATE news_log SET is_lead = 0 WHERE id = ?", (nid,))
         db.commit()
-        flash("News story updated.", "ok")
-        return redirect(url_for("list_news"))
+        flash("Post saved." + (" It moved to another issue, so it no longer leads one." if moved else ""), "ok")
+        return redirect(local_path(request.form.get("back")) or url_for("list_news") + "#posts")
     row = db.execute("SELECT * FROM news_log WHERE id = ?", (nid,)).fetchone()
     if row is None:
-        flash("News story not found.", "alert")
+        flash("Post not found.", "alert")
         return redirect(url_for("list_news"))
     years = db.execute("SELECT * FROM year ORDER BY year_number").fetchall()
     championships = db.execute("SELECT * FROM championship ORDER BY name").fetchall()
@@ -7686,15 +9323,17 @@ def edit_news(nid):
     categories = db.execute("SELECT * FROM news_category ORDER BY id").fetchall()
     return render_template("fw_ws_story.html", item=row, years=years,
                            championships=championships, seasons=seasons,
-                           categories=categories)
+                           categories=categories, back=local_path(request.args.get("back")))
 
 
 @app.route("/news/<int:nid>/delete", methods=["POST"])
+@app.route("/race-control/newsdesk/posts/<int:nid>/delete", methods=["POST"])
 def delete_news(nid):
     return _safe_delete("news_log", "id", nid, "list_news")
 
 
 @app.route("/news/categories/add", methods=["POST"])
+@app.route("/race-control/newsdesk/kinds/add", methods=["POST"])
 def add_news_category():
     name = request.form.get("name", "").strip().lower()
     color = posted_colour("color") or "#9ba1b6"
@@ -7775,6 +9414,7 @@ def _remap_rule_values(rule_id, old, new):
 
 
 @app.route("/settings/rules/add", methods=["POST"])
+@app.route("/race-control/settings/rules/add", methods=["POST"])
 def add_season_rule():
     name = request.form.get("name", "").strip()
     options = parse_rule_options(request.form.get("options"))
@@ -7799,6 +9439,7 @@ def add_season_rule():
 
 
 @app.route("/rules/<int:rid>/edit", methods=["POST"])
+@app.route("/race-control/settings/rules/<int:rid>/edit", methods=["POST"])
 def edit_season_rule(rid):
     db = get_flask_db()
     rule = db.execute("SELECT * FROM season_rule WHERE id = ?", (rid,)).fetchone()
@@ -7843,6 +9484,7 @@ def edit_season_rule(rid):
 
 
 @app.route("/rules/<int:rid>/delete", methods=["POST"])
+@app.route("/race-control/settings/rules/<int:rid>/delete", methods=["POST"])
 def delete_season_rule(rid):
     """Remove a rule and every era's and season's setting for it. The bin's
     confirmation says how many that is; the system rules cannot go."""
@@ -7866,6 +9508,7 @@ def delete_season_rule(rid):
 
 
 @app.route("/settings/remove-test-data", methods=["POST"])
+@app.route("/race-control/settings/remove-test-data", methods=["POST"])
 def remove_test_data():
     """Delete every row the test fill created. Unrecoverable, so it needs the
     word REMOVE typed in."""
@@ -7919,6 +9562,7 @@ def remove_test_data():
 
 
 @app.route("/settings", methods=["GET", "POST"])
+@app.route("/race-control/settings", methods=["GET", "POST"])
 def settings():
     db = get_flask_db()
     if request.method == "POST":
@@ -7993,8 +9637,10 @@ app.register_blueprint(fw_views.bp)
 import webbrowser
 from threading import Timer
 
-# IFMA_PORT is for trying a new build while the user's own copy is open.
-PORT = int(os.environ.get("IFMA_PORT") or 8081)
+# 3.0 has a port of its own, so the three versions can be open side by side:
+# 1.6 on 8080, 2.0 on 8081, 3.0 on 8082 (PLAN.md section 10). IFMA_PORT is
+# for trying a new build while the user's own copy is open.
+PORT = int(os.environ.get("IFMA_PORT") or 8082)
 
 
 def open_browser():

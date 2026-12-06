@@ -1,11 +1,12 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
-{% block wspart %}contracts{% endblock %}
-{% block title %}Loans · Workshop · Forza World{% endblock %}
+{% block wspart %}market{% endblock %}
+{% block title %}Loans · Race control · Forza World{% endblock %}
 {% block main %}
-{{ f.listhead('Loans', 'Money a team borrowed. An emergency loan is forced at the end of a season to clear a budget below zero; a voluntary one is asked for.') }}
-<div class="seg sub" role="group" aria-label="Contracts and loans">
-  <a href="{{ url_for('list_contracts') }}">Contracts</a>
+{{ f.listhead('Loans', 'Money a team borrowed. An emergency loan is forced at the end of a season to clear a budget below zero; a voluntary one is asked for. The second tab of the Driver market.') }}
+<div class="seg sub" role="group" aria-label="The market" data-part="tabs">
+  <a href="{{ url_for('fw.market') }}">Board</a>
+  <a href="{{ url_for('fw.market', view='table') }}">Table</a>
   <a class="on" aria-current="page" href="{{ url_for('list_loans') }}">Loans</a>
 </div>
 {% if not money_on() %}<p class="note-line" style="margin-top:var(--s5)">The money rules are switched off in Settings. Loans can be kept here all the same; nothing is charged while they are off.</p>{% endif %}

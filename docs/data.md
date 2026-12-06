@@ -26,6 +26,14 @@ as stories. They were deleted on 2026-09-09 (copies in
 `../IFMA-backups/2026-09-09-news/`), and `is_headline()` stays on the
 newsstand as the guard, because otherwise a masthead leads with "374".
 
+**The names in a story are read, not stored** (3.0, stage 5). The
+Newsroom links every driver and constructor a story names by matching the
+text against the names in the record when the page is drawn
+(`fw_data._segments`, longest name first). Nothing is written to `news_log`:
+a renamed team or a new driver is picked up by the next page, and a story
+that spells a name its own way simply links nothing
+(`docs/forza-world-2.md`, The Newsroom).
+
 **The user's own records go in through `import_recorded.py`** (2026-11-16).
 Three sources, each replaced whole on every run, in one transaction:
 
@@ -50,6 +58,31 @@ kind `arbitrary`, `race_result.fastest_lap`) and its note, then rebuilds
 every total. The invented season summaries stay. Without `--apply` the whole
 run happens on a temporary copy and only the report comes back; with it, a
 labelled snapshot is taken first. A second run changes nothing.
+
+**Sam's fastest laps go in round by round through `import_laps.py`**
+(2026-12-05: "this is data I have, just not in the database yet"; yes to an
+import, beside the manual tick on a round's results and the Workshop's
+Bulk entry, Fastest laps). He sends a season's laps a round at a time; each
+list is checked against the results, then kept in
+`docs_data/source/fastest-laps.csv` (championship, season, round, the
+driver's full name, a note). A row goes in only when its round is on the
+calendar and not cancelled and the driver named has a result in it under
+exactly that name; anything else is reported and left out. A round that
+records someone else's lap is changed and the report names whom. It is
+plan, preview, apply, record, undo: without `--apply` the whole run is on
+a temporary copy; with it, a labelled snapshot first and an undo file
+beside it (`ifma-<stamp>-undo-import-laps.json`), which `--undo FILE`
+reads, as a dry run and then with `--apply`. Undo puts back each round's
+holders and any note that called a lap invented, and leaves a round whose
+lap was changed since as it is. The report lists every driver's and
+constructor's points and place that move, the licence totals, the seasons
+whose laps and super wins can now be counted, and the differences with
+Sam's records that are settled, new or changed. Once a season's rounds all
+record their lap, they decide its fastest-lap points; the codex's totals
+are then only checked (`engine.fl_points_on_record`). Seasons 1 to 3 of
+Formula X, run on a copy on 2026-12-05: one point moves (Elliot Higgins in
+season 3, where the codex gives 21 laps for 20 rounds), no place, no
+licence; 7 of the roster's fastest-lap differences settle, 2 appear.
 
 **3D, the user's rulings on 2026-11-16, written the same day** behind the
 snapshot `backups/ifma-20261116-175857-before-3d-dan-stories-alfa.db`, each
@@ -102,3 +135,23 @@ An appointment's role may legitimately differ from the person's listed
 role — an engineer made team principal. The staff profile now says
 "also served as", rather than leaving two contradictory labels on one
 screen. It is not a validation error.
+
+## Replacing a driver entered by mistake (3.0 stage 7)
+
+When a season's results name the wrong driver, Race control's "Replace a
+driver" moves them to the right one for the whole season or for chosen rounds
+(`docs/forza-world-2.md`, stage 7). It follows plan, preview, apply, record,
+undo: the preview runs the real change in a savepoint; apply snapshots the
+database first and records in `driver_replacement` every row it changed with
+its value before; Undo restores each value still as the replacement left it.
+It is the one correction of the record the app makes in bulk, and it changes
+only what the preview listed: results, the contract, a lap record set in those
+rounds, the season's recorded figures (whole season only) and the posts left
+ticked.
+
+A post's text changes only where it names the wrong driver in full, and the
+possessive follows the new name: "Higgins'" for a name ending in s,
+"Thayakaran's" otherwise (Sam, 2026-12-06: the common rule, not every rule of
+English). When the right driver's own number is carried by another driver
+in those rounds, their fallback number is used, or one is asked for and
+kept on the driver; the undo takes a number it gave off again.

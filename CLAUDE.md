@@ -23,43 +23,39 @@ data as that, not as test rows.
   from the 2.0 code, by the plan in `PLAN.md` (see "Building 3.0" below).
   1.6 ends at commit `d4bb0d0`, 2.0 at `2f9c3be`; on the user's laptop both
   stay frozen in folders of their own (`IFMA v1.6`, `IFMA v2.0`).
-- **Flask** serving pages to `http://127.0.0.1:8081`. Flask is the only
+- **Flask** serving pages to `http://127.0.0.1:8082` (1.6 is on 8080, 2.0 on 8081). Flask is the only
   thing the app needs to run (`requirements.txt`). Developer tools are in
   `requirements-dev.txt` and are not dependencies of the app.
 - **SQLite**, one file: `ifma.db`, next to the app. Not in git.
-- `app.py` — every handler: what a form saves and what a Workshop page is
-  given (about 8,300 lines). The 1.6 reading addresses forward from here.
-- `fw_views.py`, `fw_work.py` — the blueprint `fw`: the reading pages at the
-  root, and the Workshop's own two pages. `fw_data.py` gathers what they show,
+- `app.py` — every handler: what a form saves and what a Race control page is given
+  (about 8,700 lines), at `/race-control/...`; the 1.6 and 2.0 addresses forward from here.
+- `fw_views.py`, `fw_work.py` — the blueprint `fw`: the reading pages at the root, and
+  Race control's Overview, record and market. `fw_data.py` gathers what they show,
   from `engine.py`; it never imports `app.py`.
-- `engine.py` — the scoring code: rules lookup, points schemes, standings with
-  countback, constructor ranks, titles, the super-win rule, licence points,
-  the penalty ledger and bans, and the rebuilds of every total derived from
-  results. Moved out of `app.py` unchanged on 2026-11-16. `app.py` imports
-  its names and hands it the database connection with `engine.bind()`; a
-  script or test that wants it imports `app` first. New scoring code goes
-  here, not in `app.py`. Its last section, "Recorded figures", reads the
-  user's own records (`docs/standings.md`).
+- `engine.py` — the scoring code: rules lookup, points schemes, standings with countback,
+  constructor ranks, titles, the super-win rule, licence points, the penalty ledger and bans, and
+  the rebuilds of every total derived from results. Moved out of `app.py` unchanged on 2026-11-16.
+  `app.py` imports its names and hands it the database connection with `engine.bind()`; a script or
+  test that wants it imports `app` first. New scoring code goes here, not in `app.py`. Its last
+  section, "Recorded figures", reads the user's own records (`docs/standings.md`).
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
-- `templates/` — 70 Jinja2 templates, all `fw_*.html`. Reading pages extend
+- `templates/` — 71 Jinja2 templates, all `fw_*.html`. Reading pages extend
   `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
   in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 558 tests: standings, titles, forms,
-  the handlers, and the three whole-app checks below. `docs/tests-removed-2.0.md`
-  lists the 1.6 tests that went with the pages they described.
+- `test_rules.py` — the unittest suite, 740 tests: standings, titles, forms, the handlers, and
+  the three whole-app checks below. `docs/tests-removed-2.0.md` lists the 1.6 tests that went.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for
-  `docs_data/source/IFMA_Master_Data_Codex.md`, the consolidated export of the
-  old Excel files; the import that built Formula X and Formula S from it; and
-  the checker that compares a database with it. `import_codex.py` refuses a
-  database holding real rows unless forced. Do not run it at `ifma.db`.
+  `docs_data/source/IFMA_Master_Data_Codex.md`, the consolidated export of the old Excel files;
+  the import that built Formula X and Formula S from it; and the checker that compares a database
+  with it. `import_codex.py` refuses a database holding real rows unless forced. Do not run it at `ifma.db`.
 - `docs_data/` — the history documents as JSON, and `source/` with the codex.
   `archive/` — one-off scripts of September 2026. `specs/` — 1.6's briefs: history.
 - `clear_arbitrary.py` — removes values the app invented (`--apply` writes).
 - `import_recorded.py` — loads the user's own records into `recorded_figure`
-  and takes the invented fastest laps out. A dry run on a copy unless
-  `--apply`, which snapshots first (`docs/data.md`).
+  and takes the invented fastest laps out; `import_laps.py` enters Sam's lists of fastest laps
+  round by round, with `--undo`. Both a dry run on a copy unless `--apply`, which snapshots first (`docs/data.md`).
 
 Run from source with `python app.py`. `IFMA_NO_BROWSER=1` suppresses the
 auto-opened tab; `IFMA_PORT` changes the port. No exe until the user asks; it
@@ -236,19 +232,25 @@ Each topic file records why. When a rule in one stops being true, correct it the
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
-**2026-12-04, the user:** 2.0 judged a downgrade from 1.6; **Forza World 3.0**
-is planned in `PLAN.md` and agreed: world first with a series switch, seven
-doors, Formula X red, Formula S green, Endurance blue, no Customize buttons.
-The code moved to this private GitHub repository (replacing "no GitHub copy
-yet") and is built by a Claude Code project, a stage per pull request.
+**2026-12-06, the user, on stage 7:** the app marks a driver standing in between two contracts of a seat's regular driver a substitution, says so, and can be told it is not one; seats named #1 and #2 are set per season; a replacement gives the right driver's own number, else their fallback, else asks for one; a swapped name keeps its possessive (Higgins', Thayakaran's); the Newsdesk by year, the league-move question and moving a raced driver stay as built; the six shared names are linked once, at the first start (`docs/forza-world-2.md`).
+
+**2026-12-05, the user, on stage 6:** release deletes a contract, the market's table saves at once, a finished season stays editable, a name a driver shares with a CEO links the driver, a person's and a manufacturer's "In the news" keep plain matching, Most mentioned counts drivers and teams. A driver who raced for a team that season is not released or moved off it. A moved post loses its pin. Stage 7 is added (`PLAN.md` 4.13): a contract's rounds, cars per team (2), replacing a wrong driver for a season or chosen rounds with its posts, a driver's posts held, a league move that asks whether to recount, the Newsdesk by year.
+
+**2026-12-05, the user, on stage 5:** the five cover styles, covers dark in Day and Night, the feed as one page, Most mentioned at eight names, an issue as a paper's year led by its newest headline, and the name filter all stay; in stage 6 a post also links the CEOs, Technical Directors and manufacturers it names, a name shared with a team linking the team. Longest-name matching awaits his word (`docs/forza-world-2.md`).
+
+**2026-12-05, the user, on stage 4:** fastest laps and super wins are Hall of fame records though few seasons record their laps yet ("data I have, just not in the database yet"): each says how many seasons it is counted in and fills in as laps are entered; single-season records count finished seasons only; a Crown Championship plaque keeps its gold edge (`docs/forza-world-2.md`).
+
+**2026-12-05, the user, on stage 3:** results use no red or green (points plain ink, a finish without points grey, a retirement a grey "Ret", a disqualification black, medals as they are); 1.6's FL and Pen columns and the non-starters stay on a season's results; the Seasons zoom keeps 2.0's champions, an overview both top threes, a grid card its CEO and Technical Director (`docs/forza-world-2.md`).
+
+**2026-12-04, the user, on stage 1:** 1.6's extra figures stay on a championship's tables; 2.0's champions and leaders tables stay, full in the Hall of fame and smaller on a championship; retired names are grey and upright, never italic; a league move keeps 1.6's licence behaviour, marked for a rethink (`PLAN.md` section 11, `docs/licence.md`).
+
+**2026-12-04, the user:** 2.0 judged a downgrade from 1.6; **Forza World 3.0** is planned in `PLAN.md` and agreed: world first with a series switch, seven doors, Formula X red, Formula S green, Endurance blue, no Customize buttons. The code moved to this private GitHub repository (replacing "no GitHub copy yet") and is built by a Claude Code project, a stage per pull request.
 
 **2026-11-30, the user:** no more data is asked of him; the work is the app. He dropped the charcoal-and-sand look whole ("it suits Loft") and asked for the app designed again from nothing: **Forza World 2.0**. Charcoal is fine, the sand accent was the problem; the two apps must not look alike; Archivo; dark mode; "very well organised, kinda minimalistic, clearly defined, each table should read nicely"; One UI and Airbnb for structure; no purple.
 
 **2026-11-19, the user:** the main technical role is **Technical Director** (an engineer is someone else); the app's face is **Forza World**.
 
-**2026-11-16, the user, evening:** the content is there to see the systems work; its truth is not a priority.
-**No corrections to it now: build and polish the app.** 1.6 called done; round 3 answered "go" (the plan's recommendations). Earlier
-that day: FX S7 R14 is a dead heat; licence points keep the app's count; a bump zips the old version, renames the folder.
+**2026-11-16, the user, evening:** the content is there to see the systems work; its truth is not a priority. **No corrections to it now: build and polish the app.** 1.6 called done; round 3 answered "go" (the plan's recommendations). Earlier that day: FX S7 R14 is a dead heat; licence points keep the app's count; a bump zips the old version, renames the folder.
 
 **2026-11-16, the user, on round 2:** yes to all.
 - **The invented fastest laps come out** of the points, super wins, licences
@@ -294,6 +296,4 @@ that day: FX S7 R14 is a dead heat; licence points keep the app's count; a bump 
 ## Known problems — do not "fix" these unasked
 
 - The handlers all live in `app.py`; splitting them further is not wanted unasked.
-- `app.py` still holds 1.6 reading-page functions only tests call, and three
-  handlers no page posts to (`docs/forza-world-2.md`). `FEATURES.md` and the
-  older topic files name 1.6 pages; their rules still hold.
+- `app.py` still holds 1.6 reading-page functions only tests call, and four handlers no page posts to (`docs/forza-world-2.md`; the fourth, `add_contract`, since the Driver market). `FEATURES.md` and the older topic files name 1.6 pages; their rules still hold.

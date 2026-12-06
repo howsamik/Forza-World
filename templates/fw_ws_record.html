@@ -1,0 +1,21 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block title %}The record · Race control · Forza World{% endblock %}
+{# The record (PLAN.md 4.11): the lists and forms of 2.0, one for each kind of
+   thing the record holds. Seasons and rounds are worked on from Seasons. #}
+{% block main %}
+{{ f.listhead('The record', 'Every kind of thing the record holds, each with its list and its forms. A season is worked on from its desk, under Seasons.') }}
+<div class="rc-record" data-part="lists">
+  {% for href, title, n, what in (
+    (url_for('list_drivers'), 'Drivers', m.plural(counts.driver, 'driver'), 'Name, number, nationality, status. Who drove for whom is signed in the Driver market.'),
+    (url_for('list_staff'), 'CEOs and Technical Directors', m.plural(counts.staff, 'person', 'people'), 'Each person, and the posts they held at a team.'),
+    (url_for('list_franchises'), 'Constructors and their season entries', m.plural(counts.franchise, 'constructor') ~ ', ' ~ m.plural(counts.team_entry, 'season entry', 'season entries'), 'A constructor is the lineage; a season entry is one season of it: its name, livery, car and engine.'),
+    (url_for('list_manufacturers'), 'Manufacturers', m.plural(counts.manufacturer, 'manufacturer'), 'The makers that supply the engines, with their badges.'),
+    (url_for('list_circuits'), 'Circuits', m.plural(counts.circuit, 'circuit'), 'Tag, layout, length, pit lane, and the track map.'),
+    (url_for('list_championships'), 'Championships, eras and seasons', m.plural(counts.championship, 'championship') ~ ', ' ~ m.plural(counts.era, 'era') ~ ', ' ~ m.plural(counts.season, 'season'), 'A championship, its league and its eras, and a new season.'),
+    (url_for('list_races'), 'Rounds', m.plural(counts.race, 'round'), 'Every round of a season, one season at a time.')) %}
+  <a class="rc-rec" href="{{ href }}"><b>{{ title }}</b><span class="rc-rec-n">{{ n }}</span><span class="dim">{{ what }}</span></a>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -17,6 +17,30 @@ rules, which is what the user's own ruleset says ("S2 Class Racing / Pro
 League"). Formula X also carries it, set to `X`, which its level gives
 anyway; it changes nothing until Formula X moves league.
 
+**A league move asks** (stage 7 of 3.0, 2026-12-05, Sam's answer to the
+question stage 1 left open). A drag on `/championships` or the championship's
+form that changes the class a championship races to (by its league, or by
+its class of its own) saves nothing until one of two answers is chosen:
+
+- **Recount**: every season is priced at the new class, finished ones
+  included. `season.slp_class` is cleared on the championship's seasons.
+- **Keep**: each finished season keeps the class it was raced under, written
+  onto it as `season.slp_class` unless an earlier move kept one already; the
+  running season and every later one take the new class (with none running,
+  the next season is the first).
+
+`season_slp_class(row)` is the class a season is priced at: its own kept
+class, else the championship's as it stands (`slp_class_of`). `recompute_slp`
+and the driver's licence rows read it. The question shows, for each answer,
+how many drivers' totals change, by running the real recount inside a
+savepoint and rolling it back (`licence_move` in `app.py`). After the save the
+licences are recounted at once. A move that leaves the class as it was asks
+nothing: Formula X and Formula S both carry `slp_rules_preset`, so dragging
+either today changes no total. Either way the championship is listed in its
+new league only. Before stage 7 a move recounted every finished season at the
+next recount (on a copy: clearing Formula X's preset and moving it to league
+2 changed 43 of 79 totals).
+
 There is now exactly ONE source of Super Licence points. `process_season_end`
 used to award `tier{n}_champion_points` — 100, 80, 60, 40, 20 — and ADD it
 to `driver.total_slp`, which was a second ladder on a different scale that

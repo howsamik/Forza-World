@@ -1,0 +1,56 @@
+{% extends "fw_base.html" %}
+{% import "fw_m.html" as m with context %}
+{% block title %}{{ v.paper.name }} · Newsroom · Forza World{% endblock %}
+{#- A paper's page (PLAN.md 4.10, item 5), stage 5 of 3.0: its cover as a
+    banner, what it covers, its figures, its issues by year, its posts. The
+    series switch narrows it to one championship. Every part is marked
+    data-part, and TestTheNewsroom names them. -#}
+{% block main %}
+{% set pp = v.paper %}
+{% set where = v.series.name if v.series else 'every championship' %}
+<header class="head paper-head" data-part="banner">
+  {{ m.edit(url_for('edit_channel', chid=pp.id)) }}
+  {{ m.cover(v.cover, pp, None, 'banner', 'p') }}
+  <h1 class="vh">{{ pp.name }}</h1>
+</header>
+
+<div class="paper-top">
+  <section class="panel" aria-labelledby="h-remit" data-part="remit">
+    <div class="panel-head"><h2 id="h-remit">What it covers</h2><a class="nr-page" href="{{ url_for('fw.newsroom', paper=pp.slug) }}">Read it in the feed</a></div>
+    {% if pp.remit %}<p class="paper-remit">{{ pp.remit }}</p>{% else %}<p class="empty">What {{ pp.name }} covers is not written yet. It is written on the paper's form in Race control.</p>{% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="h-figs" data-part="figures">
+    <div class="panel-head"><h2 id="h-figs">Figures</h2><span class="dim">On {{ where }}</span></div>
+    {{ m.figures([('Posts', v.posts|length), ('Issues', v.issues|length),
+                  ('First issue', 'Year %s'|format(v.first) if v.first is not none else 'None'),
+                  ('Latest issue', 'Year %s'|format(v.latest) if v.latest is not none else 'None'),
+                  ('Drivers named', v.drivers), ('Teams named', v.teams)]) }}
+    <dl class="paper-facts">
+      <div><dt>Championships</dt><dd>{% for b in v.by_series %}<span class="paper-in">{{ m.sbadge(b.series) }}{{ b.series.name }} <span class="dim">{{ b.n }}</span></span>{% else %}<span class="dim">None yet</span>{% endfor %}</dd></div>
+      <div><dt>Names it most</dt><dd>{% if v.named %}<ol class="nameds nameds-row">{% for r in v.named %}{{ m.named(r, url_for('fw.newsroom', paper=pp.slug, name=r.label)) }}{% endfor %}</ol>{% else %}<span class="dim">Nobody yet</span>{% endif %}</dd></div>
+    </dl>
+  </section>
+</div>
+
+<section class="panel" aria-labelledby="h-issues" data-part="issues">
+  <div class="panel-head"><h2 id="h-issues">Issues by year</h2><span class="dim">One issue a year: its posts of that year, led by the newest headline</span></div>
+  {% if v.issues %}
+  <ol class="issues">
+    {% for i in v.issues %}<li>{{ m.cover(i, pp, '#y%s'|format(i.year) if i.year is not none else None, 'issue', 'span') }}</li>{% endfor %}
+  </ol>
+  {% else %}<p class="empty">No issue of {{ pp.name }}{% if v.series %} on {{ v.series.name }}{% endif %} yet.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="h-posts" data-part="posts">
+  <div class="panel-head"><h2 id="h-posts">Its posts</h2><span class="dim">{{ m.plural(v.posts|length, 'post') }}, the newest year first</span></div>
+  {% for i in v.issues %}
+  <section class="nr-year" {% if i.year is not none %}id="y{{ i.year }}"{% endif %} aria-labelledby="h-py{{ loop.index }}">
+    <h3 class="nr-yh" id="h-py{{ loop.index }}">{% if i.year is not none %}Year {{ i.year }}{% else %}No year{% endif %}<span>{{ m.plural(i.count, 'post') }}</span></h3>
+    <ul class="posts posts-feed">{% for p in i.posts %}{{ m.post(p) }}{% endfor %}</ul>
+  </section>
+  {% else %}
+  <p class="empty">{{ pp.name }} has run nothing{% if v.series %} on {{ v.series.name }}{% endif %} yet.</p>
+  {% endfor %}
+</section>
+{% endblock %}

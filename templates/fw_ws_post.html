@@ -1,7 +1,7 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
 {% block wspart %}staff{% endblock %}
-{% block title %}Edit a post of {{ person.full_name }} · Workshop · Forza World{% endblock %}
+{% block title %}Edit a post of {{ person.full_name }} · Race control · Forza World{% endblock %}
 {% set known = (appt.role or '')|lower in STAFF_ROLES %}
 {% block main %}
 {{ f.head('A post of ' ~ person.full_name, url_for('edit_staff', sid=person.id) ~ '#posts', person.full_name) }}

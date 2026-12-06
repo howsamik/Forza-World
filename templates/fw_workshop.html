@@ -1,61 +1,82 @@
 {% extends "fw_ws.html" %}
 {% import "fw_m.html" as m with context %}
-{% block title %}Workshop · Forza World{% endblock %}
+{% block title %}Race control · Forza World{% endblock %}
+{# The Overview (PLAN.md 4.11): what needs you, and four shortcuts. #}
 {% block main %}
-<header class="head">
-  <h1>Workshop</h1>
+<header class="head" data-part="head">
+  <h1>Race control</h1>
   <p class="lede">Where the record is entered and put right. Everything you change here shows at once on the reading pages.</p>
 </header>
 
-<section class="panel" aria-labelledby="h-seasons">
-  <div class="panel-head"><h2 id="h-seasons">Seasons</h2></div>
-  <table class="t">
-    <thead><tr><th style="width:160px">Series</th><th>Manage a season</th><th>The running season</th></tr></thead>
-    <tbody>
-      {% for s in all_series %}
-      {% set open = s.seasons|rejectattr('done')|list %}
-      <tr>
-        <td>{{ m.sbadge(s) }}<a class="who" href="{{ url_for('edit_championship', cid=s.id) }}">{{ s.name }}</a></td>
-        <td><span class="lane-seasons"><ol>{% for se in s.seasons %}<li><a class="sn{% if not se.done %} open{% endif %}" href="{{ url_for('season_manage', sid=se.id) }}" title="Manage season {{ se.n }}">{{ se.n }}</a></li>{% endfor %}</ol></span></td>
-        <td>{% if open %}{% set o = open[-1] %}
-          <span class="acts"><a class="btn" href="{{ url_for('season_results', sid=o.id) }}">Enter results, season {{ o.n }}</a>
-          <a class="btn btn-quiet" href="{{ url_for('season_manage', sid=o.id) }}">Calendar and entries</a></span>
-          {% else %}<span class="sub">None. Add a season under Series and eras.</span>{% endif %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</section>
+{% set first = (v.running|selectattr('next')|list or [none])[0] %}
+<nav class="rc-short" aria-label="Shortcuts" data-part="shortcuts">
+  {% if first %}
+  <a class="rc-sc" href="{{ url_for('season_results', sid=first.se.id, race_id=first.next.id) }}"><b>Enter results</b><span>{{ first.series.name }}, season {{ first.se.n }}, round {{ first.next.rnd }}{% if first.next.circuit %} at {{ first.next.circuit }}{% endif %}</span></a>
+  {% else %}
+  <a class="rc-sc" href="{{ url_for('fw.seasons') }}"><b>Enter results</b><span>No running season has a round waiting: choose a season</span></a>
+  {% endif %}
+  <a class="rc-sc" href="{{ url_for('fw.market') }}"><b>Sign a driver</b><span>{% if market[1] %}The Driver market, {{ market[0].name }} season {{ market[1].n }}{% else %}The Driver market{% endif %}</span></a>
+  <a class="rc-sc" href="{{ url_for('list_news') }}#compose"><b>Write a post</b><span>On the Newsdesk, under a paper</span></a>
+  <div class="rc-sc">
+    <b>Add a season</b>
+    {% if all_series %}<span>{% for s in all_series %}<a href="{{ url_for('edit_championship', cid=s.id) }}#add-season">{{ m.sbadge(s) }}{{ s.name }}</a>{% endfor %}</span>
+    {% else %}<span><a href="{{ url_for('list_championships') }}">Add a championship first</a></span>{% endif %}
+  </div>
+</nav>
 
-<div class="cols even">
-  <section class="panel" aria-labelledby="h-record">
-    <div class="panel-head"><h2 id="h-record">The record</h2></div>
-    <ul class="list-plain">
-      {% for text, n, href in (
-        ('Drivers', counts.driver, url_for('list_drivers')),
-        ('Constructors', counts.franchise, url_for('list_franchises')),
-        ('Circuits', counts.circuit, url_for('list_circuits')),
-        ('Staff', counts.staff, url_for('list_staff')),
-        ('Engine makers', counts.manufacturer, url_for('list_manufacturers')),
-        ('Series', counts.championship, url_for('list_championships')),
-        ('Eras', counts.era, url_for('list_eras')),
-        ('Contracts', counts.contract, url_for('list_contracts')),
-        ('Rounds', counts.race, url_for('list_races')),
-        ('Stories', counts.news_log, url_for('list_news')),
-        ('Papers', counts.news_channel, url_for('list_channels'))) %}
-      <li><a class="who" href="{{ href }}">{{ text }}</a><span class="dim">{{ n }}</span></li>
+<h2 class="rc-h">What needs you</h2>
+<div class="cols">
+  <div class="stack">
+    <section class="panel" aria-labelledby="h-running" data-part="running">
+      <div class="panel-head"><h2 id="h-running">Running seasons</h2><span class="dim">Each with the next round to enter</span></div>
+      {% if v.running %}
+      <ul class="rc-run">
+        {% for r in v.running %}
+        <li class="rc-run-i">
+          <div class="rc-run-who">
+            <h3>{{ m.sbadge(r.series) }}<a href="{{ url_for('season_manage', sid=r.se.id) }}">{{ r.series.name }}, season {{ r.se.n }}</a></h3>
+            <p class="dim">{% if r.se.year %}{{ r.se.year }} · {% endif %}{{ m.plural(r.teams, 'constructor') }}, {{ m.plural(r.signed, 'driver') }} signed · {% if r.rounds %}{{ r.run }} of {{ m.plural(r.rounds, 'round') }} with a result{% else %}no round on its calendar{% endif %}</p>
+          </div>
+          <div class="rc-run-next">
+            {% if r.next %}<span class="dim">Next</span> <b>Round {{ r.next.rnd }}</b>{% if r.next.circuit %} {{ r.next.circuit }}{% endif %}
+            {% elif r.rounds %}<span class="dim">Every round has a result.</span> <a href="{{ url_for('season_end_page', sid=r.se.id) }}">See what ending it will change</a>
+            {% else %}<span class="dim">No calendar yet.</span>{% endif %}
+          </div>
+          <span class="acts">
+            {% if r.next %}<a class="btn btn-sm" href="{{ url_for('season_results', sid=r.se.id, race_id=r.next.id) }}">Enter results</a>
+            {% elif not r.rounds %}<a class="btn btn-sm" href="{{ url_for('season_manage', sid=r.se.id) }}#calendar">Make its calendar</a>{% endif %}
+            <a class="btn btn-quiet btn-sm" href="{{ url_for('season_manage', sid=r.se.id) }}">Season desk</a>
+            <a class="btn btn-quiet btn-sm" href="{{ url_for('fw.market', slug=r.series.slug, n=r.se.n) }}">Driver market</a></span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">No season is running. A new season is added from its championship, with the shortcut above.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="h-nocal" data-part="no-calendar">
+      <div class="panel-head"><h2 id="h-nocal">Seasons with no calendar</h2></div>
+      {% if v.no_calendar %}
+      <ul class="list-plain">
+        {% for r in v.no_calendar %}<li><a class="who" href="{{ url_for('season_manage', sid=r.se.id) }}#calendar">{{ m.sbadge(r.series) }}{{ r.series.name }}, season {{ r.se.n }}</a><span class="dim">Running, with no round on its calendar</span></li>{% endfor %}
+      </ul>
+      {% else %}<p class="empty">Every running season has a calendar.</p>{% endif %}
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="h-checks" data-part="checks">
+    <div class="panel-head"><h2 id="h-checks">Open data checks</h2><a class="btn btn-quiet btn-sm" href="{{ url_for('data_health') }}">Data health</a></div>
+    {% if v.checks %}
+    <p class="f-h">{% if v.contradictions %}{{ m.plural(v.contradictions, 'contradiction') }} to put right. {% endif %}Each check below has something to do; the ones that find nothing are on Data health.</p>
+    <ul class="rc-checks">
+      {% for c in v.checks %}
+      <li><span class="hz {{ 'bad' if c.contradiction else 'todo' }}" aria-hidden="true"></span><span class="rc-check-l">{{ c.label }}</span>
+        <b>{{ c.n }}</b>{% if c.total %}<span class="dim">of {{ c.total }}</span>{% else %}<span></span>{% endif %}
+        {% if c.href %}<a class="btn btn-quiet btn-sm" href="{{ c.href }}">Open</a>{% else %}<span></span>{% endif %}</li>
       {% endfor %}
     </ul>
-  </section>
-  <section class="panel" aria-labelledby="h-tools">
-    <div class="panel-head"><h2 id="h-tools">Tools</h2></div>
-    <ul class="list-plain">
-      <li><a class="who" href="{{ url_for('bulk_index') }}">Bulk entry</a><span class="dim">Liveries, circuits, laps and fastest laps, many rows at once</span></li>
-      <li><a class="who" href="{{ url_for('data_health') }}">Data health</a><span class="dim">What is missing, and what contradicts itself</span></li>
-      <li><a class="who" href="{{ url_for('health_records') }}">Your own records</a><span class="dim">Where they differ from the count of the results</span></li>
-      <li><a class="who" href="{{ url_for('export_index') }}">Export</a><span class="dim">The record as files, and a copy of the database</span></li>
-      <li><a class="who" href="{{ url_for('settings') }}">Settings</a><span class="dim">The rule catalogue, tier names, the money switch</span></li>
-    </ul>
+    {% else %}<p class="empty">Every data check is clear.</p>{% endif %}
   </section>
 </div>
 {% endblock %}

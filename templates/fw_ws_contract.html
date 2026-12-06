@@ -1,11 +1,13 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
-{% block wspart %}contracts{% endblock %}
-{% block title %}Edit the contract of {{ contract.driver_name }} · Workshop · Forza World{% endblock %}
+{% block wspart %}market{% endblock %}
+{% block title %}Edit the contract of {{ contract.driver_name }} · Race control · Forza World{% endblock %}
 {% block main %}
-{{ f.head(contract.driver_name ~ ' at ' ~ contract.team_name, url_for('list_contracts'), 'Contracts', fwd.season_label(fwd.entries().get(contract.team_entry_id, {}).get('season_id'))) }}
+{% set market = back or url_for('list_contracts', team_entry_id=contract.team_entry_id) %}
+{{ f.head(contract.driver_name ~ ' at ' ~ contract.team_name, market, 'Driver market', fwd.season_label(fwd.entries().get(contract.team_entry_id, {}).get('season_id'))) }}
 
 <form class="form" method="post" action="{{ url_for('edit_contract', cid=contract.id) }}">
+  {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
   <section class="panel" aria-labelledby="h-c">
     <div class="panel-head"><h2 id="h-c">The seat and the terms</h2>
       <span class="acts"><a class="crumb" href="{{ url_for('edit_driver', did=contract.driver_id) }}">The driver</a> <a class="crumb" href="{{ url_for('edit_team', tid=contract.team_entry_id) }}">The season entry</a></span></div>
@@ -15,7 +17,25 @@
       {{ f.number('duration_years', 'Seasons it runs', contract.duration_years, required=True, attrs='min="1"') }}
     </div>
   </section>
-  {{ f.bar('Save the contract', url_for('list_contracts')) }}
+  {# The rounds it covers (PLAN.md 4.13): empty at both ends, the whole
+     season, as every contract was before. A round raced under it cannot
+     be left out. #}
+  {% set have = (rounds + [contract.first_round, contract.last_round])|reject('none')|unique|sort|list %}
+  <section class="panel" aria-labelledby="h-r" data-part="rounds">
+    <div class="panel-head"><h2 id="h-r">The rounds it covers</h2><span class="dim">{% if raced %}Raced {{ 'round' if raced|length == 1 else 'rounds' }} {{ raced|join(', ') }} under it{% else %}No round raced under it yet{% endif %}</span></div>
+    <div class="fgrid">
+      <label class="f"><span class="f-l">From</span>
+        <select class="in" name="first_round"><option value="">The first round</option>
+          {% for n in have %}<option value="{{ n }}"{% if n == contract.first_round %} selected{% endif %}>Round {{ n }}</option>{% endfor %}</select>
+        <span class="f-h">A driver who joined in mid-season is signed from the round they first raced.</span></label>
+      <label class="f"><span class="f-l">Until</span>
+        <select class="in" name="last_round"><option value="">The last round</option>
+          {% for n in have %}<option value="{{ n }}"{% if n == contract.last_round %} selected{% endif %}>Round {{ n }}</option>{% endfor %}</select>
+        <span class="f-h">A driver released in mid-season leaves after this round.</span></label>
+    </div>
+    {% if not rounds %}<p class="f-h">The season has no calendar yet, so there is no round to choose.</p>{% endif %}
+  </section>
+  {{ f.bar('Save the contract', market) }}
 </form>
 
 {{ f.remove(url_for('delete_contract', cid=contract.id), 'Tear up this contract', 'Tear up the contract of ' ~ contract.driver_name ~ ' at ' ~ contract.team_name ~ '? Results already driven under it stay.',

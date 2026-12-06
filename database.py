@@ -317,11 +317,15 @@ def init_db():
             salary          REAL NOT NULL DEFAULT 0,
             duration_years  INTEGER NOT NULL DEFAULT 1,
             race_number     INTEGER,
-            UNIQUE (team_entry_id, priority_order),
             FOREIGN KEY (driver_id)     REFERENCES driver(id),
             FOREIGN KEY (team_entry_id) REFERENCES team_entry(id)
         )
     """)
+    # No UNIQUE (team_entry_id, priority_order) since 3.0 stage 7: a seat
+    # can be held by one driver until round 6 and another from round 7
+    # (contract.first_round, last_round). The app refuses two contracts in
+    # one seat whose rounds overlap (app._seat_clash); _migrate rebuilds an
+    # older table without the constraint.
 
     # ── RACE_RESULT ───────────────────────────────────────────────────────
     cur.execute("""
@@ -558,6 +562,30 @@ def init_db():
         )
     """)
 
+    # -- DRIVER REPLACEMENT (3.0 stage 7, PLAN.md 4.13) ---------------------
+    # One row each time a driver entered by mistake is replaced by the right
+    # one on a team's season: who for whom, the rounds (NULL first and last:
+    # the whole season), and `record` - a JSON list of every stored value
+    # the replacement changed, as it stood BEFORE and as it was left. "Undo"
+    # puts back each value still as the replacement left it.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS driver_replacement (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            season_id     INTEGER NOT NULL,
+            team_entry_id INTEGER NOT NULL,
+            wrong_id      INTEGER NOT NULL,
+            right_id      INTEGER NOT NULL,
+            first_round   INTEGER,
+            last_round    INTEGER,
+            made_at       TEXT NOT NULL,
+            record        TEXT NOT NULL,
+            snapshot      TEXT,
+            undone_at     TEXT,
+            FOREIGN KEY (season_id)     REFERENCES season(id),
+            FOREIGN KEY (team_entry_id) REFERENCES team_entry(id)
+        )
+    """)
+
     # -- DATA NOTES --------------------------------------------------------
     # Which values were not typed by the user. Placeholder data looks
     # exactly like real data six months later, so it is recorded rather
@@ -702,6 +730,7 @@ def init_db():
     _seed_rules(cur)
     _carry_scoring_into_rules(cur)
     _carry_cancelled_rounds(cur)
+    _link_confirmed_identities(cur)
 
     conn.commit()
     conn.close()
@@ -779,13 +808,21 @@ RULE_DEFAULTS = [
      "None: every driver races. Rolled: a chance selection of 12 drivers. "
      "Semi: one clean hotlap on the circuit sets the order. Full: full "
      "qualifying on the track - the best lap sets the starting order.", 0),
+    # 3.0 stage 7 (PLAN.md 4.13): read by the results screen, which refuses
+    # a round where a team has more drivers than this. Last in the list so
+    # no other rule's place moves in a new database; SORT_AT puts it beside
+    # "Maximum allowed teams" in every database.
+    ("cars_per_team", "Cars per team", "number", None,
+     "How many drivers of one team race in one round. Blank means 2. The "
+     "results screen refuses a round where a team has more.", 1),
 ]
 
 
 # Where a system rule sits in Settings when it was added to a database
 # that already had a catalogue: the super-win rule follows the
-# fastest-lap point, which is sort_order 10 in every database.
-SORT_AT = {"super_win": 15}
+# fastest-lap point, which is sort_order 10 in every database; cars per
+# team follows "Maximum allowed teams", which is 150.
+SORT_AT = {"super_win": 15, "cars_per_team": 155}
 
 
 def _seed_rules(cur):
@@ -1018,6 +1055,37 @@ def _migrate(conn, cur):
         # the entry changing — a title sponsor joining the name, say, as
         # in NEOM CycloneFox Motorsport or NEOM Audi Sport.
         ("team_entry",   "entry_name",     "TEXT"),
+        # A manufacturer's badge (3.0, PLAN.md section 10: "a logo for a
+        # manufacturer"), uploaded on its form in Race control. Empty, the
+        # Paddock draws a stand-in from the name.
+        ("manufacturer", "logo_image",     "TEXT"),
+        # The post a paper leads its issue with, pinned by hand on the
+        # Newsdesk (3.0 stage 6, PLAN.md section 10: "a mark on the post a
+        # paper leads with"). An issue is a paper's year; with no post of
+        # it marked, the newest headline leads, as before.
+        ("news_log",     "is_lead",        "INTEGER NOT NULL DEFAULT 0"),
+        # The rounds a contract covers (3.0 stage 7, PLAN.md 4.13): a driver
+        # signed from round 7, or released after round 6. NULL first means
+        # from the season's first round, NULL last to its last, so every
+        # contract made before stays a whole season's.
+        ("contract",     "first_round",    "INTEGER"),
+        ("contract",     "last_round",     "INTEGER"),
+        # The driver a CEO or Technical Director is (3.0 stage 7): linked by
+        # hand, pair by pair, so the driver page shows the posts they held.
+        ("staff",        "driver_id",      "INTEGER"),
+        # The licence class a season was raced under, kept when its
+        # championship moves league and the move is told to keep finished
+        # seasons as they were (3.0 stage 7). NULL: the championship's class
+        # as it stands (engine.season_slp_class).
+        ("season",       "slp_class",      "TEXT"),
+        # A team whose two drivers are equal (Sam, 2026-12-05, on stage 7):
+        # its seats are shown as #1 and #2 rather than Lead and Second.
+        # NULL: Lead and Second, as every season entry had.
+        ("team_entry",   "numbered_seats", "INTEGER"),
+        # The number a driver carries when their own is taken on the grid
+        # (Sam, 2026-12-06, on stage 7): a replacement gives it in place of
+        # their own, and asks for one when there is none. NULL: none given.
+        ("driver",       "fallback_number", "INTEGER"),
     ] + [
         # Marks a row as part of the invented test fill, so it can be found
         # and removed before real data arrives. Rows created through the app
@@ -1094,6 +1162,44 @@ def _migrate(conn, cur):
         cur.execute("CREATE INDEX IF NOT EXISTS idx_contract_team_entry ON contract(team_entry_id)")
         cur.execute("PRAGMA foreign_keys = ON")
 
+    # contract loses UNIQUE (team_entry_id, priority_order) (3.0 stage 7):
+    # a seat is held by one driver for some rounds and another for the
+    # rest. SQLite cannot drop a constraint, so the table is rebuilt once,
+    # every row and every column kept, ids included.
+    sql = (cur.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'contract'")
+           .fetchone() or [""])[0] or ""
+    if "UNIQUE" in sql.upper():
+        conn.commit()
+        cur.execute("PRAGMA foreign_keys = OFF")
+        cur.execute("""
+            CREATE TABLE contract_new (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                driver_id       INTEGER NOT NULL,
+                team_entry_id   INTEGER NOT NULL,
+                role            TEXT,
+                priority_order  INTEGER CHECK (priority_order IN (1, 2) OR priority_order IS NULL),
+                salary          REAL NOT NULL DEFAULT 0,
+                duration_years  INTEGER NOT NULL DEFAULT 1,
+                race_number     INTEGER,
+                is_seed         INTEGER NOT NULL DEFAULT 0,
+                first_round     INTEGER,
+                last_round      INTEGER,
+                FOREIGN KEY (driver_id)     REFERENCES driver(id),
+                FOREIGN KEY (team_entry_id) REFERENCES team_entry(id)
+            )
+        """)
+        have = cols("contract")
+        keep = ", ".join(c for c in ("id", "driver_id", "team_entry_id", "role", "priority_order",
+                                     "salary", "duration_years", "race_number", "is_seed",
+                                     "first_round", "last_round") if c in have)
+        cur.execute("INSERT INTO contract_new (%s) SELECT %s FROM contract" % (keep, keep))
+        cur.execute("DROP TABLE contract")
+        cur.execute("ALTER TABLE contract_new RENAME TO contract")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_contract_driver ON contract(driver_id)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_contract_team_entry ON contract(team_entry_id)")
+        conn.commit()
+        cur.execute("PRAGMA foreign_keys = ON")
+
 
 def _carry_cancelled_rounds(cur):
     """Once: a round whose weather says it was cancelled, and that holds
@@ -1109,6 +1215,36 @@ def _carry_cancelled_rounds(cur):
     """)
     cur.execute("INSERT OR REPLACE INTO app_setting (key, value) "
                 "VALUES ('cancelled_carried', '1')")
+
+
+# The six CEOs and Technical Directors who share their full name with a
+# driver, each confirmed by Sam as one person (2026-12-06, on stage 7: "you
+# can also link all of those names"): (staff id, driver id, the name both
+# carry), as they stand in his database.
+CONFIRMED_IDENTITIES = (
+    (104, 141, "Damian Walker"),
+    (105, 126, "Darius Kucej"),
+    (126, 100, "Jodie Higgins"),
+    (145, 130, "Mateo Riccu"),
+    (146, 157, "Michael Andretti"),
+    (161, 127, "Samuel Dan"),
+)
+
+
+def _link_confirmed_identities(cur):
+    """Once: link each pair of CONFIRMED_IDENTITIES, where the person and
+    the driver are both there under that name and the person is linked to
+    nobody. A pair whose ids or names differ is left for the identities
+    page. Marked, like the cancelled rounds, so a pair unlinked later by
+    hand is not linked again by the next start."""
+    if cur.execute("SELECT 1 FROM app_setting WHERE key = 'identities_linked'").fetchone():
+        return
+    for sid, did, name in CONFIRMED_IDENTITIES:
+        cur.execute("""UPDATE staff SET driver_id = ?
+                       WHERE id = ? AND driver_id IS NULL AND TRIM(full_name) = ?
+                         AND EXISTS (SELECT 1 FROM driver WHERE id = ? AND TRIM(full_name) = ?)""",
+                    (did, sid, name, did, name))
+    cur.execute("INSERT OR REPLACE INTO app_setting (key, value) VALUES ('identities_linked', '1')")
 
 
 def _seed_defaults(cur):

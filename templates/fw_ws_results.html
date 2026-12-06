@@ -4,7 +4,7 @@
 {% block wspart %}seasons{% endblock %}
 {% set label = season.champ_name ~ ', season ' ~ season.season_number %}
 {% set here = url_for('season_results', sid=season.id) %}
-{% block title %}Results, {{ label }} · Workshop · Forza World{% endblock %}
+{% block title %}Results, {{ label }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head('Enter results', url_for('season_manage', sid=season.id), 'The season desk', label ~ '. One round at a time: its conditions and its whole grid are saved together.') }}
 
@@ -27,7 +27,7 @@
   {% for text in problems %}<p class="note-line warn">Look at this round again: {{ text }}.</p>{% endfor %}
 
   <section class="panel" aria-labelledby="h-cond">
-    <div class="panel-head"><h2 id="h-cond">Round {{ race.round_number }}</h2><span class="dim">Scoring: {{ scheme|join(', ') }}{% if scoring[0] %}, and a point for the fastest lap{% endif %}</span></div>
+    <div class="panel-head"><h2 id="h-cond">Round {{ race.round_number }}</h2><span class="dim">Scoring: {{ scheme|join(', ') }}{% if scoring[0] %}, and a point for the fastest lap{% endif %}. <span data-part="cars">{{ cars }} car{{ '' if cars == 1 else 's' }} per team</span></span></div>
     <div class="fgrid">
       <label class="f">{{ f.lab('Circuit', True) }}
         <select class="in" name="circuit_id" required>{% for c in circuits %}<option value="{{ c.id }}"{% if c.id == race.circuit_id %} selected{% endif %}>{{ c.name }}{% if c.gp_tag %} ({{ c.gp_tag }}){% endif %}</option>{% endfor %}</select>
@@ -63,7 +63,8 @@
       </div></div>
     <p class="note-line warn" id="rr-notes" role="status" hidden></p>
     <div class="scroll">
-    <table class="t rr{% if not show_pen %} no-pen{% endif %}">
+    <p class="f-h">Listed: every driver whose contract covers round {{ race.round_number }}. A team may enter {{ cars }} of them in a round (the rule Cars per team, set on the season or its era); a round with more is not saved.</p>
+    <table class="t rr{% if not show_pen %} no-pen{% endif %}" data-cars="{{ cars }}">
       <thead><tr>
         <th class="pos">No.</th><th>Driver</th><th>Team</th>
         {% if season.track_qualifying %}<th>Start</th>
@@ -77,7 +78,7 @@
         {% for g in grid %}
         {% set c = g.c %}{% set r = g.r %}
         {% set penalised = r and (r.penalty_kind_id or r.penalty or r.penalty_pts) %}
-        <tr data-cid="{{ c.contract_id }}" data-i="{{ loop.index0 }}" data-number="{{ c.number if c.number is not none else '' }}" data-name="{{ c.driver_name|lower }}">
+        <tr data-cid="{{ c.contract_id }}" data-te="{{ c.team_entry_id }}" data-team="{{ c.entry_name or c.team_name }}" data-i="{{ loop.index0 }}" data-number="{{ c.number if c.number is not none else '' }}" data-name="{{ c.driver_name|lower }}">
           <td class="pos">{{ c.number if c.number is not none else '' }}</td>
           <td class="who">{{ c.driver_name }}</td>
           <td class="sub"><i class="chip" style="--c:{{ fwd.colour(c.color_primary) }};--s:{{ fwd.colour(c.color_primary) }}"></i>{{ c.entry_name or c.team_name }}</td>

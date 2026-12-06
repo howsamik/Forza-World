@@ -1,0 +1,156 @@
+{% extends "fw_ws.html" %}
+{% import "fw_f.html" as f with context %}
+{% import "fw_m.html" as m with context %}
+{% block wspart %}market{% endblock %}
+{# Replace a driver entered by mistake (PLAN.md 4.13): on one team's season,
+   the wrong driver and the right one, for the whole season or for chosen
+   rounds. The preview lists every row that changes, the posts each with its
+   text before and after; apply, recorded, undone exactly. #}
+{% set label = season.champ_name ~ ', season ' ~ season.season_number %}
+{% set market = url_for('fw.market', slug=slug, n=n) ~ '#te-' ~ te.id %}
+{% block title %}Replace a driver at {{ te.team_name }} · Race control · Forza World{% endblock %}
+{% block main %}
+<header class="head" data-part="head">
+  <p class="crumb"><a href="{{ market }}">Driver market</a></p>
+  <h1>Replace a driver</h1>
+  <p class="lede">For a driver entered by mistake at {{ te.team_name }}, {{ label }}: the right driver takes the results, the contract, a lap record set in those rounds, the season's recorded figures and the posts that name the wrong one. Nothing changes until you apply it, and it can be undone.</p>
+</header>
+
+<section class="panel" aria-labelledby="h-choose" data-part="choose">
+  <div class="panel-head"><h2 id="h-choose">Who, and when</h2><span class="dim">Choose, then preview</span></div>
+  <form class="form" method="get" action="{{ url_for('replace_driver', te_id=te.id) }}">
+    <div class="fgrid">
+      <label class="f"><span class="f-l">Entered by mistake</span>
+        <select class="in" name="wrong" required><option value="">Choose a driver of {{ te.team_name }}</option>
+          {% for d in entered %}<option value="{{ d.id }}"{% if d.id == wrong %} selected{% endif %}>{{ d.full_name }}</option>{% endfor %}</select></label>
+      <label class="f"><span class="f-l">The right driver</span>
+        <select class="in" name="right" required><option value="">Choose a driver</option>
+          {% for d in everyone %}<option value="{{ d.id }}"{% if d.id == right %} selected{% endif %}>{{ d.full_name }}</option>{% endfor %}</select></label>
+    </div>
+    <fieldset class="rp-scope">
+      <legend class="f-l">For</legend>
+      <label class="check"><input type="radio" name="scope" value="season"{% if whole == true %} checked{% endif %} required><span><span class="check-l">The whole season</span><span class="f-h">The contract is moved whole, and the season's recorded figures go with it.</span></span></label>
+      <label class="check"><input type="radio" name="scope" value="rounds"{% if whole == false %} checked{% endif %}><span><span class="check-l">Chosen rounds</span><span class="f-h">The contract is split: the wrong driver keeps the other rounds.</span></span></label>
+      <span class="rp-rounds">
+        <label class="f"><span class="f-l">From</span>
+          <select class="in" name="first"><option value="">The first round</option>{% for r in rounds %}<option value="{{ r }}"{% if r == first %} selected{% endif %}>Round {{ r }}</option>{% endfor %}</select></label>
+        <label class="f"><span class="f-l">Until</span>
+          <select class="in" name="last"><option value="">The last round</option>{% for r in rounds %}<option value="{{ r }}"{% if r == last %} selected{% endif %}>Round {{ r }}</option>{% endfor %}</select></label>
+      </span>
+    </fieldset>
+    <div class="form-bar plain"><button class="btn" type="submit">Preview</button><a class="btn btn-quiet" href="{{ market }}">Back to the market</a></div>
+  </form>
+</section>
+
+{% if plan %}
+<section class="panel" aria-labelledby="h-prev" data-part="preview">
+  <div class="panel-head"><h2 id="h-prev">What it changes</h2><span class="dim">{{ plan.wrong_name }} to {{ plan.right_name }}, {{ rounds_words(plan.first, plan.last) }}. Nothing is changed yet.</span></div>
+  {% for b in plan.blockers %}<p class="note-line warn" data-part="blocked"><b>It cannot be done.</b> {{ b }}</p>{% endfor %}
+  {% for x in plan.notes %}<p class="note-line">{{ x }}</p>{% endfor %}
+
+  <h3 class="pd-h3">Results <span class="dim">{{ m.plural(plan.results|length, 'result') }}, with their points, penalties and fastest laps</span></h3>
+  <div data-part="results">
+  {% if plan.results %}
+  <div class="scroll"><table class="t rp-t">
+    <thead><tr><th>Round</th><th>Circuit</th><th class="num">Place</th><th class="num">Points</th><th>Fastest lap</th><th>Penalty</th><th>Driver</th></tr></thead>
+    <tbody>{% for r in plan.results %}
+      <tr><td>Round {{ r.rnd }}</td><td class="sub">{{ r.circuit or m.nil() }}</td>
+        <td class="num">{% if r.status == 'classified' and r.finish_position %}{{ r.finish_position }}{% else %}{{ r.status }}{% endif %}</td>
+        <td class="pts">{{ r.points }}</td>
+        <td>{% if r.fastest_lap %}Fastest lap{% else %}{{ m.nil() }}{% endif %}</td>
+        <td class="sub">{% if r.kind or r.penalty_pts or r.penalty %}{{ r.kind or r.penalty or 'Penalty' }}{% if r.penalty_pts %}, {{ m.plural(r.penalty_pts, 'point') }}{% endif %}{% else %}{{ m.nil() }}{% endif %}</td>
+        <td><s class="rp-was">{{ plan.wrong_name }}</s> <b>{{ plan.right_name }}</b></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">No result to move: {{ plan.wrong_name }} has none for {{ te.team_name }} in those rounds.</p>{% endif %}
+  </div>
+
+  <h3 class="pd-h3">Contract</h3>
+  <div data-part="contract">
+  {% if plan.contracts %}<ul class="rp-list">{% for a in plan.contracts %}<li>{{ a.words }}.</li>{% endfor %}</ul>
+  {% else %}<p class="empty">No contract of {{ plan.wrong_name }} with {{ te.team_name }} covers those rounds.</p>{% endif %}
+  {% if effect and effect.stands_in %}<ul class="rp-list" data-part="stands-in">{% for x in effect.stands_in %}<li>{{ x.name }} then stands in for {{ x.regular }}, {{ x.rounds }}: the app marks the seat Substitution and says so, and the Driver market can take the mark off.</li>{% endfor %}</ul>{% endif %}
+  </div>
+
+  <h3 class="pd-h3">Lap records</h3>
+  <div data-part="laps">
+  {% if plan.laps %}<ul class="rp-list">{% for c in plan.laps %}<li>{{ c.name }}: {{ c.lap_record_time or 'the record' }}, set in year {{ c.year }}, goes from {{ plan.wrong_name }} to {{ plan.right_name }}.</li>{% endfor %}</ul>
+  {% else %}<p class="empty">No circuit's lap record was set by {{ plan.wrong_name }} in those rounds.</p>{% endif %}
+  </div>
+
+  <h3 class="pd-h3">Recorded figures</h3>
+  <div data-part="figures">
+  {% if plan.figures %}<ul class="rp-list">{% for x in plan.figures %}<li>{{ {'fl_points': 'Fastest-lap points', 'fastest_laps': 'Fastest laps'}.get(x.figure, x.figure|replace('_', ' ')|capitalize) }} for the season ({{ x.value|round|int }}, from {{ x.source }}) goes to {{ plan.right_name }}.</li>{% endfor %}</ul>
+  {% elif plan.whole %}<p class="empty">Your records hold no figure of {{ plan.wrong_name }} for this season.</p>
+  {% else %}<p class="empty">Moved only when the whole season is replaced.</p>{% endif %}
+  </div>
+
+  {% if effect %}
+  <h3 class="pd-h3">Recounted from the results</h3>
+  <div data-part="totals">
+  <div class="scroll"><table class="t rp-t">
+    <thead><tr><th>Driver</th><th class="num">Points this season</th><th class="num">Place</th><th class="num">Licence points</th></tr></thead>
+    <tbody>{% for r in effect.rows %}
+      <tr><td>{{ r.name }}</td>
+        <td class="num">{{ r.points[0] if r.points[0] is not none else 'none' }} to <b>{{ r.points[1] if r.points[1] is not none else 'none' }}</b></td>
+        <td class="num">{{ r.rank[0] or 'none' }} to <b>{{ r.rank[1] or 'none' }}</b></td>
+        <td class="num">{{ (r.licence[0] or 0)|round|int }} to <b>{{ (r.licence[1] or 0)|round|int }}</b></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if effect.champion %}<p class="note-line warn">The drivers' title of the season moves: {{ effect.champion[0] }} to {{ effect.champion[1] }}.</p>{% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<form class="form rp-apply" method="post" action="{{ url_for('apply_replacement', te_id=te.id) }}">
+  <input type="hidden" name="wrong" value="{{ plan.wrong }}"><input type="hidden" name="right" value="{{ plan.right }}">
+  <input type="hidden" name="scope" value="{{ 'season' if plan.whole else 'rounds' }}">
+  {% if not plan.whole %}<input type="hidden" name="first" value="{{ plan.first }}"><input type="hidden" name="last" value="{{ plan.last }}">{% endif %}
+  <section class="panel" aria-labelledby="h-posts" data-part="posts">
+    <div class="panel-head"><h2 id="h-posts">Posts that name {{ plan.wrong_name }}</h2><span class="dim">{{ m.plural(plan.posts|length, 'post') }} of this season. Untick one to leave it as it is.</span></div>
+    {% if plan.posts %}
+    <ul class="rp-posts">{% for p in plan.posts %}
+      <li><label class="check"><input type="checkbox" name="post" value="{{ p.id }}" checked><span>
+        <span class="dim">{% if p.paper %}{{ p.paper }}, {% endif %}{% if p.year is not none %}year {{ p.year }}{% endif %}</span>
+        <span class="rp-before"><span class="rp-tag">Before</span>{% for part in p.parts %}{% if part.k == 'driver' and part.id == plan.wrong %}<mark class="rp-out">{{ part.t }}</mark>{% else %}{{ part.t }}{% endif %}{% endfor %}</span>
+        <span class="rp-after"><span class="rp-tag">After</span>{% for part in p.after_parts %}{% if part.in %}<mark class="rp-in">{{ part.t }}</mark>{% else %}{{ part.t }}{% endif %}{% endfor %}</span>
+      </span></label></li>
+    {% endfor %}</ul>
+    {% else %}<p class="empty">No post filed under this season names {{ plan.wrong_name }}.</p>{% endif %}
+  </section>
+  <section class="panel" aria-labelledby="h-apply" data-part="apply">
+    <div class="panel-head"><h2 id="h-apply">Apply it</h2><span class="dim">A snapshot of the database is taken first, and the replacement is recorded so it can be undone below.</span></div>
+    {% if plan.ask_number %}<div class="fgrid" data-part="number">
+      <label class="f">{{ f.lab((plan.right_name|possessive) ~ " fallback number") }}
+        <input class="in" type="number" name="fallback" min="0" max="999" required>
+        <span class="f-h">{{ plan.ask_number.why }}. The number you give is carried in these rounds and kept as {{ plan.right_name|possessive }} fallback number; the undo takes it off again.</span></label>
+    </div>{% endif %}
+    <div class="form-bar plain">
+      <button class="btn" type="submit"{% if plan.blockers %} disabled{% endif %}>Replace {{ plan.wrong_name }} with {{ plan.right_name }}</button>
+      <a class="btn btn-quiet" href="{{ market }}">Not now</a>
+    </div>
+  </section>
+</form>
+{% else %}
+<section class="panel" aria-labelledby="h-prev" data-part="preview">
+  <div class="panel-head"><h2 id="h-prev">What changes</h2></div>
+  <p class="empty">Choose the two drivers and the rounds, then preview. Nothing changes until you apply it.</p>
+</section>
+{% endif %}
+
+<section class="panel" id="made" aria-labelledby="h-made" data-part="made">
+  <div class="panel-head"><h2 id="h-made">Replacements in {{ label }}</h2><span class="dim">Newest first. Undo puts back every value as it was.</span></div>
+  {% if made %}
+  <div class="scroll"><table class="t rp-t">
+    <thead><tr><th>When</th><th>Team</th><th>Replaced</th><th>By</th><th>Rounds</th><th></th></tr></thead>
+    <tbody>{% for r in made %}
+      <tr><td class="sub">{{ r.made_at }}</td><td>{{ r.team_name }}</td><td>{{ r.wrong_name }}</td><td>{{ r.right_name }}</td>
+        <td class="sub">{{ rounds_words(r.first_round, r.last_round) }}</td>
+        <td>{% if r.undone_at %}<span class="dim">Undone {{ r.undone_at }}</span>{% else %}
+          <form method="post" action="{{ url_for('undo_replacement', rid=r.id) }}" data-confirm="Undo the replacement of {{ r.wrong_name }} by {{ r.right_name }}? Every value it changed goes back." data-confirm-yes="Undo">
+            <button class="btn btn-quiet btn-sm" type="submit">Undo</button></form>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">No driver has been replaced in this season.</p>{% endif %}
+</section>
+{% endblock %}

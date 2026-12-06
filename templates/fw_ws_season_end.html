@@ -5,7 +5,7 @@
 {% set label = season.champ_name ~ ', season ' ~ season.season_number %}
 {% set ch = plan.changes %}
 {% macro moves(rows, kind='plain') %}<ul class="moves">{% for _i, name, was, now in rows %}<li>{{ name }} <b>{% if kind == 'career' %}{{ was[1] }} to {{ now[1] }} wins, {{ was[2] }} to {{ now[2] }} podiums{% elif kind == 'lineage' %}{{ was[0] }} to {{ now[0] }} wins, {{ was[2] }} to {{ m.plural(now[2], 'title') }}{% elif kind == 'money' %}{{ was|money }} to {{ now|money }}{% else %}{{ was }} to {{ now }}{% endif %}</b></li>{% endfor %}</ul>{% endmacro %}
-{% block title %}End {{ label }} · Workshop · Forza World{% endblock %}
+{% block title %}End {{ label }} · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head('End season ' ~ season.season_number, url_for('season_manage', sid=season.id), 'The season desk', label ~ ', ' ~ season.year_name ~ '. Nothing has been changed yet: this page lists what the button at the bottom does.') }}
 

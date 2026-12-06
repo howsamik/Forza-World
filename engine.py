@@ -355,6 +355,25 @@ def is_super_win(rule, position, status, fastest_lap, start_position):
     return (bool(fastest_lap) or not needs_fl) and (start_position == 1 or not needs_pole)
 
 
+def cars_per_team(season_id):
+    """How many drivers of one team may race in one round of a season: the
+    rule "Cars per team" (3.0 stage 7, PLAN.md 4.13), the season's own
+    value, else its era's, else 2. The results screen refuses a round where
+    a team has more."""
+    raw = season_rule_value(season_id, "cars_per_team")
+    try:
+        n = int(str(raw).strip()) if raw is not None else None
+    except ValueError:
+        n = None
+    return n if n and n > 0 else 2
+
+
+def covers(first, last, round_number):
+    """Whether a contract with `first` and `last` round (None: open at that
+    end) covers round `round_number`."""
+    return (first is None or round_number >= first) and (last is None or round_number <= last)
+
+
 def points_for_position(pos, scheme):
     if pos is None or pos < 1 or pos > len(scheme):
         return 0
@@ -1038,6 +1057,17 @@ def slp_class_of(championship_row):
     return SLP_BY_LEAGUE.get(tier, SLP_DEFAULT_CLASS)
 
 
+def season_slp_class(row):
+    """The licence class one season is raced under: the class kept on the
+    season when its championship moved league and the move kept finished
+    seasons as they were (season.slp_class, 3.0 stage 7), else the
+    championship's class as it stands (slp_class_of). `row` carries the
+    season's slp_class beside the championship's tier and preset."""
+    keys = row.keys()
+    kept = ((row["slp_class"] or "").strip().upper() if "slp_class" in keys else "")
+    return kept if kept in SLP_CLASSES else slp_class_of(row)
+
+
 def slp_for_result(cls, position, status, super_win):
     """Race points for one result. A non-finisher scores nothing.
 
@@ -1088,7 +1118,7 @@ def recompute_slp(driver_ids=None):
     """
     db = get_flask_db()
     seasons = db.execute("""
-        SELECT s.id, s.is_completed, c.id AS cid, c.tier, c.slp_rules_preset
+        SELECT s.id, s.is_completed, s.slp_class, c.id AS cid, c.tier, c.slp_rules_preset
         FROM season s JOIN era e ON e.id = s.era_id
         JOIN championship c ON c.id = e.championship_id
         ORDER BY s.id
@@ -1096,7 +1126,7 @@ def recompute_slp(driver_ids=None):
 
     race_total, champ_total = {}, {}
     for s in seasons:
-        cls = slp_class_of(s)
+        cls = season_slp_class(s)
         # -- the race half, written onto each result --
         rule = super_win_rule(s["id"])
         for r in db.execute("""
@@ -1160,7 +1190,7 @@ def driver_slp_rows(driver_id):
     db = get_flask_db()
     out = []
     for s in db.execute("""
-        SELECT DISTINCT s.id, s.season_number, s.is_completed,
+        SELECT DISTINCT s.id, s.season_number, s.is_completed, s.slp_class,
                c.name AS champ, c.id AS cid,
                c.tier, c.slp_rules_preset, y.year_number, s.start_quarter
         FROM season s JOIN era e ON e.id = s.era_id
@@ -1174,7 +1204,7 @@ def driver_slp_rows(driver_id):
         -- wrongly: a driver's Formula S seasons would all appear after
         -- their Formula X ones however they actually ran.
         ORDER BY y.year_number, s.start_quarter, s.id""", (driver_id,)).fetchall():
-        cls = slp_class_of(s)
+        cls = season_slp_class(s)
         race = db.execute("""
             SELECT COALESCE(SUM(rr.slp_gained), 0) FROM race_result rr
             JOIN race ra ON ra.id = rr.race_id
@@ -1321,6 +1351,14 @@ def fl_known_by_round(season_id):
     return known[season_id]
 
 
+def fl_known(season_id):
+    """Whether a season's fastest laps are on record, driver by driver:
+    its rounds say who set each one (fl_known_by_round), or the codex gives
+    its totals. Where neither, a count of them is not the season's count;
+    the Hall of fame says how many seasons a record covers (2026-12-05)."""
+    return fl_known_by_round(season_id) or bool(fl_codex_totals(season_id))
+
+
 def super_wins_known(season_id):
     """Whether a season's super wins can be counted race by race. Not where
     its rule needs the fastest lap and its races record none: then a count
@@ -1382,10 +1420,11 @@ def contradictions():
     found = []
     facts = season_facts()
 
-    def add(kind, subject, sid, figure, app, rec, text, season_id=None):
+    def add(kind, subject, sid, figure, app, rec, text, season_id=None, driver_id=None):
         found.append({"kind": kind, "key": (subject, sid, figure), "subject": subject,
                       "subject_id": sid, "figure": figure, "app": app,
-                      "record": rec, "text": text, "season_id": season_id})
+                      "record": rec, "text": text, "season_id": season_id,
+                      "driver_id": driver_id})
 
     # -- a team's season, against the teams' history --------------------
     team_rows = [r for r in recorded_rows()
@@ -1518,7 +1557,7 @@ def contradictions():
                     "The codex gives %s %d fastest-lap points this season; its rounds give "
                     "%d, which decide the points." % (
                         names.get(did, "driver %d" % did), codex.get(did, 0), got.get(did, 0)),
-                    sid)
+                    sid, driver_id=did)
 
     # -- more fastest-lap points on record than the season had rounds ----
     for sid in facts:

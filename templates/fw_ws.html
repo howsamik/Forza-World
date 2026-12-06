@@ -1,27 +1,43 @@
 {% extends "fw_base.html" %}
-{# The frame of every Workshop page: the row of the Workshop's own parts. #}
+{# The frame of every Race control page (PLAN.md 4.11): its own second row,
+   and inside The record a third row of the record's lists. A page names its
+   part with the wspart block; the record's lists name their own kind. #}
 {% block tabname %}workshop{% endblock %}
 {% block lane %}
 {% if false %}{% block wspart %}{% endblock %}{% endif %}
 {%- set ws = ws if ws is defined and ws else self.wspart()|trim -%}
-<nav class="lane" aria-label="Workshop">
+{%- set RECORD = (
+      ('drivers', 'Drivers', url_for('list_drivers')),
+      ('staff', 'CEOs and Technical Directors', url_for('list_staff')),
+      ('constructors', 'Constructors and their season entries', url_for('list_franchises')),
+      ('engines', 'Manufacturers', url_for('list_manufacturers')),
+      ('circuits', 'Circuits', url_for('list_circuits')),
+      ('series', 'Championships, eras and seasons', url_for('list_championships'))) -%}
+{%- set in_record = ws == 'record' or ws in RECORD|map(attribute=0)|list -%}
+<nav class="lane" aria-label="Race control">
   <div class="lane-in">
     {% for key, text, href in (
       ('home', 'Overview', url_for('fw.workshop')),
       ('seasons', 'Seasons', url_for('fw.seasons')),
-      ('drivers', 'Drivers', url_for('list_drivers')),
-      ('constructors', 'Constructors', url_for('list_franchises')),
-      ('circuits', 'Circuits', url_for('list_circuits')),
-      ('staff', 'Staff', url_for('list_staff')),
-      ('engines', 'Engine makers', url_for('list_manufacturers')),
-      ('series', 'Series and eras', url_for('list_championships')),
-      ('contracts', 'Contracts', url_for('list_contracts')),
-      ('news', 'Newsroom', url_for('list_news')),
+      ('market', 'Driver market', url_for('fw.market')),
+      ('newsdesk', 'Newsdesk', url_for('list_news')),
+      ('record', 'The record', url_for('fw.record')),
       ('bulk', 'Bulk entry', url_for('bulk_index')),
       ('health', 'Data health', url_for('data_health')),
+      ('export', 'Export', url_for('export_index')),
       ('settings', 'Settings', url_for('settings'))) %}
-    <a class="lane-a{% if ws == key %} on{% endif %}" href="{{ href }}">{{ text }}</a>
+    {% set on = ws == key or (key == 'record' and in_record) %}
+    <a class="lane-a{% if on %} on{% endif %}" href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ text }}</a>
     {% endfor %}
   </div>
 </nav>
+{% if in_record %}
+<nav class="lane lane-2" aria-label="The record">
+  <div class="lane-in">
+    {% for key, text, href in RECORD %}
+    <a class="lane-a{% if ws == key %} on{% endif %}" href="{{ href }}"{% if ws == key %} aria-current="true"{% endif %}>{{ text }}</a>
+    {% endfor %}
+  </div>
+</nav>
+{% endif %}
 {% endblock %}

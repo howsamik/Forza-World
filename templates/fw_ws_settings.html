@@ -2,10 +2,21 @@
 {% import "fw_f.html" as f with context %}
 {% import "fw_m.html" as m with context %}
 {% block wspart %}settings{% endblock %}
-{% block title %}Settings · Workshop · Forza World{% endblock %}
+{% block title %}Settings · Race control · Forza World{% endblock %}
+{# Settings (PLAN.md 4.11): as in 2.0, tidied into one column of cards with
+   a jump list beside it. #}
 {% block main %}
 {{ f.listhead('Settings', 'The names of the standings, the money switch, and the two catalogues every era and season chooses from: rules and penalties. Day and Night is the button at the top of every page.') }}
 
+<div class="set">
+<nav class="set-jump" aria-label="Settings, on this page" data-part="jump">
+  <a href="#names">Names of the standings</a>
+  <a href="#money">Money <span class="dim">{{ 'On' if values.money_on == '1' else 'Off' }}</span></a>
+  <a href="#rules">The rules <span class="dim">{{ rules|length }}</span></a>
+  <a href="#penalties">The penalties <span class="dim">{{ penalties|length }}</span></a>
+  <a href="#record">The record itself</a>
+</nav>
+<div class="set-cards" data-part="cards">
 <form class="form" method="post" action="{{ url_for('settings') }}">
   <section class="panel" id="names" aria-labelledby="h-names">
     <div class="panel-head"><h2 id="h-names">Names of the standings</h2><span class="dim">Five steps each, highest first. An empty field goes back to the name the app came with.</span></div>
@@ -31,7 +42,7 @@
     </div>
     {% endif %}
   </section>
-  {{ f.bar('Save the settings', url_for('fw.workshop'), 'Back to the Workshop') }}
+  {{ f.bar('Save the settings', url_for('fw.workshop'), 'Back to Race control') }}
 </form>
 
 <section class="panel" id="rules" aria-labelledby="h-rules">
@@ -119,4 +130,6 @@
   {% endif %}
   <p class="f-h" style="margin-top:var(--s4)">Forza World {{ APP_VERSION }}.</p>
 </section>
+</div>
+</div>
 {% endblock %}

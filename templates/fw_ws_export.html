@@ -1,7 +1,7 @@
 {% extends "fw_ws.html" %}
 {% import "fw_f.html" as f with context %}
-{% block wspart %}settings{% endblock %}
-{% block title %}Export · Workshop · Forza World{% endblock %}
+{% block wspart %}export{% endblock %}
+{% block title %}Export · Race control · Forza World{% endblock %}
 {% block main %}
 {{ f.head('Export', url_for('settings') ~ '#record', 'Settings', 'The whole record lives in one file beside the app. These are the two ways to take a copy of it out.') }}
 <div class="cols even">

@@ -2,64 +2,143 @@
 {% import "fw_m.html" as m with context %}
 {% set r = v.race %}
 {% block title %}{{ series.name }}, season {{ se.n }}, round {{ r.rnd }} · Forza World{% endblock %}
+{# A round (PLAN.md 4.5): the classification, the fastest lap, the
+   penalties, and both tables as they stood after it, with arrows to the
+   rounds beside it. A round not run yet, or cancelled, has every panel,
+   each saying why it is empty. #}
 {% block main %}
-<header class="head">
+{% set run = v.rows|length > 0 %}
+<header class="head" data-part="head">
   {{ m.edit(url_for('season_results', sid=se.id) ~ '#r' ~ r.rnd, 'Edit results') }}
-  <p class="crumb"><a href="{{ url_for('fw.season', slug=series.slug, n=se.n) }}">Season {{ se.n }}</a>, round {{ r.rnd }} of {{ v.of }}</p>
+  <p class="crumb s-crumb">{{ m.sbadge(series) }}<a href="{{ url_for('fw.series', slug=series.slug) }}">{{ series.name }}</a><a href="{{ url_for('fw.season', slug=series.slug, n=se.n) }}">Season {{ se.n }}</a><span class="dim">Round {{ r.rnd }} of {{ v.of }}</span></p>
   <div class="head-row">
     {% if v.prev %}<a class="step" rel="prev" href="{{ url_for('fw.round_', slug=series.slug, n=se.n, rnd=v.prev.rnd) }}" aria-label="Round {{ v.prev.rnd }}" title="Round {{ v.prev.rnd }} (left arrow key)">&lsaquo;</a>
     {% else %}<span class="step" aria-disabled="true">&lsaquo;</span>{% endif %}
     <h1>{{ r.circuit or 'Round ' ~ r.rnd }}</h1>
     {% if v.next %}<a class="step" rel="next" href="{{ url_for('fw.round_', slug=series.slug, n=se.n, rnd=v.next.rnd) }}" aria-label="Round {{ v.next.rnd }}" title="Round {{ v.next.rnd }} (right arrow key)">&rsaquo;</a>
     {% else %}<span class="step" aria-disabled="true">&rsaquo;</span>{% endif %}
+    {% if r.cancelled %}<span class="state">Cancelled</span>{% elif not run %}<span class="state live">Not run yet</span>{% endif %}
   </div>
-  <p class="lede">
-    {% if r.cancelled %}This round was cancelled.{% elif not v.rows %}This round has not been run.{% endif %}
+  <p class="lede">Round {{ r.rnd }} of season {{ se.n }}{% if se.year %}, {{ se.year }}{% endif %}.
     {% if r.weather and not r.cancelled %}{{ r.weather }}.{% endif %}
     {% if r.laps %}{{ m.plural(r.laps, 'lap') }}{% if r.km %} of {{ r.km }} km{% endif %}.{% elif r.km %}{{ r.km }} km a lap.{% endif %}
-    {% if v.circuit and v.circuit.lap_record_time %}Lap record {{ v.circuit.lap_record_time }}{% if v.circuit.record_by %} by {{ v.circuit.record_by }}{% endif %}.{% endif %}
-    {% if r.dead_heat %}A dead heat: two drivers share the win.{% endif %}
-    {% if r.circuit_id %}<a class="crumb" href="{{ url_for('fw.circuit', slug=series.slug, cid=r.circuit_id) }}">Every race here</a>{% endif %}
-  </p>
+    {% if r.dead_heat %}A dead heat: two drivers share the win.{% endif %}</p>
+  {% if r.circuit_id %}<p class="crumb"><a href="{{ url_for('fw.circuit', cid=r.circuit_id) }}">Every race at {{ r.circuit }}</a></p>{% endif %}
 </header>
 
-{% if v.rows %}
-<div class="cols">
-  <section class="panel" aria-labelledby="h-class">
-    <div class="panel-head"><h2 id="h-class">Classification</h2></div>
-    <table class="t">
-      <thead><tr><th class="pos">Pos</th><th style="width:48px">No</th><th>Driver</th><th>Constructor</th>{% if v.rows|selectattr('grid')|list %}<th class="num">Grid</th>{% endif %}<th class="num">Points</th></tr></thead>
+<div class="cols r-cols">
+  <section class="panel" id="classification" aria-labelledby="h-class" data-part="classification">
+    <div class="panel-head"><h2 id="h-class">Classification</h2>
+      <span class="dim">{% if run %}{{ m.plural(v.rows|length, 'starter') }}{% else %}No result{% endif %}</span></div>
+    {% if run %}
+    <div class="scroll">
+    <table class="t r-class">
+      <thead><tr><th class="pos">Pos</th><th>No</th><th>Driver</th><th>Constructor</th><th class="num">Grid</th><th class="num">Points</th></tr></thead>
       <tbody>
         {% for x in v.rows %}
         <tr>
-          <td class="pos">{% if x.pos == 1 %}<span class="medal g">1</span>{% elif x.pos == 2 %}<span class="medal s">2</span>{% elif x.pos == 3 %}<span class="medal b">3</span>{% elif x.pos %}{{ x.pos }}{% else %}<span class="sub">{{ 'DSQ' if x.status == 'DSQ' else 'Ret' }}</span>{% endif %}</td>
+          <td class="pos">{% if x.pos %}{{ m.medalpos(x.pos) }}{% else %}<span class="sub">{{ 'DSQ' if x.status == 'DSQ' else 'Ret' }}</span>{% endif %}</td>
           <td>{{ m.plate(x.te, x.no) }}</td>
-          <td>{{ m.who(x.driver, series.slug) }}{% if x.fl %} <span class="sub">fastest lap</span>{% endif %}</td>
-          <td>{{ m.team(x.te, series.slug) }}</td>
-          {% if v.rows|selectattr('grid')|list %}<td class="num">{{ x.grid or '' }}</td>{% endif %}
-          <td class="pts">{{ x.points or '' }}</td>
+          <td>{{ m.who(x.driver, series.slug) }}{% if x.fl %}<span class="r-mark"><i class="fl" aria-hidden="true"></i>Fastest lap</span>{% endif %}{% if x.pen %}<span class="r-mark"><i class="penmk" aria-hidden="true"></i>Penalty</span>{% endif %}</td>
+          <td>{% if x.te %}{{ m.nameplate(x.te, x.te.name, url_for('fw.constructor', fid=x.te.franchise_id)) }}{% else %}{{ m.nil('No constructor recorded') }}{% endif %}</td>
+          <td class="num">{{ x.grid or m.nil('Not recorded') }}</td>
+          <td class="pts">{{ x.points or m.nil('No points') }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
+    <p class="note">Grid is the place a driver started from; a dot is a start not recorded. {% if v.fl_totals %}Fastest-lap points this season are on record as season totals, so no point here counts one.{% endif %}</p>
+    {% elif r.cancelled %}
+    <p class="empty">Round {{ r.rnd }} was cancelled. It has no result and counts for nothing.</p>
+    {% else %}
+    <p class="empty">Round {{ r.rnd }} has not been run yet. Its result is entered in Race control.</p>
+    {% endif %}
   </section>
 
-  {% if v.after %}
-  <section class="panel" aria-labelledby="h-after">
-    <div class="panel-head"><h2 id="h-after">The championship after round {{ r.rnd }}</h2></div>
-    <table class="t">
-      <thead><tr><th class="pos">Pos</th><th>Driver</th><th>Constructor</th><th class="num">Wins</th><th class="num">Points</th></tr></thead>
-      <tbody>
-        {% for a in v.after %}
-        <tr><td class="pos">{{ a.rank }}</td>
-            <td><a class="who" href="{{ url_for('fw.driver', slug=series.slug, did=a.id) }}">{{ a.name }}</a></td>
-            <td>{{ m.team(a.te_row, series.slug) }}</td>
-            <td class="num">{{ a.wins or '' }}</td><td class="pts">{{ a.points }}</td></tr>
+  <div class="r-side">
+    <section class="panel" id="fastest-lap" aria-labelledby="h-fl" data-part="fastest-lap">
+      <div class="panel-head"><h2 id="h-fl">Fastest lap</h2></div>
+      {% if v.fastest %}
+      {% set f = v.fastest %}
+      <p class="r-fl">{{ m.plate(f.te, f.no) }}{{ m.who(f.driver, series.slug) }}</p>
+      <p class="dim">{% if f.te %}{{ f.te.name }}, {% endif %}finished {% if f.pos %}{{ m.ord(f.pos) }}{% else %}out of the classification{% endif %}.
+        {% if v.fl_on and not v.fl_totals %}{% if f.pos %}A point for it.{% else %}No point: the lap only scores for a classified driver.{% endif %}{% elif not v.fl_on %}Season {{ se.n }} gives no point for it.{% endif %}</p>
+      {% elif not run %}
+      <p class="empty">{% if r.cancelled %}No lap: the round was cancelled.{% else %}Not set yet: the round has not been run.{% endif %}</p>
+      {% elif v.fl_totals %}
+      <p class="empty">Not recorded for this round. Season {{ se.n }} has its fastest-lap points on record as season totals, which do not say who set each lap.</p>
+      {% else %}
+      <p class="empty">Not recorded for this round.</p>
+      {% endif %}
+      <dl class="r-rec">
+        <dt>Lap record here</dt>
+        <dd>{% if v.circuit and v.circuit.lap_record_time %}{{ v.circuit.lap_record_time }}{% if v.circuit.record_by %} <span class="dim">by {{ v.circuit.record_by }}</span>{% endif %}{% else %}<span class="dim">Not recorded</span>{% endif %}</dd>
+      </dl>
+    </section>
+
+    <section class="panel" id="penalties" aria-labelledby="h-pen" data-part="penalties">
+      <div class="panel-head"><h2 id="h-pen">Penalties</h2>
+        {% if v.penalties %}<span class="dim">{{ m.plural(v.penalties|length, 'driver') }}</span>{% endif %}</div>
+      {% if v.penalties %}
+      <ul class="r-pens">
+        {% for x in v.penalties %}
+        <li>{{ m.plate(x.te, x.no) }}{{ m.who(x.driver, series.slug) }}
+          <span class="r-pen">{{ x.pen_name }}{% if x.pen_note %}: {{ x.pen_note }}{% endif %}{% if x.pen_pts %} <b>{{ m.plural(x.pen_pts, 'penalty point') }}</b>{% endif %}</span></li>
         {% endfor %}
-      </tbody>
-    </table>
-  </section>
-  {% endif %}
+      </ul>
+      {% elif not run %}
+      <p class="empty">{% if r.cancelled %}None: the round was cancelled.{% else %}None yet: the round has not been run.{% endif %}</p>
+      {% else %}
+      <p class="empty">No penalty is recorded for round {{ r.rnd }}.</p>
+      {% endif %}
+    </section>
+  </div>
 </div>
-{% endif %}
+
+{% set a = v.after %}
+<section class="panel" id="after" aria-labelledby="h-after" data-part="after">
+  <div class="panel-head"><h2 id="h-after">The championship after round {{ r.rnd }}</h2>
+    {% if a and a.first %}<span class="dim">The first round: no place has moved yet</span>{% elif a %}<span class="dim">Arrows: places moved since the round before</span>{% endif %}</div>
+  {% if a %}
+  <div class="r-after">
+    <div data-part="after-drivers">
+      <h3 class="fight-h3">Drivers</h3>
+      <div class="scroll">
+      <table class="t fight-t">
+        <thead><tr><th class="pos">Pos</th><th class="c-mv"><span class="vh">Places moved since the round before</span></th><th>No</th><th>Driver</th><th class="num">Wins</th><th class="num">Points</th></tr></thead>
+        <tbody>
+          {% for d in a.drivers %}
+          <tr><td class="pos">{{ d.rank }}{% if d.level %}={% endif %}</td><td class="c-mv">{{ m.move(d.move) }}</td>
+              <td>{{ m.plate(d.te, d.no) }}</td>
+              <td><a class="who" href="{{ url_for('fw.driver', did=d.id) }}">{{ d.name }}</a></td>
+              <td class="num">{{ d.wins or m.nil() }}</td><td class="pts">{{ d.points }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+    <div data-part="after-constructors">
+      <h3 class="fight-h3">Constructors</h3>
+      <div class="scroll">
+      <table class="t fight-t">
+        <thead><tr><th class="pos">Pos</th><th class="c-mv"><span class="vh">Places moved since the round before</span></th><th>Constructor</th><th class="num">Wins</th><th class="num">Points</th></tr></thead>
+        <tbody>
+          {% for t in a.teams %}
+          <tr><td class="pos">{{ t.rank }}</td><td class="c-mv">{{ m.move(t.move) }}</td>
+              <td>{{ m.nameplate(t.te, t.te.name, url_for('fw.constructor', fid=t.te.franchise_id)) }}</td>
+              <td class="num">{{ t.wins or m.nil() }}</td><td class="pts">{{ t.points }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+  {% if a and a.full %}<p class="note">After the last round the constructors stand in their recorded order, as on the season's page.</p>{% endif %}
+  {% elif r.cancelled %}
+  <p class="empty">No table: round {{ r.rnd }} was cancelled, so the championship stood as it did after the round before.</p>
+  {% else %}
+  <p class="empty">No table yet: round {{ r.rnd }} has not been run.</p>
+  {% endif %}
+</section>
 {% endblock %}
