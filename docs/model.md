@@ -200,4 +200,6 @@ its seats #1 and #2 in place of Lead and Second (`team_entry.numbered_seats`,
 livery it belongs to the season, and carrying the grid copies it.
 
 `staff.driver_id` is the driver a CEO or Technical Director is: set only when
-confirmed, on `/race-control/identities` or the person's form.
+confirmed, on `/race-control/identities` or the person's form. The six pairs
+Sam confirmed on 2026-12-06 are linked once by the first start
+(`CONFIRMED_IDENTITIES` in `database.py`).

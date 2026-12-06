@@ -9596,6 +9596,27 @@ class TestContractsAndCorrections(SeasonEntryWorld):
                          .fetchone()[0], 1, "nothing was changed")
         self.assertTrue(any(m.startswith("Nothing was changed") for _k, m in self._flashes()))
 
+    def test_a_start_links_the_pairs_sam_confirmed_once(self):
+        """Sam, 2026-12-06: "you can also link all of those names". A start
+        links each confirmed pair that is there under its name, once."""
+        from database import CONFIRMED_IDENTITIES
+        sid, did, name = CONFIRMED_IDENTITIES[0]
+        self.db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (did, name))
+        self.db.execute("INSERT INTO staff (id, full_name) VALUES (?, ?)", (sid, name))
+        sid2, did2, name2 = CONFIRMED_IDENTITIES[1]
+        self.db.execute("INSERT INTO driver (id, full_name) VALUES (?, ?)", (did2, name2))
+        self.db.execute("INSERT INTO staff (id, full_name) VALUES (?, ?)", (sid2, "Somebody Else"))
+        self.db.execute("DELETE FROM app_setting WHERE key = 'identities_linked'")
+        self.db.commit()
+        init_db()
+        link = lambda i: self.db.execute("SELECT driver_id FROM staff WHERE id = ?", (i,)).fetchone()[0]
+        self.assertEqual(link(sid), did)
+        self.assertIsNone(link(sid2), "a person under another name is left for the identities page")
+        self.client.post("/race-control/identities/link", data={"staff_id": str(sid), "unlink": "1"})
+        self.assertIsNone(link(sid))
+        init_db()
+        self.assertIsNone(link(sid), "unlinked by hand, it is not linked again by the next start")
+
     # -- a driver's posts held -----------------------------------------------------
     def test_a_person_who_is_a_driver_is_linked_only_when_confirmed(self):
         self.db.execute("INSERT INTO staff (id, full_name, role) VALUES (1, 'Ada', 'ceo')")

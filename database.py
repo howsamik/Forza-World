@@ -730,6 +730,7 @@ def init_db():
     _seed_rules(cur)
     _carry_scoring_into_rules(cur)
     _carry_cancelled_rounds(cur)
+    _link_confirmed_identities(cur)
 
     conn.commit()
     conn.close()
@@ -1214,6 +1215,36 @@ def _carry_cancelled_rounds(cur):
     """)
     cur.execute("INSERT OR REPLACE INTO app_setting (key, value) "
                 "VALUES ('cancelled_carried', '1')")
+
+
+# The six CEOs and Technical Directors who share their full name with a
+# driver, each confirmed by Sam as one person (2026-12-06, on stage 7: "you
+# can also link all of those names"): (staff id, driver id, the name both
+# carry), as they stand in his database.
+CONFIRMED_IDENTITIES = (
+    (104, 141, "Damian Walker"),
+    (105, 126, "Darius Kucej"),
+    (126, 100, "Jodie Higgins"),
+    (145, 130, "Mateo Riccu"),
+    (146, 157, "Michael Andretti"),
+    (161, 127, "Samuel Dan"),
+)
+
+
+def _link_confirmed_identities(cur):
+    """Once: link each pair of CONFIRMED_IDENTITIES, where the person and
+    the driver are both there under that name and the person is linked to
+    nobody. A pair whose ids or names differ is left for the identities
+    page. Marked, like the cancelled rounds, so a pair unlinked later by
+    hand is not linked again by the next start."""
+    if cur.execute("SELECT 1 FROM app_setting WHERE key = 'identities_linked'").fetchone():
+        return
+    for sid, did, name in CONFIRMED_IDENTITIES:
+        cur.execute("""UPDATE staff SET driver_id = ?
+                       WHERE id = ? AND driver_id IS NULL AND TRIM(full_name) = ?
+                         AND EXISTS (SELECT 1 FROM driver WHERE id = ? AND TRIM(full_name) = ?)""",
+                    (did, sid, name, did, name))
+    cur.execute("INSERT OR REPLACE INTO app_setting (key, value) VALUES ('identities_linked', '1')")
 
 
 def _seed_defaults(cur):

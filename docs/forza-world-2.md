@@ -751,7 +751,8 @@ Each can be reversed; the pull request asks Sam about them.
   Director to the driver they are. `/race-control/identities`
   (`fw_ws_identities.html`) lists each name a driver shares with a person,
   with what the driver's page gains, and links a pair only when "Link them"
-  is pressed; linked pairs can be unlinked. Six pairs today. The person's
+  is pressed; linked pairs can be unlinked. The six pairs of today are linked
+  at the first start, on Sam's word (below). The person's
   form has the same choice. The driver's page has "Posts held", the strip
   and the list of the person's page, on every driver (empty, it says why);
   the person's page says "As a driver" with the link.
@@ -820,8 +821,13 @@ Sam answered the pull request's questions on 2026-12-06:
 - A driver who has raced for a team is moved to another only by signing them
   there from the next round, so the rounds they raced stay with the first
   (question 5: yes).
-- The six shared names wait on `/race-control/identities` for Sam to link
-  each pair he knows is one person (question 6); the app links none.
+- The six shared names are one person each: Sam confirmed all six on
+  2026-12-06 ("you can also link all of those names"). The first start of
+  3.0 on his database links them once (`database._link_confirmed_identities`,
+  marked `identities_linked`), each only where the person and the driver
+  carry that name under the ids of his record; a pair unlinked later on
+  `/race-control/identities` stays unlinked. Any new shared name waits
+  there for his word, as before.
 - A driver with a result in a round counts towards the cars of their team in
   it; a reserve listed but not entered does not.
 - The app marks only a driver between two contracts of one regular driver,

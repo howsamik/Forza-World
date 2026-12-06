@@ -430,7 +430,7 @@ replacing a driver entered by mistake, for a season or chosen rounds, posts
 included (their possessives kept right), with preview and undo, giving the
 right driver's own number or their fallback number (`/race-control/replace/<entry>`); a CEO or
 Technical Director linked to the driver they are, confirmed pair by pair
-(`/race-control/identities`), with "Posts held" on the driver page; a league
+(`/race-control/identities`; the six of today linked at the first start, on Sam's word), with "Posts held" on the driver page; a league
 move that asks whether to recount past seasons or keep their class; the
 Newsdesk one year at a time, with All years beside. Sam's asks on the stage: a driver standing in
 for some rounds marked "Substitution" in place of Lead or Second (by hand, or
