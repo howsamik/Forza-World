@@ -9520,6 +9520,48 @@ class TestTheFinish(SeasonEntryWorld):
         self.assertIn('href="/glossary#crown-championship">Crown Championships</a>', html)
         self.assertIn('href="/paddock/constructors/2"', html)
 
+    def _figure(self, html, key):
+        """One figure's row: (first leads, second leads, the row's text)."""
+        row = html.split('<tr data-figure="%s">' % key, 1)[1].split("</tr>", 1)[0]
+        a, _mid, b = row.split("<td")[1:4]
+        return ("lead" in a.split(">", 1)[0], "lead" in b.split(">", 1)[0],
+                re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", row)).strip())
+
+    def test_compare_counts_what_the_paddock_counts(self):
+        """Super wins, fastest laps, best finish and retirements (Sam,
+        2026-12-06), as the Paddock counts them. The lower place leads; a
+        retirement leads neither way; a count its seasons cannot finish says
+        so."""
+        # Ada's win in FX S1 comes with the fastest lap: a super win.
+        self.db.execute("UPDATE race_result SET fastest_lap = 1 WHERE race_id = 1 AND driver_id = 1")
+        # Bo retires in FX S2, whose round records no fastest lap.
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (2, 2, 2, NULL, 'DNF')")
+        self.db.commit()
+        ifma_app.invalidate_standings()
+        html = self._html("/hall-of-fame/compare?series=formula-x&kind=drivers&a=1&b=2")
+        for key in ("super", "fl", "best", "dnf"):
+            self.assertIn('<tr data-figure="%s">' % key, html, key)
+        self.assertEqual(self._figure(html, "super")[:2], (True, False))
+        self.assertIn('href="/glossary#super-win">Super wins</a>', html)
+        self.assertEqual(self._figure(html, "fl")[:2], (True, False))
+        best = self._figure(html, "best")
+        self.assertEqual(best[:2], (True, False), "the lower place leads")
+        dnf = self._figure(html, "dnf")
+        self.assertEqual(dnf[:2], (False, False), "a retirement leads neither way")
+        self.assertEqual(dnf[2], "0 Retirements 1")
+        # Bo's two seasons include one that records no fastest lap.
+        row = html.split('<tr data-figure="super">', 1)[1].split("</tr>", 1)[0]
+        self.assertEqual(row.count('title="Not counted in 1 season: their rounds record no fastest lap"'), 1)
+        # The figures are the Paddock's own count.
+        import fw_data
+        with ifma_app.app.test_request_context():
+            p = {r["id"]: r for r in fw_data.paddock_drivers(None)}
+        self.assertEqual((p[1]["f"]["super"], p[1]["f"]["fl"], p[2]["f"]["dnf"]), (1, 1, 1))
+        # Constructors gain super wins.
+        html = self._html("/hall-of-fame/compare?series=all&kind=constructors&a=1&b=2")
+        self.assertEqual(self._figure(html, "super")[:2], (True, False))
+
     def test_compare_with_nothing_picked_says_what_to_do(self):
         html = self._html("/hall-of-fame/compare?series=all")
         self.assertIn('data-part="choose"', html)

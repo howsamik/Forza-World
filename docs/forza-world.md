@@ -893,6 +893,14 @@ the documents, every check on a copy of the real database. Built on
   (`driver_grid`, `constructor_grid`) added up, so they cannot disagree
   with it; points are added as each championship scored them, and the page
   says so.
+- **After stage 8, Sam's yes of 2026-12-06**: Compare also counts super
+  wins, fastest laps, best finish and retirements for a driver, and super
+  wins for a constructor. They are the Paddock's own count
+  (`paddock_drivers`, `championship_view` through `_cv`), read by
+  `_compare_extras`, so the two pages cannot disagree. The lower place
+  leads on best finish, and retirements lead neither way. A count with
+  seasons whose rounds record no fastest lap carries the "?" that says in
+  how many (Sam, 2026-12-05, stage 4).
 - **Its addresses forward**: 2.0's `/<series>/compare?kind=&a=&b=` opens it
   with the switch on that championship and the same two picked; 1.6's
   `/compare?kind=&id=&id=` (and 2.0's `/1.6/compare`) with All and the first
