@@ -45,7 +45,7 @@ Nine stages, one pull request each, every one shown to you in Day and Night besi
 
 - **Phone widths.** The pages reflow below 760 px but were checked only at desktop widths.
 - **Pictures.** Nine of the eleven car types have no picture yet (`PLAN.md` section 7, with a brief for Astra). Logos, maps and covers show drawn stand-ins until something is uploaded.
-- **Old code that only tests called** went from `app.py` after stage 8, by your yes of 2026-12-06, in a pull request of its own: 1.6's reading-page functions and four handlers no page posted to, with their 37 tests (`docs/tests-removed-2.0.md`). Next, Compare gains fastest laps, super wins, retirements and best finish.
+- **Old code that only tests called** went from `app.py` after stage 8, by your yes of 2026-12-06, in a pull request of its own: 1.6's reading-page functions and four handlers no page posted to, with their 37 tests (`docs/tests-removed-2.0.md`). Compare then gained super wins, fastest laps, best finish and retirements, counted as the Paddock counts them.
 - **Still open from the plan** (`PLAN.md` section 11): longest-name matching in the Newsroom, a custom order for a list, a page of its own for a season entry, the colours of championships after Endurance.
 
 ## 5. Ideas kept for later

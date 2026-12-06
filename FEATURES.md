@@ -652,7 +652,9 @@ drivers or two constructors, the stronger figure in each row marked, the
 series switch narrowing it to one championship and All setting the careers
 side by side across every one, every season both finished with its
 championship and final places. 1.6's `/compare` forwards there with its
-first two picks. Four at a time and the position strip are not back.
+first two picks. Since 2026-12-06 it also counts super wins, fastest laps,
+best finish and retirements, as the Paddock does. Four at a time and the
+position strip are not back.
 
 **Data health** (`/health`) — gaps, contradictions and loose ends on one page,
 each with the link that fixes it. Contradictions should read zero. — **Built**.

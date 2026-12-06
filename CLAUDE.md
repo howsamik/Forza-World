@@ -45,7 +45,7 @@ data as that, not as test rows.
   in `fw_f.html`. A test fails on a template nothing uses and on a macro of
   `fw_m.html` or `fw_f.html` nothing calls (`TestTheFinish`). The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 719 tests: standings, titles, forms, the handlers, and
+- `test_rules.py` — the unittest suite, 720 tests: standings, titles, forms, the handlers, and
   the three whole-app checks below. `docs/tests-removed-2.0.md` lists the 1.6 tests that went.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for

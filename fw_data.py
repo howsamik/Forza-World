@@ -1339,13 +1339,24 @@ def timeline_view(pick=None):
 # like the rest of the world, and with All it sets the two careers side by
 # side across every championship. The figures are each championship's grid
 # (driver_grid, constructor_grid), added up, so they cannot disagree with it.
+# (key, label, which side leads: "more", "less", or None for a figure where
+# more is neither better nor worse). Best finish is a place: the lower leads.
+# Super wins, fastest laps, best finish and retirements come from the
+# Paddock's own count (paddock_drivers, championship_view), Sam's yes of
+# 2026-12-06.
 COMPARE_FIGURES = {
-    "drivers": (("titles", "Titles"), ("wins", "Wins"), ("podiums", "Podiums"),
-                ("starts", "Starts"), ("seasons", "Seasons"), ("points", "Points")),
-    "constructors": (("titles", "Titles"), ("wins", "Wins"), ("podiums", "Podiums"),
-                     ("seasons", "Seasons"), ("points", "Points"),
-                     ("crowns", "Crown Championships")),
+    "drivers": (("titles", "Titles", "more"), ("wins", "Wins", "more"),
+                ("podiums", "Podiums", "more"), ("super", "Super wins", "more"),
+                ("fl", "Fastest laps", "more"), ("best", "Best finish", "less"),
+                ("dnf", "Retirements", None), ("starts", "Starts", "more"),
+                ("seasons", "Seasons", "more"), ("points", "Points", "more")),
+    "constructors": (("titles", "Titles", "more"), ("wins", "Wins", "more"),
+                     ("podiums", "Podiums", "more"), ("super", "Super wins", "more"),
+                     ("seasons", "Seasons", "more"), ("points", "Points", "more"),
+                     ("crowns", "Crown Championships", "more")),
 }
+# The figures read from the grids; the rest are added after.
+_GRID_FIGURES = ("titles", "wins", "podiums", "starts", "seasons", "points", "crowns")
 
 
 def compare_view(series, kind, a, b):
@@ -1354,7 +1365,7 @@ def compare_view(series, kind, a, b):
     figures of each, the seasons both finished, and for drivers how often
     each finished ahead in the rounds both raced."""
     grid = constructor_grid if kind == "constructors" else driver_grid
-    keys = [k for k, _label in COMPARE_FIGURES[kind]]
+    keys = [k for k, _label, _lead in COMPARE_FIGURES[kind] if k in _GRID_FIGURES]
     shown = _picked(series)
     rows = {}
     for s in shown:
@@ -1374,6 +1385,7 @@ def compare_view(series, kind, a, b):
            "shared": [], "h2h": None, "every": series is None}
     if not (A and B) or A is B:
         return out
+    _compare_extras(series, kind, (A, B))
     order = {s["id"]: i for i, s in enumerate(shown)}
     for s in shown:
         for se in s["seasons"]:
@@ -1403,6 +1415,30 @@ def compare_view(series, kind, a, b):
                     ahead["b"] += 1
         out["h2h"] = ahead
     return out
+
+
+def _compare_extras(series, kind, pair):
+    """Super wins, and for a driver fastest laps, best finish and
+    retirements, as the Paddock counts them over the same championships.
+    `unsure` says in how many seasons a count could not be made: their rounds
+    record no fastest lap (Sam, 2026-12-05: the count says so and fills in as
+    laps are entered)."""
+    if kind == "drivers":
+        found = {r["id"]: r for r in paddock_drivers(series)}
+        for row in pair:
+            p = found.get(row["id"])
+            f = p["f"] if p else {}
+            row.update(super=f.get("super") or 0, fl=f.get("fl") or 0, dnf=f.get("dnf") or 0,
+                       best=p["best"] if p else None, best_n=p["best_n"] if p else 0,
+                       unsure={"super": p["unknown"] if p else 0, "fl": p["fl_unknown"] if p else 0})
+        return
+    for row in pair:
+        row.update(super=0, unsure={"super": 0})
+        for s in _picked(series):
+            for r in _cv(s)["constructors"]:
+                if r["id"] == row["id"]:
+                    row["super"] += r["x"]["super"]
+                    row["unsure"]["super"] += r["x"]["unknown"]
 
 
 def compared_in(series, kind, ident):

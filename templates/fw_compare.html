@@ -4,6 +4,13 @@
 {#- Compare (PLAN.md 4.12): two drivers or two constructors side by side.
     2.0's page, in 3.0's frame (stage 8): beside the hall, narrowed by the
     series switch, and with All the two careers across every championship. #}
+{% macro figure(r, key) -%}
+{%- if key == 'best' -%}
+{%- if r.best %}{{ m.medalpos(r.best) }}{% if r.best_n > 1 %}<small class="xn">&times;{{ r.best_n }}</small>{% endif %}{% else %}{{ m.nil('No finish') }}{% endif -%}
+{%- else -%}
+{{ r[key] }}{% if r.unsure and r.unsure[key] %} <span class="unsure" title="Not counted in {{ m.plural(r.unsure[key], 'season') }}: their rounds record no fastest lap">?</span>{% endif -%}
+{%- endif -%}
+{%- endmacro %}
 {% block main %}
 {% set drivers = v.kind == 'drivers' %}
 {% set scope = pick_series.name if pick_series else 'every championship' %}
@@ -41,8 +48,13 @@
       <th class="mid"><span class="vh">Figure</span></th>
       <th><a href="{{ url_for('fw.driver', did=B.id) if drivers else url_for('fw.constructor', fid=B.id) }}">{{ B.name }}</a>{% if v.every %} {% for s in B.series %}{{ m.sbadge(s) }}{% endfor %}{% endif %}</th></tr></thead>
     <tbody>
-      {% for key, label in v.figures %}
-      <tr><td class="num{% if A[key] > B[key] %} lead{% endif %}">{{ A[key] }}</td><td class="mid">{% if key == 'crowns' %}<a href="{{ url_for('fw.glossary') }}#crown-championship">{{ label }}</a>{% else %}{{ label }}{% endif %}</td><td class="{% if B[key] > A[key] %}lead{% endif %}">{{ B[key] }}</td></tr>
+      {% for key, label, better in v.figures %}
+      {% set a, b = A[key], B[key] %}
+      {#- A place leads when it is lower; no place at all never leads. Retirements lead neither way. #}
+      {% if better == 'less' %}{% set a_leads, b_leads = (a and (not b or a < b)), (b and (not a or b < a)) %}
+      {% elif better == 'more' %}{% set a_leads, b_leads = a > b, b > a %}
+      {% else %}{% set a_leads, b_leads = false, false %}{% endif %}
+      <tr data-figure="{{ key }}"><td class="num{% if a_leads %} lead{% endif %}">{{ figure(A, key) }}</td><td class="mid">{% if key == 'crowns' %}<a href="{{ url_for('fw.glossary') }}#crown-championship">{{ label }}</a>{% elif key == 'super' %}<a href="{{ url_for('fw.glossary') }}#super-win">{{ label }}</a>{% else %}{{ label }}{% endif %}</td><td class="{% if b_leads %}lead{% endif %}">{{ figure(B, key) }}</td></tr>
       {% endfor %}
       {% if v.h2h %}
       <tr><td class="num{% if v.h2h.a > v.h2h.b %} lead{% endif %}">{{ v.h2h.a }}</td><td class="mid">Finished ahead, in the {{ m.plural(v.h2h.races, 'round') }} both raced</td><td class="{% if v.h2h.b > v.h2h.a %}lead{% endif %}">{{ v.h2h.b }}</td></tr>
