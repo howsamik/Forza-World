@@ -29,10 +29,8 @@ def _fresh_lookups():
 DOORS = (("home", "Home"), ("championships", "Championships"), ("paddock", "Paddock"),
          ("timeline", "Timeline"), ("hall", "Hall of fame"), ("newsroom", "Newsroom"))
 DOOR_OF = {"home": "home", "championships": "championships", "overview": "championships",
-           "season": "championships", "paddock": "paddock", "drivers": "paddock",
-           "constructors": "paddock", "circuits": "paddock", "hall": "hall", "records": "hall",
-           "newsroom": "newsroom",
-           "timeline": "timeline", "workshop": "race"}
+           "season": "championships", "paddock": "paddock", "hall": "hall",
+           "newsroom": "newsroom", "timeline": "timeline", "workshop": "race"}
 # Where the series switch applies. On the pages of one series it changes
 # the series; on the timeline it narrows the lanes, and "All" is offered.
 SWITCHED = {"paddock", "hall", "newsroom", "timeline"}
@@ -128,14 +126,12 @@ def address_of(kind, ident):
     if kind in paddock:
         endpoint, key = paddock[kind]
         return url_for(endpoint, **{key: ident})
-    s = data.home_series(kind if kind != "compare" else "series", ident)
-    if s is None:
-        s = (data.all_series() or [None])[0]
+    # A championship ("series"), else the first there is.
+    series = data.all_series()
+    s = next((x for x in series if x["id"] == ident), series[0] if series else None)
     if s is None:
         return url_for("fw.home")
-    if kind == "series":
-        return url_for("fw.series", slug=s["slug"])
-    return url_for("fw.compare", slug=s["slug"], **request.args)
+    return url_for("fw.series", slug=s["slug"])
 
 
 bp.add_app_template_global(address_of, "fw_address")
@@ -205,6 +201,32 @@ def hall():
     s = data.series_by_slug(pick) if pick != "all" else None
     return render_template("fw_hall.html", tab="hall", sub="hall", v=data.hall_view(s),
                            pick_series=s)
+
+
+@bp.route("/hall-of-fame/compare")
+def compare():
+    """Compare (PLAN.md 4.12): two drivers or two constructors side by side,
+    in the championship on the switch, or across every one with All."""
+    pick = series_pick()
+    s = data.series_by_slug(pick) if pick != "all" else None
+    kind = "constructors" if request.args.get("kind") == "constructors" else "drivers"
+    v = data.compare_view(s, kind, request.args.get("a", type=int), request.args.get("b", type=int))
+    return render_template("fw_compare.html", tab="hall", sub="compare", v=v, pick_series=s)
+
+
+def compare_href(kind, ident):
+    """The way from a driver's or a constructor's page to Compare, with them
+    picked first. The switch stays as it is where it holds them; where it
+    names a championship they never raced in, the link sets it to All."""
+    pick = series_pick()
+    args = {"kind": kind, "a": ident}
+    s = data.series_by_slug(pick) if pick != "all" else None
+    if s is not None and not data.compared_in(s, kind, ident):
+        args["series"] = "all"
+    return url_for("fw.compare", **args)
+
+
+bp.add_app_template_global(compare_href, "compare_href")
 
 
 @bp.route("/hall-of-fame/<key>")
@@ -439,11 +461,12 @@ def records(slug):
 
 
 @bp.route("/<slug>/compare")
-def compare(slug):
+def compare_2_0(slug):
+    """2.0's Compare, inside one championship: Compare beside the hall now,
+    with the switch on that championship and the same two picked."""
     s = _series(slug)
-    kind = "constructors" if request.args.get("kind") == "constructors" else "drivers"
-    v = data.compare_view(s, kind, request.args.get("a", type=int), request.args.get("b", type=int))
-    return render_template("fw_compare.html", series=s, tab="records", sub="compare", v=v)
+    args = {k: v for k, v in request.args.items() if k in ("kind", "a", "b")}
+    return redirect(url_for("fw.compare", series=s["slug"], **args))
 
 
 @bp.route("/<slug>/news")

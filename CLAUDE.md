@@ -19,8 +19,9 @@ data as that, not as test rows.
 
 ## Stack and layout
 
-- **This repository is Forza World.** Version 3.0 is built here, on `main`,
-  from the 2.0 code, by the plan in `PLAN.md` (see "Building 3.0" below).
+- **This repository is Forza World.** Version 3.0 was built here from the
+  2.0 code, by the plan in `PLAN.md`, in nine stages (0 to 8), one pull
+  request each into `main` (see "Building 3.0" below; where each stands: `ROADMAP.md`).
   1.6 ends at commit `d4bb0d0`, 2.0 at `2f9c3be`; on the user's laptop both
   stay frozen in folders of their own (`IFMA v1.6`, `IFMA v2.0`).
 - **Flask** serving pages to `http://127.0.0.1:8082` (1.6 is on 8080, 2.0 on 8081). Flask is the only
@@ -29,8 +30,8 @@ data as that, not as test rows.
 - **SQLite**, one file: `ifma.db`, next to the app. Not in git.
 - `app.py` — every handler: what a form saves and what a Race control page is given
   (about 8,700 lines), at `/race-control/...`; the 1.6 and 2.0 addresses forward from here.
-- `fw_views.py`, `fw_work.py` — the blueprint `fw`: the reading pages at the root, and
-  Race control's Overview, record and market. `fw_data.py` gathers what they show,
+- `fw_views.py`, `fw_work.py` — the blueprint `fw`: the reading pages at the root (Compare at
+  `/hall-of-fame/compare`), and Race control's Overview, record, market and seasons. `fw_data.py` gathers what they show,
   from `engine.py`; it never imports `app.py`.
 - `engine.py` — the scoring code: rules lookup, points schemes, standings with countback,
   constructor ranks, titles, the super-win rule, licence points, the penalty ledger and bans, and
@@ -39,11 +40,12 @@ data as that, not as test rows.
   test that wants it imports `app` first. New scoring code goes here, not in `app.py`. Its last
   section, "Recorded figures", reads the user's own records (`docs/standings.md`).
 - `database.py` — schema in `init_db()`, upgrades in `_migrate()`.
-- `templates/` — 71 Jinja2 templates, all `fw_*.html`. Reading pages extend
-  `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
-  in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
+- `templates/` — 70 Jinja2 templates, all `fw_*.html`. Reading pages extend
+  `fw_base.html`, Race control pages `fw_ws.html`; forms are built from the pieces
+  in `fw_f.html`. A test fails on a template nothing uses and on a macro of
+  `fw_m.html` or `fw_f.html` nothing calls (`TestTheFinish`). The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 740 tests: standings, titles, forms, the handlers, and
+- `test_rules.py` — the unittest suite, 755 tests: standings, titles, forms, the handlers, and
   the three whole-app checks below. `docs/tests-removed-2.0.md` lists the 1.6 tests that went.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for
@@ -58,8 +60,9 @@ data as that, not as test rows.
   round by round, with `--undo`. Both a dry run on a copy unless `--apply`, which snapshots first (`docs/data.md`).
 
 Run from source with `python app.py`. `IFMA_NO_BROWSER=1` suppresses the
-auto-opened tab; `IFMA_PORT` changes the port. No exe until the user asks; it
-needs PyInstaller on Windows (`docs/build.md`).
+auto-opened tab; `IFMA_PORT` changes the port. The exe is built on GitHub's Windows
+machines for each release: `.github/workflows/windows-exe.yml` runs `check.py`, PyInstaller
+and `release.py`, which makes the release folder, tries a copy and zips it (`docs/build.md`).
 
 ## The data model
 
@@ -98,8 +101,9 @@ All of it, with the reasons: `docs/model.md`.
 - **`PLAN.md` is the plan; build to it.** Section 4 lists every page: what
   it shows, where each part comes from, what is left out. Leaving out anything
   not already under *Left out* is a question for the user, asked first.
-- **One stage at a time** (`PLAN.md` section 8), each on its own branch with
-  one pull request. Never start the next stage without the user's word.
+- **One stage at a time** (`PLAN.md` section 8), each on its own branch with one pull
+  request. Never start the next stage without the user's word. Stage 8, the finish, is the
+  last the plan has; work after it is the user's to name.
 - **Every page gets a test naming its planned parts**, so a part that goes
   missing fails the suite.
 - **Show the result:** screenshots in Day and Night, each beside the 1.6 and
@@ -218,11 +222,11 @@ machine are out of scope unless the user has said yes to that thing.
 | `docs/licence.md` | Super Licence points |
 | `docs/penalties.md` | penalty points, the offence catalogue, thresholds, bans |
 | `docs/rules.md` | the rule catalogue, an era's preset, a season's departures, tracking switches |
-| `docs/forza-world-2.md` | any page, list, form or address: the idea, the rules of the look, the Workshop's forms, the rulings made while building, the gaps |
+| `docs/forza-world.md` | any page, list, form or address: 3.0 in short, the rules of the look, every stage of 3.0 with its rulings, Race control's forms, the gaps (until stage 8 `docs/forza-world-2.md`) |
 | `docs/data.md` | correcting stored data, importing, inventing a value, the newsroom's stories |
 | `docs/build.md` | rebuilding the exe, what happens at launch, snapshots, adding a column or an index |
 | `FEATURES.md` | planning any work: every feature, marked Built, Partial or Missing |
-| `ROADMAP.md` | where 2.0 stands and what is next; the one-page view for the user |
+| `ROADMAP.md` | where 3.0 stands, its pull requests and what is next; the one-page view for the user |
 | `docs/tests-removed-2.0.md` | before restoring or rewriting a 1.6 test: which went, and why |
 
 Each topic file records why. When a rule in one stops being true, correct it the same day.
@@ -232,15 +236,17 @@ Each topic file records why. When a rule in one stops being true, correct it the
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
-**2026-12-06, the user, on stage 7:** the app marks a driver standing in between two contracts of a seat's regular driver a substitution, says so, and can be told it is not one; seats named #1 and #2 are set per season; a replacement gives the right driver's own number, else their fallback, else asks for one; a swapped name keeps its possessive (Higgins', Thayakaran's); the Newsdesk by year, the league-move question and moving a raced driver stay as built; the six shared names are linked once, at the first start (`docs/forza-world-2.md`).
+**2026-12-06, the user, on stage 8's questions:** Compare gains fastest laps, super wins, retirements and best finish; the code only tests call is removed, in its own pull request; the Glossary's new entries stay; the exe is built on GitHub's Windows machines, not his laptop, and 3.0 is published as a GitHub release with a README written for publishing (`docs/build.md`).
+
+**2026-12-06, the user, on stage 7:** the app marks a driver standing in between two contracts of a seat's regular driver a substitution, says so, and can be told it is not one; seats named #1 and #2 are set per season; a replacement gives the right driver's own number, else their fallback, else asks for one; a swapped name keeps its possessive (Higgins', Thayakaran's); the Newsdesk by year, the league-move question and moving a raced driver stay as built; the six shared names are linked once, at the first start (`docs/forza-world.md`).
 
 **2026-12-05, the user, on stage 6:** release deletes a contract, the market's table saves at once, a finished season stays editable, a name a driver shares with a CEO links the driver, a person's and a manufacturer's "In the news" keep plain matching, Most mentioned counts drivers and teams. A driver who raced for a team that season is not released or moved off it. A moved post loses its pin. Stage 7 is added (`PLAN.md` 4.13): a contract's rounds, cars per team (2), replacing a wrong driver for a season or chosen rounds with its posts, a driver's posts held, a league move that asks whether to recount, the Newsdesk by year.
 
-**2026-12-05, the user, on stage 5:** the five cover styles, covers dark in Day and Night, the feed as one page, Most mentioned at eight names, an issue as a paper's year led by its newest headline, and the name filter all stay; in stage 6 a post also links the CEOs, Technical Directors and manufacturers it names, a name shared with a team linking the team. Longest-name matching awaits his word (`docs/forza-world-2.md`).
+**2026-12-05, the user, on stage 5:** the five cover styles, covers dark in Day and Night, the feed as one page, Most mentioned at eight names, an issue as a paper's year led by its newest headline, and the name filter all stay; in stage 6 a post also links the CEOs, Technical Directors and manufacturers it names, a name shared with a team linking the team. Longest-name matching awaits his word (`docs/forza-world.md`).
 
-**2026-12-05, the user, on stage 4:** fastest laps and super wins are Hall of fame records though few seasons record their laps yet ("data I have, just not in the database yet"): each says how many seasons it is counted in and fills in as laps are entered; single-season records count finished seasons only; a Crown Championship plaque keeps its gold edge (`docs/forza-world-2.md`).
+**2026-12-05, the user, on stage 4:** fastest laps and super wins are Hall of fame records though few seasons record their laps yet ("data I have, just not in the database yet"): each says how many seasons it is counted in and fills in as laps are entered; single-season records count finished seasons only; a Crown Championship plaque keeps its gold edge (`docs/forza-world.md`).
 
-**2026-12-05, the user, on stage 3:** results use no red or green (points plain ink, a finish without points grey, a retirement a grey "Ret", a disqualification black, medals as they are); 1.6's FL and Pen columns and the non-starters stay on a season's results; the Seasons zoom keeps 2.0's champions, an overview both top threes, a grid card its CEO and Technical Director (`docs/forza-world-2.md`).
+**2026-12-05, the user, on stage 3:** results use no red or green (points plain ink, a finish without points grey, a retirement a grey "Ret", a disqualification black, medals as they are); 1.6's FL and Pen columns and the non-starters stay on a season's results; the Seasons zoom keeps 2.0's champions, an overview both top threes, a grid card its CEO and Technical Director (`docs/forza-world.md`).
 
 **2026-12-04, the user, on stage 1:** 1.6's extra figures stay on a championship's tables; 2.0's champions and leaders tables stay, full in the Hall of fame and smaller on a championship; retired names are grey and upright, never italic; a league move keeps 1.6's licence behaviour, marked for a rethink (`PLAN.md` section 11, `docs/licence.md`).
 
@@ -253,35 +259,19 @@ file; when you meet such a rule, correct the topic file.
 **2026-11-16, the user, evening:** the content is there to see the systems work; its truth is not a priority. **No corrections to it now: build and polish the app.** 1.6 called done; round 3 answered "go" (the plan's recommendations). Earlier that day: FX S7 R14 is a dead heat; licence points keep the app's count; a bump zips the old version, renames the folder.
 
 **2026-11-16, the user, on round 2:** yes to all.
-- **The invented fastest laps come out** of the points, super wins, licences
-  and the award; the codex's fastest-lap points per driver per season and the
-  roster's career figures go in (`import_recorded.py`, `docs/standings.md`).
-- **Where two records disagree, the app's own figure is shown, and every
-  contradiction is flagged** with an amber mark (`m.flagmark`) that explains
-  it on hover, and listed on `/health/records`. Never corrected silently.
+- **The invented fastest laps come out** of the points, super wins, licences and the award; the codex's fastest-lap points per driver per season and the roster's career figures go in (`import_recorded.py`, `docs/standings.md`).
+- **Where two records disagree, the app's own figure is shown, and every contradiction is flagged** with an amber mark (`m.flagmark`) that explains it on hover, and listed on `/health/records`. Never corrected silently.
 - **The roster's career totals run to Formula X season 19** ("until Season 19").
 
 **2026-11-16, the user, on `specs/plan-2026-11-16.md` round 1:**
-- **The game layer is split.** *Money* (salaries, budgets, loans, prizes,
-  driver value) is parked behind one switch in Settings, and season end skips
-  it while parked. *Penalties and bans* stay on. *Licence points* stay, shown
-  as a count, gating nothing. *Sponsorships* stay reachable, under the money
-  switch. The academy waits.
-- **Starting position and pole:** one more line of car numbers on the results
-  screen, one column on a result; a pole is start position 1.
+- **The game layer is split.** *Money* (salaries, budgets, loans, prizes, driver value) is parked behind one switch in Settings, and season end skips it while parked. *Penalties and bans* stay on. *Licence points* stay, shown as a count, gating nothing. *Sponsorships* stay reachable, under the money switch. The academy waits.
+- **Starting position and pole:** one more line of car numbers on the results screen, one column on a result; a pole is start position 1.
 - **"Manage season"** holds end, re-open, delete, calendar, cancelled rounds.
 
 **2026-11-15, the user, answering the review:**
-- **Places level on points go by countback** of finishing places (most wins,
-  then most seconds, and so on), never by name. Drivers level on everything
-  share the place. Built (2E).
-- **Formula X season 7 round 14 is a true dead heat** and stays: two winners,
-  no second place, marked `dead_heat` (2026-11-16). The one kept on purpose.
-  The other 17 shared places are slips for the user to rule on. A version for
-  other people must not accept a shared place.
-- **A super win is a win with the fastest lap** by default. Built as the
-  system rule `super_win` (`docs/rules.md`): win and fastest lap, pole and
-  win, or pole and win and fastest lap, set per era and season.
+- **Places level on points go by countback** of finishing places (most wins, then most seconds, and so on), never by name. Drivers level on everything share the place. Built (2E).
+- **Formula X season 7 round 14 is a true dead heat** and stays: two winners, no second place, marked `dead_heat` (2026-11-16). The one kept on purpose. The other 17 shared places are slips for the user to rule on. A version for other people must not accept a shared place.
+- **A super win is a win with the fastest lap** by default. Built as the system rule `super_win` (`docs/rules.md`): win and fastest lap, pole and win, or pole and win and fastest lap, set per era and season.
 
 **2026-10-05 and earlier:** recorded in the topic files, with their dates.
 
@@ -296,4 +286,4 @@ file; when you meet such a rule, correct the topic file.
 ## Known problems — do not "fix" these unasked
 
 - The handlers all live in `app.py`; splitting them further is not wanted unasked.
-- `app.py` still holds 1.6 reading-page functions only tests call, and four handlers no page posts to (`docs/forza-world-2.md`; the fourth, `add_contract`, since the Driver market). `FEATURES.md` and the older topic files name 1.6 pages; their rules still hold.
+- `app.py` still holds 1.6 reading-page functions only tests call, and four handlers no page posts to (`docs/forza-world.md`; the fourth, `add_contract`, since the Driver market). `FEATURES.md` and the older topic files name 1.6 pages; their rules still hold.

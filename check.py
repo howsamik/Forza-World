@@ -39,7 +39,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCES = ["app.py", "engine.py", "database.py", "codex.py", "check.py",
            "import_recorded.py", "fw_data.py", "fw_views.py", "fw_work.py",
-           "test_rules.py", "checks"]
+           "test_rules.py", "release.py", "checks"]
 
 
 def step(name):

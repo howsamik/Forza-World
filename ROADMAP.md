@@ -1,67 +1,52 @@
-# Forza World 2.0: where it stands
+# Forza World 3.0: where it stands
 
-For Sam. Written on 2026-12-01 by Claude in chat, from what is on disk. One page: what was built, how to open it, what waits for you, what could come next. The detail is in `docs/forza-world-2.md`.
+For Sam. Written on 2026-12-06 by Claude, at the end of stage 8, the last stage of `PLAN.md`. One page: what 3.0 is, how it was built, what waits for you, what could come next. The design and every ruling are in `docs/forza-world.md`.
 
 **Keeping it true.** When something here changes, this page changes the same day.
 
-## 1. What 2.0 is
+## 1. What 3.0 is
 
-A new app in its own folder, `IFMA v2.0`, beside `IFMA v1.6`. Both open. Each has its own copy of the database, so nothing you try in one reaches the other.
+One app for three jobs, the world first: read the record (Championships, Paddock, Timeline, Hall of fame), follow the story (Newsroom), and run it (Race control). Home stands in front of all three. A series switch (All, Formula X, Formula S) narrows a list, the timeline, the hall, the newsroom and Compare, and stays set as you move around. Formula X is red, Formula S green, an Endurance series will be blue.
 
 | | Folder | Address | Database |
 |---|---|---|---|
 | 1.6, frozen | `IFMA v1.6` | `http://127.0.0.1:8080/` | its own `ifma.db` |
-| 2.0 | `IFMA v2.0` | `http://127.0.0.1:8081/` | a copy taken on 2026-12-01 |
-| 3.0, being built (`PLAN.md`) | `IFMA v3.0`, this repository | `http://127.0.0.1:8082/` | its own copy |
+| 2.0, frozen | `IFMA v2.0` | `http://127.0.0.1:8081/` | its own copy |
+| 3.0 | `IFMA v3.0`, this repository | `http://127.0.0.1:8082/` | its own copy |
 
-Start either with `python app.py` in its folder. They can run at the same time.
+Start any of them with `python app.py` in its folder. They can run at the same time, and nothing done in one reaches the others.
 
-**The idea:** you are always inside one racing series, and every season of it is one click away. A series is seen whole on one grid: every constructor (or driver) down the side, every season across, each cell the place they finished in the colours they wore.
+## 2. How it was built
 
-**Two sides.** The reading pages are the app. The Workshop (the button at the top right) is where the record is entered and put right; every reading page has one quiet "Edit" link to the form behind it.
+Nine stages, one pull request each, every one shown to you in Day and Night beside 1.6 and 2.0 before the next began. Each branch started from the one before. You merged stages 0 to 7 into `main` on 2026-12-06 (pull request 8 carried them all); stage 8 is the last pull request open.
 
-## 2. What was built on 2026-12-01
-
-Four stages, one commit each, every commit after the checks passed.
-
-| Stage | What | Commit |
+| Stage | What | Pull request |
 |---|---|---|
-| 1 | The new front becomes the whole reading side: engine makers, staff, eras and rules, timeline, compare, glossary added; penalty points and bans, fastest laps and super wins carried over; the Workshop's frame and first forms | `bb2922e` |
-| 2 | Every list and form of the record rebuilt by hand: drivers, constructors, season entries, circuits, staff, engine makers, series and eras, contracts and loans, rounds, stories and papers | `8cc680f` |
-| 3 | The season desk, ending a season, carrying a grid, entering results, the bulk grids, Data health, Settings, Export | `3628c61` |
-| 4 | What 2.0 no longer uses removed: the 1.6 templates, stylesheets, fonts, the dropped look's files and its switch; the documents rewritten | this commit |
+| 0 | Port 8082, version 3.0, the championship colours, upright headings, the two car pictures | [1](https://github.com/howsamik/Forza-World/pull/1) |
+| 1 | The front: the frame with six doors, the series switch and Race control; Home; Championships with the leagues; a championship | [2](https://github.com/howsamik/Forza-World/pull/2) |
+| 2 | The Paddock: six lists (Drivers, CEOs, Directors, Constructors, Manufacturers, Circuits) in two views, and the five pages behind them | [3](https://github.com/howsamik/Forza-World/pull/3) |
+| 3 | Seasons and time: a season with the title fight to drag and the Grid, a round, the Timeline in two zooms | [4](https://github.com/howsamik/Forza-World/pull/4) |
+| 4 | The Hall of fame: the dark room, the wall of champions, twenty-six records as plaques, the champions and leaders tables | [5](https://github.com/howsamik/Forza-World/pull/5) |
+| 5 | The Newsroom: the feed, the papers as accounts, the covers, Most mentioned, a page for each paper, the post on the pages it names | [6](https://github.com/howsamik/Forza-World/pull/6) |
+| 6 | Race control: every Workshop page under `/race-control`; the Overview; the Driver market; the Newsdesk; Settings with a jump list; the staff check | [7](https://github.com/howsamik/Forza-World/pull/7) |
+| 7 | Contracts and corrections: a contract's rounds, cars per team, replacing a wrong driver, posts held, a league move that asks, substitutions, seats #1 and #2 | [8](https://github.com/howsamik/Forza-World/pull/8) |
+| 8 | The finish: Compare in the new frame (beside the hall, the switch with All), what was left of 2.0 removed, the documents, every check on a copy of your database | the last, open |
 
 ## 3. What waits for you
 
 | # | What | Why it is yours |
 |---|---|---|
-| A | Open 2.0 and judge it: the two themes, a series, a season, a driver, then the Workshop and one form | You have seen only the first preview pages. A look judged late gets built twice. |
-| B | Read the rulings in `docs/forza-world-2.md` | Seven choices were made while you were away, such as dropping the picture galleries and the country chips. Each can be reversed. |
-| C | Say whether 2.0 replaces 1.6 | Until you do, 1.6 stays as it is and nothing is zipped, renamed or deleted. |
-| D | An exe, if you want one | `IFMA.exe` in the 1.6 folder is 1.6. Building one for 2.0 needs PyInstaller on your Windows machine. |
+| A | Look at the whole: the tour of screenshots in `stage-8/` of the project's files, or open 3.0 | Every stage was judged alone; the finish is the first look at all of it together. |
+| B | Merge stage 8's pull request | Nothing reaches `main` without your word. Stages 0 to 7 are merged. |
+| C | Put the 3.0 exe beside your database | Your yes of 2026-12-06: `IFMA.exe` is built on GitHub's Windows machines, checked there (every test, then a copy of the release folder started and its pages opened), and attached to the release `release-3.0` as `IFMA-v3.0-windows.zip` once stage 8 is merged. The README is written for GitHub. Copying the exe into `IFMA v3.0`, zipping 2.0 for your archive and the folder's name stay on your machine (`docs/build.md`). |
+| D | The first start of 3.0 on your own database | It adds the columns stages 6 and 7 named, links the six people who are also drivers (your word of 2026-12-06), and takes a snapshot first. Every later start changes nothing. |
 
 ## 4. Not done, on purpose
 
 - **Phone widths.** The pages reflow below 760 px but were checked only at desktop widths.
-- **Badges and circuit maps.** They can be uploaded; the reading pages do not draw them yet. The record holds none.
-- **Old code that only tests still call** is left in `app.py`. It is correct; nothing shows it.
-- **No push.** Everything is committed locally. There is no remote copy.
-
-## 3.0, stage by stage
-
-Built in this repository by the plan in `PLAN.md`, one pull request a stage.
-
-| Stage | What | State |
-|---|---|---|
-| 0 | Port 8082, version 3.0, the championship colours, upright headings, the two car pictures | Pull request open, waiting for Sam |
-| 1 | The front: the frame with six doors, the series switch and Race control; Home; Championships with the leagues; a championship | Pull request open, waiting for Sam |
-| 2 | The Paddock: six lists (Drivers, CEOs, Directors, Constructors, Manufacturers, Circuits) in two views, and the five pages behind them | Pull request open, waiting for Sam |
-| 3 | Seasons and time: a season with the title fight to drag and the Grid, a round, the Timeline in two zooms | Pull request open, waiting for Sam |
-| 4 | The Hall of fame: the dark room, the wall of champions, twenty-six records as plaques in four groups with their full tables, the champions and leaders tables | Pull request open, waiting for Sam |
-| 5 | The Newsroom: one feed of every post, the papers as accounts, each paper's cover in its own style, the names most mentioned, filters, a page for each paper, the post on driver, constructor and season pages | Pull request open, waiting for Sam |
-| 6 | Race control: every Workshop page under `/race-control`; the Overview; the Driver market in place of the contracts list; the Newsdesk with the lead pin and the papers' covers; Settings with a jump list; the desk's staff check; posts linking people and manufacturers | Pull request open, waiting for Sam |
-| 7 | Contracts and corrections (`PLAN.md` 4.13, added 2026-12-05): a contract's rounds, cars per team, replacing a wrong driver, a driver's posts held, a league move that asks, the Newsdesk by year | Pull request open, waiting for Sam |
-| 8 | Finish: what is left of 2.0's pages removed, the documents, every check on a copy of the real database | Not started |
+- **Pictures.** Nine of the eleven car types have no picture yet (`PLAN.md` section 7, with a brief for Astra). Logos, maps and covers show drawn stand-ins until something is uploaded.
+- **Old code that only tests call** is still in `app.py`: 1.6's reading-page functions and four handlers no page posts to. Your yes of 2026-12-06 removes it in a pull request of its own after stage 8; after it, Compare gains fastest laps, super wins, retirements and best finish.
+- **Still open from the plan** (`PLAN.md` section 11): longest-name matching in the Newsroom, a custom order for a list, a page of its own for a season entry, the colours of championships after Endurance.
 
 ## 5. Ideas kept for later
 
@@ -71,3 +56,7 @@ Each is yours to start.
 - The constructors' standing names (Legendary to Newcomer) shown on their pages; Settings keeps the names, nothing draws them.
 - Qualifying and pole entry for eras that switch them on: the results screen already asks, the reading pages show little of it.
 - A third series, to prove the app holds more than two.
+
+## Before 3.0: 2.0 (2026-12-01)
+
+2.0 was the app designed again from nothing, built in four stages in one day (commits `bb2922e`, `8cc680f`, `3628c61`, `2f9c3be`): the reading side with a series grid, every form rebuilt by hand, the season tools, bulk entry, Data health and Settings. You judged it a downgrade from 1.6 on 2026-12-04, and 3.0 was planned from both.

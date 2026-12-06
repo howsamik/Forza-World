@@ -32,7 +32,7 @@ text against the names in the record when the page is drawn
 (`fw_data._segments`, longest name first). Nothing is written to `news_log`:
 a renamed team or a new driver is picked up by the next page, and a story
 that spells a name its own way simply links nothing
-(`docs/forza-world-2.md`, The Newsroom).
+(`docs/forza-world.md`, The Newsroom).
 
 **The user's own records go in through `import_recorded.py`** (2026-11-16).
 Three sources, each replaced whole on every run, in one transaction:
@@ -140,7 +140,7 @@ screen. It is not a validation error.
 
 When a season's results name the wrong driver, Race control's "Replace a
 driver" moves them to the right one for the whole season or for chosen rounds
-(`docs/forza-world-2.md`, stage 7). It follows plan, preview, apply, record,
+(`docs/forza-world.md`, stage 7). It follows plan, preview, apply, record,
 undo: the preview runs the real change in a savepoint; apply snapshots the
 database first and records in `driver_replacement` every row it changed with
 its value before; Undo restores each value still as the replacement left it.

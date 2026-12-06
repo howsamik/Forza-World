@@ -10,7 +10,7 @@
 {% block main %}
 <header class="head pd-item" data-part="head">
   <div class="pd-acts">
-    {% if v.home %}<a class="pill" href="{{ url_for('fw.compare', slug=v.home.slug, kind='drivers', a=d.id) }}" data-part="compare">Compare</a>{% endif %}
+    <a class="pill" href="{{ compare_href('drivers', d.id) }}" data-part="compare">Compare</a>
     {{ m.edit(url_for('edit_driver', did=d.id, back=request.path)) }}
   </div>
   <p class="crumb"><a href="{{ url_for('fw.drivers') }}">Drivers</a></p>

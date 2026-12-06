@@ -14,6 +14,7 @@ import sys
 import tempfile
 import base64
 import unittest
+import urllib.parse
 from html import unescape as html_unescape
 from html import escape as html_escape
 import sqlite3
@@ -26,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import database
 import app as ifma_app
 import engine
+import release
 from database import init_db
 
 
@@ -4924,7 +4926,7 @@ class TestThePaddock(SeasonEntryWorld):
                           ("/paddock/circuits/1", "/race-control/circuits/1/edit")):
             self.assertIn('class="edit-pill" href="%s' % href, self._html(url), url)
         for url, kind in (("/paddock/drivers/1", "drivers"), ("/paddock/constructors/1", "constructors")):
-            self.assertIn('href="/formula-x/compare?kind=%s&amp;a=1"' % kind, self._html(url))
+            self.assertIn('href="/hall-of-fame/compare?kind=%s&amp;a=1"' % kind, self._html(url))
 
     # -- in the news ---------------------------------------------------------
     def test_the_news_names_a_driver_in_full_and_as_a_word(self):
@@ -6212,7 +6214,7 @@ class TestTheHallOfFame(SeasonEntryWorld):
         self.assertTrue(r.headers["Location"].endswith("/hall-of-fame?series=formula-x"))
         html = self._html("/hall-of-fame")
         self.assertIn('class="door on" href="/hall-of-fame" aria-current="true">Hall of fame', html)
-        self.assertIn('href="/formula-x/compare">Compare two</a>', html, "Compare beside it")
+        self.assertIn('href="/hall-of-fame/compare">Compare two</a>', html, "Compare beside it")
 
     # -- the wall of champions (item 2) --------------------------------------
 
@@ -9816,3 +9818,239 @@ class TestContractsAndCorrections(SeasonEntryWorld):
         self.assertIn(("ok", "Signed Cy to Alpha in seat #1."), self._flashes())
         self.client.post("/race-control/market/seats/3", data={"numbered": ""})
         self.assertIsNone(self._entry(3)["numbered_seats"])
+
+
+class TestTheFinish(SeasonEntryWorld):
+    """Stage 8 of 3.0 (PLAN.md section 8): what was left of 2.0's pages.
+    Compare (PLAN.md 4.12) leaves 2.0's address and its one series for 3.0's
+    frame: beside the hall, narrowed by the series switch, every championship
+    with All. And nothing is left behind: every template is used, every
+    macro of the shared pieces is called."""
+
+    COMPARE = ("head", "pickers", "figures", "shared")
+
+    def setUp(self):
+        super().setUp()
+        # Bo second to Ada in Formula X season 1; both race Formula S season 1.
+        self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                        "finish_position, status) VALUES (1, 2, 1, 2, 'classified')")
+        for did, pos in ((1, 2), (2, 1)):
+            self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
+                            "finish_position, status) VALUES (4, ?, 4, ?, 'classified')", (did, pos))
+        self.db.commit()
+        ifma_app.invalidate_standings()
+
+    # -- Compare -------------------------------------------------------------
+    def test_compare_names_its_parts_across_every_championship(self):
+        html = self._html("/hall-of-fame/compare?series=all&kind=drivers&a=1&b=2")
+        self.assertEqual(TestTheFront._missing(html, self.COMPARE), [])
+        self.assertIn("<h1>Compare</h1>", html)
+        self.assertNotIn("<h1>Records</h1>", html, "2.0's head is gone")
+        self.assertIn("Across every championship", html)
+        shared = html.split('data-part="shared"', 1)[1].split("</section>", 1)[0]
+        self.assertIn('href="/championships/formula-x/season/1"', shared)
+        self.assertIn('href="/championships/formula-s/season/1"', shared)
+        self.assertIn("2 seasons", shared)
+        figures = html.split('data-part="figures"', 1)[1].split("</section>", 1)[0]
+        self.assertIn("Finished ahead, in the 2 rounds both raced", figures)
+        self.assertIn('href="/paddock/drivers/1"', figures)
+
+    def test_the_switch_narrows_compare_to_one_championship(self):
+        html = self._html("/hall-of-fame/compare?series=formula-x&kind=drivers&a=1&b=2")
+        self.assertEqual(TestTheFront._missing(html, self.COMPARE), [])
+        self.assertIn("In Formula X", html)
+        shared = html.split('data-part="shared"', 1)[1].split("</section>", 1)[0]
+        self.assertIn('href="/championships/formula-x/season/1"', shared)
+        self.assertNotIn("formula-s", shared)
+        lane = html.split('<nav class="lane"', 1)[1].split("</nav>", 1)[0]
+        self.assertIn(">All</a>", lane, "the switch offers All")
+        self.assertIn('href="/hall-of-fame/compare" aria-current="page">Compare two</a>', lane)
+
+    def test_compare_sets_two_constructors_side_by_side(self):
+        html = self._html("/hall-of-fame/compare?series=all&kind=constructors&a=1&b=2")
+        self.assertEqual(TestTheFront._missing(html, self.COMPARE), [])
+        self.assertIn('href="/glossary#crown-championship">Crown Championships</a>', html)
+        self.assertIn('href="/paddock/constructors/2"', html)
+
+    def test_compare_with_nothing_picked_says_what_to_do(self):
+        html = self._html("/hall-of-fame/compare?series=all")
+        self.assertIn('data-part="choose"', html)
+        self.assertIn("Choose two drivers of every championship", html)
+        html = self._html("/hall-of-fame/compare?series=formula-x&kind=drivers&a=1&b=1")
+        self.assertIn('data-part="choose"', html, "one driver twice is not a pair")
+
+    def test_2_0_s_and_1_6_s_compare_forward_with_their_picks(self):
+        r = self.client.get("/formula-x/compare?kind=drivers&a=1&b=2")
+        self.assertEqual(r.status_code, 302)
+        loc = urllib.parse.urlsplit(r.headers["Location"])
+        self.assertEqual(loc.path, "/hall-of-fame/compare")
+        self.assertEqual(urllib.parse.parse_qs(loc.query),
+                         {"series": ["formula-x"], "kind": ["drivers"], "a": ["1"], "b": ["2"]})
+        r = self.client.get("/compare?kind=constructors&id=2&id=1&id=7")
+        loc = urllib.parse.urlsplit(r.headers["Location"])
+        self.assertEqual(loc.path, "/hall-of-fame/compare")
+        self.assertEqual(urllib.parse.parse_qs(loc.query),
+                         {"series": ["all"], "kind": ["constructors"], "a": ["2"], "b": ["1"]})
+
+    def test_the_way_from_a_page_keeps_the_switch_where_it_holds_them(self):
+        """Beta raced Formula X only: with the switch on Formula S its page
+        opens Compare on All, so it is never missing from the picks."""
+        self.client.set_cookie("fw_series", "formula-x")
+        self.assertIn('href="/hall-of-fame/compare?kind=constructors&amp;a=2"', self._html("/paddock/constructors/2"))
+        self.client.set_cookie("fw_series", "formula-s")
+        self.assertIn('href="/hall-of-fame/compare?kind=constructors&amp;a=2&amp;series=all"',
+                      self._html("/paddock/constructors/2"))
+        self.assertIn('href="/hall-of-fame/compare?kind=drivers&amp;a=1"', self._html("/paddock/drivers/1"))
+
+    # -- the glossary (PLAN.md 4.12) ------------------------------------------
+    def test_the_glossary_speaks_3_0_s_words(self):
+        import fw_data
+        terms = {t: m for _sec, items in fw_data.GLOSSARY for t, m in items}
+        for term in ("League", "Manufacturer", "CEO", "Technical Director", "Lead and Second",
+                     "#1 and #2", "Cars per team", "Substitution", "Driver contract", "Penalty points"):
+            self.assertIn(term, terms)
+        self.assertNotIn("Engine maker", terms, "the Paddock says Manufacturers")
+        every = " ".join(terms.values())
+        self.assertNotIn("constructors' grid", every, "2.0's grid is the Constructors list now")
+        self.assertIn("they gate nothing", terms["Licence points (SLP)"])
+        html = self._html("/glossary")
+        self.assertIn('id="substitution"', html)
+
+    # -- nothing left behind -------------------------------------------------
+    @staticmethod
+    def _sources():
+        here = os.path.dirname(os.path.abspath(__file__))
+        tpl = {}
+        for name in sorted(os.listdir(os.path.join(here, "templates"))):
+            with open(os.path.join(here, "templates", name), encoding="utf-8") as f:
+                tpl[name] = f.read()
+        code = {}
+        for name in ("app.py", "fw_views.py", "fw_work.py", "fw_data.py"):
+            with open(os.path.join(here, name), encoding="utf-8") as f:
+                code[name] = f.read()
+        return tpl, code
+
+    @staticmethod
+    def _unused_templates(tpl, code):
+        """Templates no handler renders and no other template extends,
+        includes or imports."""
+        texts = list(code.values())
+        return [n for n in tpl if not any(n in t for t in texts)
+                and not any(n in t for k, t in tpl.items() if k != n)]
+
+    @staticmethod
+    def _unused_macros(lib, tpl):
+        """Macros of one shared library no template calls."""
+        text = tpl[lib]
+        others = [t for k, t in tpl.items() if k != lib]
+        return [n for n in re.findall(r"{%-?\s*macro\s+(\w+)", text)
+                if not any(re.search(r"\.%s\(" % n, t) for t in others)
+                and len(re.findall(r"(?<![\w.])%s\(" % n, text)) < 2]
+
+    def test_the_checks_for_leftovers_find_one(self):
+        """The two checks below, shown failing on purpose."""
+        tpl = {"a.html": "{% extends 'b.html' %}", "b.html": "", "old.html": "",
+               "m.html": "{% macro used() %}{% endmacro %}{% macro gone() %}{% endmacro %}",
+               "c.html": "{{ m.used() }}"}
+        self.assertEqual(self._unused_templates(tpl, {"x.py": 'render_template("a.html") "m.html" "c.html"'}),
+                         ["old.html"])
+        self.assertEqual(self._unused_macros("m.html", tpl), ["gone"])
+
+    def test_every_template_is_used(self):
+        tpl, code = self._sources()
+        self.assertEqual(self._unused_templates(tpl, code), [])
+
+    def test_every_shared_piece_is_called(self):
+        tpl, _code = self._sources()
+        for lib in ("fw_m.html", "fw_f.html"):
+            self.assertEqual(self._unused_macros(lib, tpl), [], lib)
+
+
+class TestTheFinishEmpty(IsolatedDBTestCase):
+    """Compare in an empty world keeps its head and says why it is empty."""
+
+    def test_an_empty_compare_says_so(self):
+        client = ifma_app.app.test_client()
+        r = client.get("/hall-of-fame/compare")
+        self.assertEqual(r.status_code, 200)
+        html = r.get_data(as_text=True)
+        self.assertEqual(TestTheFront._missing(html, ("head", "pickers", "choose")), [])
+        self.assertIn("No driver has finished a season of every championship yet.", html)
+
+
+class TestTheRelease(unittest.TestCase):
+    """release.py: what a release folder may go out with (docs/build.md)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ifma-release-")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_a_release_carries_the_version_the_app_says_it_is(self):
+        self.assertEqual(release.app_version(), ifma_app.APP_VERSION)
+        release.check_tag("release-" + ifma_app.APP_VERSION, ifma_app.APP_VERSION)
+        # Shown failing on purpose: a tag for another version is refused.
+        with self.assertRaises(release.ReleaseError):
+            release.check_tag("release-2.9", ifma_app.APP_VERSION)
+        with self.assertRaises(release.ReleaseError):
+            release.check_tag("v" + ifma_app.APP_VERSION, ifma_app.APP_VERSION)
+
+    def test_the_empty_database_holds_no_world_and_overwrites_nothing(self):
+        before = database.DATABASE_PATH
+        path = release.make_empty_database(os.path.join(self.tmp, "ifma.db"))
+        self.assertEqual(database.DATABASE_PATH, before)        # the redirect is undone
+        self.assertEqual(release.world_rows(path), {})
+        con = sqlite3.connect(path)
+        try:
+            self.assertGreater(con.execute("SELECT COUNT(*) FROM season_rule").fetchone()[0], 0)
+        finally:
+            con.close()
+        # Shown failing on purpose: a file already there is never written over.
+        with open(path, "rb") as fh:
+            kept = fh.read()
+        with self.assertRaises(release.ReleaseError):
+            release.make_empty_database(path)
+        with open(path, "rb") as fh:
+            self.assertEqual(fh.read(), kept)
+        self.assertEqual(database.DATABASE_PATH, before)
+
+    def test_trying_a_copy_finds_what_does_not_answer(self):
+        """The page check, shown failing on purpose with a made-up server."""
+        answers = {"/": (200, b"<html><body>Home</body></html>"),
+                   "/gone": (404, b""),
+                   "/half": (200, b"<html><body>cut short"),
+                   "/blank": (200, b""),
+                   "/static/fw/fw.css": (200, b"body{}")}
+
+        def fetch(url):
+            path = url[len("http://x"):]
+            if path == "/down":
+                raise OSError("refused")
+            return answers[path]
+
+        found = release.check_pages("http://x", ("/", "/gone", "/half", "/blank", "/down",
+                                                 "/static/fw/fw.css"), fetch)
+        self.assertEqual(found, ["/gone answered 404", "/half is not a whole page",
+                                 "/blank answered with nothing", "/down: refused"])
+        self.assertEqual(release.check_pages("http://x", ("/", "/static/fw/fw.css"), fetch), [])
+
+    @staticmethod
+    def _missing_pictures(text, root):
+        """Pictures a README names that are not in the repository."""
+        refs = re.findall(r'!\[[^\]]*\]\(([^)\s]+)\)|<img[^>]*\ssrc="([^"]+)"', text)
+        return [r for pair in refs for r in pair
+                if r and not r.startswith(("http://", "https://"))
+                and not os.path.isfile(os.path.join(root, r))]
+
+    def test_the_readme_s_pictures_are_in_the_repository(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        # Shown failing on purpose first.
+        self.assertEqual(self._missing_pictures(
+            '![a](docs/screenshots/home-day.webp) <img src="docs/screenshots/nowhere.webp">', here),
+            ["docs/screenshots/nowhere.webp"])
+        with open(os.path.join(here, "README.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertEqual(self._missing_pictures(text, here), [])
+        self.assertIn("docs/screenshots/", text)
+

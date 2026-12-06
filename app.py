@@ -2913,10 +2913,16 @@ def _finish(e, rows):
     e.pop("_seasons")
 
 
+@app.route("/compare")
 @app.route("/1.6/compare")
 def compare():
-    """Forwarded: comparing is fw_views.compare now."""
-    return redirect(fw_views.address_of("compare", None))
+    """1.6's Compare (`?kind=drivers&id=4&id=9`, up to four), forwarded to
+    3.0's, beside the hall: the first two picked, across every championship,
+    as 1.6 counted them."""
+    kind = "constructors" if request.args.get("kind") == "constructors" else "drivers"
+    ids = list(dict.fromkeys(request.args.getlist("id", type=int)))[:2]
+    picked = dict(zip(("a", "b"), ids))
+    return redirect(url_for("fw.compare", kind=kind, series="all", **picked))
 
 
 # ===========================================================================

@@ -533,18 +533,6 @@ def leaders(series, n=8):
             "team_podiums": top(co, "podiums")}
 
 
-def series_facts(series):
-    c = db().execute("""
-        SELECT COUNT(DISTINCT r.id) AS rounds, COUNT(DISTINCT r.circuit_id) AS circuits
-        FROM race r JOIN season s ON s.id = r.season_id JOIN era e ON e.id = s.era_id
-        WHERE e.championship_id = ? AND r.is_cancelled = 0
-          AND EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = r.id)""",
-        (series["id"],)).fetchone()
-    return {"seasons": len(series["seasons"]), "rounds": c["rounds"], "circuits": c["circuits"],
-            "drivers": sum(1 for d in driver_grid(series) if d["starts"]),
-            "constructors": len(constructor_grid(series))}
-
-
 # ---------------------------------------------------------------------------
 #  One season (3.0, PLAN.md 4.4)
 # ---------------------------------------------------------------------------
@@ -1111,46 +1099,6 @@ def search_index(url_for):
 # ---------------------------------------------------------------------------
 #  Where an address without a series leads
 # ---------------------------------------------------------------------------
-_HOME_SQL = {
-    "driver": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM race_result rr
-                 JOIN race r ON r.id = rr.race_id JOIN season s ON s.id = r.season_id
-                 JOIN era e ON e.id = s.era_id WHERE rr.driver_id = ? GROUP BY cid ORDER BY n DESC""",
-    "driver2": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM contract ct
-                  JOIN team_entry te ON te.id = ct.team_entry_id JOIN season s ON s.id = te.season_id
-                  JOIN era e ON e.id = s.era_id WHERE ct.driver_id = ? GROUP BY cid ORDER BY n DESC""",
-    "constructor": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM team_entry te
-                      JOIN season s ON s.id = te.season_id JOIN era e ON e.id = s.era_id
-                      WHERE te.franchise_id = ? GROUP BY cid ORDER BY n DESC""",
-    "engine": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM team_entry te
-                 JOIN season s ON s.id = te.season_id JOIN era e ON e.id = s.era_id
-                 WHERE te.manufacturer_id = ? GROUP BY cid ORDER BY n DESC""",
-    "staff": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM appointment a
-                JOIN team_entry te ON te.franchise_id = a.franchise_id
-                JOIN season s ON s.id = te.season_id JOIN era e ON e.id = s.era_id
-                WHERE a.staff_id = ? GROUP BY cid ORDER BY n DESC""",
-    "circuit": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM race r
-                  JOIN season s ON s.id = r.season_id JOIN era e ON e.id = s.era_id
-                  WHERE r.circuit_id = ? GROUP BY cid ORDER BY n DESC""",
-}
-
-
-def home_series(kind, ident):
-    """The series a page about one thing opens in when its address names
-    none: the one it has most to do with, else the first there is."""
-    series = all_series()
-    if not series:
-        return None
-    by_id = {s["id"]: s for s in series}
-    if kind == "series":
-        return by_id.get(ident)
-    for key in (kind, kind + "2"):
-        if key in _HOME_SQL:
-            row = db().execute(_HOME_SQL[key], (ident,)).fetchone()
-            if row and row["cid"] in by_id:
-                return by_id[row["cid"]]
-    return series[0]
-
-
 def entry_address(te_id):
     """(series, franchise id) of one season entry, or (None, None)."""
     te = entries().get(te_id)
@@ -1385,20 +1333,55 @@ def timeline_view(pick=None):
 
 
 # ---------------------------------------------------------------------------
-#  Two drivers, or two constructors, side by side
+#  Two drivers, or two constructors, side by side (PLAN.md 4.12)
 # ---------------------------------------------------------------------------
+# 2.0's page, inside one series. 3.0 (stage 8): the series switch narrows it
+# like the rest of the world, and with All it sets the two careers side by
+# side across every championship. The figures are each championship's grid
+# (driver_grid, constructor_grid), added up, so they cannot disagree with it.
+COMPARE_FIGURES = {
+    "drivers": (("titles", "Titles"), ("wins", "Wins"), ("podiums", "Podiums"),
+                ("starts", "Starts"), ("seasons", "Seasons"), ("points", "Points")),
+    "constructors": (("titles", "Titles"), ("wins", "Wins"), ("podiums", "Podiums"),
+                     ("seasons", "Seasons"), ("points", "Points"),
+                     ("crowns", "Crown Championships")),
+}
+
+
 def compare_view(series, kind, a, b):
-    grid = constructor_grid(series, "name") if kind == "constructors" else driver_grid(series, "name")
-    picks = [r for r in grid if r["seasons"]]
-    by = {r["id"]: r for r in picks}
-    A, B = by.get(a), by.get(b)
-    out = {"kind": kind, "picks": picks, "a": A, "b": B, "shared": [], "h2h": None}
+    """Two drivers (or two constructors) of the championship on the switch,
+    or of any championship with All (series None): who can be picked, the
+    figures of each, the seasons both finished, and for drivers how often
+    each finished ahead in the rounds both raced."""
+    grid = constructor_grid if kind == "constructors" else driver_grid
+    keys = [k for k, _label in COMPARE_FIGURES[kind]]
+    shown = _picked(series)
+    rows = {}
+    for s in shown:
+        for r in grid(s, "name"):
+            if not r["seasons"]:
+                continue
+            row = rows.setdefault(r["id"], dict({k: 0 for k in keys}, id=r["id"], name=r["name"],
+                                                cells={}, series=[]))
+            for k in keys:
+                row[k] += r.get(k) or 0
+            row["series"].append(s)
+            for n, c in r["cells"].items():
+                row["cells"][(s["id"], n)] = c
+    picks = sorted(rows.values(), key=lambda r: r["name"].lower())
+    A, B = rows.get(a), rows.get(b)
+    out = {"kind": kind, "figures": COMPARE_FIGURES[kind], "picks": picks, "a": A, "b": B,
+           "shared": [], "h2h": None, "every": series is None}
     if not (A and B) or A is B:
         return out
-    for se in series["seasons"]:
-        ca, cb = A["cells"].get(se["n"]), B["cells"].get(se["n"])
-        if ca and cb and ca["rank"] and cb["rank"]:
-            out["shared"].append({"season": se, "a": ca, "b": cb})
+    order = {s["id"]: i for i, s in enumerate(shown)}
+    for s in shown:
+        for se in s["seasons"]:
+            ca, cb = A["cells"].get((s["id"], se["n"])), B["cells"].get((s["id"], se["n"]))
+            if ca and cb and ca["rank"] and cb["rank"]:
+                out["shared"].append({"series": s, "season": se, "a": ca, "b": cb})
+    # The seasons in the order they were raced: by year, then championship.
+    out["shared"].sort(key=lambda x: (x["season"]["yn"] or 0, order[x["series"]["id"]], x["season"]["n"]))
     if kind == "drivers" and out["shared"]:
         ahead = {"a": 0, "b": 0, "races": 0}
         sids = [x["season"]["id"] for x in out["shared"]]
@@ -1422,6 +1405,13 @@ def compare_view(series, kind, a, b):
     return out
 
 
+def compared_in(series, kind, ident):
+    """Whether a driver (or constructor) has a season in this championship:
+    the way from their page to Compare keeps the switch where it holds them."""
+    grid = constructor_grid if kind == "constructors" else driver_grid
+    return any(r["id"] == ident and r["seasons"] for r in grid(series, "name"))
+
+
 # ---------------------------------------------------------------------------
 #  The words
 # ---------------------------------------------------------------------------
@@ -1429,7 +1419,12 @@ GLOSSARY = [
     ("The shape of time", [
         ("Year", "The top-level unit of time, divided into quarters Q1 to Q4. "
                  "Everything is dated by year and quarter."),
-        ("Series", "A championship with its own rules and a league level: Formula X, Formula S."),
+        ("Series", "A championship with its own rules and a league level: Formula X, Formula S. "
+                   "The series switch narrows a list, the timeline, the hall of fame and the "
+                   "newsroom to one of them, or shows them all."),
+        ("League", "The level a championship races at, Masterclass down to Experimental "
+                   "(Masterclass, Professional, Extra, 4th League, Experimental). The level sets "
+                   "a championship's champion points and prize money."),
         ("Era", "A preset inside one series: the car, the points scoring and the rules its "
                 "seasons play by. It has no dates of its own; it runs from its first season "
                 "to its last. Eras band the timeline."),
@@ -1440,8 +1435,8 @@ GLOSSARY = [
     ]),
     ("Who races", [
         ("Constructor (lineage)", "The permanent identity of a team, across every rename and both "
-            "series. A constructor's totals belong to it, and it is a row of the constructors' "
-            "grid. Called a lineage because it survives its own names."),
+            "series. A constructor's totals belong to it, and it is one row of the Constructors "
+            "list. Called a lineage because it survives its own names."),
         ("Team entry", "One run of seasons a lineage raced under a single name. Alpine and Renault "
             "Sport are two entries of one lineage. It has no page of its own: it shows on its "
             "lineage's page as a name with its seasons."),
@@ -1449,10 +1444,26 @@ GLOSSARY = [
             "and line-up. Changing engine supplier between seasons makes a new season entry."),
         ("Livery", "The colours a team wore in one season. A cell of a grid, a name plate and a "
             "number plate are painted in it."),
-        ("Engine maker", "The engine supplier. A maker powers teams; it does not enter the series itself."),
+        ("Manufacturer", "The engine supplier. A manufacturer powers teams; it does not enter "
+            "a series itself."),
         ("Succession", "One lineage taking over another's garage, where the successor starts its "
-            "own record. On the constructors' grid the successor sits straight under the team "
+            "own record. On the Constructors list the successor sits straight under the team "
             "it took over. Not the same as a rename."),
+        ("Driver contract", "One driver at one season entry: the seat, the role, the race "
+            "number and the salary for that season, and the rounds it covers: all of them, "
+            "unless it names a first or a last."),
+        ("CEO", "The person at the head of a team."),
+        ("Technical Director", "The main technical role of a team. An engineer is someone else."),
+    ]),
+    ("Seats", [
+        ("Lead and Second", "The two seats of a team's cars in a season. A driver signed without "
+            "a seat is a reserve."),
+        ("#1 and #2", "The two seats of a team whose drivers are equal, named that way for one "
+            "season in place of Lead and Second."),
+        ("Cars per team", "How many drivers of one team race in one round: two, unless an era "
+            "or a season says otherwise."),
+        ("Substitution", "A driver standing in for a team's regular driver for some rounds. The "
+            "seat says Substitution in place of its name."),
     ]),
     ("How results are counted", [
         ("Classified", "A result that counts: the car finished. Ret is a retirement and DSQ a "
@@ -1462,17 +1473,26 @@ GLOSSARY = [
             "documents record a final position, that record is the truth and the app follows it."),
         ("Crown Championship", "Both titles in one season: the drivers' champion raced for the "
             "team that also won the constructors'. The full name is the term; \"crown\" alone "
-            "never means a single title. On the constructors' grid it is the champion's mark "
-            "with a second ring."),
+            "never means a single title. In the Career view of the Constructors list it is the "
+            "champion's mark with a second ring."),
         ("Countback", "How drivers level on points are told apart: most wins, then most second "
             "places, then most thirds, and so on. Level on everything, they share the place."),
         ("Dead heat", "Two drivers sharing a win. One round on record is one."),
         ("Super win", "A win taken with the fastest lap of the race, unless the season says "
             "otherwise: its rule can make it a win from pole, or a win from pole with the "
             "fastest lap. A super win pays more licence points than a win."),
+        ("Penalty points", "A tally kept against a driver, apart from championship points, "
+            "which it never touches. Reach the season's ban threshold and the driver finishes "
+            "the season but misses the next one of that championship, and one more for each "
+            "further threshold reached before the season ends: with a threshold of 5, ten "
+            "points is two seasons out. Ordinarily a season counts its own and everybody "
+            "starts the next on nothing; in an era whose points last a year, each one counts "
+            "for a year from the round it was earned in, through that same round of the next "
+            "season, so a driver can reach the threshold sooner. There, reaching it wipes the "
+            "driver's points when that season ends, so none of them is carried into the next."),
         ("Podium", "A finish in the top three."),
         ("Licence points (SLP)", "Super Licence points, earned per result and for a season's final "
-            "place, adding up over a career. They gate entry to the higher leagues."),
+            "place, adding up over a career. The app counts them; they gate nothing."),
         ("Prestige", "A standing worked out for a staff member from the titles, wins and seasons "
             "of the teams they ran."),
         ("Your own record", "The figures kept by hand in the old spreadsheets, held beside the "
@@ -1500,12 +1520,6 @@ def season_label(sid):
     """'Formula X, season 4' for a season id; '' when it is unknown."""
     hit = season_index().get(sid)
     return "%s, season %d" % (hit[0]["name"], hit[1]["n"]) if hit else ""
-
-
-def season_choices():
-    """Every season as (id, 'Formula X, season 4'), series by series."""
-    return [(se["id"], "%s, season %d" % (s["name"], se["n"]))
-            for s in all_series() for se in s["seasons"]]
 
 
 def extra_figures(kind, ident):
@@ -3157,7 +3171,7 @@ def driver_page(did):
     v.update(figs=figs, flag=v["flag"], strip=thin_strip(_season_spans(cells)),
              contracts=_contracts(did), number=_number_carried(d["preferred_number"]),
              clash=sorted(core._number_conflicts().get(did, set())) if core else [],
-             news=posts_naming("driver", did), home=home_series("driver", did),
+             news=posts_naming("driver", did),
              held=_driver_posts(did))
     return v
 
@@ -3347,7 +3361,7 @@ def constructor_page(fid):
     staff = thin_strip([staff_lanes[r] for r in order])
     v["totals"].sort(key=lambda t: _series_order(t["series"]))
     v.update(fig=fig, logo=_upload(f["logo_image"]), runs=runs, names_strip=names, staff_strip=staff,
-             news=posts_naming("team", fid), home=home_series("constructor", fid),
+             news=posts_naming("team", fid),
              all=dict(v["all"], one_two=fig["one_two"], crowns=fig["crowns"], super=fig["super"]))
     v["paint"] = v["paint"] or franchise_paint(fid) or _paint(f)
     return v
@@ -3874,7 +3888,6 @@ def hall_view(series=None):
 # The two seats of a car and what a contract in each is called. A contract
 # with no seat is a reserve (app._contract_form_fields).
 SEATS = (("1", "Lead"), ("2", "Second"))
-SEAT_ROLE = {"1": "Lead", "2": "Second", "r": "Reserve"}
 DRIVER_STATES = (("active", "Active"), ("benched", "Benched"), ("retired", "Retired"))
 
 
