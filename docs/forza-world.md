@@ -1017,9 +1017,10 @@ Each is a choice Claude made alone; any of them can be reversed.
 - **Judged stage by stage, not yet as a whole.** Sam saw every stage of 3.0
   and answered its questions; stages 0 to 7 are merged into `main`
   (2026-12-06), stage 8 waits for his word (`ROADMAP.md`).
-- **No exe.** `IFMA.exe` in the 1.6 folder is the 1.6 app. 3.0 runs from
-  source (`python app.py`, port 8082); building its exe needs Sam's yes and
-  PyInstaller on Windows (`docs/build.md`).
+- **The exe** is built on GitHub's Windows machines, by Sam's yes of
+  2026-12-06, and attached to the release `release-3.0` once stage 8 is
+  merged (`docs/build.md`). Until he puts it beside his `ifma.db`,
+  `IFMA.exe` in the 1.6 folder is the 1.6 app.
 - **A phone**: the pages reflow below 760 px and were looked at only at desktop widths.
 - **Functions of the 1.6 reading pages that only tests still call** are still in
   `app.py` (`lineage_seasons`, `franchise_name_history`, `timeline_lanes`,
