@@ -62,4 +62,4 @@ CHECKING IT
     python check.py          the linter, every template, and the 558 tests
     python check.py --real   the same, then opens the pages of a COPY of ifma.db
 
-More: ROADMAP.md (one page, for you) and docs/forza-world-2.md (the design).
+More: ROADMAP.md (one page, for you) and docs/forza-world.md (the design).

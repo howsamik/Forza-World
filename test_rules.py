@@ -9880,6 +9880,20 @@ class TestTheFinish(SeasonEntryWorld):
                       self._html("/paddock/constructors/2"))
         self.assertIn('href="/hall-of-fame/compare?kind=drivers&amp;a=1"', self._html("/paddock/drivers/1"))
 
+    # -- the glossary (PLAN.md 4.12) ------------------------------------------
+    def test_the_glossary_speaks_3_0_s_words(self):
+        import fw_data
+        terms = {t: m for _sec, items in fw_data.GLOSSARY for t, m in items}
+        for term in ("League", "Manufacturer", "CEO", "Technical Director", "Lead and Second",
+                     "#1 and #2", "Cars per team", "Substitution"):
+            self.assertIn(term, terms)
+        self.assertNotIn("Engine maker", terms, "the Paddock says Manufacturers")
+        every = " ".join(terms.values())
+        self.assertNotIn("constructors' grid", every, "2.0's grid is the Constructors list now")
+        self.assertIn("they gate nothing", terms["Licence points (SLP)"])
+        html = self._html("/glossary")
+        self.assertIn('id="substitution"', html)
+
     # -- nothing left behind -------------------------------------------------
     @staticmethod
     def _sources():

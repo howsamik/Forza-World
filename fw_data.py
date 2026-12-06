@@ -1419,7 +1419,12 @@ GLOSSARY = [
     ("The shape of time", [
         ("Year", "The top-level unit of time, divided into quarters Q1 to Q4. "
                  "Everything is dated by year and quarter."),
-        ("Series", "A championship with its own rules and a league level: Formula X, Formula S."),
+        ("Series", "A championship with its own rules and a league level: Formula X, Formula S. "
+                   "The series switch narrows a list, the timeline, the hall of fame and the "
+                   "newsroom to one of them, or shows them all."),
+        ("League", "The level a championship races at: Masterclass, Professional, Extra, 4th "
+                   "League or Experimental. It sets the licence points a title is worth and the "
+                   "prize."),
         ("Era", "A preset inside one series: the car, the points scoring and the rules its "
                 "seasons play by. It has no dates of its own; it runs from its first season "
                 "to its last. Eras band the timeline."),
@@ -1430,8 +1435,8 @@ GLOSSARY = [
     ]),
     ("Who races", [
         ("Constructor (lineage)", "The permanent identity of a team, across every rename and both "
-            "series. A constructor's totals belong to it, and it is a row of the constructors' "
-            "grid. Called a lineage because it survives its own names."),
+            "series. A constructor's totals belong to it, and it is one row of the Constructors "
+            "list. Called a lineage because it survives its own names."),
         ("Team entry", "One run of seasons a lineage raced under a single name. Alpine and Renault "
             "Sport are two entries of one lineage. It has no page of its own: it shows on its "
             "lineage's page as a name with its seasons."),
@@ -1439,10 +1444,23 @@ GLOSSARY = [
             "and line-up. Changing engine supplier between seasons makes a new season entry."),
         ("Livery", "The colours a team wore in one season. A cell of a grid, a name plate and a "
             "number plate are painted in it."),
-        ("Engine maker", "The engine supplier. A maker powers teams; it does not enter the series itself."),
+        ("Manufacturer", "The engine supplier. A manufacturer powers teams; it does not enter "
+            "a series itself."),
         ("Succession", "One lineage taking over another's garage, where the successor starts its "
-            "own record. On the constructors' grid the successor sits straight under the team "
+            "own record. On the Constructors list the successor sits straight under the team "
             "it took over. Not the same as a rename."),
+        ("CEO", "The person at the head of a team."),
+        ("Technical Director", "The main technical role of a team. An engineer is someone else."),
+    ]),
+    ("Seats", [
+        ("Lead and Second", "The two seats of a team's cars in a season. A driver signed without "
+            "a seat is a reserve."),
+        ("#1 and #2", "The two seats of a team whose drivers are equal, named that way for one "
+            "season in place of Lead and Second."),
+        ("Cars per team", "How many drivers of one team race in one round: two, unless an era "
+            "or a season says otherwise."),
+        ("Substitution", "A driver standing in for a team's regular driver for some rounds. The "
+            "seat says Substitution in place of its name."),
     ]),
     ("How results are counted", [
         ("Classified", "A result that counts: the car finished. Ret is a retirement and DSQ a "
@@ -1452,8 +1470,8 @@ GLOSSARY = [
             "documents record a final position, that record is the truth and the app follows it."),
         ("Crown Championship", "Both titles in one season: the drivers' champion raced for the "
             "team that also won the constructors'. The full name is the term; \"crown\" alone "
-            "never means a single title. On the constructors' grid it is the champion's mark "
-            "with a second ring."),
+            "never means a single title. In the Career view of the Constructors list it is the "
+            "champion's mark with a second ring."),
         ("Countback", "How drivers level on points are told apart: most wins, then most second "
             "places, then most thirds, and so on. Level on everything, they share the place."),
         ("Dead heat", "Two drivers sharing a win. One round on record is one."),
@@ -1462,7 +1480,7 @@ GLOSSARY = [
             "fastest lap. A super win pays more licence points than a win."),
         ("Podium", "A finish in the top three."),
         ("Licence points (SLP)", "Super Licence points, earned per result and for a season's final "
-            "place, adding up over a career. They gate entry to the higher leagues."),
+            "place, adding up over a career. The app counts them; they gate nothing."),
         ("Prestige", "A standing worked out for a staff member from the titles, wins and seasons "
             "of the teams they ran."),
         ("Your own record", "The figures kept by hand in the old spreadsheets, held beside the "

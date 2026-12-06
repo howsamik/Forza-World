@@ -1,18 +1,40 @@
-# Forza World 2.0
+# Forza World
 
-**3.0, 2026-12-04.** 3.0 is built from this app in stages (`PLAN.md`), and
-until a stage reaches a page it is drawn as below. Stage 0 changed three rules
-here: the series colours (rule 2), the italics (rules 6 and 7) and the ports
-(How it is built). Each is corrected in place and marked "3.0". It also added
-the car pictures (below). Stage 1 rebuilt the front: the frame, Home,
-Championships and a championship ("The front", below). Stage 2 built the
-Paddock: six lists and the five pages behind them ("The Paddock", below).
-Stage 3 built seasons and time: a season, a round and the Timeline
-("Seasons and time", below). Stage 4 built the Hall of fame, stage 5 the
-Newsroom (below).
+The design document of the app: the idea, the rules of the look, how the
+pages are built, and every ruling made while building them. Open it before
+touching a page: `fw_views.py`, `fw_work.py`, `fw_data.py`,
+`templates/fw_*.html`, `static/fw/`. (Until stage 8 of 3.0 it was
+`docs/forza-world-2.md`.)
 
-Open this before touching a page: `fw_views.py`, `fw_data.py`, `fw_work.py`,
-`templates/fw_*.html`, `static/fw/`. It is the design document of the app.
+## 3.0 in short (2026-12-04 to 2026-12-06)
+
+Sam judged 2.0 a downgrade from 1.6 and agreed `PLAN.md` on 2026-12-04:
+**the world first.** No page locks you inside one series; a **series switch**
+(All, Formula X, Formula S, and every later series) narrows a list, the
+timeline, the hall of fame, the newsroom and Compare, and stays set as you
+move around (a cookie, `fw_series`). Seven doors: Home, Championships,
+Paddock, Timeline, Hall of fame, Newsroom, and Race control, where the
+record is entered. Each championship has its colour (Formula X red,
+Formula S green, Endurance blue). Every address starts with its door, and
+the addresses of 1.6 and 2.0 forward to the new ones.
+
+It was built from 2.0's code in nine stages, one pull request each, every
+one judged by Sam before the next began:
+
+| Stage | Built | Section below |
+|---|---|---|
+| 0 | Port 8082, the championship colours, upright headings, the two car pictures | Car pictures |
+| 1 | The frame, Home, Championships with the leagues, a championship | The front |
+| 2 | The Paddock: six lists in two views, the five pages behind them | The Paddock |
+| 3 | A season with the title fight to drag and the Grid, a round, the Timeline | Seasons and time |
+| 4 | The Hall of fame | The Hall of fame |
+| 5 | The Newsroom, and the post on the pages it names | The Newsroom |
+| 6 | Race control: the Overview, the Driver market, the Newsdesk, Settings | Race control |
+| 7 | A contract's rounds, cars per team, replacing a driver, posts held, the league question | Contracts and corrections |
+| 8 | The finish: Compare in the frame, what was left of 2.0 removed, the documents, every check on the real data | The finish |
+
+What follows from here to "How it is built" is 2.0's, as it was written,
+with each rule 3.0 changed corrected in place and marked "3.0".
 
 Started 2026-11-30 by Claude in chat, on the user's word. He had judged the
 charcoal-and-sand look built across most of 1.6 and dropped it whole: "it suits
@@ -31,6 +53,10 @@ every form rebuilt by hand.
   reads nicely. Modern controls; One UI and Airbnb as the reference for structure.
 
 ## The idea
+
+*3.0 replaced this idea with the world first (above): the switch narrows, it
+does not lock. The grid stays, as a list's Career view and a championship's
+tables.*
 
 **You are always inside one racing series, and every season of it is one click away.**
 The black bar holds the two series; the row under it holds that series' parts
@@ -98,16 +124,19 @@ colour along a driver's row is a change of team.
   in this repository and opens on port 8082 (3.0). Each has its own `ifma.db`
   beside `app.py`: what is changed in one does not reach the others.
 - `fw_views.py` is a Flask blueprint (a bundle of routes the app plugs in) at the
-  root: the reading pages. `fw_work.py` adds the Workshop's own two pages to it.
+  root: the reading pages. `fw_work.py` adds Race control's own pages to it
+  (the Overview, The record, the Driver market, Seasons).
 - `fw_data.py` gathers what a page shows. It never imports `app.py`; `app.py`
   hands it its own module (`bind_core`) for the few helpers it borrows. Every
   place, point and title comes from `engine.py`, so no page has a second opinion.
   Its lookups are built once per request and kept on `g`; `fw_views` clears them
   when a request starts.
-- **`app.py` keeps the handlers**: what a form saves, and what a Workshop page is
-  given to show. Their addresses are the 1.6 ones (`/drivers/7/edit`), and the
-  1.6 reading addresses forward to the pages that replaced them, so a save that
-  ends on `url_for('driver_profile')` lands on the new page.
+- **`app.py` keeps the handlers**: what a form saves, and what a Race control
+  page is given to show. Their addresses start `/race-control` (3.0, stage 6;
+  in 2.0 they were the 1.6 ones, `/drivers/7/edit`, which still forward and
+  still save), and the 1.6 reading addresses forward to the pages that
+  replaced them, so a save that ends on `url_for('driver_profile')` lands on
+  the new page.
 - The fonts are in `static/fw/` (four `woff2` files, SIL Open Font Licence, the
   licence beside them), so they travel inside an exe.
 
@@ -834,7 +863,67 @@ Sam answered the pull request's questions on 2026-12-06:
 - "Posts held" and "As a driver" show on every driver and person page,
   empty when there is no link, as the house rule on structure asks.
 
-## The Workshop: forms
+## The finish (3.0, stage 8)
+
+`PLAN.md` section 8, the last stage: what was left of 2.0's pages removed,
+the documents, every check on a copy of the real database. Built on
+2026-12-06.
+
+- **Compare** (`PLAN.md` 4.12) was the one reading page still as 2.0 drew it:
+  under the head "Records", with the hall's two tabs drawn a second time
+  inside the page, at `/<series>/compare`, and of one series only, the
+  switch offering no All. 1.6's `/compare` (four at a time, across every
+  championship) answered nothing in 2.0 or 3.0. Now it is
+  `/hall-of-fame/compare` (`fw_views.compare`, `fw_data.compare_view`), the
+  second part of the hall's row, as stage 4 placed it: head "Compare", the
+  pickers, the figures (2.0's: titles, wins, podiums, starts, seasons,
+  points, and for drivers who finished ahead in the rounds both raced; for
+  constructors seasons, points and Crown Championships), and the seasons
+  they shared, each a plate in that season's colours. The series switch
+  narrows it; **with All it sets the two careers side by side across every
+  championship**, the championships each raced in as badges by their names,
+  every shared season with its championship's badge, in the order they were
+  raced (by year). The figures are each championship's grid
+  (`driver_grid`, `constructor_grid`) added up, so they cannot disagree
+  with it; points are added as each championship scored them, and the page
+  says so.
+- **Its addresses forward**: 2.0's `/<series>/compare?kind=&a=&b=` opens it
+  with the switch on that championship and the same two picked; 1.6's
+  `/compare?kind=&id=&id=` (and 2.0's `/1.6/compare`) with All and the first
+  two of its picks.
+- **The way in from a page** (`compare_href`): a driver's and a constructor's
+  page open it with them picked first. The switch stays as it is where it
+  holds them; where it names a championship they never raced in, the link
+  sets it to All, so they are never missing from the picks. The Paddock's
+  Drivers and Constructors lists keep their "Compare two".
+- **Removed, because nothing used them any more**: 2.0's papers list
+  (`fw_ws_papers.html`; the Newsdesk took its place in stage 6), the records
+  tabs (`m.recordtabs`, `m.subnav`) and the fastest-laps line (`m.extras`)
+  of `fw_m.html`, `fw_data.series_facts`, `season_choices`, `SEAT_ROLE`, and
+  `home_series` with its six queries, which chose the series a page opened
+  in: 2.0's "always inside one series", which 3.0 does not have. 29 style
+  rules of 2.0's pages (its timeline, its series title, its big name plate,
+  its records tabs) and four of 2.0's tabs in `DOOR_OF`.
+- **Kept, on purpose**: the forwards of every 1.6 and 2.0 address
+  (`PLAN.md` section 3); the 1.6 reading-page functions only tests call, and
+  the four handlers no page posts to (`CLAUDE.md`, "Known problems"); the
+  Glossary and the page that says an address is wrong (`PLAN.md` 4.12,
+  from 2.0, already in 3.0's frame).
+- **The Glossary** speaks 3.0's words: Manufacturer for 2.0's "Engine maker"
+  (the Paddock's word since stage 2), the Constructors list for 2.0's
+  "constructors' grid", licence points that gate nothing (Sam, 2026-11-16),
+  and the words 3.0 brought: League, CEO, Technical Director, Lead and
+  Second, #1 and #2, Cars per team, Substitution.
+- **`TestTheFinish`** names Compare's parts (head, pickers, figures, shared;
+  choose when nothing is picked), on All, on one championship, for
+  constructors and on an empty world; its forwards; the way from a page; the
+  Glossary's words. Two checks hold the code to having no leftovers: **every
+  template is rendered or extended, included or imported**, and **every
+  macro of `fw_m.html` and `fw_f.html` is called**. Both are shown failing
+  on purpose, and the template check was seen failing with
+  `fw_ws_papers.html` put back.
+
+## Race control's forms (2.0's Workshop)
 
 Every form was written from nothing on one set of pieces, `templates/fw_f.html`.
 A form posts the field names its handler in `app.py` reads; only the look and the
@@ -876,7 +965,7 @@ wording are new.
 | `/paddock/drivers/<id>`, `/ceos/<id>`, `/directors/<id>`, `/constructors/<id>`, `/manufacturers/<id>`, `/circuits/<id>` | The page of one, the same in every championship. 2.0's `/<series>/drivers` and the like, and 1.6's `/drivers/<id>`, forward here |
 | `/hall-of-fame`, `/hall-of-fame/<record>` | The Hall of fame (3.0): the wall of champions, twenty-six records as plaques in four groups, 2.0's champions and leaders tables; one record's full table. 2.0's `/<series>/records` forwards here |
 | `/newsroom`, `/newsroom/<paper>` | The Newsroom (3.0): the covers, the papers as accounts, the years, the feed of every post, Most mentioned; one paper's page. 2.0's `/<series>/news` forwards here |
-| `/<series>/compare` | Two drivers or two constructors side by side |
+| `/hall-of-fame/compare` | Compare (3.0, stage 8): two drivers or two constructors side by side, narrowed by the switch, across every championship with All. 2.0's `/<series>/compare` and 1.6's `/compare` forward here |
 | `/timeline`, `/glossary`, `/search.json` | The Timeline (3.0): every championship on the years, in two zooms (`?zoom=overview`, `?zoom=seasons`), a season's overview a click away; what the words mean; the search box's index |
 | `/race-control`, `/race-control/seasons` | Race control (3.0): the Overview; every season with the ways into it. 2.0's `/workshop` and `/workshop/seasons` forward here |
 | `/race-control/market/<series>/<n>` | The Driver market (3.0): one season's teams and seats, the free agents, arrivals and departures; `?view=table` every seat as one form; the Loans tab is `/race-control/loans`. 2.0's `/contracts` forwards here |
@@ -917,12 +1006,25 @@ Each is a choice Claude made alone; any of them can be reversed.
 
 ## Known gaps: stop and ask here
 
-- **Not judged by the user yet**, beyond the first preview pages.
-- **No exe.** `IFMA.exe` in the 1.6 folder is the 1.6 app. 2.0 runs from source
-  (`python app.py`); building its exe needs PyInstaller on Windows (`docs/build.md`).
+- **Judged stage by stage, not yet as a whole.** Sam saw every stage of 3.0
+  and answered its questions; the nine pull requests wait to be merged in
+  order (`ROADMAP.md`).
+- **No exe.** `IFMA.exe` in the 1.6 folder is the 1.6 app. 3.0 runs from
+  source (`python app.py`, port 8082); building its exe needs Sam's yes and
+  PyInstaller on Windows (`docs/build.md`).
 - **A phone**: the pages reflow below 760 px and were looked at only at desktop widths.
 - **Functions of the 1.6 reading pages that only tests still call** are still in
-  `app.py` (`season_board`, `lineage_seasons`, `franchise_name_history`,
-  `timeline_lanes` and a few more). They are correct and tested; nothing shows them.
+  `app.py` (`lineage_seasons`, `franchise_name_history`, `timeline_lanes`,
+  `franchise_chain` and a few more), and four handlers no page posts to (the
+  gallery uploads, the calendar builder, the quick scoring form,
+  `add_contract`). They are correct and tested; nothing shows them
+  (`CLAUDE.md`, "Known problems").
+- **Pictures**: nine of the eleven car types have no picture yet (`PLAN.md`
+  section 7); the logo, map and cover slots are drawn stand-ins until
+  something is uploaded.
 - **Staff standings and the licence** are shown as 1.6 worked them out; the
   constructors' "prestige" names are kept in Settings but shown nowhere.
+- **Still open in `PLAN.md` section 11**: longest-name matching in the
+  Newsroom (kept as built until Sam answers), a custom order for a list, a
+  page of its own for a season entry, the colours of championships after
+  Endurance.

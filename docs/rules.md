@@ -56,5 +56,5 @@ index, which would collide with an older rule's place.
 what every season had. Set on an era's preset or as a season's departure.
 `engine.cars_per_team(season_id)` reads it. The results screen says it and
 refuses a round where a team has more drivers with a result than it allows
-(`docs/forza-world-2.md`, stage 7). Seeded at `SORT_AT` 155, after the rules
+(`docs/forza-world.md`, stage 7). Seeded at `SORT_AT` 155, after the rules
 of the race.

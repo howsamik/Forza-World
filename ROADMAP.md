@@ -1,6 +1,6 @@
 # Forza World 2.0: where it stands
 
-For Sam. Written on 2026-12-01 by Claude in chat, from what is on disk. One page: what was built, how to open it, what waits for you, what could come next. The detail is in `docs/forza-world-2.md`.
+For Sam. Written on 2026-12-01 by Claude in chat, from what is on disk. One page: what was built, how to open it, what waits for you, what could come next. The detail is in `docs/forza-world.md`.
 
 **Keeping it true.** When something here changes, this page changes the same day.
 
@@ -36,7 +36,7 @@ Four stages, one commit each, every commit after the checks passed.
 | # | What | Why it is yours |
 |---|---|---|
 | A | Open 2.0 and judge it: the two themes, a series, a season, a driver, then the Workshop and one form | You have seen only the first preview pages. A look judged late gets built twice. |
-| B | Read the rulings in `docs/forza-world-2.md` | Seven choices were made while you were away, such as dropping the picture galleries and the country chips. Each can be reversed. |
+| B | Read the rulings in `docs/forza-world.md` | Seven choices were made while you were away, such as dropping the picture galleries and the country chips. Each can be reversed. |
 | C | Say whether 2.0 replaces 1.6 | Until you do, 1.6 stays as it is and nothing is zipped, renamed or deleted. |
 | D | An exe, if you want one | `IFMA.exe` in the 1.6 folder is 1.6. Building one for 2.0 needs PyInstaller on your Windows machine. |
 
