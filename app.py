@@ -5331,7 +5331,7 @@ def edit_driver(did):
     if request.method == "POST":
         db.execute(
             "UPDATE driver SET full_name=?, nationality=?, base_value=?, slp_tier=?, "
-            "preferred_number=?, status=? WHERE id=?",
+            "preferred_number=?, status=?, fallback_number=? WHERE id=?",
             (
                 request.form.get("full_name", "").strip(),
                 request.form.get("nationality", "").strip() or None,
@@ -5339,6 +5339,9 @@ def edit_driver(did):
                 request.form.get("slp_tier", "").strip() or None,
                 request.form.get("preferred_number", type=int),
                 request.form.get("status", "active"),
+                # A form without the field leaves it as stored.
+                request.form.get("fallback_number", type=int) if "fallback_number" in request.form
+                else db.execute("SELECT fallback_number FROM driver WHERE id = ?", (did,)).fetchone()[0],
                 did,
             ),
         )
@@ -7859,7 +7862,54 @@ def _result_points(sid, r):
     return pts
 
 
-def replacement_plan(db, te_id, wrong, right, first=None, last=None, whole=True):
+def _number_holders(db, sid, number, span, skip=()):
+    """Who else carries `number` on the grid of season `sid` in the rounds
+    of `span` (first, last; None at an open end): their names."""
+    return sorted({r["full_name"] for r in db.execute("""
+        SELECT d.id, d.full_name, c.first_round, c.last_round FROM contract c
+        JOIN team_entry te ON te.id = c.team_entry_id JOIN driver d ON d.id = c.driver_id
+        WHERE te.season_id = ? AND COALESCE(c.race_number, d.preferred_number) = ?""", (sid, number))
+        if r["id"] not in skip and rounds_overlap(span[0], span[1], r["first_round"], r["last_round"])})
+
+
+def possessive(name, mark="'"):
+    """A name's possessive: Thayakaran's, and Higgins' for a name ending in
+    s (Sam, on stage 7: the common rule, not every rule of English)."""
+    return name + mark if name[-1:].lower() == "s" else name + mark + "s"
+
+
+app.add_template_filter(possessive, "possessive")
+
+_POSSESSIVE = re.compile(r"(['\u2019])(s(?![A-Za-z]))?")
+
+
+def swap_name(parts, wrong, right_name):
+    """A post's parts (fw_data._segments) with driver `wrong` named
+    `right_name` instead: [{"t": text, "in": True for the new name}]. A
+    possessive follows the new name: "Jodie Higgins' win" becomes "Yuwan
+    Thayakaran's win", and back. An apostrophe after a name ending in s
+    counts as one only when no quote mark opens just before the name."""
+    out, i = [], 0
+    while i < len(parts):
+        p = parts[i]
+        if p.get("k") != "driver" or p.get("id") != wrong:
+            out.append({"t": p["t"]})
+            i += 1
+            continue
+        nxt = parts[i + 1]["t"] if i + 1 < len(parts) and "k" not in parts[i + 1] else None
+        before = out[-1]["t"][-1:] if out else ""
+        m = _POSSESSIVE.match(nxt or "")
+        if m and (m.group(2) or (p["t"][-1:].lower() == "s" and before not in ("'", "\u2018") )):
+            out.append({"t": possessive(right_name, m.group(1)), "in": True})
+            out.append({"t": nxt[m.end():]})
+            i += 2
+            continue
+        out.append({"t": right_name, "in": True})
+        i += 1
+    return out
+
+
+def replacement_plan(db, te_id, wrong, right, first=None, last=None, whole=True, fallback=None):
     """What replacing driver `wrong` by `right` on season entry `te_id`
     would change: for the whole season, or for rounds `first` to `last`.
     Every row is listed with what happens to it; `blockers` says why it
@@ -7919,21 +7969,50 @@ def replacement_plan(db, te_id, wrong, right, first=None, last=None, whole=True)
 
     # The contract: moved for the whole season, split for chosen rounds. The
     # right driver carries their own number, as a contract signed for them
-    # would; with none of their own, the seat's number stays.
-    own = db.execute("SELECT preferred_number FROM driver WHERE id = ?", (right,)).fetchone()[0]
-    plan["number"] = own
+    # would; with none of their own, the seat's number stays. When another
+    # driver on the grid carries it in those rounds, their fallback number;
+    # with no fallback that is free, the user gives one, kept as their
+    # fallback (Sam, 2026-12-06, on stage 7).
+    span = (None, None) if whole else (first, last)
+    drv = db.execute("SELECT preferred_number, fallback_number FROM driver WHERE id = ?", (right,)).fetchone()
+    own, fb = drv["preferred_number"], drv["fallback_number"]
+    plan.update(number=own, number_kind="own", ask_number=None, new_fallback=None)
+    held = _number_holders(db, sid, own, span, skip=(wrong, right)) if own is not None else []
+    if held:
+        fb_held = _number_holders(db, sid, fb, span, skip=(wrong, right)) if fb is not None else []
+        why = "%s own number, %d, is carried by %s in those rounds" % (possessive(R), own, " and ".join(held))
+        if fallback is not None:
+            taken = _number_holders(db, sid, fallback, span, skip=(wrong, right))
+            if taken:
+                plan["blockers"].append("Number %d is carried by %s in those rounds too: give another."
+                                        % (fallback, " and ".join(taken)))
+            plan.update(number=fallback, number_kind="given", new_fallback=fallback)
+            plan["notes"].append("%s, so %s carries %d, kept as %s fallback number." % (why, R, fallback, possessive(R)))
+        elif fb is not None and not fb_held:
+            plan.update(number=fb, number_kind="fallback")
+            plan["notes"].append("%s, so %s carries their fallback number, %d." % (why, R, fb))
+        else:
+            plan["number"] = None
+            plan["ask_number"] = {"why": why + (", and the fallback, %d, by %s" % (fb, " and ".join(fb_held))
+                                                if fb is not None else "")}
 
     def numbered(c):
-        n = own if own is not None else c["race_number"]
-        return (", with %s's own number, %s" % (R, n) if own is not None and own != c["race_number"]
-                else "")
+        if plan["ask_number"]:
+            return ", with the number you give below"
+        n = plan["number"]
+        if n is None or n == c["race_number"]:
+            return ""
+        if plan["number_kind"] == "given":
+            return ", with number %s" % n
+        return ", with %s %s number, %s" % (possessive(R), plan["number_kind"], n)
     s0, sN = (rounds[0], rounds[-1]) if rounds else (1, _NO_END)
     for c in db.execute("SELECT * FROM contract WHERE driver_id = ? AND team_entry_id = ? "
                         "ORDER BY COALESCE(first_round, 0), id", (wrong, te_id)):
         ef, el = c["first_round"] or s0, c["last_round"] if c["last_round"] is not None else sN
         if whole or (ef >= first and el <= last):
-            plan["contracts"].append({"op": "move", "c": dict(c), "words": "%s's contract (%s) becomes %s's%s"
-                                      % (W, rounds_words(c["first_round"], c["last_round"]), R, numbered(c))})
+            plan["contracts"].append({"op": "move", "c": dict(c), "words": "%s contract (%s) becomes %s%s"
+                                      % (possessive(W), rounds_words(c["first_round"], c["last_round"]),
+                                         possessive(R), numbered(c))})
             continue
         if el < first or ef > last:
             continue
@@ -7947,11 +8026,10 @@ def replacement_plan(db, te_id, wrong, right, first=None, last=None, whole=True)
         rl = c["last_round"] if c["last_round"] is not None and c["last_round"] <= last else (
             None if c["last_round"] is None and last >= sN else last)
         plan["contracts"].append({"op": "split", "c": dict(c), "keep": keep, "right": (rf, rl),
-                                  "words": "%s's contract (%s) is split: %s keeps %s, %s takes %s%s" % (
-                                      W, rounds_words(c["first_round"], c["last_round"]), W,
+                                  "words": "%s contract (%s) is split: %s keeps %s, %s takes %s%s" % (
+                                      possessive(W), rounds_words(c["first_round"], c["last_round"]), W,
                                       " and ".join(rounds_words(a, b) for a, b in keep),
                                       R, rounds_words(rf, rl), numbered(c))})
-    span = (None, None) if whole else (first, last)
     if _team_clash(db, right, te_id, *span):
         plan["blockers"].append("%s is already signed to %s in those rounds." % (R, te["team_name"]))
     if not plan["results"] and not plan["contracts"]:
@@ -7990,8 +8068,8 @@ def replacement_plan(db, te_id, wrong, right, first=None, last=None, whole=True)
                 plan["blockers"].append("%s already has a recorded %s for this season." % (R, f["figure"].replace("_", " ")))
     elif db.execute("SELECT 1 FROM recorded_figure WHERE subject = 'driver' AND subject_id = ? "
                     "AND season_id = ?", (wrong, sid)).fetchone():
-        plan["notes"].append("%s's recorded figures for the season stay: they are moved only when the "
-                             "whole season is replaced." % W)
+        plan["notes"].append("%s recorded figures for the season stay: they are moved only when the "
+                             "whole season is replaced." % possessive(W))
 
     # The posts of the season that name the wrong driver, before and after.
     for n in db.execute("""SELECT n.id, n.description, y.year_number, ch.name AS paper
@@ -8001,8 +8079,9 @@ def replacement_plan(db, te_id, wrong, right, first=None, last=None, whole=True)
         parts, found = fw_data._segments(n["description"] or "")
         if ("driver", wrong) not in found:
             continue
-        after = "".join(R if p.get("k") == "driver" and p.get("id") == wrong else p["t"] for p in parts)
-        plan["posts"].append({"id": n["id"], "before": n["description"], "after": after,
+        swapped = swap_name(parts, wrong, R)
+        plan["posts"].append({"id": n["id"], "before": n["description"],
+                              "after": "".join(x["t"] for x in swapped), "after_parts": swapped,
                               "parts": parts, "year": year_label(n["year_number"]) if n["year_number"] else None,
                               "paper": n["paper"]})
     return plan
@@ -8043,6 +8122,10 @@ def _replace_core(db, plan, posts):
             insert(c, first_round=f, last_round=l)
         insert(c, driver_id=right, first_round=a["right"][0], last_round=a["right"][1],
                race_number=number)
+    if plan.get("new_fallback") is not None:
+        was = db.execute("SELECT fallback_number FROM driver WHERE id = ?", (right,)).fetchone()[0]
+        db.execute("UPDATE driver SET fallback_number = ? WHERE id = ?", (plan["new_fallback"], right))
+        rec["fallback"] = [was, plan["new_fallback"]]
     for c in plan["laps"]:
         db.execute("UPDATE circuit SET lap_record_driver_id = ? WHERE id = ?", (right, c["id"]))
         rec["laps"].append(c["id"])
@@ -8155,13 +8238,18 @@ def apply_replacement(te_id):
     if whole is None:
         flash("Choose the whole season or the rounds. Nothing was changed.", "warn")
         return redirect(url_for("replace_driver", te_id=te_id))
-    plan = replacement_plan(db, te_id, wrong, right, first, last, whole)
+    plan = replacement_plan(db, te_id, wrong, right, first, last, whole,
+                            fallback=request.form.get("fallback", type=int))
     if plan is None:
         abort(404)
     back = url_for("replace_driver", te_id=te_id, wrong=wrong, right=right,
                    scope="season" if whole else "rounds", first=first, last=last)
     if plan["blockers"]:
         flash("Nothing was changed: %s" % " ".join(plan["blockers"]), "warn")
+        return redirect(back)
+    if plan["ask_number"]:
+        flash("Nothing was changed: %s. Give %s a fallback number." % (plan["ask_number"]["why"], plan["right_name"]),
+              "warn")
         return redirect(back)
     posts = set(request.form.getlist("post", type=int))
     slug, n = season_address(plan["sid"])
@@ -8234,6 +8322,12 @@ def undo_replacement(rid):
                                       "duration_years", "race_number", "is_seed", "first_round", "last_round")]
         db.execute("INSERT INTO contract (%s) VALUES (%s)" % (", ".join(keys), ", ".join("?" * len(keys))),
                    [c[k] for k in keys])
+    if rec.get("fallback"):
+        was, given = rec["fallback"]
+        if db.execute("SELECT 1 FROM driver WHERE id = ? AND fallback_number = ?", (right, given)).fetchone():
+            db.execute("UPDATE driver SET fallback_number = ? WHERE id = ?", (was, right))
+        else:
+            left.append("a fallback number changed since")
     for i in rec["laps"]:
         if db.execute("SELECT 1 FROM circuit WHERE id = ? AND lap_record_driver_id = ?", (i, right)).fetchone():
             db.execute("UPDATE circuit SET lap_record_driver_id = ? WHERE id = ?", (wrong, i))

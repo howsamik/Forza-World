@@ -736,7 +736,17 @@ Each can be reversed; the pull request asks Sam about them.
   snapshot, writes (`_replace_core`), recounts every total, and records
   what it changed in `driver_replacement`; Undo puts back each value still as
   it was left, and lists any it could not. The contract's number becomes the
-  right driver's own number when they have one.
+  right driver's own number when they have one; when another driver on the
+  grid carries it in those rounds, their fallback number
+  (`driver.fallback_number`, on the driver's form); with no fallback that is
+  free, the Apply panel asks for one, which is carried and kept as their
+  fallback, and the undo takes it off again (Sam, 2026-12-06,
+  `_number_holders`). A post's name is swapped with its possessive kept
+  right (`swap_name`, `possessive`): a name ending in s takes the
+  apostrophe alone ("Jodie Higgins' win" becomes "Yuwan Thayakaran's win",
+  and back); an apostrophe after a name in s that a quote mark opened before
+  is a closing quote, not a possessive. The replace page's own sentences use
+  the same rule.
 - **A driver's posts held**: `staff.driver_id` links a CEO or Technical
   Director to the driver they are. `/race-control/identities`
   (`fw_ws_identities.html`) lists each name a driver shares with a person,
@@ -794,19 +804,26 @@ Each can be reversed; the pull request asks Sam about them.
 
 ### Rulings made while building stage 7
 
-Each can be reversed; the pull request asks Sam about them.
+Sam answered the pull request's questions on 2026-12-06:
 
-- A league move asks only when the class changes. Formula X and Formula S
-  both name their class on their form (X and S2), so dragging either asks
-  nothing and changes no licence total; clearing the class on the form asks.
-- The Newsdesk opens on its newest year, with "All years" one press away.
-  The search box finds within the year shown.
-- A replacement gives the moved contract the right driver's own number when
-  they have one.
+- The Newsdesk shows one year at a time, opening on the newest, with "All
+  years" one press away (his question 1: as recommended). The search box
+  finds within the year shown.
+- A league move asks only when the class changes (question 2: yes). Formula
+  X and Formula S both name their class on their form (X and S2), so
+  dragging either asks nothing and changes no licence total; clearing the
+  class on the form asks.
+- A replacement gives the moved contract the right driver's own number,
+  then their fallback, then asks (question 3, above).
+- A replaced name in a post keeps its possessive right (question 4: "it
+  should correctly apply the ' and 's ... the most common 98%").
+- A driver who has raced for a team is moved to another only by signing them
+  there from the next round, so the rounds they raced stay with the first
+  (question 5: yes).
+- The six shared names wait on `/race-control/identities` for Sam to link
+  each pair he knows is one person (question 6); the app links none.
 - A driver with a result in a round counts towards the cars of their team in
   it; a reserve listed but not entered does not.
-- A driver who has raced for a team is moved to another only by signing them
-  there from the next round, so the rounds they raced stay with the first.
 - The app marks only a driver between two contracts of one regular driver,
   never a contract that runs to the season's end: a driver signed from
   round 7 to the end may be a new regular driver. The tick marks that one

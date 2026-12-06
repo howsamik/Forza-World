@@ -113,13 +113,18 @@
       <li><label class="check"><input type="checkbox" name="post" value="{{ p.id }}" checked><span>
         <span class="dim">{% if p.paper %}{{ p.paper }}, {% endif %}{% if p.year is not none %}year {{ p.year }}{% endif %}</span>
         <span class="rp-before"><span class="rp-tag">Before</span>{% for part in p.parts %}{% if part.k == 'driver' and part.id == plan.wrong %}<mark class="rp-out">{{ part.t }}</mark>{% else %}{{ part.t }}{% endif %}{% endfor %}</span>
-        <span class="rp-after"><span class="rp-tag">After</span>{% for part in p.parts %}{% if part.k == 'driver' and part.id == plan.wrong %}<mark class="rp-in">{{ plan.right_name }}</mark>{% else %}{{ part.t }}{% endif %}{% endfor %}</span>
+        <span class="rp-after"><span class="rp-tag">After</span>{% for part in p.after_parts %}{% if part.in %}<mark class="rp-in">{{ part.t }}</mark>{% else %}{{ part.t }}{% endif %}{% endfor %}</span>
       </span></label></li>
     {% endfor %}</ul>
     {% else %}<p class="empty">No post filed under this season names {{ plan.wrong_name }}.</p>{% endif %}
   </section>
   <section class="panel" aria-labelledby="h-apply" data-part="apply">
     <div class="panel-head"><h2 id="h-apply">Apply it</h2><span class="dim">A snapshot of the database is taken first, and the replacement is recorded so it can be undone below.</span></div>
+    {% if plan.ask_number %}<div class="fgrid" data-part="number">
+      <label class="f">{{ f.lab((plan.right_name|possessive) ~ " fallback number") }}
+        <input class="in" type="number" name="fallback" min="0" max="999" required>
+        <span class="f-h">{{ plan.ask_number.why }}. The number you give is carried in these rounds and kept as {{ plan.right_name|possessive }} fallback number; the undo takes it off again.</span></label>
+    </div>{% endif %}
     <div class="form-bar plain">
       <button class="btn" type="submit"{% if plan.blockers %} disabled{% endif %}>Replace {{ plan.wrong_name }} with {{ plan.right_name }}</button>
       <a class="btn btn-quiet" href="{{ market }}">Not now</a>

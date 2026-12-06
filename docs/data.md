@@ -148,3 +148,10 @@ It is the one correction of the record the app makes in bulk, and it changes
 only what the preview listed: results, the contract, a lap record set in those
 rounds, the season's recorded figures (whole season only) and the posts left
 ticked.
+
+A post's text changes only where it names the wrong driver in full, and the
+possessive follows the new name: "Higgins'" for a name ending in s,
+"Thayakaran's" otherwise (Sam, 2026-12-06: the common rule, not every rule of
+English). When the right driver's own number is carried by another driver
+in those rounds, their fallback number is used, or one is asked for and
+kept on the driver; the undo takes a number it gave off again.

@@ -16,6 +16,7 @@
       <label class="f">{{ f.lab('Status') }}
         <select class="in" name="status">{% for s in DRIVER_STATUSES %}<option value="{{ s }}"{% if s == driver.status %} selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}</select></label>
       {{ f.number('preferred_number', 'Race number', driver.preferred_number, 'A contract can give another number for one season. Two drivers on one number in a season are marked on the list.', attrs='min="0" max="999"') }}
+      {{ f.number('fallback_number', 'Fallback number', driver.fallback_number, 'Carried when another driver on the grid has their own number. A replacement asks for one when it is needed and none is set.', attrs='min="0" max="999"') }}
       {{ f.text('slp_tier', 'Licence class', driver.slp_tier, 'Leave empty to have it worked out from licence points.') }}
       {{ f.money('base_value', 'Value', driver.base_value, 'The floor is 1.5M. Below it, the team tops it up when a season ends.') }}
     </div>

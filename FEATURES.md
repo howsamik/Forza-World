@@ -427,7 +427,8 @@ contract's first and last round, shown on the market, the contract form, the
 Grid and the driver page, with a release after a round and a signing from
 one; a "cars per team" rule, 2 when not set, that the results screen keeps;
 replacing a driver entered by mistake, for a season or chosen rounds, posts
-included, with preview and undo (`/race-control/replace/<entry>`); a CEO or
+included (their possessives kept right), with preview and undo, giving the
+right driver's own number or their fallback number (`/race-control/replace/<entry>`); a CEO or
 Technical Director linked to the driver they are, confirmed pair by pair
 (`/race-control/identities`), with "Posts held" on the driver page; a league
 move that asks whether to recount past seasons or keep their class; the

@@ -1081,6 +1081,10 @@ def _migrate(conn, cur):
         # its seats are shown as #1 and #2 rather than Lead and Second.
         # NULL: Lead and Second, as every season entry had.
         ("team_entry",   "numbered_seats", "INTEGER"),
+        # The number a driver carries when their own is taken on the grid
+        # (Sam, 2026-12-06, on stage 7): a replacement gives it in place of
+        # their own, and asks for one when there is none. NULL: none given.
+        ("driver",       "fallback_number", "INTEGER"),
     ] + [
         # Marks a row as part of the invented test fill, so it can be found
         # and removed before real data arrives. Rows created through the app

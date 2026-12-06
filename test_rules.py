@@ -7,6 +7,7 @@ prior loan repayment, double-processing guard, and duplicate loan dedup.
 import os
 import re
 import hashlib
+from html import unescape
 import shutil
 from werkzeug.datastructures import MultiDict
 import sys
@@ -9479,6 +9480,110 @@ class TestContractsAndCorrections(SeasonEntryWorld):
         self.assertEqual([tuple(r) for r in self.db.execute(
             "SELECT race_id, driver_id FROM race_result WHERE team_entry_id = 3 ORDER BY race_id")],
             [(3, 1), (5, 3), (6, 1)])
+
+    # -- Sam's answers on stage 7: the number, the possessive -----------------------
+    def _seat_cy_on_seven(self):
+        """Cy's own number is 7, which Bo carries all season."""
+        self.db.execute("UPDATE driver SET preferred_number = 7 WHERE id = 3")
+        self.db.execute("UPDATE contract SET race_number = 7 WHERE id = 6")
+        self.db.execute("UPDATE contract SET race_number = 4 WHERE id = 5")
+        self.db.commit()
+        for race, rnd in ((3, 1), (5, 2), (6, 3)):
+            self._result(race, 1, 1)
+
+    REPLACE_ROUND_2 = {"wrong": "1", "right": "3", "scope": "rounds", "first": "2", "last": "2"}
+
+    def test_a_replacement_asks_for_a_number_when_its_own_is_taken(self):
+        """Sam, 2026-12-06: "if said driver's preferred number clashes with
+        another one already on the grid, use fallback number. If driver
+        doesn't have a fallback number, ask the user to give one." """
+        self._seat_cy_on_seven()
+        html = unescape(self._html("/race-control/replace/3?wrong=1&right=3&scope=rounds&first=2&last=2"))
+        ask = self._part(html, "number", "</div>")
+        self.assertIn("Cy's fallback number", ask)
+        self.assertIn("Cy's own number, 7, is carried by Bo in those rounds", ask)
+        self.assertIn('name="fallback"', ask)
+        self.assertIn("Cy takes round 2, with the number you give below", self._part(html, "contract", "</div>"))
+        self.client.post("/race-control/replace/3", data=self.REPLACE_ROUND_2)
+        self.assertEqual(self._flashes()[-1][0], "warn")
+        self.assertIsNone(self.db.execute("SELECT id FROM contract WHERE driver_id = 3").fetchone(), "nothing changed")
+        self.client.post("/race-control/replace/3", data=dict(self.REPLACE_ROUND_2, fallback="7"))
+        self.assertIn("Number 7 is carried by Bo in those rounds too: give another.", self._flashes()[-1][1])
+        self.assertIsNone(self.db.execute("SELECT id FROM contract WHERE driver_id = 3").fetchone())
+        self.client.post("/race-control/replace/3", data=dict(self.REPLACE_ROUND_2, fallback="9"))
+        self.assertEqual(self.db.execute("SELECT race_number FROM contract WHERE driver_id = 3").fetchone()[0], 9)
+        self.assertEqual(self.db.execute("SELECT fallback_number FROM driver WHERE id = 3").fetchone()[0], 9)
+        rid = self.db.execute("SELECT MAX(id) FROM driver_replacement").fetchone()[0]
+        self.client.post("/race-control/replace/%d/undo" % rid)
+        self.assertIsNone(self.db.execute("SELECT fallback_number FROM driver WHERE id = 3").fetchone()[0],
+                          "the undo takes the fallback off again")
+
+    def test_a_replacement_carries_the_fallback_when_the_own_number_is_taken(self):
+        self._seat_cy_on_seven()
+        self.db.execute("UPDATE driver SET fallback_number = 8 WHERE id = 3")
+        self.db.commit()
+        html = unescape(self._html("/race-control/replace/3?wrong=1&right=3&scope=rounds&first=2&last=2"))
+        self.assertNotIn('data-part="number"', html)
+        self.assertIn("Cy takes round 2, with Cy's fallback number, 8", self._part(html, "contract", "</div>"))
+        self.assertIn("so Cy carries their fallback number, 8.", html)
+        self.client.post("/race-control/replace/3", data=self.REPLACE_ROUND_2)
+        self.assertEqual(self.db.execute("SELECT race_number FROM contract WHERE driver_id = 3").fetchone()[0], 8)
+
+    def test_a_free_own_number_is_carried_as_before(self):
+        self.db.execute("UPDATE driver SET preferred_number = 30, fallback_number = 8 WHERE id = 3")
+        self.db.commit()
+        self._result(5, 1, 1)
+        self.client.post("/race-control/replace/3", data=self.REPLACE_ROUND_2)
+        self.assertEqual(self.db.execute("SELECT race_number FROM contract WHERE driver_id = 3").fetchone()[0], 30)
+
+    def test_the_driver_form_keeps_a_fallback_number(self):
+        form = self._html("/race-control/drivers/3/edit")
+        self.assertIn('name="fallback_number"', form)
+        self.client.post("/race-control/drivers/3/edit", data={"full_name": "Cy", "status": "active",
+                                                                "fallback_number": "31"})
+        self.assertEqual(self.db.execute("SELECT fallback_number FROM driver WHERE id = 3").fetchone()[0], 31)
+        self.client.post("/race-control/drivers/3/edit", data={"full_name": "Cy", "status": "active"})
+        self.assertEqual(self.db.execute("SELECT fallback_number FROM driver WHERE id = 3").fetchone()[0], 31,
+                         "a form without the field leaves it")
+
+    def test_a_replaced_name_keeps_its_possessive(self):
+        """Sam, 2026-12-06: "it should correctly apply the ' and 's"."""
+        def swap(text, wrong_name, right_name):
+            parts, at = [], 0
+            for m in re.finditer(re.escape(wrong_name), text):
+                if m.start() > at:
+                    parts.append({"t": text[at:m.start()]})
+                parts.append({"t": m.group(0), "k": "driver", "id": 1})
+                at = m.end()
+            if at < len(text):
+                parts.append({"t": text[at:]})
+            return "".join(p["t"] for p in ifma_app.swap_name(parts, 1, right_name))
+        for text, wrong, right, after in (
+                ("Jodie Higgins' achievement", "Jodie Higgins", "Yuwan Thayakaran", "Yuwan Thayakaran's achievement"),
+                ("Kimi Antonelli's win", "Kimi Antonelli", "Jodie Higgins", "Jodie Higgins' win"),
+                ("Kimi Antonelli\u2019s win", "Kimi Antonelli", "Jodie Higgins", "Jodie Higgins\u2019 win"),
+                ("Kimi Antonelli's win", "Kimi Antonelli", "Charles Csuz", "Charles Csuz's win"),
+                ("Jodie Higgins's pole", "Jodie Higgins", "Liam Lawson", "Liam Lawson's pole"),
+                ("Kimi Antonelli's and Kimi Antonelli's", "Kimi Antonelli", "Liam Lawson",
+                 "Liam Lawson's and Liam Lawson's"),
+                ("'Jodie Higgins' was the word", "Jodie Higgins", "Liam Lawson", "'Liam Lawson' was the word"),
+                ("Kimi Antonelli won. Kimi Antonelli", "Kimi Antonelli", "Liam Lawson", "Liam Lawson won. Liam Lawson"),
+                ("Kimi Antonelli'sx", "Kimi Antonelli", "Liam Lawson", "Liam Lawson'sx"),
+                ("Kimi Antonelli, 's Hertogenbosch", "Kimi Antonelli", "Liam Lawson", "Liam Lawson, 's Hertogenbosch")):
+            self.assertEqual(swap(text, wrong, right), after, text)
+
+    def test_the_preview_shows_the_possessive_it_writes(self):
+        self.db.execute("INSERT INTO driver (id, full_name, status) VALUES (4, 'Jo Rees', 'active')")
+        self.db.execute("INSERT INTO news_log (season_id, year_id, description) "
+                        "VALUES (3, (SELECT year_id FROM season WHERE id = 3), 'Ada''s first pole.')")
+        self.db.commit()
+        self._result(3, 1, 1)
+        html = self._html("/race-control/replace/3?wrong=1&right=4&scope=season")
+        posts = unescape(self._part(html, "posts"))
+        self.assertIn('<mark class="rp-in">Jo Rees\'</mark> first pole.', posts)
+        self.client.post("/race-control/replace/3", data={"wrong": "1", "right": "4", "scope": "season",
+                                                          "post": self.db.execute("SELECT id FROM news_log").fetchone()[0]})
+        self.assertEqual(self.db.execute("SELECT description FROM news_log").fetchone()[0], "Jo Rees' first pole.")
 
     def test_a_replacement_that_would_clash_is_blocked(self):
         self._result(3, 1, 1)

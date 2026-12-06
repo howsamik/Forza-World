@@ -43,7 +43,7 @@ data as that, not as test rows.
   `fw_base.html`, Workshop pages `fw_ws.html`; forms are built from the pieces
   in `fw_f.html`. The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 733 tests: standings, titles, forms, the handlers, and
+- `test_rules.py` — the unittest suite, 739 tests: standings, titles, forms, the handlers, and
   the three whole-app checks below. `docs/tests-removed-2.0.md` lists the 1.6 tests that went.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for
@@ -232,7 +232,7 @@ Each topic file records why. When a rule in one stops being true, correct it the
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
-**2026-12-06, the user, on stage 7's asks:** the app marks a driver standing in between two contracts of a seat's regular driver a substitution, says so, and can be told it is not one; seats named #1 and #2 are set per season (`docs/forza-world-2.md`).
+**2026-12-06, the user, on stage 7:** the app marks a driver standing in between two contracts of a seat's regular driver a substitution, says so, and can be told it is not one; seats named #1 and #2 are set per season; a replacement gives the right driver's own number, else their fallback, else asks for one; a swapped name keeps its possessive (Higgins', Thayakaran's); the Newsdesk by year, the league-move question and moving a raced driver stay as built; the six shared names are his to link (`docs/forza-world-2.md`).
 
 **2026-12-05, the user, on stage 6:** release deletes a contract, the market's table saves at once, a finished season stays editable, a name a driver shares with a CEO links the driver, a person's and a manufacturer's "In the news" keep plain matching, Most mentioned counts drivers and teams. A driver who raced for a team that season is not released or moved off it. A moved post loses its pin. Stage 7 is added (`PLAN.md` 4.13): a contract's rounds, cars per team (2), replacing a wrong driver for a season or chosen rounds with its posts, a driver's posts held, a league move that asks whether to recount, the Newsdesk by year.
 
