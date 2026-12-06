@@ -38,14 +38,14 @@ Nine stages, one pull request each, every one shown to you in Day and Night besi
 |---|---|---|
 | A | Look at the whole: the tour of screenshots in `stage-8/` of the project's files, or open 3.0 | Every stage was judged alone; the finish is the first look at all of it together. |
 | B | Merge stage 8's pull request | Nothing reaches `main` without your word. Stages 0 to 7 are merged. |
-| C | Say whether you want an exe of 3.0, and a release | `IFMA.exe` in the 1.6 folder is 1.6. A 3.0 exe needs PyInstaller on your Windows machine, and a version bump has its own steps (`docs/build.md`). |
+| C | Put the 3.0 exe beside your database | Your yes of 2026-12-06: `IFMA.exe` is built on GitHub's Windows machines, checked there (every test, then a copy of the release folder started and its pages opened), and attached to the release `release-3.0` as `IFMA-v3.0-windows.zip` once stage 8 is merged. The README is written for GitHub. Copying the exe into `IFMA v3.0`, zipping 2.0 for your archive and the folder's name stay on your machine (`docs/build.md`). |
 | D | The first start of 3.0 on your own database | It adds the columns stages 6 and 7 named, links the six people who are also drivers (your word of 2026-12-06), and takes a snapshot first. Every later start changes nothing. |
 
 ## 4. Not done, on purpose
 
 - **Phone widths.** The pages reflow below 760 px but were checked only at desktop widths.
 - **Pictures.** Nine of the eleven car types have no picture yet (`PLAN.md` section 7, with a brief for Astra). Logos, maps and covers show drawn stand-ins until something is uploaded.
-- **Old code that only tests call** stays in `app.py`: 1.6's reading-page functions and four handlers no page posts to. It is correct and tested; nothing shows it (`CLAUDE.md`, "Known problems").
+- **Old code that only tests call** is still in `app.py`: 1.6's reading-page functions and four handlers no page posts to. Your yes of 2026-12-06 removes it in a pull request of its own after stage 8; after it, Compare gains fastest laps, super wins, retirements and best finish.
 - **Still open from the plan** (`PLAN.md` section 11): longest-name matching in the Newsroom, a custom order for a list, a page of its own for a season entry, the colours of championships after Endurance.
 
 ## 5. Ideas kept for later

@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import database
 import app as ifma_app
 import engine
+import release
 from database import init_db
 
 
@@ -9975,3 +9976,81 @@ class TestTheFinishEmpty(IsolatedDBTestCase):
         html = r.get_data(as_text=True)
         self.assertEqual(TestTheFront._missing(html, ("head", "pickers", "choose")), [])
         self.assertIn("No driver has finished a season of every championship yet.", html)
+
+
+class TestTheRelease(unittest.TestCase):
+    """release.py: what a release folder may go out with (docs/build.md)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ifma-release-")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_a_release_carries_the_version_the_app_says_it_is(self):
+        self.assertEqual(release.app_version(), ifma_app.APP_VERSION)
+        release.check_tag("release-" + ifma_app.APP_VERSION, ifma_app.APP_VERSION)
+        # Shown failing on purpose: a tag for another version is refused.
+        with self.assertRaises(release.ReleaseError):
+            release.check_tag("release-2.9", ifma_app.APP_VERSION)
+        with self.assertRaises(release.ReleaseError):
+            release.check_tag("v" + ifma_app.APP_VERSION, ifma_app.APP_VERSION)
+
+    def test_the_empty_database_holds_no_world_and_overwrites_nothing(self):
+        before = database.DATABASE_PATH
+        path = release.make_empty_database(os.path.join(self.tmp, "ifma.db"))
+        self.assertEqual(database.DATABASE_PATH, before)        # the redirect is undone
+        self.assertEqual(release.world_rows(path), {})
+        con = sqlite3.connect(path)
+        try:
+            self.assertGreater(con.execute("SELECT COUNT(*) FROM season_rule").fetchone()[0], 0)
+        finally:
+            con.close()
+        # Shown failing on purpose: a file already there is never written over.
+        with open(path, "rb") as fh:
+            kept = fh.read()
+        with self.assertRaises(release.ReleaseError):
+            release.make_empty_database(path)
+        with open(path, "rb") as fh:
+            self.assertEqual(fh.read(), kept)
+        self.assertEqual(database.DATABASE_PATH, before)
+
+    def test_trying_a_copy_finds_what_does_not_answer(self):
+        """The page check, shown failing on purpose with a made-up server."""
+        answers = {"/": (200, b"<html><body>Home</body></html>"),
+                   "/gone": (404, b""),
+                   "/half": (200, b"<html><body>cut short"),
+                   "/blank": (200, b""),
+                   "/static/fw/fw.css": (200, b"body{}")}
+
+        def fetch(url):
+            path = url[len("http://x"):]
+            if path == "/down":
+                raise OSError("refused")
+            return answers[path]
+
+        found = release.check_pages("http://x", ("/", "/gone", "/half", "/blank", "/down",
+                                                 "/static/fw/fw.css"), fetch)
+        self.assertEqual(found, ["/gone answered 404", "/half is not a whole page",
+                                 "/blank answered with nothing", "/down: refused"])
+        self.assertEqual(release.check_pages("http://x", ("/", "/static/fw/fw.css"), fetch), [])
+
+    @staticmethod
+    def _missing_pictures(text, root):
+        """Pictures a README names that are not in the repository."""
+        refs = re.findall(r'!\[[^\]]*\]\(([^)\s]+)\)|<img[^>]*\ssrc="([^"]+)"', text)
+        return [r for pair in refs for r in pair
+                if r and not r.startswith(("http://", "https://"))
+                and not os.path.isfile(os.path.join(root, r))]
+
+    def test_the_readme_s_pictures_are_in_the_repository(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        # Shown failing on purpose first.
+        self.assertEqual(self._missing_pictures(
+            '![a](docs/screenshots/home-day.webp) <img src="docs/screenshots/nowhere.webp">', here),
+            ["docs/screenshots/nowhere.webp"])
+        with open(os.path.join(here, "README.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertEqual(self._missing_pictures(text, here), [])
+        self.assertIn("docs/screenshots/", text)
+
