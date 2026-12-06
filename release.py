@@ -290,10 +290,10 @@ def make_zip(folder):
     return path
 
 
-def _say_problem(text):
+def _say(text, kind="error"):
     """A line GitHub shows on the run's page as well as in its log."""
     if os.environ.get("GITHUB_ACTIONS"):
-        print("::error title=release.py::" + text.replace("%", "%25")
+        print("::%s title=release.py::" % kind + text.replace("%", "%25")
               .replace("\r", "%0D").replace("\n", "%0A"))
     else:
         print("  " + text)
@@ -316,15 +316,18 @@ def main(argv=None):
         if problems:
             print("FAIL     a copy of the folder:")
             for p in problems:
-                _say_problem(p)
-            _say_problem("what the copy wrote:\n" + log_text[-3000:])
+                _say(p)
+            _say("what the copy wrote:\n" + log_text[-3000:])
             return 1
         print("tried    a copy started, answered %d addresses, left ifma.db as it was"
               % len(PAGES))
-        print("zip      %s" % make_zip(folder))
+        path = make_zip(folder)
+        print("zip      %s" % path)
+        _say("a copy started, answered %d addresses and left ifma.db as it was; %s, %.1f MB"
+             % (len(PAGES), os.path.basename(path), os.path.getsize(path) / 1e6), "notice")
         return 0
     except ReleaseError as exc:
-        _say_problem(str(exc))
+        _say(str(exc))
         return 1
 
 

@@ -24,10 +24,15 @@ on:
     types: [published]
   workflow_dispatch:
 
+# A newer push to the same pull request stops the older run.
+concurrency:
+  group: windows-exe-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   exe:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 75     # check.py alone took about 25 minutes on the first run
     permissions:
       contents: write          # to attach the zip to a release
     env:
@@ -50,6 +55,9 @@ jobs:
           set +e
           python check.py 2>&1 | tee check.log
           status=${PIPESTATUS[0]}
+          # The summary lines, on the run's page as well as in its log.
+          sum=$(grep -E "^(lint|templates|tests|real) " check.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::notice title=check.py on Windows::$sum"
           if [ "$status" -ne 0 ]; then
             msg=$(tail -n 60 check.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
             echo "::error title=check.py::$msg"
