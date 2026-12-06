@@ -18,7 +18,7 @@ Start any of them with `python app.py` in its folder. They can run at the same t
 
 ## 2. How it was built
 
-Nine stages, one pull request each, every one shown to you in Day and Night beside 1.6 and 2.0 before the next began. Each branch started from the one before. You merged stages 0 to 7 into `main` on 2026-12-06 (pull request 8 carried them all); stage 8 is the last pull request open.
+Nine stages, one pull request each, every one shown to you in Day and Night beside 1.6 and 2.0 before the next began. Each branch started from the one before. You merged stages 0 to 7 into `main` on 2026-12-06 (pull request 8 carried them all), and stage 8 the same day (pull request 9).
 
 | Stage | What | Pull request |
 |---|---|---|
@@ -30,15 +30,15 @@ Nine stages, one pull request each, every one shown to you in Day and Night besi
 | 5 | The Newsroom: the feed, the papers as accounts, the covers, Most mentioned, a page for each paper, the post on the pages it names | [6](https://github.com/howsamik/Forza-World/pull/6) |
 | 6 | Race control: every Workshop page under `/race-control`; the Overview; the Driver market; the Newsdesk; Settings with a jump list; the staff check | [7](https://github.com/howsamik/Forza-World/pull/7) |
 | 7 | Contracts and corrections: a contract's rounds, cars per team, replacing a wrong driver, posts held, a league move that asks, substitutions, seats #1 and #2 | [8](https://github.com/howsamik/Forza-World/pull/8) |
-| 8 | The finish: Compare in the new frame (beside the hall, the switch with All), what was left of 2.0 removed, the documents, every check on a copy of your database | the last, open |
+| 8 | The finish: Compare in the new frame (beside the hall, the switch with All), what was left of 2.0 removed, the documents, every check on a copy of your database | [9](https://github.com/howsamik/Forza-World/pull/9) |
 
 ## 3. What waits for you
 
 | # | What | Why it is yours |
 |---|---|---|
 | A | Look at the whole: the tour of screenshots in `stage-8/` of the project's files, or open 3.0 | Every stage was judged alone; the finish is the first look at all of it together. |
-| B | Merge stage 8's pull request | Nothing reaches `main` without your word. Stages 0 to 7 are merged. |
-| C | Put the 3.0 exe beside your database | Your yes of 2026-12-06: `IFMA.exe` is built on GitHub's Windows machines, checked there (every test, then a copy of the release folder started and its pages opened), and attached to the release `release-3.0` as `IFMA-v3.0-windows.zip` once stage 8 is merged. The README is written for GitHub. Copying the exe into `IFMA v3.0`, zipping 2.0 for your archive and the folder's name stay on your machine (`docs/build.md`). |
+| B | Publish the release `release-3.0` on GitHub | Only you can: this project's sessions may not create a release or push a tag. Once it is published, GitHub's Windows machine builds `IFMA.exe`, checks it, and attaches `IFMA-v3.0-windows.zip` to it, in about half an hour. |
+| C | Put the 3.0 exe beside your database | Your yes of 2026-12-06: `IFMA.exe` is built on GitHub's Windows machines, checked there (every test, then a copy of the release folder started and its pages opened), and attached to the release `release-3.0` as `IFMA-v3.0-windows.zip` once you publish it (B). The README is written for GitHub. Copying the exe into `IFMA v3.0`, zipping 2.0 for your archive and the folder's name stay on your machine (`docs/build.md`). |
 | D | The first start of 3.0 on your own database | It adds the columns stages 6 and 7 named, links the six people who are also drivers (your word of 2026-12-06), and takes a snapshot first. Every later start changes nothing. |
 
 ## 4. Not done, on purpose
