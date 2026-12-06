@@ -1015,8 +1015,8 @@ Each is a choice Claude made alone; any of them can be reversed.
 ## Known gaps: stop and ask here
 
 - **Judged stage by stage, not yet as a whole.** Sam saw every stage of 3.0
-  and answered its questions; the nine pull requests wait to be merged in
-  order (`ROADMAP.md`).
+  and answered its questions; stages 0 to 7 are merged into `main`
+  (2026-12-06), stage 8 waits for his word (`ROADMAP.md`).
 - **No exe.** `IFMA.exe` in the 1.6 folder is the 1.6 app. 3.0 runs from
   source (`python app.py`, port 8082); building its exe needs Sam's yes and
   PyInstaller on Windows (`docs/build.md`).
