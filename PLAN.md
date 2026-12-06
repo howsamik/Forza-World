@@ -1,6 +1,6 @@
 # Forza World 3.0: the plan
 
-For Sam. Written on 2026-12-04 by Claude in chat, from your brief of 2 December and your answers of 4 December. **Nothing in this plan is built yet.** Section 4.13 and stage 7 were added on 2026-12-05, from your answers on stage 6. It describes every page and the order of building, so that you can strike or change a line before it costs anything.
+For Sam. Written on 2026-12-04 by Claude in chat, from your brief of 2 December and your answers of 4 December. **All of it is built, in stages 0 to 8 (2026-12-04 to 2026-12-06), one pull request each; `ROADMAP.md` says where each stands.** Section 4.13 and stage 7 were added on 2026-12-05, from your answers on stage 6. It describes every page and the order of building, so that you can strike or change a line before it costs anything.
 
 **How to read it.** Sections 1 to 3 are what is agreed. Section 4 is every page: what it shows, which version each part comes from, and what is left out. A line under *Left out* is a proposal, and it is the place to say no. Section 8 is the order of building, with a stop after every stage.
 
@@ -210,7 +210,7 @@ The names in a post are found by matching its text against every driver and ever
 
 ### 4.12 Small pages
 
-Compare (two drivers or two constructors side by side, opened from a page or from Paddock), the Glossary (linked from the foot of every page), and the page that says an address is wrong. **From** 2.0.
+Compare (two drivers or two constructors side by side, opened from a page or from Paddock), the Glossary (linked from the foot of every page), and the page that says an address is wrong. **From** 2.0. *Built in stage 8:* Compare at `/hall-of-fame/compare`, beside the hall where stage 4 put it, narrowed by the series switch, and with All the two careers across every championship; the Glossary in 3.0's words.
 
 ### 4.13 Contracts, corrections and identity (added 2026-12-05)
 

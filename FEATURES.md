@@ -646,7 +646,13 @@ so a column can be filled over several sittings. — **Built**
 
 **Comparison** (`/compare`) — up to four drivers or four constructors side by
 side on one set of definitions, with the strongest value in each row marked, a
-per-championship split, and a season-by-season position strip. — **Built**
+per-championship split, and a season-by-season position strip. — **Partial**
+since 2.0, which compared two. 3.0 (stage 8, `/hall-of-fame/compare`): two
+drivers or two constructors, the stronger figure in each row marked, the
+series switch narrowing it to one championship and All setting the careers
+side by side across every one, every season both finished with its
+championship and final places. 1.6's `/compare` forwards there with its
+first two picks. Four at a time and the position strip are not back.
 
 **Data health** (`/health`) — gaps, contradictions and loose ends on one page,
 each with the link that fixes it. Contradictions should read zero. — **Built**.
@@ -669,7 +675,9 @@ their engine suppliers as well as by their own name, since that list is the
 only list of teams. — **Built**
 
 **Glossary** (`/glossary`) — the three levels of "team" and the counting
-terms. — **Built**
+terms. — **Built**. 3.0 (stage 8): in 3.0's words (Manufacturer, the
+Constructors list), with the words 3.0 brought: League, CEO, Technical
+Director, the seats (Lead and Second, #1 and #2), Cars per team, Substitution.
 
 ---
 

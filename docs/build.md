@@ -2,6 +2,8 @@
 
 **3.0, 2026-12-04:** 3.0 runs from source on port 8082, so 1.6 (8080), 2.0 (8081) and 3.0 can be open at once. No exe until Sam asks.
 
+**3.0, 2026-12-06 (stage 8, the finish):** still no exe; building one waits for Sam's yes. `IFMA.spec` needs no change: it bundles all of `templates` and `static`, so the car pictures in `static/art/cars/` and the fonts in `static/fw/` travel inside it. The exe is named `IFMA.exe` and its server answers on 8082. When Sam asks for the release, the rules below hold as written: `APP_VERSION` is already "3.0"; tag `release-3.0`; the previous version (2.0) goes to him as one archive zip; the folder is renamed last. The first start on his database adds stage 6's and 7's columns, rebuilds the contract table once without its old one-driver-a-seat rule, and links the six confirmed identities, all after the launch snapshot; a second start was checked to leave the file unchanged on a copy.
+
 **2.0, 2026-12-01:** no exe has been built for 2.0 yet; it runs from source on port 8081. Its fonts are inside `static/fw/`, so the `fonts` folder this file speaks of is a 1.6 thing and 2.0 has none. The rest holds.
 
 Open this before rebuilding the exe, changing what happens at launch, or adding a column or an index.
