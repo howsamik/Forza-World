@@ -1735,3 +1735,5 @@ dialog.lm-dlg .form-bar { margin-top: var(--s5); display: flex; gap: var(--s3); 
 /* The app's own substitution mark, said on the seat it marked, with the way to take it off */
 .mk-marked { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);
   padding: var(--s2) var(--s3); border-radius: var(--r-cell); background: var(--surface-2); font-size: 13px; color: var(--ink-2); }
+/* The fallback number a replacement asks for (Sam, on stage 7): one field, its reason beside it */
+.rp-apply [data-part="number"] { grid-template-columns: minmax(0, 560px); margin-bottom: var(--s4); }
