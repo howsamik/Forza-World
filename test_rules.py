@@ -172,35 +172,6 @@ class TestIFMALogic(IsolatedDBTestCase):
     # ==================================================================
     #  Test: app-level contract duplicate priority handling
     # ==================================================================
-    def test_priority_order_app_handling(self):
-        self._seed_base()
-        self.db.execute(
-            "INSERT INTO season (era_id, year_id, season_number) VALUES (1, 1, 1)"
-        )
-        self.db.execute(
-            "INSERT INTO team_entry (franchise_id, season_id, manufacturer_id, team_name, current_budget) "
-            "VALUES (1, 1, 1, 'Ferrari', 10000000)"
-        )
-        self.db.execute("INSERT INTO driver (full_name, base_value) VALUES ('Charles', 5000000)")
-        self.db.execute("INSERT INTO driver (full_name, base_value) VALUES ('Carlos', 4000000)")
-        self.db.commit()
-
-        with ifma_app.app.test_client() as client:
-            # Sign first driver as lead
-            client.post("/race-control/contracts/add", data={
-                "driver_id": 1, "team_entry_id": 1,
-                "priority_order": 1, "salary": 2000000, "duration_years": 1,
-            })
-            # Try signing second driver as lead too
-            client.post("/race-control/contracts/add", data={
-                "driver_id": 2, "team_entry_id": 1,
-                "priority_order": 1, "salary": 1500000, "duration_years": 1,
-            })
-
-        # Only 1 contract should exist
-        count = self.db.execute("SELECT COUNT(*) AS c FROM contract WHERE team_entry_id = 1").fetchone()["c"]
-        self.assertEqual(count, 1)
-
     # ==================================================================
     #  Test: driver value payout (below 1.5M and negative)
     # ==================================================================
@@ -1318,7 +1289,7 @@ class TestCleanupRegressions(IsolatedDBTestCase):
 
 
 class TestFranchiseLineage(IsolatedDBTestCase):
-    """The succession chain and the name history behind a franchise profile."""
+    """The succession chain on a constructor's page."""
 
     def setUp(self):
         super().setUp()
@@ -1348,50 +1319,6 @@ class TestFranchiseLineage(IsolatedDBTestCase):
                         "manufacturer_id, team_name) VALUES (?, ?, ?, 1, ?)",
                         (eid, fid, sid, name))
         self.db.commit()
-
-    def test_chain_runs_from_oldest_ancestor_to_last_successor(self):
-        with ifma_app.app.test_request_context():
-            names = [r["original_name"] for r in ifma_app.franchise_chain(2)]
-        self.assertEqual(names, ["Velocity Racing", "Vanwall Racing", "Aardvark GP"])
-
-    def test_chain_of_a_standalone_franchise_is_just_itself(self):
-        self.db.execute("INSERT INTO franchise (id, original_name) VALUES (9, 'Lone GP')")
-        self.db.commit()
-        with ifma_app.app.test_request_context():
-            self.assertEqual(len(ifma_app.franchise_chain(9)), 1)
-
-    def test_chain_survives_a_parent_year(self):
-        """A franchise pointing at its own descendant must not hang."""
-        self.db.execute("UPDATE franchise SET parent_franchise_id = 4 WHERE id = 1")
-        self.db.commit()
-        with ifma_app.app.test_request_context():
-            chain = ifma_app.franchise_chain(2)
-        self.assertIn("Vanwall Racing", [r["original_name"] for r in chain])
-
-    def test_name_history_collapses_consecutive_seasons(self):
-        self._entry(1, 1, 1, "Velocity Racing")
-        self._entry(2, 1, 2, "Velocity Racing")
-        with ifma_app.app.test_request_context():
-            spans = ifma_app.franchise_name_history(1)
-        self.assertEqual(len(spans), 1)
-        self.assertEqual((spans[0]["name"], spans[0]["first"], spans[0]["last"]),
-                         ("Velocity Racing", 1, 2))
-
-    def test_name_history_splits_on_a_rename(self):
-        self._entry(1, 1, 1, "Velocity Racing")
-        self._entry(2, 1, 2, "Velocity GP")
-        with ifma_app.app.test_request_context():
-            spans = ifma_app.franchise_name_history(1)
-        self.assertEqual([s["name"] for s in spans], ["Velocity Racing", "Velocity GP"])
-
-    def test_name_history_keeps_the_two_championships_apart(self):
-        """One franchise entering both series must not merge the two runs."""
-        self._entry(1, 1, 1, "Velocity Racing")     # Formula X S1
-        self._entry(2, 1, 3, "Velocity Racing")     # Formula S S1
-        with ifma_app.app.test_request_context():
-            spans = ifma_app.franchise_name_history(1)
-        self.assertEqual(len(spans), 2)
-        self.assertEqual({s["champ"] for s in spans}, {"Formula X", "Formula S"})
 
     def test_profile_prints_the_chain(self):
         self._entry(1, 2, 1, "Vanwall Racing")
@@ -1487,58 +1414,17 @@ class TestPureHelpers(unittest.TestCase):
         self.assertEqual(len(ifma_app.search_rows(rows, "", "a")), 2)
 
 
+# A one-pixel PNG, for the upload forms. Base64 because escaped bytes do not
+# survive being written through a shell.
+ONE_PIXEL_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGMAAQAABQAB"
+    "DQottAAAAABJRU5ErkJggg==")
+
+
 class _FakeRow(dict):
     """A sqlite3.Row stand-in: keys() plus item access."""
     def keys(self):
         return list(super().keys())
-
-
-class TestTimelineLanes(unittest.TestCase):
-    """Spells, not seasons, and never two championships in one column."""
-
-    def _row(self, champ_id, champ, season, key, tier=1):
-        return _FakeRow({"champ_id": champ_id, "champ_name": champ, "champ_tier": tier,
-                         "season_number": season, "team_name": key, "entry_name": None})
-
-    def test_consecutive_seasons_collapse_into_one_stint(self):
-        rows = [self._row(1, "Formula X", n, "Lotus") for n in (1, 2, 3)]
-        lanes = ifma_app.timeline_lanes(rows, ifma_app.entry_key)
-        self.assertEqual(len(lanes), 1)
-        self.assertEqual(len(lanes[0]["stints"]), 1)
-        self.assertEqual((lanes[0]["stints"][0]["first"], lanes[0]["stints"][0]["last"]), (1, 3))
-
-    def test_a_gap_starts_a_new_stint(self):
-        # Left and came back: two spells, not one long one.
-        rows = [self._row(1, "Formula X", n, "Lotus") for n in (1, 2, 5, 6)]
-        lanes = ifma_app.timeline_lanes(rows, ifma_app.entry_key)
-        spans = [(s["first"], s["last"]) for s in lanes[0]["stints"]]
-        self.assertEqual(spans, [(1, 2), (5, 6)])
-
-    def test_championships_get_their_own_lane(self):
-        rows = ([self._row(1, "Formula X", 1, "Lotus")]
-                + [self._row(2, "Formula S", 1, "Lotus", tier=3)])
-        lanes = ifma_app.timeline_lanes(rows, ifma_app.entry_key)
-        self.assertEqual([l["champ"] for l in lanes], ["Formula X", "Formula S"])
-
-    def test_lanes_sort_by_league_tier(self):
-        rows = ([self._row(2, "Formula S", 1, "Lotus", tier=3)]
-                + [self._row(1, "Formula X", 1, "Lotus", tier=1)])
-        lanes = ifma_app.timeline_lanes(rows, ifma_app.entry_key)
-        self.assertEqual([l["champ"] for l in lanes], ["Formula X", "Formula S"])
-
-    def test_entry_name_overrides_the_team_name(self):
-        rows = [self._row(1, "Formula X", 1, "CycloneFox"),
-                self._row(1, "Formula X", 2, "NEOM CycloneFox")]
-        rows[1]["entry_name"] = "CycloneFox"
-        lanes = ifma_app.timeline_lanes(rows, ifma_app.entry_key)
-        self.assertEqual(len(lanes[0]["stints"]), 1)
-
-    def test_stints_not_items(self):
-        """The key must not be `items`: Jinja resolves dict.items first."""
-        rows = [self._row(1, "Formula X", 1, "Lotus")]
-        lane = ifma_app.timeline_lanes(rows, ifma_app.entry_key)[0]
-        self.assertIn("stints", lane)
-        self.assertNotIn("items", lane)
 
 
 class TestStandingsPrecedence(IsolatedDBTestCase):
@@ -1740,86 +1626,6 @@ class TestExportAndHealth(IsolatedDBTestCase):
         groups = ifma_app.health_checks()
         contradictions = dict((c[0], c[1]) for c in groups[0][3])
         self.assertEqual(contradictions["Driver stats vs their results"], 0)
-
-
-class TestGalleries(IsolatedDBTestCase):
-    """Pictures attached to a championship or to one of its seasons.
-
-    These are write routes that put files on disk, which is exactly the
-    kind of thing that fails quietly: a rejected extension, a row with
-    no owner, a delete that removes the row and leaves the file.
-    """
-
-    # A one-pixel PNG. Base64 because escaped bytes do not survive
-    # being written through a shell.
-    PNG = base64.b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGMAAQAABQAB"
-        "DQottAAAAABJRU5ErkJggg==")
-
-    def setUp(self):
-        super().setUp()
-        self.client = ifma_app.app.test_client()
-        self.db.execute("INSERT INTO year (id, name, year_number) VALUES (1, 'Year 1', 1)")
-        self.db.execute("INSERT INTO championship (id, name, tier) VALUES (1, 'Formula T', 1)")
-        self.db.execute("INSERT INTO era (id, championship_id, name) VALUES (1, 1, 'Gen 1')")
-        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
-                        "VALUES (1, 1, 1, 1)")
-        self.db.commit()
-
-    def _upload(self, url, name="shot.png", data=None):
-        import io as _io
-        return self.client.post(
-            url, data={"images": (_io.BytesIO(data or self.PNG), name)},
-            content_type="multipart/form-data", follow_redirects=True)
-
-    def test_a_picture_attaches_to_a_championship(self):
-        self._upload("/championships/1/images/add")
-        row = self.db.execute("SELECT * FROM gallery_image").fetchone()
-        self.assertIsNotNone(row)
-        self.assertEqual(row["championship_id"], 1)
-        self.assertIsNone(row["season_id"])
-        self.assertTrue(row["image"].startswith("gallery_"))
-
-    def test_a_picture_attaches_to_a_season(self):
-        self._upload("/seasons/1/images/add")
-        row = self.db.execute("SELECT * FROM gallery_image").fetchone()
-        self.assertEqual(row["season_id"], 1)
-        self.assertIsNone(row["championship_id"])
-
-    def test_a_non_image_is_refused(self):
-        self._upload("/championships/1/images/add", name="notes.txt", data=b"hello")
-        self.assertEqual(
-            self.db.execute("SELECT COUNT(*) c FROM gallery_image").fetchone()["c"], 0)
-
-    def test_deleting_removes_the_row_and_the_file(self):
-        self._upload("/championships/1/images/add")
-        row = self.db.execute("SELECT * FROM gallery_image").fetchone()
-        path = os.path.join(ifma_app.UPLOAD_DIR, row["image"])
-        self.assertTrue(os.path.exists(path))
-        self.client.post("/images/%d/delete" % row["id"], follow_redirects=True)
-        self.assertEqual(
-            self.db.execute("SELECT COUNT(*) c FROM gallery_image").fetchone()["c"], 0)
-        self.assertFalse(os.path.exists(path))
-
-    def test_deleting_a_picture_that_is_gone_is_not_an_error(self):
-        r = self.client.post("/images/9999/delete", follow_redirects=True)
-        self.assertEqual(r.status_code, 200)
-
-    def test_the_schema_refuses_a_picture_with_no_owner(self):
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.db.execute("INSERT INTO gallery_image (image) VALUES ('x.png')")
-
-    def test_the_schema_refuses_a_picture_with_two_owners(self):
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.db.execute("INSERT INTO gallery_image "
-                            "(championship_id, season_id, image) VALUES (1, 1, 'x.png')")
-
-    def test_the_timeline_carries_the_pictures_it_finds(self):
-        self._upload("/seasons/1/images/add")
-        with ifma_app.app.test_request_context():
-            m = ifma_app.timeline_model()
-        self.assertEqual(len(m["lanes"]), 1)
-        self.assertEqual(len(m["lanes"][0]["seasons"][0]["pics"]), 1)
 
 
 class TestYearCalendar(IsolatedDBTestCase):
@@ -2716,57 +2522,6 @@ class TestPenalties(IsolatedDBTestCase):
         self.assertIn(b"pen-pick", page.data)
         self.assertIn(b"Causing a collision (3)", page.data)
 
-    # -- the quick scoring widget --------------------------------------
-
-    def test_the_widget_saves_all_three(self):
-        r = self.client.post("/race-control/seasons/1/scoring", data={
-            "fl_points": "1", "penalty_points": "1", "penalty_threshold": "6"})
-        self.assertEqual(r.status_code, 302)
-        ifma_app.invalidate_standings()
-        self.assertEqual(ifma_app.season_scoring(1), (True, True))
-        self.assertEqual(ifma_app.penalty_threshold(1), 6)
-
-    def test_unticking_actually_clears(self):
-        self.client.post("/race-control/seasons/1/scoring", data={
-            "fl_points": "1", "penalty_points": "1", "penalty_threshold": "6"})
-        self.client.post("/race-control/seasons/1/scoring", data={"penalty_threshold": ""})
-        ifma_app.invalidate_standings()
-        self.assertEqual(ifma_app.season_scoring(1), (False, False))
-        self.assertIsNone(ifma_app.penalty_threshold(1))
-
-    def test_it_touches_nothing_else_on_the_season(self):
-        """The edit form rewrites every field; this must not."""
-        self.db.execute("UPDATE season SET points_scheme = '9,8,7', spec_hp = 900, "
-                        "summary = 'kept' WHERE id = 1")
-        self.db.commit()
-        self.client.post("/race-control/seasons/1/scoring", data={"fl_points": "1"})
-        row = self.db.execute("SELECT points_scheme, spec_hp, summary "
-                              "FROM season WHERE id = 1").fetchone()
-        self.assertEqual(tuple(row), ("9,8,7", 900, "kept"))
-        ifma_app.invalidate_standings()
-        self.assertTrue(ifma_app.season_scoring(1)[0])
-
-    def test_the_switch_moves_the_standings_immediately(self):
-        """The route must invalidate what compute_standings memoised."""
-        self._kind("Track limits", 1)   # any kind; we want an FL
-        race = self._races(1)[0]
-        self.db.execute(
-            "INSERT INTO race_result (race_id, driver_id, team_entry_id, "
-            "finish_position, status, fastest_lap) VALUES (?, 1, 1, 1, "
-            "'classified', 1)", (race,))
-        self.db.commit()
-        ifma_app.invalidate_standings()
-        with ifma_app.app.test_request_context():
-            before = ifma_app.compute_standings(1)[0][0]["points"]
-        self.client.post("/race-control/seasons/1/scoring", data={"fl_points": "1"})
-        with ifma_app.app.test_request_context():
-            after = ifma_app.compute_standings(1)[0][0]["points"]
-        self.assertEqual(after, before + 1)
-
-    def test_an_unknown_season_is_not_found(self):
-        self.assertEqual(
-            self.client.post("/race-control/seasons/999999/scoring", data={}).status_code, 404)
-
     # -- the bulk fastest-lap grid -------------------------------------
 
     def _finishers(self, race_id):
@@ -2865,65 +2620,6 @@ class TestPenalties(IsolatedDBTestCase):
         with ifma_app.app.test_request_context():
             invented = ifma_app._bulk_gaps(ifma_app.get_flask_db())["fastestlaps"][0]
         self.assertEqual(invented, filled + 1)
-
-    # -- the calendar builder ------------------------------------------
-
-    def _empty_season(self):
-        """A season of this championship with no rounds at all."""
-        self.db.execute("INSERT INTO season (id, era_id, year_id, season_number) "
-                        "VALUES (9, 1, 1, 40)")
-        self.db.execute("INSERT INTO circuit (id, name, gp_tag) VALUES (7, 'Alpha', 'ALP')")
-        self.db.execute("INSERT INTO circuit (id, name, gp_tag) VALUES (8, 'Beta', 'BET')")
-        self.db.commit()
-        return 9
-
-    def test_it_numbers_the_rounds_in_the_order_given(self):
-        sid = self._empty_season()
-        self.client.post("/race-control/seasons/%d/calendar" % sid,
-                         data=MultiDict([("circuit_ids", "8"), ("circuit_ids", "7")]))
-        rows = self.db.execute(
-            "SELECT round_number, circuit_id FROM race WHERE season_id = ? "
-            "ORDER BY round_number", (sid,)).fetchall()
-        self.assertEqual([tuple(r) for r in rows], [(1, 8), (2, 7)])
-
-    def test_blank_pickers_are_ignored(self):
-        sid = self._empty_season()
-        self.client.post("/race-control/seasons/%d/calendar" % sid,
-                         data=MultiDict([("circuit_ids", ""), ("circuit_ids", "7"),
-                               ("circuit_ids", "")]))
-        rows = self.db.execute(
-            "SELECT round_number, circuit_id FROM race WHERE season_id = ?",
-            (sid,)).fetchall()
-        self.assertEqual([tuple(r) for r in rows], [(1, 7)])
-
-    def test_running_it_again_appends(self):
-        """Never renumber a calendar somebody has already built."""
-        sid = self._empty_season()
-        self.client.post("/race-control/seasons/%d/calendar" % sid, data=MultiDict([("circuit_ids", "7")]))
-        self.client.post("/race-control/seasons/%d/calendar" % sid, data=MultiDict([("circuit_ids", "8")]))
-        nums = [r[0] for r in self.db.execute(
-            "SELECT round_number FROM race WHERE season_id = ? ORDER BY round_number",
-            (sid,))]
-        self.assertEqual(nums, [1, 2])
-
-    def test_a_circuit_that_does_not_exist_is_skipped(self):
-        sid = self._empty_season()
-        self.client.post("/race-control/seasons/%d/calendar" % sid,
-                         data=MultiDict([("circuit_ids", "999999"), ("circuit_ids", "7")]))
-        rows = self.db.execute(
-            "SELECT circuit_id FROM race WHERE season_id = ?", (sid,)).fetchall()
-        self.assertEqual([r[0] for r in rows], [7])
-
-    def test_nothing_picked_creates_nothing(self):
-        sid = self._empty_season()
-        r = self.client.post("/race-control/seasons/%d/calendar" % sid, data={})
-        self.assertEqual(r.status_code, 302)
-        self.assertEqual(self.db.execute(
-            "SELECT COUNT(*) FROM race WHERE season_id = ?", (sid,)).fetchone()[0], 0)
-
-    def test_an_unknown_season_is_refused(self):
-        self.assertEqual(self.client.post(
-            "/race-control/seasons/999999/calendar", data={"circuit_ids": "7"}).status_code, 404)
 
     def test_race_edits_keep_the_season_scope(self):
         """The scope is the filter the customer arrived with."""
@@ -4707,7 +4403,7 @@ class TestThePaddock(SeasonEntryWorld):
     MANUFACTURER = ("head", "figures", "strip", "customers", "by-championship", "engines", "news")
     CIRCUIT = ("head", "map", "record", "drivers", "teams", "rounds")
 
-    PNG = TestGalleries.PNG
+    PNG = ONE_PIXEL_PNG
 
     _missing = staticmethod(TestTheFront._missing)
 
@@ -6977,7 +6673,7 @@ class TestTheNewsroom(SeasonEntryWorld):
         form = {"name": "Helios", "tagline": "The record", "remit": "Careers and numbers",
                 "color": "#e0b657", "sort_order": "1"}
         self.client.post("/race-control/newsdesk/papers/1/edit",
-                         data=dict(form, artwork=(_io.BytesIO(TestGalleries.PNG), "c.png")),
+                         data=dict(form, artwork=(_io.BytesIO(ONE_PIXEL_PNG), "c.png")),
                          content_type="multipart/form-data")
         art = self.db.execute("SELECT artwork FROM news_channel WHERE id = 1").fetchone()[0]
         self.assertTrue(art and art.startswith("channel"), art)
@@ -7323,31 +7019,6 @@ class TestSavesWriteOnlyWhatWasChanged(FullWorld):
         self.assertEqual(notes, [1], "round 1 was not touched and stays marked invented")
         self.assertEqual(self.db.execute(
             "SELECT driver_id FROM race_result WHERE race_id = 9 AND fastest_lap = 1").fetchone()[0], 2)
-
-    # -- the season page's two switches ---------------------------------
-
-    def _own(self, sid, key):
-        rid = self.db.execute("SELECT id FROM season_rule WHERE rule_key = ?", (key,)).fetchone()[0]
-        row = self.db.execute("SELECT value FROM season_rule_value WHERE season_id = ? "
-                              "AND rule_id = ?", (sid, rid)).fetchone()
-        return row["value"] if row else None
-
-    def test_a_switch_nobody_moved_is_not_written(self):
-        # Season 4: nothing set anywhere. Both boxes unticked, as they open.
-        self.client.post("/race-control/seasons/4/scoring", data={"penalty_threshold": ""})
-        self.assertIsNone(self._own(4, "fl_points"))
-        self.assertIsNone(self._own(4, "penalty_points"))
-
-    def test_a_switch_that_was_moved_is_written_and_put_back_follows_the_era(self):
-        self.client.post("/race-control/seasons/4/scoring", data={"fl_points": "1"})
-        self.assertEqual(self._own(4, "fl_points"), "Yes")
-        # Season 2 is in the era that counts penalty points: off is a departure...
-        self.client.post("/race-control/seasons/2/scoring", data={"penalty_threshold": "5"})
-        self.assertEqual(self._own(2, "penalty_points"), "No")
-        # ...and back on is the era's own setting again, so nothing is stored.
-        self.client.post("/race-control/seasons/2/scoring", data={"penalty_points": "1",
-                                                     "penalty_threshold": "5"})
-        self.assertIsNone(self._own(2, "penalty_points"))
 
     # -- contracts ------------------------------------------------------
 
@@ -8025,8 +7696,7 @@ class TestTheResultsScreen(SeasonEntryWorld):
         self.db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
                         "team_name) VALUES (6, 2, 3, 2, 'Beta Racing')")
         self.db.commit()
-        self.client.post("/race-control/contracts/add", data={
-            "driver_id": "1", "team_entry_id": "6", "role_select": "Lead", "priority_order": "1"})
+        self.client.post("/race-control/market/sign", data={"driver_id": "1", "seat": "6:1"})
         self.assertIn("already has a seat this season, with Alpha", self._flashes())
         self.assertEqual(self._count("contract"), 9)
 
@@ -8612,19 +8282,15 @@ class TestRecordedFigures(RecordedWorld):
 
     def test_years_order_by_their_number_not_their_id(self):
         """A year added later for an earlier season (GP-Sprint's year 0)
-        has the higher id; the name history and the eras follow its number."""
+        has the higher id; the eras follow its number."""
         db = self.db
         db.execute("INSERT INTO year (id, name, year_number) VALUES (9, 'Year 0', 0)")
         db.execute("INSERT INTO season (id, era_id, year_id, season_number, is_completed) "
                    "VALUES (3, 1, 9, 0, 1)")
-        db.execute("INSERT INTO team_entry (id, franchise_id, season_id, manufacturer_id, "
-                   "team_name) VALUES (9, 1, 3, 1, 'Qx Alpha Prima')")
         db.execute("UPDATE era SET start_year_id = 1 WHERE id = 1")
         db.execute("INSERT INTO era (id, championship_id, name, start_year_id) "
                    "VALUES (2, 1, 'GEN 0', 9)")
         db.commit()
-        names = [s["name"] for s in ifma_app.franchise_name_history(1)]
-        self.assertEqual(names, ["Qx Alpha Prima", "Qx Alpha"])
         hub = self._html("/formula-x/eras")
         self.assertLess(-1, hub.find("GEN 0"))
         self.assertLess(hub.find("GEN 0"), hub.find("GEN 1"))
@@ -8947,17 +8613,15 @@ class TestLineageProfileListsItsSeasons(SeasonEntryWorld):
         self.assertIsNotNone(m, wid)
         return m.group(0)
 
-    def test_the_two_panels_count_podiums_the_same_way(self):
-        """A top-three finish that was not classified is not a podium on
-        either panel; they used to disagree."""
+    def test_a_top_three_finish_not_classified_is_no_podium(self):
+        """1.6's two panels once disagreed on this; the one left counts it
+        out."""
         self.db.execute("INSERT INTO race_result (race_id, driver_id, team_entry_id, "
                         "finish_position, status) VALUES (1, 2, 1, 2, 'DSQ')")
         self.db.commit()
         ifma_app.invalidate_standings()
-        entries, totals = ifma_app.franchise_entries(1)
-        seasons = ifma_app.lineage_seasons(1)
-        self.assertEqual(sum(e["podiums"] for e in entries), sum(s["podiums"] for s in seasons))
-        self.assertEqual(sum(s["podiums"] for s in seasons), 1)
+        entries, _totals = ifma_app.franchise_entries(1)
+        self.assertEqual(sum(e["podiums"] for e in entries), 1)
 
 
 class TestConstructorColours(SeasonEntryWorld):
@@ -8976,13 +8640,6 @@ class TestConstructorColours(SeasonEntryWorld):
 
 class TestSeasonEntryPage(SeasonEntryWorld):
 
-    def test_lineage_neighbours_skips_gaps_and_other_series(self):
-        seasons = ifma_app.lineage_seasons(1)
-        before, after = ifma_app.lineage_neighbours(seasons, 2)
-        self.assertEqual((before["id"], after["id"]), (1, 3))
-        self.assertEqual(ifma_app.lineage_neighbours(seasons, 4), (None, None))
-        self.assertEqual(ifma_app.lineage_neighbours(seasons, 999), (None, None))
-
     def test_a_loan_returns_to_the_entry_it_was_asked_on(self):
         r = self.client.post("/race-control/entries/3/loan", data={"amount": "1000"})
         self.assertTrue(r.headers["Location"].endswith("/teams/3"), r.headers["Location"])
@@ -8994,15 +8651,6 @@ class TestSeasonEntryPage(SeasonEntryWorld):
         self.assertTrue(r.headers["Location"].endswith("/teams/1"))
         self.assertEqual(self._count("loan"), 0)
         self.assertEqual(self._entry(1)["current_budget"], 0)
-
-    def test_a_contract_signed_from_an_entry_returns_to_it(self):
-        self.db.execute("INSERT INTO driver (id, full_name) VALUES (3, 'Cy')")
-        self.db.commit()
-        r = self.client.post("/race-control/contracts/add", data={
-            "driver_id": "3", "team_entry_id": "5", "role_select": "Reserve", "back": "/teams/5"})
-        self.assertTrue(r.headers["Location"].endswith("/teams/5"), r.headers["Location"])
-        self.assertEqual(self.db.execute(
-            "SELECT COUNT(*) FROM contract WHERE team_entry_id = 5").fetchone()[0], 1)
 
     def test_the_contracts_list_is_now_the_market_of_the_running_season(self):
         r = self.client.get("/race-control/contracts")

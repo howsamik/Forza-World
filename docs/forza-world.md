@@ -714,8 +714,8 @@ Each can be reversed; the pull request asks Sam about them.
 - A shortcut with nothing to point at says so: with no round waiting, "Enter
   results" opens Seasons.
 - 2.0's contracts list (`fw_ws_contracts.html`) went with the market. Its
-  "Sign a driver" handler (`add_contract`) has no page now: the market signs
-  through `market_sign`, and both call `sign_contract`, so the warnings about
+  "Sign a driver" handler (`add_contract`, removed 2026-12-06) had no page: the market signs
+  through `market_sign`, and both called `sign_contract`, so the warnings about
   a number or a seat count are the same.
 
 ## Contracts and corrections (3.0, stage 7)
@@ -912,7 +912,7 @@ the documents, every check on a copy of the real database. Built on
   its records tabs) and four of 2.0's tabs in `DOOR_OF`.
 - **Kept, on purpose**: the forwards of every 1.6 and 2.0 address
   (`PLAN.md` section 3); the 1.6 reading-page functions only tests call, and
-  the four handlers no page posts to (`CLAUDE.md`, "Known problems"); the
+  the four handlers no page posts to (removed after stage 8, Sam's yes); the
   Glossary and the page that says an address is wrong (`PLAN.md` 4.12,
   from 2.0, already in 3.0's frame).
 - **The Glossary** speaks 3.0's words: Manufacturer for 2.0's "Engine maker"
@@ -1018,16 +1018,16 @@ Each is a choice Claude made alone; any of them can be reversed.
   and answered its questions; stages 0 to 7 are merged into `main`
   (2026-12-06), stage 8 waits for his word (`ROADMAP.md`).
 - **The exe** is built on GitHub's Windows machines, by Sam's yes of
-  2026-12-06, and attached to the release `release-3.0` once stage 8 is
-  merged (`docs/build.md`). Until he puts it beside his `ifma.db`,
+  2026-12-06, and attached to the release `release-3.0` once Sam publishes
+  it on GitHub (`docs/build.md`). Until he puts it beside his `ifma.db`,
   `IFMA.exe` in the 1.6 folder is the 1.6 app.
 - **A phone**: the pages reflow below 760 px and were looked at only at desktop widths.
-- **Functions of the 1.6 reading pages that only tests still call** are still in
-  `app.py` (`lineage_seasons`, `franchise_name_history`, `timeline_lanes`,
-  `franchise_chain` and a few more), and four handlers no page posts to (the
-  gallery uploads, the calendar builder, the quick scoring form,
-  `add_contract`). They are correct and tested; nothing shows them
-  (`CLAUDE.md`, "Known problems").
+- **The code only tests called** went on 2026-12-06, by Sam's yes, in a pull
+  request of its own: the functions of the 1.6 reading pages
+  (`lineage_seasons`, `franchise_name_history`, `timeline_lanes`,
+  `franchise_chain` and a few more) and the four handlers no page posted to
+  (the gallery uploads, the calendar builder, the quick scoring form,
+  `add_contract`). Each removed test and why: `docs/tests-removed-2.0.md`.
 - **Pictures**: nine of the eleven car types have no picture yet (`PLAN.md`
   section 7); the logo, map and cover slots are drawn stand-ins until
   something is uploaded.

@@ -131,7 +131,7 @@ another port, and `IFMA_NO_BROWSER=1` keeps the browser closed.
   constructor is a lineage across every rename and both series, and enters
   each season with that season's livery, engine, car and line-up.
 - **Checked before every commit:** `python check.py` runs the linter, compiles
-  every template, and runs the 755 tests. Among them, every page is opened on a
+  every template, and runs the 719 tests. Among them, every page is opened on a
   small world and on an empty one, and every edit form is saved back untouched
   and must leave the database exactly as it was.
 - **The exe** is built on GitHub's Windows machines for every release

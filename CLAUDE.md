@@ -29,7 +29,7 @@ data as that, not as test rows.
   `requirements-dev.txt` and are not dependencies of the app.
 - **SQLite**, one file: `ifma.db`, next to the app. Not in git.
 - `app.py` — every handler: what a form saves and what a Race control page is given
-  (about 8,700 lines), at `/race-control/...`; the 1.6 and 2.0 addresses forward from here.
+  (about 9,400 lines), at `/race-control/...`; the 1.6 and 2.0 addresses forward from here.
 - `fw_views.py`, `fw_work.py` — the blueprint `fw`: the reading pages at the root (Compare at
   `/hall-of-fame/compare`), and Race control's Overview, record, market and seasons. `fw_data.py` gathers what they show,
   from `engine.py`; it never imports `app.py`.
@@ -45,7 +45,7 @@ data as that, not as test rows.
   in `fw_f.html`. A test fails on a template nothing uses and on a macro of
   `fw_m.html` or `fw_f.html` nothing calls (`TestTheFinish`). The stylesheet is `static/fw/fw.css`, the script
   `static/fw/fw.js`, and `results.js` for the results screen.
-- `test_rules.py` — the unittest suite, 755 tests: standings, titles, forms, the handlers, and
+- `test_rules.py` — the unittest suite, 719 tests: standings, titles, forms, the handlers, and
   the three whole-app checks below. `docs/tests-removed-2.0.md` lists the 1.6 tests that went.
 - `check.py`, `checks/`, `hooks/` — the checks every commit passes.
 - `codex.py` / `import_codex.py` / `verify_codex.py` — the reader for
@@ -286,4 +286,4 @@ file; when you meet such a rule, correct the topic file.
 ## Known problems — do not "fix" these unasked
 
 - The handlers all live in `app.py`; splitting them further is not wanted unasked.
-- `app.py` still holds 1.6 reading-page functions only tests call, and four handlers no page posts to (`docs/forza-world.md`; the fourth, `add_contract`, since the Driver market). `FEATURES.md` and the older topic files name 1.6 pages; their rules still hold.
+- `FEATURES.md` and the older topic files name 1.6 pages; their rules still hold. The code only tests called went on 2026-12-06 (`docs/tests-removed-2.0.md`).
