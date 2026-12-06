@@ -676,8 +676,9 @@ only list of teams. — **Built**
 
 **Glossary** (`/glossary`) — the three levels of "team" and the counting
 terms. — **Built**. 3.0 (stage 8): in 3.0's words (Manufacturer, the
-Constructors list), with the words 3.0 brought: League, CEO, Technical
-Director, the seats (Lead and Second, #1 and #2), Cars per team, Substitution.
+Constructors list), with the words 3.0 brought: CEO, Technical Director, the
+seats (Lead and Second, #1 and #2), Cars per team, Substitution; and 1.6's
+League, Driver contract and Penalty points back.
 
 ---
 

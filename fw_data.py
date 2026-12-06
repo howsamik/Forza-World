@@ -1422,9 +1422,9 @@ GLOSSARY = [
         ("Series", "A championship with its own rules and a league level: Formula X, Formula S. "
                    "The series switch narrows a list, the timeline, the hall of fame and the "
                    "newsroom to one of them, or shows them all."),
-        ("League", "The level a championship races at: Masterclass, Professional, Extra, 4th "
-                   "League or Experimental. It sets the licence points a title is worth and the "
-                   "prize."),
+        ("League", "The level a championship races at, Masterclass down to Experimental "
+                   "(Masterclass, Professional, Extra, 4th League, Experimental). The level sets "
+                   "a championship's champion points and prize money."),
         ("Era", "A preset inside one series: the car, the points scoring and the rules its "
                 "seasons play by. It has no dates of its own; it runs from its first season "
                 "to its last. Eras band the timeline."),
@@ -1449,6 +1449,9 @@ GLOSSARY = [
         ("Succession", "One lineage taking over another's garage, where the successor starts its "
             "own record. On the Constructors list the successor sits straight under the team "
             "it took over. Not the same as a rename."),
+        ("Driver contract", "One driver at one season entry: the seat, the role, the race "
+            "number and the salary for that season, and the rounds it covers: all of them, "
+            "unless it names a first or a last."),
         ("CEO", "The person at the head of a team."),
         ("Technical Director", "The main technical role of a team. An engineer is someone else."),
     ]),
@@ -1478,6 +1481,15 @@ GLOSSARY = [
         ("Super win", "A win taken with the fastest lap of the race, unless the season says "
             "otherwise: its rule can make it a win from pole, or a win from pole with the "
             "fastest lap. A super win pays more licence points than a win."),
+        ("Penalty points", "A tally kept against a driver, apart from championship points, "
+            "which it never touches. Reach the season's ban threshold and the driver finishes "
+            "the season but misses the next one of that championship, and one more for each "
+            "further threshold reached before the season ends: with a threshold of 5, ten "
+            "points is two seasons out. Ordinarily a season counts its own and everybody "
+            "starts the next on nothing; in an era whose points last a year, each one counts "
+            "for a year from the round it was earned in, through that same round of the next "
+            "season, so a driver can reach the threshold sooner. There, reaching it wipes the "
+            "driver's points when that season ends, so none of them is carried into the next."),
         ("Podium", "A finish in the top three."),
         ("Licence points (SLP)", "Super Licence points, earned per result and for a season's final "
             "place, adding up over a career. The app counts them; they gate nothing."),

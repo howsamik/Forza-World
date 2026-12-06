@@ -9906,7 +9906,7 @@ class TestTheFinish(SeasonEntryWorld):
         import fw_data
         terms = {t: m for _sec, items in fw_data.GLOSSARY for t, m in items}
         for term in ("League", "Manufacturer", "CEO", "Technical Director", "Lead and Second",
-                     "#1 and #2", "Cars per team", "Substitution"):
+                     "#1 and #2", "Cars per team", "Substitution", "Driver contract", "Penalty points"):
             self.assertIn(term, terms)
         self.assertNotIn("Engine maker", terms, "the Paddock says Manufacturers")
         every = " ".join(terms.values())

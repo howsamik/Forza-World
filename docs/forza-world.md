@@ -918,8 +918,10 @@ the documents, every check on a copy of the real database. Built on
 - **The Glossary** speaks 3.0's words: Manufacturer for 2.0's "Engine maker"
   (the Paddock's word since stage 2), the Constructors list for 2.0's
   "constructors' grid", licence points that gate nothing (Sam, 2026-11-16),
-  and the words 3.0 brought: League, CEO, Technical Director, Lead and
-  Second, #1 and #2, Cars per team, Substitution.
+  and the words 3.0 brought: CEO, Technical Director, Lead and Second, #1
+  and #2, Cars per team, Substitution. Three entries 2.0 had dropped come
+  back from 1.6's glossary in 1.6's words: League (1.6's "League level"),
+  Driver contract (now with its rounds) and Penalty points.
 - **`TestTheFinish`** names Compare's parts (head, pickers, figures, shared;
   choose when nothing is picked), on All, on one championship, for
   constructors and on an empty world; its forwards; the way from a page; the
