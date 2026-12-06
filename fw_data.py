@@ -533,18 +533,6 @@ def leaders(series, n=8):
             "team_podiums": top(co, "podiums")}
 
 
-def series_facts(series):
-    c = db().execute("""
-        SELECT COUNT(DISTINCT r.id) AS rounds, COUNT(DISTINCT r.circuit_id) AS circuits
-        FROM race r JOIN season s ON s.id = r.season_id JOIN era e ON e.id = s.era_id
-        WHERE e.championship_id = ? AND r.is_cancelled = 0
-          AND EXISTS (SELECT 1 FROM race_result rr WHERE rr.race_id = r.id)""",
-        (series["id"],)).fetchone()
-    return {"seasons": len(series["seasons"]), "rounds": c["rounds"], "circuits": c["circuits"],
-            "drivers": sum(1 for d in driver_grid(series) if d["starts"]),
-            "constructors": len(constructor_grid(series))}
-
-
 # ---------------------------------------------------------------------------
 #  One season (3.0, PLAN.md 4.4)
 # ---------------------------------------------------------------------------
@@ -1111,46 +1099,6 @@ def search_index(url_for):
 # ---------------------------------------------------------------------------
 #  Where an address without a series leads
 # ---------------------------------------------------------------------------
-_HOME_SQL = {
-    "driver": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM race_result rr
-                 JOIN race r ON r.id = rr.race_id JOIN season s ON s.id = r.season_id
-                 JOIN era e ON e.id = s.era_id WHERE rr.driver_id = ? GROUP BY cid ORDER BY n DESC""",
-    "driver2": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM contract ct
-                  JOIN team_entry te ON te.id = ct.team_entry_id JOIN season s ON s.id = te.season_id
-                  JOIN era e ON e.id = s.era_id WHERE ct.driver_id = ? GROUP BY cid ORDER BY n DESC""",
-    "constructor": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM team_entry te
-                      JOIN season s ON s.id = te.season_id JOIN era e ON e.id = s.era_id
-                      WHERE te.franchise_id = ? GROUP BY cid ORDER BY n DESC""",
-    "engine": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM team_entry te
-                 JOIN season s ON s.id = te.season_id JOIN era e ON e.id = s.era_id
-                 WHERE te.manufacturer_id = ? GROUP BY cid ORDER BY n DESC""",
-    "staff": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM appointment a
-                JOIN team_entry te ON te.franchise_id = a.franchise_id
-                JOIN season s ON s.id = te.season_id JOIN era e ON e.id = s.era_id
-                WHERE a.staff_id = ? GROUP BY cid ORDER BY n DESC""",
-    "circuit": """SELECT e.championship_id AS cid, COUNT(*) AS n FROM race r
-                  JOIN season s ON s.id = r.season_id JOIN era e ON e.id = s.era_id
-                  WHERE r.circuit_id = ? GROUP BY cid ORDER BY n DESC""",
-}
-
-
-def home_series(kind, ident):
-    """The series a page about one thing opens in when its address names
-    none: the one it has most to do with, else the first there is."""
-    series = all_series()
-    if not series:
-        return None
-    by_id = {s["id"]: s for s in series}
-    if kind == "series":
-        return by_id.get(ident)
-    for key in (kind, kind + "2"):
-        if key in _HOME_SQL:
-            row = db().execute(_HOME_SQL[key], (ident,)).fetchone()
-            if row and row["cid"] in by_id:
-                return by_id[row["cid"]]
-    return series[0]
-
-
 def entry_address(te_id):
     """(series, franchise id) of one season entry, or (None, None)."""
     te = entries().get(te_id)
@@ -1385,20 +1333,55 @@ def timeline_view(pick=None):
 
 
 # ---------------------------------------------------------------------------
-#  Two drivers, or two constructors, side by side
+#  Two drivers, or two constructors, side by side (PLAN.md 4.12)
 # ---------------------------------------------------------------------------
+# 2.0's page, inside one series. 3.0 (stage 8): the series switch narrows it
+# like the rest of the world, and with All it sets the two careers side by
+# side across every championship. The figures are each championship's grid
+# (driver_grid, constructor_grid), added up, so they cannot disagree with it.
+COMPARE_FIGURES = {
+    "drivers": (("titles", "Titles"), ("wins", "Wins"), ("podiums", "Podiums"),
+                ("starts", "Starts"), ("seasons", "Seasons"), ("points", "Points")),
+    "constructors": (("titles", "Titles"), ("wins", "Wins"), ("podiums", "Podiums"),
+                     ("seasons", "Seasons"), ("points", "Points"),
+                     ("crowns", "Crown Championships")),
+}
+
+
 def compare_view(series, kind, a, b):
-    grid = constructor_grid(series, "name") if kind == "constructors" else driver_grid(series, "name")
-    picks = [r for r in grid if r["seasons"]]
-    by = {r["id"]: r for r in picks}
-    A, B = by.get(a), by.get(b)
-    out = {"kind": kind, "picks": picks, "a": A, "b": B, "shared": [], "h2h": None}
+    """Two drivers (or two constructors) of the championship on the switch,
+    or of any championship with All (series None): who can be picked, the
+    figures of each, the seasons both finished, and for drivers how often
+    each finished ahead in the rounds both raced."""
+    grid = constructor_grid if kind == "constructors" else driver_grid
+    keys = [k for k, _label in COMPARE_FIGURES[kind]]
+    shown = _picked(series)
+    rows = {}
+    for s in shown:
+        for r in grid(s, "name"):
+            if not r["seasons"]:
+                continue
+            row = rows.setdefault(r["id"], dict({k: 0 for k in keys}, id=r["id"], name=r["name"],
+                                                cells={}, series=[]))
+            for k in keys:
+                row[k] += r.get(k) or 0
+            row["series"].append(s)
+            for n, c in r["cells"].items():
+                row["cells"][(s["id"], n)] = c
+    picks = sorted(rows.values(), key=lambda r: r["name"].lower())
+    A, B = rows.get(a), rows.get(b)
+    out = {"kind": kind, "figures": COMPARE_FIGURES[kind], "picks": picks, "a": A, "b": B,
+           "shared": [], "h2h": None, "every": series is None}
     if not (A and B) or A is B:
         return out
-    for se in series["seasons"]:
-        ca, cb = A["cells"].get(se["n"]), B["cells"].get(se["n"])
-        if ca and cb and ca["rank"] and cb["rank"]:
-            out["shared"].append({"season": se, "a": ca, "b": cb})
+    order = {s["id"]: i for i, s in enumerate(shown)}
+    for s in shown:
+        for se in s["seasons"]:
+            ca, cb = A["cells"].get((s["id"], se["n"])), B["cells"].get((s["id"], se["n"]))
+            if ca and cb and ca["rank"] and cb["rank"]:
+                out["shared"].append({"series": s, "season": se, "a": ca, "b": cb})
+    # The seasons in the order they were raced: by year, then championship.
+    out["shared"].sort(key=lambda x: (x["season"]["yn"] or 0, order[x["series"]["id"]], x["season"]["n"]))
     if kind == "drivers" and out["shared"]:
         ahead = {"a": 0, "b": 0, "races": 0}
         sids = [x["season"]["id"] for x in out["shared"]]
@@ -1420,6 +1403,13 @@ def compare_view(series, kind, a, b):
                     ahead["b"] += 1
         out["h2h"] = ahead
     return out
+
+
+def compared_in(series, kind, ident):
+    """Whether a driver (or constructor) has a season in this championship:
+    the way from their page to Compare keeps the switch where it holds them."""
+    grid = constructor_grid if kind == "constructors" else driver_grid
+    return any(r["id"] == ident and r["seasons"] for r in grid(series, "name"))
 
 
 # ---------------------------------------------------------------------------
@@ -1500,12 +1490,6 @@ def season_label(sid):
     """'Formula X, season 4' for a season id; '' when it is unknown."""
     hit = season_index().get(sid)
     return "%s, season %d" % (hit[0]["name"], hit[1]["n"]) if hit else ""
-
-
-def season_choices():
-    """Every season as (id, 'Formula X, season 4'), series by series."""
-    return [(se["id"], "%s, season %d" % (s["name"], se["n"]))
-            for s in all_series() for se in s["seasons"]]
 
 
 def extra_figures(kind, ident):
@@ -3157,7 +3141,7 @@ def driver_page(did):
     v.update(figs=figs, flag=v["flag"], strip=thin_strip(_season_spans(cells)),
              contracts=_contracts(did), number=_number_carried(d["preferred_number"]),
              clash=sorted(core._number_conflicts().get(did, set())) if core else [],
-             news=posts_naming("driver", did), home=home_series("driver", did),
+             news=posts_naming("driver", did),
              held=_driver_posts(did))
     return v
 
@@ -3347,7 +3331,7 @@ def constructor_page(fid):
     staff = thin_strip([staff_lanes[r] for r in order])
     v["totals"].sort(key=lambda t: _series_order(t["series"]))
     v.update(fig=fig, logo=_upload(f["logo_image"]), runs=runs, names_strip=names, staff_strip=staff,
-             news=posts_naming("team", fid), home=home_series("constructor", fid),
+             news=posts_naming("team", fid),
              all=dict(v["all"], one_two=fig["one_two"], crowns=fig["crowns"], super=fig["super"]))
     v["paint"] = v["paint"] or franchise_paint(fid) or _paint(f)
     return v
@@ -3874,7 +3858,6 @@ def hall_view(series=None):
 # The two seats of a car and what a contract in each is called. A contract
 # with no seat is a reserve (app._contract_form_fields).
 SEATS = (("1", "Lead"), ("2", "Second"))
-SEAT_ROLE = {"1": "Lead", "2": "Second", "r": "Reserve"}
 DRIVER_STATES = (("active", "Active"), ("benched", "Benched"), ("retired", "Retired"))
 
 

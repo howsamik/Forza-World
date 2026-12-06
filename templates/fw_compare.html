@@ -1,15 +1,19 @@
 {% extends "fw_base.html" %}
 {% import "fw_m.html" as m with context %}
-{% block title %}Compare · {{ series.name }} · Forza World{% endblock %}
+{% block title %}Compare{% if pick_series %} · {{ pick_series.name }}{% endif %} · Forza World{% endblock %}
+{#- Compare (PLAN.md 4.12): two drivers or two constructors side by side.
+    2.0's page, in 3.0's frame (stage 8): beside the hall, narrowed by the
+    series switch, and with All the two careers across every championship. #}
 {% block main %}
 {% set drivers = v.kind == 'drivers' %}
-<header class="head">
-  <h1>Records</h1>
-  {{ m.recordtabs(series, 'compare') }}
-  <form class="pickers" method="get" action="{{ url_for('fw.compare', slug=series.slug) }}">
+{% set scope = pick_series.name if pick_series else 'every championship' %}
+<header class="head" data-part="head">
+  <h1>Compare</h1>
+  <p class="lede">Two {{ 'drivers' if drivers else 'constructors' }} side by side{% if pick_series %}, in {{ pick_series.name }}. All on the switch sets their careers side by side across every championship.{% else %}, across every championship. The switch narrows it to one.{% endif %}</p>
+  <form class="pickers" method="get" action="{{ url_for('fw.compare') }}" data-part="pickers">
     <nav class="seg" aria-label="What to compare">
-      <a class="{% if drivers %}on{% endif %}" href="{{ url_for('fw.compare', slug=series.slug) }}">Drivers</a>
-      <a class="{% if not drivers %}on{% endif %}" href="{{ url_for('fw.compare', slug=series.slug, kind='constructors') }}">Constructors</a>
+      <a class="{% if drivers %}on{% endif %}" href="{{ url_for('fw.compare') }}"{% if drivers %} aria-current="true"{% endif %}>Drivers</a>
+      <a class="{% if not drivers %}on{% endif %}" href="{{ url_for('fw.compare', kind='constructors') }}"{% if not drivers %} aria-current="true"{% endif %}>Constructors</a>
     </nav>
     {% if not drivers %}<input type="hidden" name="kind" value="constructors">{% endif %}
     <label class="vh" for="pick-a">First</label>
@@ -29,41 +33,45 @@
 
 {% if v.a and v.b and v.a.id != v.b.id %}
 {% set A, B = v.a, v.b %}
-<section class="panel" aria-labelledby="h-totals">
-  <div class="panel-head"><h2 id="h-totals">In {{ series.name }}</h2></div>
+<section class="panel" aria-labelledby="h-totals" data-part="figures">
+  <div class="panel-head"><h2 id="h-totals">{% if pick_series %}In {{ pick_series.name }}{% else %}Across every championship{% endif %}</h2></div>
   <table class="t versus">
-    <thead><tr><th class="num">{{ A.name }}</th><th class="mid"></th><th>{{ B.name }}</th></tr></thead>
+    <thead><tr>
+      <th class="num"><a href="{{ url_for('fw.driver', did=A.id) if drivers else url_for('fw.constructor', fid=A.id) }}">{{ A.name }}</a>{% if v.every %} {% for s in A.series %}{{ m.sbadge(s) }}{% endfor %}{% endif %}</th>
+      <th class="mid"><span class="vh">Figure</span></th>
+      <th><a href="{{ url_for('fw.driver', did=B.id) if drivers else url_for('fw.constructor', fid=B.id) }}">{{ B.name }}</a>{% if v.every %} {% for s in B.series %}{{ m.sbadge(s) }}{% endfor %}{% endif %}</th></tr></thead>
     <tbody>
-      {% for key, label in (('titles', 'Titles'), ('wins', 'Wins'), ('podiums', 'Podiums'), ('starts', 'Starts') if drivers else ('seasons', 'Seasons'), ('seasons', 'Seasons') if drivers else ('points', 'Points'), ('points', 'Points') if drivers else ('crowns', 'Both titles in a season')) %}
-      <tr><td class="num{% if A[key] > B[key] %} lead{% endif %}">{{ A[key] }}</td><td class="mid">{{ label }}</td><td class="{% if B[key] > A[key] %}lead{% endif %}">{{ B[key] }}</td></tr>
+      {% for key, label in v.figures %}
+      <tr><td class="num{% if A[key] > B[key] %} lead{% endif %}">{{ A[key] }}</td><td class="mid">{% if key == 'crowns' %}<a href="{{ url_for('fw.glossary') }}#crown-championship">{{ label }}</a>{% else %}{{ label }}{% endif %}</td><td class="{% if B[key] > A[key] %}lead{% endif %}">{{ B[key] }}</td></tr>
       {% endfor %}
       {% if v.h2h %}
       <tr><td class="num{% if v.h2h.a > v.h2h.b %} lead{% endif %}">{{ v.h2h.a }}</td><td class="mid">Finished ahead, in the {{ m.plural(v.h2h.races, 'round') }} both raced</td><td class="{% if v.h2h.b > v.h2h.a %}lead{% endif %}">{{ v.h2h.b }}</td></tr>
       {% endif %}
     </tbody>
   </table>
+  {% if v.every %}<p class="note">Points are added up as each championship scored them.</p>{% endif %}
 </section>
-{% if v.shared %}
-<section class="panel" aria-labelledby="h-shared">
-  <div class="panel-head"><h2 id="h-shared">The seasons they shared</h2></div>
+<section class="panel" aria-labelledby="h-shared" data-part="shared">
+  <div class="panel-head"><h2 id="h-shared">The seasons they shared</h2>{% if v.shared %}<span class="dim">{{ m.plural(v.shared|length, 'season') }}</span>{% endif %}</div>
+  {% if v.shared %}
   <table class="t versus">
     <thead><tr><th class="num">{{ A.name }}</th><th class="mid">Season</th><th>{{ B.name }}</th></tr></thead>
     <tbody>
       {% for x in v.shared %}
       <tr>
         <td class="num">{{ x.a.points }} <span class="sub">points</span> {{ m.plate(x.a.te, x.a.rank) }}</td>
-        <td class="mid"><a href="{{ url_for('fw.season', slug=series.slug, n=x.season.n) }}">Season {{ x.season.n }}</a></td>
+        <td class="mid">{% if v.every %}{{ m.seasonlink(x.series, x.season) }}{% else %}<a href="{{ url_for('fw.season', slug=x.series.slug, n=x.season.n) }}">Season {{ x.season.n }}</a>{% endif %}</td>
         <td>{{ m.plate(x.b.te, x.b.rank) }} {{ x.b.points }} <span class="sub">points</span></td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
   <p class="note">The plate shows the final place of that season, in the team's colours.</p>
+  {% else %}
+  <p class="empty">They never finished the same season of {{ scope }}.</p>
+  {% endif %}
 </section>
 {% else %}
-<section class="panel"><p class="lede">They never finished the same season of {{ series.name }}.</p></section>
-{% endif %}
-{% else %}
-<section class="panel"><p class="lede">Choose two {{ 'drivers' if drivers else 'constructors' }} of {{ series.name }} to set them side by side.</p></section>
+<section class="panel" data-part="choose"><p class="lede">{% if v.picks %}Choose two {{ 'drivers' if drivers else 'constructors' }} of {{ scope }} to set them side by side.{% else %}No {{ 'driver' if drivers else 'constructor' }} has finished a season of {{ scope }} yet.{% endif %}</p></section>
 {% endif %}
 {% endblock %}

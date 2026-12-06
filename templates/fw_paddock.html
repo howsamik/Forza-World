@@ -70,7 +70,7 @@
         <a class="{% if view == 'figures' %}on{% endif %}" href="{{ here_with(view=None) }}"{% if view == 'figures' %} aria-current="page"{% endif %}>Figures</a>
         <a class="{% if view == 'career' %}on{% endif %}" href="{{ here_with(view='career') }}"{% if view == 'career' %} aria-current="page"{% endif %}>Career</a>
       </nav>
-      {% if part in ('drivers', 'constructors') and fwd.all_series() %}<a class="crumb" href="{{ url_for('fw.compare', slug=(pick_series or fwd.all_series()[0]).slug, kind=part) }}">Compare two</a>{% endif %}
+      {% if part in ('drivers', 'constructors') %}<a class="crumb" href="{{ url_for('fw.compare', kind=part) }}">Compare two</a>{% endif %}
     </div>
   </div>
 
