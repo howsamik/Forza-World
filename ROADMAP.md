@@ -37,7 +37,7 @@ Nine stages, one pull request each, every one shown to you in Day and Night besi
 | # | What | Why it is yours |
 |---|---|---|
 | A | Look at the whole: the tour of screenshots in `stage-8/` of the project's files, or open 3.0 | Every stage was judged alone; the finish is the first look at all of it together. |
-| B | Publish the release `release-3.0` on GitHub | Only you can: this project's sessions may not create a release or push a tag. Once it is published, GitHub's Windows machine builds `IFMA.exe`, checks it, and attaches `IFMA-v3.0-windows.zip` to it, in about half an hour. |
+| B | Publish the release `release-v3.0` on GitHub | Only you can: this project's sessions may not create a release or push a tag. Once it is published, GitHub's Windows machine builds `IFMA.exe`, checks it, and attaches `IFMA-v3.0-windows.zip` to it, in about half an hour. |
 | C | Put the 3.0 exe beside your database | Your yes of 2026-12-06: `IFMA.exe` is built on GitHub's Windows machines, checked there (every test, then a copy of the release folder started and its pages opened), and attached to the release `release-3.0` as `IFMA-v3.0-windows.zip` once you publish it (B). The README is written for GitHub. Copying the exe into `IFMA v3.0`, zipping 2.0 for your archive and the folder's name stay on your machine (`docs/build.md`). |
 | D | The first start of 3.0 on your own database | It adds the columns stages 6 and 7 named, links the six people who are also drivers (your word of 2026-12-06), and takes a snapshot first. Every later start changes nothing. |
 
