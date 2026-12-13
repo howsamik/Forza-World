@@ -1,7 +1,7 @@
 """Cut a release of Forza World: the folder a person unzips and starts.
 
     python -m PyInstaller IFMA.spec --noconfirm     builds dist/IFMA.exe
-    python release.py [--tag release-3.0]           makes the folder, tries a
+    python release.py [--tag release-v3.0]          makes the folder, tries a
                                                     copy of it, then zips it
 
 The folder, release/IFMA-v<version>/, holds the exe, a README.txt and an
@@ -16,7 +16,8 @@ then nothing is zipped. GitHub's Windows machine runs this for every release
 (.github/workflows/windows-exe.yml); on Linux it builds and tries a Linux
 binary the same way.
 
-`--tag` is the release being cut. It must be release-<APP_VERSION>, so a
+`--tag` is the release being cut. It must be release-v<APP_VERSION> (or
+release-<APP_VERSION>, without the v), so a
 release can only carry the version the app says it is.
 """
 import argparse
@@ -100,10 +101,11 @@ def app_version():
 
 
 def check_tag(tag, version):
-    """A release is tagged release-<the version the app says it is>."""
-    if tag != "release-" + version:
+    """A release is tagged release-v<the version the app says it is>, or
+    release-<version> without the v (both are Sam's, 2026-12-13)."""
+    if tag not in ("release-v" + version, "release-" + version):
         raise ReleaseError("the tag %r does not match APP_VERSION %r: it should be %r"
-                           % (tag, version, "release-" + version))
+                           % (tag, version, "release-v" + version))
 
 
 def make_empty_database(path):
@@ -301,7 +303,7 @@ def _say(text, kind="error"):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--tag", help="the release being cut, release-<APP_VERSION>")
+    ap.add_argument("--tag", help="the release being cut, release-v<APP_VERSION>")
     ap.add_argument("--exe", default=os.path.join(HERE, "dist", EXE))
     ap.add_argument("--out", default=os.path.join(HERE, "release"))
     ap.add_argument("--port", type=int, default=TRY_PORT)

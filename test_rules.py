@@ -9680,11 +9680,14 @@ class TestTheRelease(unittest.TestCase):
     def test_a_release_carries_the_version_the_app_says_it_is(self):
         self.assertEqual(release.app_version(), ifma_app.APP_VERSION)
         release.check_tag("release-" + ifma_app.APP_VERSION, ifma_app.APP_VERSION)
+        release.check_tag("release-v" + ifma_app.APP_VERSION, ifma_app.APP_VERSION)
         # Shown failing on purpose: a tag for another version is refused.
         with self.assertRaises(release.ReleaseError):
             release.check_tag("release-2.9", ifma_app.APP_VERSION)
         with self.assertRaises(release.ReleaseError):
             release.check_tag("v" + ifma_app.APP_VERSION, ifma_app.APP_VERSION)
+        with self.assertRaises(release.ReleaseError):
+            release.check_tag("release-v2.9", ifma_app.APP_VERSION)
 
     def test_the_empty_database_holds_no_world_and_overwrites_nothing(self):
         before = database.DATABASE_PATH

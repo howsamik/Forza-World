@@ -8,8 +8,11 @@
 #   a pull request that touches the build   keeps the zip two weeks, under
 #                                           the run's artifacts
 #   a published release                     attaches the zip to the release;
-#                                           its tag must be release-<APP_VERSION>
-#   Run workflow (Actions tab)              the same as a pull request
+#                                           its tag must be release-v<APP_VERSION>
+#                                           (release-<APP_VERSION> works too)
+#   Run workflow (Actions tab)              the same as a pull request; with a
+#                                           release's tag filled in, the zip is
+#                                           attached to that release
 name: Windows exe
 
 on:
@@ -23,6 +26,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Attach the zip to this release (its tag, for example release-v3.0). Leave empty to keep the zip under the run only."
+        required: false
+        default: ""
 
 # A newer push to the same pull request stops the older run.
 concurrency:
@@ -70,7 +78,7 @@ jobs:
       - name: Make the release folder and try a copy of it
         shell: bash
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           if [ -n "$TAG" ]; then
             python release.py --tag "$TAG"
@@ -85,9 +93,9 @@ jobs:
           retention-days: 14
 
       - name: Attach the zip to the release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: gh release upload "$TAG" release/*.zip --clobber

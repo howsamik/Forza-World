@@ -232,7 +232,7 @@ python checks/tables.py dump after
 python checks/tables.py diff
 ```
 
-**Building the exe.** Publishing a GitHub release tagged `release-<version>` runs [`.github/workflows/windows-exe.yml`](.github/workflows/windows-exe.yml) on GitHub's Windows machines: it runs the checks, builds `IFMA.exe` with PyInstaller, lets [`release.py`](release.py) start a clean copy and open its pages, then attaches the zip to the release.
+**Building the exe.** Publishing a GitHub release tagged `release-v<version>` (for example `release-v3.0`) runs [`.github/workflows/windows-exe.yml`](.github/workflows/windows-exe.yml) on GitHub's Windows machines: it runs the checks, builds `IFMA.exe` with PyInstaller, lets [`release.py`](release.py) start a clean copy and open its pages, then attaches the zip to the release.
 
 **House style.** Plain Flask, Jinja2 and SQL. No frontend framework, no build step, no new dependencies. The standing rules of the code are in [`CLAUDE.md`](CLAUDE.md), and the reasons behind each area are in [`docs/`](docs).
 
