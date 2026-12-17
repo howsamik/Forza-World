@@ -28,7 +28,8 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.routing import RequestRedirect
 
 # Files and downloads, not pages.
-SKIP = re.compile(r"^/(uploads|fonts|static)/|^/export/(csv|database)\b|^/favicon\.ico$")
+# /_alive is the window's word that it is open (desktop.py): no page, 204.
+SKIP = re.compile(r"^/(uploads|fonts|static)/|^/export/(csv|database)\b|^/favicon\.ico$|^/_alive$")
 # Where a link came from, not where it goes. A page links to itself with
 # these set to its own address, so following them unnormalised never ends.
 VOLATILE = ("back", "row", "shine")

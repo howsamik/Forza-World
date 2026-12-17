@@ -1707,3 +1707,14 @@ dialog.lm-dlg .form-bar { margin-top: var(--s5); display: flex; gap: var(--s3); 
   padding: var(--s2) var(--s3); border-radius: var(--r-cell); background: var(--surface-2); font-size: 13px; color: var(--ink-2); }
 /* The fallback number a replacement asks for (Sam, on stage 7): one field, its reason beside it */
 .rp-apply [data-part="number"] { grid-template-columns: minmax(0, 560px); margin-bottom: var(--s4); }
+
+/* 3.1: a page being fetched (fw.js shows this after 120 ms). A thin bar at
+   the top, in the series' colour where there is one. */
+html.fw-loading::before {
+  content: ""; position: fixed; z-index: 1000; top: 0; left: 0; height: 2px; width: 100%;
+  background: var(--series, var(--ink, currentColor));
+  transform-origin: 0 50%; animation: fw-load 1.2s ease-out infinite;
+}
+html.fw-loading main { opacity: .72; transition: opacity .15s ease-out .1s; }
+@keyframes fw-load { from { transform: scaleX(0); } to { transform: scaleX(1); opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { html.fw-loading::before { animation: none; } }

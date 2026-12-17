@@ -158,7 +158,7 @@ SPONSOR_TIERS = ["Title", "Main", "Driver", "Minor"]
 # The application's version. The menu, Settings and the export read it;
 # the README's title and "what's new" are written by hand, and the project
 # folder is renamed "IFMA v<version>" at every bump (docs/build.md).
-APP_VERSION = "3.0"
+APP_VERSION = "3.1"
 
 
 COUNTRIES = {
@@ -9188,13 +9188,20 @@ fw_data.bind_core(sys.modules[__name__])
 assert fw_work.bp is fw_views.bp
 app.register_blueprint(fw_views.bp)
 
+# 3.1: the app in a window of its own, and drawn pages kept (docs/build.md).
+# desktop first: a page answered from the cache still tells the watchdog
+# that a window is open.
+import desktop  # noqa: E402
+import pagecache  # noqa: E402
+desktop.install(app)
+pagecache.install(app)
+
 
 # ===========================================================================
 #  BOOT
 # ===========================================================================
 
 import webbrowser
-from threading import Timer
 
 # 3.0 has a port of its own, so the three versions can be open side by side:
 # 1.6 on 8080, 2.0 on 8081, 3.0 on 8082 (PLAN.md section 10). IFMA_PORT is
@@ -9202,8 +9209,8 @@ from threading import Timer
 PORT = int(os.environ.get("IFMA_PORT") or 8082)
 
 
-def open_browser():
-    webbrowser.open_new("http://127.0.0.1:%d/" % PORT)
+def open_browser(url=None):
+    webbrowser.open_new(url or "http://127.0.0.1:%d/" % PORT)
 
 
 def already_running(port=None):
@@ -9351,29 +9358,52 @@ def refuse_empty_database():
 
 
 if __name__ == "__main__":
+    # The packaged app has no console (IFMA.spec): what it prints goes to
+    # ifma.log beside the database, and what must be read, to a message box.
+    desktop.quiet_output(os.path.dirname(os.path.abspath(DATABASE_PATH)))
+    url = "http://127.0.0.1:%d/" % PORT
+    windowed = desktop.frozen() and not os.environ.get("IFMA_NO_BROWSER")
     # First of all: a second copy must not snapshot or migrate the database
     # the first one is serving. The reloader's child skips it (its parent ran it).
     if not os.environ.get("WERKZEUG_RUN_MAIN") and already_running():
-        print("\nIFMA is already running at http://127.0.0.1:%d/ - this copy will not start.\n"
-              "Use the one that is open, or close its window first.\n" % PORT)
+        if windowed:
+            # Started again while open: another window onto the open one.
+            desktop.open_window(url)
+            sys.exit(0)
+        print("\nIFMA is already running at %s - this copy will not start.\n"
+              "Use the one that is open, or close its window first.\n" % url)
         try:
             input("Press Enter to close.")
-        except EOFError:
+        except (EOFError, RuntimeError):
             pass
         sys.exit(1)
     # Refuse before init_db(), which would otherwise create the very
     # empty database this guard exists to prevent.
     if not refuse_empty_database():
+        if desktop.frozen():
+            desktop.tell("Forza World found no ifma.db beside IFMA.exe.\n\n"
+                         "Your world is in the ifma.db beside the copy you normally "
+                         "start. Put it in this folder, or start that copy.")
         sys.exit(1)
     snapshot_on_launch()
     init_db()
-    
-    is_frozen = getattr(sys, 'frozen', False)
+
+    is_frozen = desktop.frozen()
     debug_mode = not is_frozen
-    
-    # Skip auto-open in the debug reloader's child process, or when the
-    # IFMA_NO_BROWSER environment variable is set (e.g. headless testing).
+    serving = is_frozen or os.environ.get("WERKZEUG_RUN_MAIN")
+
+    # The window opens the moment the server answers. Not in the debug
+    # reloader's child, nor with IFMA_NO_BROWSER set (headless runs).
     if not os.environ.get("WERKZEUG_RUN_MAIN") and not os.environ.get("IFMA_NO_BROWSER"):
-        Timer(1.5, open_browser).start()
-        
-    app.run(debug=debug_mode, port=PORT)
+        if windowed:
+            desktop.start_watchdog()
+            desktop.open_when_ready(url, PORT)
+        else:
+            desktop.open_when_ready(url, PORT, opener=open_browser)
+    # The pages Home links to are drawn in the background, in the process
+    # that serves (the reloader's watcher serves nothing).
+    app.config["FW_KEEP_PAGES"] = True
+    if serving and not os.environ.get("IFMA_NO_WARM"):
+        pagecache.warm(app)
+
+    app.run(debug=debug_mode, port=PORT, threaded=True)

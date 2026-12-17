@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 3.0" src="https://img.shields.io/badge/version-3.0-d7263d">
+  <img alt="Version 3.1" src="https://img.shields.io/badge/version-3.1-d7263d">
   <img alt="Python 3.13" src="https://img.shields.io/badge/python-3.13-3776ab">
   <img alt="Flask 3.1" src="https://img.shields.io/badge/flask-3.1-000000">
   <img alt="SQLite" src="https://img.shields.io/badge/database-SQLite-0f80cc">
@@ -97,6 +97,7 @@ Everything you change happens in **Race control**, behind one button at the top 
 
 ### Comfort
 
+- **Quick to move around.** Pages swap in place without reloading, start loading when the pointer rests on a link, and a page already seen comes back at once.
 - **Day and Night** themes, switched at the top right.
 - **Search everything** with <kbd>/</kbd>: drivers, people, teams under every name they raced as, circuits, seasons and papers.
 - **Arrow keys** step to the previous or next season or round.
@@ -140,9 +141,11 @@ Everything you change happens in **Race control**, behind one button at the top 
 
 ### Windows (recommended)
 
-1. Download `IFMA-v3.0-windows.zip` from the [latest release](https://github.com/howsamik/Forza-World/releases/latest) and unzip it anywhere.
-2. Double-click **`IFMA.exe`**. A small window opens and your browser shows the app at <http://127.0.0.1:8082/>.
-3. Close that window to stop the app.
+1. Download `IFMA-v3.1-windows.zip` from the [latest release](https://github.com/howsamik/Forza-World/releases/latest) and unzip it anywhere.
+2. Double-click **`IFMA.exe`**. Forza World opens in a window of its own.
+3. Close the window when you are done. The app stops by itself shortly after.
+
+Keep `IFMA.exe` and the `_internal` folder beside it together: the app runs from both. The window is Microsoft Edge in app mode, which every Windows 10 and 11 computer has; where Edge is missing, your default browser opens the app instead.
 
 Windows SmartScreen may warn that the app is unrecognised, because the exe is not signed. Click **More info**, then **Run anyway**.
 
@@ -172,7 +175,8 @@ The app opens your browser at <http://127.0.0.1:8082/>. Flask is the only depend
 |---|---|
 | `IFMA_NEW_DB=1` | Allows the app to create a new, empty `ifma.db`. Without it, the app refuses to start when no database is found, so a copy in the wrong folder never looks like a lost world. |
 | `IFMA_PORT=8090` | Serves the app on another port (default `8082`). |
-| `IFMA_NO_BROWSER=1` | Starts without opening a browser tab. |
+| `IFMA_NO_BROWSER=1` | Starts without opening a window or a browser tab. |
+| `IFMA_NO_WARM=1` | Skips drawing the most used pages in the background after a start. |
 
 ### Upgrading from an earlier version
 
@@ -209,7 +213,7 @@ The app keeps a small, exact vocabulary. The in-app **Glossary** (`/glossary`) h
 - **Derived, not stored.** Standings, titles, records and careers are rebuilt from the results, so correcting a result corrects everything that follows from it.
 - **Forms write only what you change.** Opening a form and saving it untouched leaves the database exactly as it was. Every form in the app is tested for this.
 - **Big changes are previewed.** Ending a season or carrying a grid shows what will happen first, and can be undone.
-- **One copy at a time.** A second copy of the app refuses to start against the same database.
+- **One copy at a time.** Starting the app while it is open opens another window onto the running copy; a second copy never touches the same database.
 
 ## Development
 
@@ -244,6 +248,8 @@ engine.py           Scoring: points, countback, titles, licence and penalty poin
 fw_views.py         The reading pages (blueprint "fw")
 fw_work.py          Race control's overview, record, market and seasons
 fw_data.py          Everything the pages show, gathered in one place
+desktop.py          The app's own window, and stopping once it is closed
+pagecache.py        Pages kept once drawn, forgotten when the record changes
 database.py         Schema and upgrades
 templates/          Jinja2 templates (fw_*.html)
 static/fw/          Stylesheet, script and the Archivo font
@@ -258,7 +264,8 @@ docs/               How each area works, and why
 
 | Version | What changed | Port |
 |---|---|---|
-| **3.0** | World first: seven doors, a series switch, the Paddock, the Hall of fame, a real newsroom and Race control. Built to [`PLAN.md`](PLAN.md). | 8082 |
+| **3.1** | A window of its own, a quicker start, and pages that swap in place instead of reloading. | 8082 |
+| 3.0 | World first: seven doors, a series switch, the Paddock, the Hall of fame, a real newsroom and Race control. Built to [`PLAN.md`](PLAN.md). | 8082 |
 | 2.0 | Designed again from nothing: new look, Day and Night, hand-built forms. | 8081 |
 | 1.6 | The last of the original app that replaced the Excel workbook. | 8080 |
 

@@ -236,6 +236,8 @@ Each topic file records why. When a rule in one stops being true, correct it the
 Newest first. A decision recorded here overrides an older rule in a topic
 file; when you meet such a rule, correct the topic file.
 
+**2026-12-17, the user:** the app is to feel native, not like a web app: **3.1** opens in a window of its own (Edge in app mode, `desktop.py`), starts from a folder instead of one unpacking file, keeps drawn pages (`pagecache.py`) and swaps pages in place (`fw.js`); details and reasons in `docs/build.md`. A rebuild in Rust is under his consideration, and major layout changes come later.
+
 **2026-12-06, the user, on stage 8's questions:** Compare gains fastest laps, super wins, retirements and best finish; the code only tests call is removed, in its own pull request; the Glossary's new entries stay; the exe is built on GitHub's Windows machines, not his laptop, and 3.0 is published as a GitHub release with a README written for publishing (`docs/build.md`).
 
 **2026-12-06, the user, on stage 7:** the app marks a driver standing in between two contracts of a seat's regular driver a substitution, says so, and can be told it is not one; seats named #1 and #2 are set per season; a replacement gives the right driver's own number, else their fallback, else asks for one; a swapped name keeps its possessive (Higgins', Thayakaran's); the Newsdesk by year, the league-move question and moving a raced driver stay as built; the six shared names are linked once, at the first start (`docs/forza-world.md`).

@@ -9747,3 +9747,211 @@ class TestTheRelease(unittest.TestCase):
         self.assertEqual(self._missing_pictures(text, here), [])
         self.assertIn("docs/screenshots/", text)
 
+
+
+# ======================================================================
+#  3.1: a window of its own, pages kept once drawn, pages swapped in place
+# ======================================================================
+import desktop  # noqa: E402
+import pagecache  # noqa: E402
+
+
+class TestKeptPages(SeasonEntryWorld):
+    """pagecache.py: a reading page drawn once is answered from memory until
+    something is sent to the app; Race control, messages, cookies and the
+    series switch are never kept."""
+
+    def setUp(self):
+        super().setUp()
+        pagecache.cache.clear()
+        ifma_app.app.config["FW_KEEP_PAGES"] = True
+
+    def tearDown(self):
+        ifma_app.app.config["FW_KEEP_PAGES"] = False
+        pagecache.cache.clear()
+        super().tearDown()
+
+    def _hit(self, path, **kw):
+        r = self.client.get(path, **kw)
+        self.assertEqual(r.status_code, 200, path)
+        return r.headers.get("X-FW-Cache") == "hit", r
+
+    def test_a_page_is_kept_and_a_send_forgets_it(self):
+        self.assertFalse(self._hit("/timeline")[0])
+        hit, r = self._hit("/timeline")
+        self.assertTrue(hit)
+        self.assertIn(b"Ada", r.data)
+        # The record changes behind the page's back: still the kept page.
+        self.db.execute("UPDATE driver SET full_name = 'Adalind' WHERE full_name = 'Ada'")
+        self.db.commit()
+        self.assertNotIn(b"Adalind", self.client.get("/timeline").data)
+        # Anything sent to the app forgets every kept page.
+        self.client.post("/nowhere")
+        self.assertEqual(len(pagecache.cache), 0)
+        hit, r = self._hit("/timeline")
+        self.assertFalse(hit)
+        self.assertIn(b"Adalind", r.data)
+
+    def test_off_unless_the_app_was_started_as_itself(self):
+        ifma_app.app.config["FW_KEEP_PAGES"] = False
+        self._hit("/timeline")
+        self.assertFalse(self._hit("/timeline")[0])
+        self.assertEqual(len(pagecache.cache), 0)
+
+    def test_what_is_never_kept(self):
+        for path in ("/race-control", "/timeline?series=formula-x"):
+            self.client.get(path)
+            self.assertFalse(self.client.get(path).headers.get("X-FW-Cache"), path)
+        # A page asked for while a message waits shows the message, fresh.
+        self._hit("/timeline")
+        with self.client.session_transaction() as s:
+            s["_flashes"] = [("ok", "Saved.")]
+        self.assertFalse(self._hit("/timeline")[0])
+        # Shown failing on purpose: the same page with no message waiting is kept.
+        self.assertTrue(self._hit("/timeline")[0])
+
+    def test_day_and_night_are_kept_apart(self):
+        self._hit("/hall-of-fame")
+        self.client.set_cookie("fw_theme", "night")
+        self.assertFalse(self._hit("/hall-of-fame")[0])
+        self.assertTrue(self._hit("/hall-of-fame")[0])
+
+    def test_the_window_s_word_does_not_forget_pages(self):
+        self._hit("/timeline")
+        self.assertEqual(self.client.post("/_alive").status_code, 204)
+        self.assertTrue(self._hit("/timeline")[0])
+
+    def test_warming_draws_what_home_links_to(self):
+        pagecache.warm(ifma_app.app, limit=5, pause=0).join(60)
+        self.assertGreaterEqual(len(pagecache.cache), 2)
+        self.assertTrue(self._hit("/")[0])
+
+    def test_the_cache_forgets_the_oldest_past_its_limit(self):
+        c = pagecache.PageCache(limit=10)
+        c.put("a", b"12345")
+        c.put("b", b"12345")
+        c.get("a")                                  # a is now the newest
+        c.put("c", b"123")
+        self.assertIsNone(c.get("b"))
+        self.assertEqual(c.get("a"), b"12345")
+        c.put("big", b"x" * 11)                     # larger than the whole cache: not kept
+        self.assertIsNone(c.get("big"))
+        self.assertLessEqual(c.size, 10)
+
+    def test_links_of_a_page(self):
+        html = ('<a href="/">x</a><a href="/timeline?zoom=seasons&amp;series=all">t</a>'
+                '<a href="/race-control">r</a><a href="/static/fw/fw.css">s</a><a href="/">again</a>'
+                '<a href="https://example.com/">far</a><a href="/hall-of-fame#top">h</a>')
+        self.assertEqual(pagecache.links_of(html, 10), ["/", "/hall-of-fame"])
+        self.assertEqual(pagecache.links_of(html, 1), ["/"])
+
+
+class TestTheWindow(unittest.TestCase):
+    """desktop.py: Edge in app mode where there is one, the default browser
+    where there is not, and a watchdog that stops the app once its windows
+    are gone."""
+
+    def test_edge_is_found_where_windows_keeps_it(self):
+        env = {"PROGRAMFILES(X86)": r"C:\Program Files (x86)", "LOCALAPPDATA": r"C:\Users\x\AppData\Local"}
+        there = os.path.join(env["PROGRAMFILES(X86)"], "Microsoft", "Edge", "Application", "msedge.exe")
+        self.assertEqual(desktop.edge_path(env, isfile=lambda p: p == there), there)
+        # Shown failing on purpose: no Edge anywhere, no path.
+        self.assertIsNone(desktop.edge_path(env, isfile=lambda p: False))
+        self.assertIsNone(desktop.edge_path({}, isfile=lambda p: True))
+
+    def test_the_window_is_an_app_window_with_a_profile_of_its_own(self):
+        cmd = desktop.window_command("msedge.exe", "http://127.0.0.1:8082/", r"C:\p")
+        self.assertIn("--app=http://127.0.0.1:8082/", cmd)
+        self.assertIn(r"--user-data-dir=C:\p", cmd)
+        self.assertTrue(desktop.profile_dir({"LOCALAPPDATA": "L"}).startswith(os.path.join("L", "ForzaWorld")))
+
+    def test_the_watchdog_waits_for_a_window_then_for_its_goodbye(self):
+        now = [0.0]
+        stopped = []
+        w = desktop.Watchdog(lambda: stopped.append(1), clock=lambda: now[0], idle=180, after_bye=60)
+        now[0] = 1000
+        self.assertFalse(w.due(), "no window heard yet: a slow start is not a closed window")
+        w.touch()
+        now[0] += 170
+        self.assertFalse(w.due())
+        now[0] += 15
+        self.assertTrue(w.due(), "three minutes without a word")
+        w.touch()
+        w.bye()
+        now[0] += 59
+        self.assertFalse(w.due())
+        now[0] += 2
+        self.assertTrue(w.due(), "a minute after a goodbye")
+        w.touch()                                   # the next page of the same window
+        now[0] += 61
+        self.assertFalse(w.due(), "a page after the goodbye: still open")
+
+    def test_alive_answers_204_and_counts_as_a_window(self):
+        client = ifma_app.app.test_client()
+        now = [0.0]
+        dog = desktop.Watchdog(lambda: None, clock=lambda: now[0])
+        old, desktop.watchdog = desktop.watchdog, dog
+        try:
+            self.assertEqual(client.get("/_alive").status_code, 204)
+            self.assertTrue(dog.heard)
+            self.assertEqual(client.post("/_alive?bye=1").status_code, 204)
+            self.assertEqual(dog.bye_at, 0.0)
+        finally:
+            desktop.watchdog = old
+
+    def test_the_window_opens_when_the_server_answers(self):
+        import socket
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        s.listen(1)
+        opened = []
+        try:
+            desktop.open_when_ready("u", s.getsockname()[1], wait=5, opener=opened.append).join(6)
+        finally:
+            s.close()
+        self.assertEqual(opened, ["u"])
+
+    def test_a_windowed_exe_writes_to_a_log(self):
+        folder = tempfile.mkdtemp()
+        out, err = sys.stdout, sys.stderr
+        try:
+            self.assertIsNone(desktop.quiet_output(folder), "a console is kept")
+            sys.stdout = None
+            path = desktop.quiet_output(folder)
+            print("hello")
+            self.assertEqual(path, os.path.join(folder, "ifma.log"))
+        finally:
+            log = sys.stdout
+            sys.stdout, sys.stderr = out, err
+            if log not in (None, out):
+                log.close()
+        with open(path, encoding="utf-8") as fh:
+            self.assertIn("hello", fh.read())
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+class TestPagesSwapInPlace(unittest.TestCase):
+    """fw.js moves between pages without loading them whole, and the
+    release says how quick a copy is."""
+
+    def test_the_script_swaps_pages_and_keeps_the_window_alive(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "static", "fw", "fw.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        for piece in ("function page()", "function swap(", "history.pushState", "popstate",
+                      '"/_alive"', "sendBeacon", 'form[data-guard][data-dirty]'):
+            self.assertIn(piece, js)
+        # Everything bound to one page's elements is bound again after a swap.
+        binds = re.findall(r"function (bind\w+)\(", js)
+        called = re.search(r"function page\(\) \{([^}]*)\}", js).group(1)
+        self.assertEqual([b for b in binds if b not in called], [])
+
+    def test_release_times_each_page_twice(self):
+        import release
+        ticks = iter([0, 1.0, 1.0, 1.25, 2.0, 2.5, 2.5, 2.5])
+        got = release.time_pages("http://x", ("/", "/static/fw/fw.css", "/timeline"),
+                                 lambda url: (200, b""), clock=lambda: next(ticks))
+        self.assertEqual(got, [("/", 1.0, 0.25), ("/timeline", 0.5, 0.0)])
+        lines = release.timing_lines({"start": 2.04, "pages": got})
+        self.assertEqual(lines[0], "start to first page  2.0 s")
+        self.assertIn("/timeline", lines[2])

@@ -1,10 +1,13 @@
 """Cut a release of Forza World: the folder a person unzips and starts.
 
-    python -m PyInstaller IFMA.spec --noconfirm     builds dist/IFMA.exe
+    python -m PyInstaller IFMA.spec --noconfirm     builds dist/IFMA/, the exe
+                                                    and its _internal folder
     python release.py [--tag release-v3.0]          makes the folder, tries a
                                                     copy of it, then zips it
 
-The folder, release/IFMA-v<version>/, holds the exe, a README.txt and an
+The folder, release/IFMA-v<version>/, holds the exe with the _internal folder
+it runs from (3.1: a folder, not one file, so a start unpacks nothing), a
+README.txt and an
 empty ifma.db made by init_db(), never by launching the exe (docs/build.md):
 a start would leave a backups/ and an uploads/ folder behind.
 
@@ -57,10 +60,13 @@ Forza World {version}, the record of IFMA
 
 TO START IT
 -----------
-Double-click IFMA.exe. A window opens and says where the app is, and your
-browser opens it at:  http://127.0.0.1:8082/
+Double-click IFMA.exe. Forza World opens in a window of its own.
 
-Close that window to stop the app.
+Close the window to stop the app: it stops by itself within a minute or so.
+Starting IFMA.exe while it is open opens another window onto it.
+
+Keep IFMA.exe and the _internal folder together: the app runs from both.
+If the window cannot open, the app is also at  http://127.0.0.1:8082/
 
 Windows may say it protected your PC, because the exe is not signed. Click
 "More info", then "Run anyway".
@@ -72,11 +78,12 @@ categories and the settings, and nothing else.
 
 To open your own world, close the app and put your ifma.db in this folder in
 place of the empty one. The first start of {version} on a database from an
-earlier version takes a snapshot, then adds the few columns {version} needs.
+earlier version takes a snapshot, then brings it up to date.
 
 The app keeps the newest twenty snapshots of the database in "backups",
 one for every start. Pictures you add go in "uploads". Both folders appear
-beside IFMA.exe the first time it starts.
+beside IFMA.exe the first time it starts. What the app reports as it runs
+goes in ifma.log.
 
 Each version keeps its own folder and its own ifma.db: 1.6 answers on port
 8080, 2.0 on 8081 and {version} on 8082, so all three can be open at once.
@@ -150,15 +157,20 @@ def world_rows(path):
 
 
 def make_folder(exe, out, version):
-    """release/IFMA-v<version>/ with the exe, the README and an empty ifma.db."""
+    """release/IFMA-v<version>/ with the exe and its _internal folder, the
+    README and an empty ifma.db."""
     if not os.path.isfile(exe):
         raise ReleaseError("there is no %s: build it first with "
                            "python -m PyInstaller IFMA.spec --noconfirm" % exe)
+    built = os.path.dirname(os.path.abspath(exe))
+    if not os.path.isdir(os.path.join(built, "_internal")):
+        raise ReleaseError("%s has no _internal folder beside it: IFMA.spec builds a folder" % exe)
     folder = os.path.join(out, "IFMA-v%s" % version)
     if os.path.exists(folder):
         shutil.rmtree(folder)
-    os.makedirs(folder)
-    shutil.copy2(exe, os.path.join(folder, os.path.basename(exe)))
+    shutil.copytree(built, folder)
+    if os.path.basename(exe) != EXE:
+        os.replace(os.path.join(folder, os.path.basename(exe)), os.path.join(folder, EXE))
     title = "Forza World %s, the record of IFMA" % version
     with open(os.path.join(folder, "README.txt"), "w", encoding="utf-8", newline="\r\n") as fh:
         fh.write(README.format(version=version, rule="=" * len(title)))
@@ -227,21 +239,42 @@ def _stop(proc):
         proc.kill()
 
 
+def time_pages(base, paths, fetch, clock=time.perf_counter):
+    """[(path, first, second)]: seconds to open each page, then again.
+    The second answer of a reading page comes from the pages kept (3.1)."""
+    out = []
+    for p in paths:
+        if p.startswith("/static/"):
+            continue
+        times = []
+        for _ in range(2):
+            t = clock()
+            try:
+                fetch(base + p)
+            except Exception:                         # noqa: BLE001 - check_pages reports it
+                pass
+            times.append(clock() - t)
+        out.append((p, times[0], times[1]))
+    return out
+
+
 def try_copy(folder, port=TRY_PORT, wait=120):
-    """Start a copy of the folder and open its pages. Returns the problems."""
+    """Start a copy of the folder and open its pages.
+    Returns (problems, what the copy wrote, timings)."""
     scratch = tempfile.mkdtemp(prefix="ifma-try-")
     copy = os.path.join(scratch, os.path.basename(folder))
     shutil.copytree(folder, copy)
     db = os.path.join(copy, "ifma.db")
     before = digest(db)
-    env = dict(os.environ, IFMA_NO_BROWSER="1", IFMA_PORT=str(port))
+    env = dict(os.environ, IFMA_NO_BROWSER="1", IFMA_PORT=str(port), IFMA_NO_WARM="1")
     env.pop("IFMA_NEW_DB", None)
     log_path = os.path.join(scratch, "start.log")
-    problems = []
+    problems, timings = [], {}
     base = "http://127.0.0.1:%d" % port
     with open(log_path, "wb") as log:
         # Started from the scratch folder, not its own: the exe must find
         # the database beside itself wherever it is started from.
+        started = time.monotonic()
         proc = _start(os.path.join(copy, EXE), env, scratch, log)
         try:
             deadline = time.monotonic() + wait
@@ -251,6 +284,7 @@ def try_copy(folder, port=TRY_PORT, wait=120):
                     break
                 try:
                     fetch(base + "/", timeout=5)
+                    timings["start"] = time.monotonic() - started
                     break
                 except (urllib.error.URLError, OSError):
                     pass
@@ -260,6 +294,7 @@ def try_copy(folder, port=TRY_PORT, wait=120):
                 time.sleep(1)
             if not problems:
                 problems += check_pages(base, PAGES, fetch)
+                timings["pages"] = time_pages(base, PAGES, fetch)
         finally:
             _stop(proc)
     if digest(db) != before:
@@ -270,8 +305,21 @@ def try_copy(folder, port=TRY_PORT, wait=120):
         problems.append("the copy took no snapshot")
     with open(log_path, encoding="utf-8", errors="replace") as fh:
         log_text = fh.read()
+    own_log = os.path.join(copy, "ifma.log")       # a windowed exe writes here
+    if os.path.exists(own_log):
+        with open(own_log, encoding="utf-8", errors="replace") as fh:
+            log_text += fh.read()
     shutil.rmtree(scratch, ignore_errors=True)
-    return problems, log_text
+    return problems, log_text, timings
+
+
+def timing_lines(timings):
+    lines = []
+    if "start" in timings:
+        lines.append("start to first page  %.1f s" % timings["start"])
+    for p, first, second in timings.get("pages", []):
+        lines.append("%-24s %5.0f ms, again %4.0f ms" % (p, first * 1000, second * 1000))
+    return lines
 
 
 def make_zip(folder):
@@ -304,7 +352,7 @@ def _say(text, kind="error"):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--tag", help="the release being cut, release-v<APP_VERSION>")
-    ap.add_argument("--exe", default=os.path.join(HERE, "dist", EXE))
+    ap.add_argument("--exe", default=os.path.join(HERE, "dist", "IFMA", EXE))
     ap.add_argument("--out", default=os.path.join(HERE, "release"))
     ap.add_argument("--port", type=int, default=TRY_PORT)
     args = ap.parse_args(argv)
@@ -314,7 +362,7 @@ def main(argv=None):
             check_tag(args.tag, version)
         folder = make_folder(args.exe, args.out, version)
         print("folder   %s" % folder)
-        problems, log_text = try_copy(folder, args.port)
+        problems, log_text, timings = try_copy(folder, args.port)
         if problems:
             print("FAIL     a copy of the folder:")
             for p in problems:
@@ -323,6 +371,11 @@ def main(argv=None):
             return 1
         print("tried    a copy started, answered %d addresses, left ifma.db as it was"
               % len(PAGES))
+        lines = timing_lines(timings)
+        for ln in lines:
+            print("time     " + ln)
+        if lines:
+            _say("how quick a copy is, on an empty world:\n" + "\n".join(lines), "notice")
         path = make_zip(folder)
         print("zip      %s" % path)
         _say("a copy started, answered %d addresses and left ifma.db as it was; %s, %.1f MB"

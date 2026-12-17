@@ -3,7 +3,13 @@
    the car pictures repainted in their series' colour, a season's overview
    opened from the timeline, the timeline's two zooms, the handle of a
    season's title fight, a constructor's names opened in place, and the
-   leagues dragged into order. Every page reads without it. */
+   leagues dragged into order. Every page reads without it.
+
+   3.1: moving between pages swaps the page in place instead of loading it
+   whole (the bar, the fonts and the scroll stay put), and a link starts
+   loading when the pointer rests on it. So the work for one page lives in
+   page(), run at the start and after every swap; what listens on the whole
+   document is set up once. */
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -16,18 +22,16 @@
   };
 
   /* ---- day / night: remembered in a cookie so the server paints it ---- */
-  var themeBtn = document.getElementById("theme");
-  if (themeBtn) {
-    themeBtn.addEventListener("click", function () {
-      var next = root.dataset.theme === "night" ? "day" : "night";
-      root.dataset.theme = next;
-      document.cookie = "fw_theme=" + next + "; path=/; max-age=31536000; samesite=lax";
-    });
-  }
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("#theme")) return;
+    var next = root.dataset.theme === "night" ? "day" : "night";
+    root.dataset.theme = next;
+    document.cookie = "fw_theme=" + next + "; path=/; max-age=31536000; samesite=lax";
+    pages = {};                           // pages kept are painted in the other theme
+  });
 
   /* ---- search: the whole index is a few hundred lines, fetched once ---- */
-  var box = document.getElementById("find");
-  var list = document.getElementById("find-list");
+  var box = null, list = null;
   var index = null, loading = null, shown = [], at = -1;
 
   function plain(s) {
@@ -88,7 +92,7 @@
         span.className = key; span.textContent = r[key] || "";
         li.appendChild(span);
       });
-      li.addEventListener("mousedown", function (e) { e.preventDefault(); location.href = r.u; });
+      li.addEventListener("mousedown", function (e) { e.preventDefault(); close(); box.blur(); go(r.u, true); });
       li.addEventListener("mousemove", function () { if (at !== i) { at = i; mark(); } });
       list.appendChild(li);
     });
@@ -96,7 +100,11 @@
     mark();
     list.hidden = false; box.setAttribute("aria-expanded", "true");
   }
-  if (box && list) {
+  function bindSearch() {
+    box = document.getElementById("find");
+    list = document.getElementById("find-list");
+    if (!box || !list) return;
+    shown = []; at = -1;
     list.setAttribute("role", "listbox");
     box.addEventListener("focus", function () { load().then(function () { if (box.value) draw(); }); });
     box.addEventListener("input", function () { load().then(draw); });
@@ -108,7 +116,7 @@
         at = (at + (e.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length;
         mark();
       } else if (e.key === "Enter") {
-        if (at >= 0 && shown[at]) { e.preventDefault(); location.href = shown[at].u; }
+        if (at >= 0 && shown[at]) { e.preventDefault(); var u = shown[at].u; close(); box.blur(); go(u, true); }
       } else if (e.key === "Escape") {
         if (!list.hidden) { close(); } else { box.value = ""; box.blur(); }
       }
@@ -125,7 +133,7 @@
       return;
     }
     e.preventDefault();
-    if (!ask) {
+    if (!ask || !document.body.contains(ask)) {
       ask = document.createElement("dialog");
       ask.className = "ask";
       ask.innerHTML = '<p></p><div class="acts"><button class="btn btn-quiet" value="no" type="button">Keep it</button><button class="btn btn-danger" value="yes" type="button">Yes</button></div>';
@@ -146,6 +154,7 @@
   });
 
   /* ---- a colour: the picker and the typed value are one field ---- */
+  function bindColours() {
   Array.prototype.forEach.call(document.querySelectorAll("[data-colour]"), function (box) {
     var pick = box.querySelector('input[type="color"]'), text = box.querySelector('input[type="text"]');
     if (!pick || !text) return;
@@ -154,14 +163,20 @@
       if (/^#[0-9a-fA-F]{6}$/.test(text.value.trim())) pick.value = text.value.trim();
     });
   });
+  }
 
   /* ---- a list's own filter box: hides the rows that do not hold the words ---- */
   // A long form that has been typed into asks before the page is left.
-  Array.prototype.forEach.call(document.querySelectorAll("form[data-guard]"), function (form) {
-    var dirty = false;
-    form.addEventListener("input", function () { dirty = true; });
-    form.addEventListener("submit", function () { dirty = false; });
-    window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+  // Leaving it by a link loads the next page whole, so the browser asks.
+  document.addEventListener("input", function (e) {
+    var form = e.target.closest && e.target.closest("form[data-guard]");
+    if (form) form.dataset.dirty = "1";
+  });
+  document.addEventListener("submit", function (e) {
+    if (e.target.dataset) delete e.target.dataset.dirty;
+  });
+  window.addEventListener("beforeunload", function (e) {
+    if (document.querySelector("form[data-guard][data-dirty]")) { e.preventDefault(); e.returnValue = ""; }
   });
   // A livery already worn fills the three colour fields of its form.
   document.addEventListener("click", function (ev) {
@@ -175,6 +190,7 @@
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
   });
+  function bindFilters() {
   Array.prototype.forEach.call(document.querySelectorAll("input[data-filter]"), function (input) {
     var rows = document.querySelectorAll(input.dataset.filter);
     var count = document.querySelector(input.dataset.count || "#none");
@@ -189,6 +205,7 @@
       if (count) count.textContent = shown;
     });
   });
+  }
 
   /* ---- car pictures: repainted in their series' colour (PLAN.md section 7) ----
      A picture is made once, in one strong colour. Here its paint, and the
@@ -300,11 +317,13 @@
       img.src = url;
     });
   }
+  function bindCars() {
   Array.prototype.forEach.call(document.querySelectorAll("img.car[data-paint]"), function (img) {
     if (img.complete) { if (img.naturalWidth) paintCar(img); else img.classList.add("painted"); return; }
     img.addEventListener("load", function () { paintCar(img); }, { once: true });
     img.addEventListener("error", function () { img.classList.add("painted"); }, { once: true });
   });
+  }
 
   /* ---- a championship's timeline: a season's block opens its overview ----
      Without the script the block is a link to the season. */
@@ -329,6 +348,7 @@
   /* ---- the Timeline's two zooms (PLAN.md 4.8): switched at once, the
      address kept in step so a reload opens the same one. Without the
      script each zoom is a link. Seasons opens on the current year. ---- */
+  function bindTimelines() {
   Array.prototype.forEach.call(document.querySelectorAll("[data-tl]"), function (tl) {
     var scroller = tl.querySelector(".tlw-scroll");
     function toNow() {
@@ -348,16 +368,18 @@
           x.classList.toggle("on", on);
           if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
         });
-        if (window.history && history.replaceState) history.replaceState(null, "", a.href);
+        if (window.history && history.replaceState) history.replaceState(history.state, "", a.href);
         toNow();
       });
     });
     toNow();
   });
+  }
 
   /* ---- a season's title fight: the handle picks a round, and the tables
      beside the chart become the ones of that round (PLAN.md 4.4, item 3).
      Without the script the final table shows and the handle is hidden. ---- */
+  function bindFights() {
   Array.prototype.forEach.call(document.querySelectorAll("[data-fight]"), function (fight) {
     var input = fight.querySelector(".fight-handle");
     if (!input) return;
@@ -389,6 +411,7 @@
     input.addEventListener("input", function () { show(+input.value); });
     show(+input.value);
   });
+  }
 
   /* ---- a constructor's other names: grouped beneath it, opened in place ---- */
   document.addEventListener("click", function (e) {
@@ -404,6 +427,7 @@
   /* ---- the five leagues: drag a championship to another league, or
      within one to order the cards (1.6's, restored for 3.0). Every column
      is sent, so the league and the order are written together. ---- */
+  function bindLadder() {
   var ladder = document.getElementById("ladder");
   if (ladder) {
     var said = document.getElementById("ladder-said"), held = null;
@@ -486,6 +510,7 @@
               if (lg) lg.textContent = name;
             });
           });
+          pages = {};
           say("Saved. The leagues and their order are as you see them." + (d && d.said ? " " + d.said : ""));
         })
         .catch(function () {
@@ -526,9 +551,11 @@
       rung.addEventListener("drop", function (e) { e.preventDefault(); rung.classList.remove("over"); save(); });
     });
   }
+  }
 
   /* ---- a championship's form: the league question shows when the
      league or the class of its own changes the licence class ---- */
+  function bindLeagueMove() {
   var lm = document.getElementById("league-move");
   if (lm) {
     var lmForm = lm.closest("form"), tierSel = lmForm.querySelector('[name="tier"]'),
@@ -551,11 +578,13 @@
     clsIn.addEventListener("input", lmShow);
     lmShow();
   }
+  }
 
   /* ---- the Newsroom: "Most mentioned" follows the year on screen ---- */
   // PLAN.md 4.10, item 4: the names that appear most in the year shown. The
   // page carries a list for every year of the feed, the newest showing;
   // as the feed scrolls, the list of the topmost year in view takes over.
+  function bindNewsroom() {
   var mms = document.querySelectorAll(".nr-names .mm[data-year]");
   var feedYears = document.querySelectorAll(".nr-feed .nr-year[data-year]");
   if (mms.length > 1 && "IntersectionObserver" in window) {
@@ -570,6 +599,8 @@
       }
     }, { rootMargin: "-90px 0px -55% 0px" });
     Array.prototype.forEach.call(feedYears, function (s) { watch.observe(s); });
+    leaving.push(function () { watch.disconnect(); });
+  }
   }
 
   /* ---- keys: "/" finds, the arrows step to the season or round beside ---- */
@@ -579,7 +610,119 @@
     if (e.key === "/" && box) { e.preventDefault(); box.focus(); box.select(); return; }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       var link = document.querySelector(e.key === "ArrowLeft" ? 'a[rel="prev"]' : 'a[rel="next"]');
-      if (link) { e.preventDefault(); location.href = link.href; }
+      if (link) { e.preventDefault(); go(link.href, true); }
     }
   });
+
+  /* ---- one page: what each page sets up for itself, again after a swap ---- */
+  var leaving = [];                         // undone before the page is swapped out
+  function page() {
+    bindSearch(); bindColours(); bindFilters(); bindCars(); bindTimelines();
+    bindFights(); bindLadder(); bindLeagueMove(); bindNewsroom();
+  }
+
+  /* ---- moving between pages (3.1): the next page is fetched and swapped
+     in, and the address, the title and Back and Forward follow. A link
+     starts loading when the pointer rests on it. A page with a script of
+     its own, a form typed into, a download, another site or a new tab:
+     the browser loads those as it always did. ---- */
+  var pages = {}, turn = 0, KEEP_MS = 15000;
+  function own(u) {
+    return u.origin === location.origin && !/^\/(static|_alive)\b/.test(u.pathname) &&
+      !/\/export\b|download/.test(u.pathname);
+  }
+  function fetchPage(url) {
+    var hit = pages[url];
+    if (hit && Date.now() - hit.t < KEEP_MS) return hit.p;
+    var p = fetch(url, { credentials: "same-origin", headers: { "X-FW-Nav": "1" } }).then(function (r) {
+      if ((r.headers.get("content-type") || "").indexOf("text/html") < 0) throw new Error("not a page");
+      return r.text().then(function (html) { return { url: r.url, html: html }; });
+    });
+    pages[url] = { t: Date.now(), p: p };
+    p.catch(function () { delete pages[url]; });
+    return p;
+  }
+  function swap(got, push, y) {
+    var doc = new DOMParser().parseFromString(got.html, "text/html");
+    var scripts = doc.querySelectorAll("script[src]");
+    for (var i = 0; i < scripts.length; i++) {
+      if (scripts[i].getAttribute("src").indexOf("/fw/fw.js") < 0) { location.href = got.url; return; }
+    }
+    leaving.forEach(function (f) { try { f(); } catch (e) { /* nothing to undo */ } });
+    leaving = [];
+    var theme = root.dataset.theme;
+    Array.prototype.slice.call(root.attributes).forEach(function (a) {
+      if (a.name !== "class" && a.name !== "lang" && !doc.documentElement.hasAttribute(a.name)) root.removeAttribute(a.name);
+    });
+    Array.prototype.forEach.call(doc.documentElement.attributes, function (a) {
+      if (a.name !== "class") root.setAttribute(a.name, a.value);
+    });
+    // The page's own classes (the Hall of fame is a "room"), and the script's mark.
+    root.className = ((doc.documentElement.getAttribute("class") || "") + " js").trim();
+    if (!doc.documentElement.dataset.theme) root.dataset.theme = theme;
+    document.title = doc.title;
+    if (push) {
+      history.replaceState({ fw: 1, y: window.scrollY }, "");
+      history.pushState({ fw: 1, y: 0 }, "", got.url);
+    } else if (got.url !== location.href && !push) {
+      history.replaceState({ fw: 1, y: y || 0 }, "", got.url);
+    }
+    document.body.replaceWith(document.adoptNode(doc.body));
+    var hash = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (hash) hash.scrollIntoView(); else window.scrollTo(0, y || 0);
+    page();
+    document.dispatchEvent(new Event("fw:page"));
+  }
+  function go(url, push, y) {
+    var u = new URL(url, location.href);
+    if (!own(u) || document.querySelector("form[data-guard][data-dirty]")) { location.href = u.href; return; }
+    var mine = ++turn;
+    var slow = setTimeout(function () { root.classList.add("fw-loading"); }, 120);
+    fetchPage(u.href).then(function (got) {
+      if (mine !== turn) return;
+      clearTimeout(slow); root.classList.remove("fw-loading");
+      swap(got, push, y);
+    }).catch(function () { if (mine === turn) location.href = u.href; });
+  }
+  function linkOf(e) {
+    var a = e.target.closest && e.target.closest("a[href]");
+    if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download") || a.dataset.nav === "off") return null;
+    var u = new URL(a.href, location.href);
+    if (!own(u)) return null;
+    if (u.pathname === location.pathname && u.search === location.search && u.hash) return null;   // a place on this page
+    return u;
+  }
+  if (window.fetch && window.DOMParser && window.history && history.pushState) {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    history.replaceState({ fw: 1, y: window.scrollY }, "");
+    document.addEventListener("click", function (e) {
+      if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      var u = linkOf(e);
+      if (!u) return;
+      e.preventDefault();
+      go(u.href, true);
+    });
+    var rest = null;
+    document.addEventListener("mouseover", function (e) {
+      var u = linkOf(e);
+      clearTimeout(rest);
+      if (!u || u.pathname.indexOf("/race-control") === 0) return;   // only reading pages, read ahead
+      rest = setTimeout(function () { fetchPage(u.href); }, 65);
+    });
+    window.addEventListener("popstate", function (e) {
+      if (!e.state || !e.state.fw) return;
+      go(location.href, false, e.state.y);
+    });
+  }
+
+  /* ---- the app's window: every page says it is still open, and says
+     goodbye when it closes, so the app stops once its windows are gone ---- */
+  var alive = function () { if (window.fetch) fetch("/_alive", { cache: "no-store" }).catch(function () {}); };
+  alive();
+  setInterval(alive, 20000);
+  window.addEventListener("pagehide", function () {
+    if (navigator.sendBeacon) navigator.sendBeacon("/_alive?bye=1");
+  });
+
+  page();
 })();
