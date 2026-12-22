@@ -1,8 +1,9 @@
 # Published here: a release of Forza World. This puts the download on it.
 #
-# The branch "download" holds the zip of the newest version and its checksum.
-# When a release tagged release-v<version> is published, the zip of that
-# version is checked against its checksum and attached to the release.
+# The branch "download" holds the zip of the newest version, its checksum and
+# the text of the release. When a release tagged release-v<version> is
+# published, the zip of that version is checked against its checksum and
+# attached to the release, and a release published without a text gets it.
 # Run by hand (Actions, Run workflow) with a release's tag, it does the same.
 name: Attach the download
 
@@ -34,3 +35,12 @@ jobs:
           test -f "$zip" || { echo "The branch download has no $zip"; ls; exit 1; }
           sha256sum -c "$zip.sha256"
           gh release upload "$TAG" "$zip" "$zip.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Give the release its text
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          written="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
+          if [ -z "$written" ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          fi
