@@ -1,0 +1,36 @@
+# Published here: a release of Forza World. This puts the download on it.
+#
+# The branch "download" holds the zip of the newest version and its checksum.
+# When a release tagged release-v<version> is published, the zip of that
+# version is checked against its checksum and attached to the release.
+# Run by hand (Actions, Run workflow) with a release's tag, it does the same.
+name: Attach the download
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release's tag, such as release-v3.1"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: download
+      - name: Check the zip and attach it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          zip="IFMA-v${TAG#release-v}-windows.zip"
+          test -f "$zip" || { echo "The branch download has no $zip"; ls; exit 1; }
+          sha256sum -c "$zip.sha256"
+          gh release upload "$TAG" "$zip" "$zip.sha256" --repo "$GITHUB_REPOSITORY" --clobber
