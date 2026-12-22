@@ -193,7 +193,7 @@ The app keeps a small, exact vocabulary. The app's own **Glossary** has every te
 | 2.0 | Designed again from nothing: a new look, Day and Night, hand-built forms. |
 | 1.6 | The last of the original app that replaced the Excel workbook. |
 
-This repository starts with 3.1. Earlier versions are not offered here.
+Everything that changed, version by version, is in the [changelog](CHANGELOG.md). This repository starts with 3.1; earlier versions are not offered here.
 
 ## FAQ
 
